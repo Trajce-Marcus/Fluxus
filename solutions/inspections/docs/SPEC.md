@@ -361,8 +361,8 @@ the way existing solutions do it.
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
 | `act_create_jobs` | Create Pre-Purchase Job | CREATE | customer name, customer email (required), address, details, notes | only where there is no record — the Jobs page | Requested |
-| `act_accept_jobs` | Accept Quote | UPDATE | — | Quoted | Accepted |
-| `act_cancel_jobs` | Cancel Job | UPDATE | reason (required) | not Cancelled or Inspected | Cancelled |
+| `act_accept_jobs` | Accept Quote | UPDATE | — | an Admin; Quoted | Accepted |
+| `act_cancel_jobs` | Cancel Job | UPDATE | reason (required) | an Admin; not Cancelled or Inspected | Cancelled |
 | `act_schedule_jobs` | Schedule | UPDATE | date/time, inspector (a current inspector, from `act_search_inspectors`), instructions | Accepted or Scheduled | Scheduled |
 | `act_start_jobs` | Start Inspection | UPDATE | access, weather, checklist | Scheduled; the assigned inspector or an Admin | In Progress |
 | `act_update_jobs` | Inspection Details | UPDATE | the property facts; access, weather, checklist (optional) | In Progress; the assigned inspector or an Admin | unchanged |
@@ -375,6 +375,11 @@ Schedule is rerun to reschedule. Create's hook sets `job_type` to
 "Pre-Purchase Inspection", the **job number** — the count of jobs, the new one
 included, padded to four digits; jobs are never deleted, so the count only
 grows — and makes the job's **quote record**.
+
+Accept Quote and Cancel Job are **Admin only** (the user's ruling,
+2026-11-22; set by him in the Console): until then an inspector was offered
+both. Each activity's own condition gained
+`and 'role_admin' in context.user.roles`.
 
 ### `wf_quotes` (2026-10-12)
 
@@ -637,13 +642,10 @@ falls back to its plain list of pages. Raised, not worked around.
 - **Cards** for findings in place of the `RecordList`.
 - **Refining the master data** — more defects, their default categories, and
   how code references are cited for an existing house.
-- **The report** — producing it is [Part 2](#part-2--after-inspected). Its
-  structure is not settled. What is settled (2026-10-11): sections 14 Timber
-  Pest Findings and 15 Conducive Conditions are **dropped** (the firm does no
-  timber pest inspections); Conclusion and Overall Assessment come from the
-  Assessment and the counts; Property and Inspection Information from Start
-  Inspection; Access and Restrictions from the area inspections' outcome and
-  restriction.
+- **The report** — producing it is [Part 2](#part-2--after-inspected), and
+  its structure is settled there (2026-11-22). Sections 14 Timber Pest
+  Findings and 15 Conducive Conditions are **dropped** (2026-10-11; the firm
+  does no timber pest inspections).
 - **Recommendations per finding** — not wanted (2026-10-11); advice goes in the
   comments.
 - **Cost estimates** — none.
@@ -691,9 +693,9 @@ own platform spec before Part 2 is built.
 ### The steps
 
 1. **Review — status stays Inspected.** The inspector reviews their own report.
-   Findings can still be added and changed (Add Finding, Update Finding).
-2. **Finalise Report → Report Ready.** The after hook gathers the job and its
-   findings, fills the job type's report template, has it turned into a PDF and
+   Area inspections and findings can still be added, changed and removed.
+2. **Finalise Report → Report Ready.** The after hook gathers the job, its area
+   inspections and their findings, fills the job type's report template, has it turned into a PDF and
    saves the PDF on the job. Changes after this need Reopen Report.
 3. **Reopen Report → Inspected.** Allowed in Report Ready and Awaiting Payment.
    The job goes back to review; Finalise Report makes the PDF again. Payment
@@ -735,17 +737,61 @@ changes are saved. Exact wording is settled when built.
   once the model exists in the Console. It lives in the database, never in the
   repo. **How a solution stores it is open** — records belong to operations, so
   a template is a new kind of solution content, a platform decision.
-- **Operation-specific details** — firm name, BSB, account — come from the
-  operation's firm details record and are passed in with the data.
-- **The data** Finalise Report passes: the job's attributes, the firm details,
-  and its findings
-  grouped by area in the areas' `sequence` order, each with location, defect
-  name, category, comments, photos and the defect's code references (through
-  the defect ↔ code reference mapping).
-- **The content** for now is the job details and the findings by area.
-  Sections 11–16 come later.
+- **Operation-specific details** — the firm's name, logo and contacts, the
+  owner's sign-off, the bank details — come from the operation's firm details
+  record and are passed in with the data.
+- **The data** Finalise Report passes: the job's attributes, its inspector,
+  the firm details, the defect counts, and its area inspections in the areas'
+  `sequence` order, each with its findings, and each finding with the defect's
+  code references (through the defect ↔ code reference mapping).
 - **The PDF** is saved on the job's `report` attribute, replacing any earlier
   one.
+
+#### The report's structure (settled 2026-11-22)
+
+The user's answers, with a stage inspection report the firm issued as the
+reference for the firm's details and the sign-off. It replaces "sections 11–16
+later": every section the user listed is here, except 14 and 15, which were
+dropped on 2026-10-11.
+
+**On every page:** the firm's logo and name at the top; the job number and
+"Page X of Y" at the foot.
+
+1. **Front** — the title (the job type: "Pre-Purchase Inspection Report");
+   issued to: the customer's name and email; the property address; the job
+   number; the inspection date and time (`inspected_at`, not the scheduled
+   time); inspected by: the job's inspector.
+2. **Summary**, also at the front — the counts (major defects, minor defects,
+   safety hazards); each safety hazard listed with its area, location and
+   defect; the overall condition and the overall assessment (Assessment). It
+   stands in for the list's Conclusion (11) and Overall Assessment (16).
+3. **Property and inspection information** (12) — the property facts, weather,
+   access and the pre-start checklist.
+4. **Access and restrictions** (13) — every area inspection that could not be
+   fully inspected: those with outcome Cannot inspect or with a restriction
+   entered, each with area, location, outcome and restriction.
+5. **The areas** (1–10), in order — **every area inspection gets a line**,
+   whatever its outcome: area, location, outcome, restriction, comments. Under
+   it, its findings: defect, category, safety hazard, comments, and the
+   defect's code references with the **full extract** — source, clause, title,
+   extract and the attribution CC BY material requires.
+   **Photos** sit with their area inspection or finding, sized so **two fit on
+   a page**.
+6. **Scope, limitations and terms** — Claude drafts the wording; it is printed
+   **marked DRAFT** until the firm replaces it.
+7. **Sign-off** — the **owner**, for the firm, whoever inspected: name, email,
+   building practitioner registration category and class, and the date the
+   report was finalised. **No signature** for now — added later.
+
+"Inspected by" and the sign-off are different people unless the owner did the
+inspection; the owner is then also an ordinary inspector record, assigned like
+anyone else.
+
+**No legislation header.** The reference report carries "Building Act 1993
+s34 & 35 / Regulation 173"; it is a stage inspection report issued to a
+building surveyor, and the user agreed the header stays off the pre-purchase
+report. (That those sections govern stage inspections and not pre-purchase
+reports is Claude's understanding, not checked.)
 
 ### Record types — Part 2
 
@@ -753,6 +799,7 @@ changes are saved. Exact wording is settled when built.
 
 | Attribute | Type | Notes |
 | --- | --- | --- |
+| `inspected_at` | datetime | when the inspection took place; captured at Start Inspection, required; correctable in Inspection Details (2026-11-23) |
 | `report` | file, single, PDF | set by Finalise Report |
 | `amount_paid` | decimal, 2 places | captured at Record Payment |
 | `paid_on` | date | captured at Record Payment |
@@ -766,10 +813,20 @@ One record, maintained by the firm.
 | Attribute | Type | Notes |
 | --- | --- | --- |
 | `firm_name` | text | |
+| `logo` | photo, single | top of every report page (2026-11-22) |
+| `postal_address` | text, multiline | (2026-11-22) |
+| `phone` | text | (2026-11-22) |
+| `contact_email` | text | the firm's address for customers, not the sender (2026-11-22) |
+| `owner_name` | text | the report's sign-off (2026-11-22) |
+| `owner_email` | text | the report's sign-off (2026-11-22) |
+| `owner_registration` | text | building practitioner registration category and class, e.g. IN-L 40508 (2026-11-22) |
 | `sender_email` | text | the no-reply address emails come from |
 | `bsb` | text | |
 | `account_number` | text | |
 | `account_name` | text | |
+
+The fields dated 2026-11-22 are new with the report's structure; their ids are
+proposals, like every id here.
 
 #### Report template — solution content, not a record type
 
@@ -785,13 +842,21 @@ One record, maintained by the firm.
 
 | Activity | Was allowed when | Now allowed when |
 | --- | --- | --- |
-| `act_cancel_jobs` Cancel Job | not Cancelled or Inspected | not Cancelled or Paid |
+| `act_cancel_jobs` Cancel Job | an Admin; not Cancelled or Inspected | an Admin; not Cancelled or Paid |
+| `act_add_area_inspections` Add Area Inspection | the job is In Progress | the job is In Progress or Inspected |
+| `act_update_area_inspections` Update Area Inspection | the job is In Progress | the job is In Progress or Inspected |
+| `act_remove_area_inspections` Remove Area Inspection | the job is In Progress | the job is In Progress or Inspected |
 | `act_add_findings` Add Finding | the job is In Progress | the job is In Progress or Inspected |
 | `act_update_findings` Update Finding | the job is In Progress | the job is In Progress or Inspected |
 | `act_remove_findings` Remove Finding | In Progress | In Progress or Inspected |
 | `act_update_jobs` Inspection Details | In Progress | In Progress or Inspected |
 | `act_assess_jobs` Assessment | In Progress | In Progress or Inspected |
 | `act_update_quotes` Quote (on the quote record since 2026-10-12) | an Admin; not Cancelled or Inspected | not Cancelled, Inspected, Report Ready, Awaiting Payment or Paid |
+
+**The inspection date** (the user's ruling, 2026-11-23): Start Inspection
+(`act_start_jobs`) also captures `inspected_at`, required; Inspection Details
+(`act_update_jobs`) carries it too, so it can be corrected. Jobs started before
+it have none.
 
 #### `wf_jobs` gains
 
@@ -822,7 +887,7 @@ Ignored for now, as in Part 1. The split below applies when roles come back.
 | Role | Runs |
 | --- | --- |
 | Admin | everything below, and firm details |
-| Inspector | Add Finding and Update Finding while Inspected, Finalise Report, Reopen Report |
+| Inspector | the area inspection and finding actions while Inspected, Finalise Report, Reopen Report |
 
 Send Report Ready and Record Payment are Admin only.
 
@@ -838,16 +903,25 @@ Send Report Ready and Record Payment are Admin only.
 Claude's calls, not discussed:
 
 - Add Finding, as well as Update Finding, is allowed during review.
+- The area inspection actions are allowed during review as the finding
+  actions are — brought in line on 2026-11-22, when Part 2 was updated for the
+  two levels (area inspections, 2026-10-12).
 - Quote is not allowed from Inspected on — the price is fixed once the report
   exists.
 - Send Report Ready and Record Payment are Admin only.
 - The sender address sits on the firm details record.
 - A template is chosen by the job's type.
 - Reopen Report keeps the old PDF until Finalise Report replaces it.
+- The sign-off date is the day Finalise Report ran (2026-11-22).
+- The firm's contact email is its own field, apart from the no-reply sender
+  and the owner's email (2026-11-22).
 
 ### Out of Part 2
 
-- Report sections 11–16.
+- A signature on the report — the owner's sign-off is printed without one
+  for now (2026-11-22).
+- The Mandatory and Independent Stage Inspection reports, and their
+  legislation header.
 - Anything built for failed emails — handled by hand.
 - Sending Report Ready automatically.
 - A page used as the report template — templates are hand-written HTML.
