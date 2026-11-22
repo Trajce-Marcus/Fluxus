@@ -367,7 +367,7 @@ the way existing solutions do it.
 | `act_start_jobs` | Start Inspection | UPDATE | access, weather, checklist | Scheduled; the assigned inspector or an Admin | In Progress |
 | `act_update_jobs` | Inspection Details | UPDATE | the property facts; access, weather, checklist (optional) | In Progress; the assigned inspector or an Admin | unchanged |
 | `act_assess_jobs` | Assessment | UPDATE | major incidence, minor incidence, overall condition, overall assessment | In Progress; the assigned inspector or an Admin | unchanged |
-| `act_finish_jobs` | Finish Inspection | UPDATE | declaration confirmed (must be `true`) | In Progress; the assigned inspector or an Admin; every area has a finding, the Assessment is done, and the required property facts are filled in | Inspected |
+| `act_finish_jobs` | Finish Inspection | UPDATE | declaration confirmed (must be `true`) | In Progress; the assigned inspector or an Admin; every area has an area inspection, the Assessment is done, and the required property facts are filled in | Inspected |
 | `act_summarise_findings` | — | GET | job | — | — (one line of counts for the Job page) |
 | `act_list_jobs` | — | GET | — | — | — (every job for an Admin; otherwise only the jobs assigned to the signed-in inspector) |
 
@@ -582,8 +582,9 @@ Petrovski" typed in were pointed at his inspector record, written directly;
 their history keeps the typed name. His start date, 2026-10-04, was Claude's
 choice — the day the solution started, before any of his jobs.
 
-**Menu** (the solution's default menu): Jobs, Inspectors, then the six data
-pages. Built 2026-10-11 with the access the user had set up for the others: the
+**Menu**: Jobs, Inspectors, then the six data pages. (Built as the solution's
+default menu; that went with apps Part 2 — the menu is the operation's apps
+list now, see the blueprint.) Built 2026-10-11 with the access the user had set up for the others: the
 Inspectors page and its menu item are Admin's; Admin and Inspector read
 inspectors (an inspector's Job page shows the inspector's name).
 
@@ -628,10 +629,14 @@ then the model per entity, then the Job, Area Inspection and Finding pages,
 the Job page keeping the user's own layout). The sample jobs were then
 reloaded, as the Console login (an Admin), by `inspections-sample-data.ts`.
 
-**Known gap — the Runtime menu.** With sign-in on, the Runtime shows a menu
-item only to someone holding one of its roles, even when the solution declares
-none. Roles are ignored for now, so the menu items list none and the Runtime
-falls back to its plain list of pages. Raised, not worked around.
+**These scripts are deleted** (0f118cb, with the other one-off data scripts).
+The live model has since been changed by the user in the Console — roles,
+access, Admin-only Accept Quote and Cancel Job (2026-11-22) — so changes go
+in one entity at a time, through the Console or a new one-off script; nothing
+rebuilds the model whole.
+
+~~**Known gap — the Runtime menu.**~~ Gone: roles are set up and in use
+(2026-10-11), and the menu is the operation's apps list.
 
 ## Out of this spec
 
@@ -659,7 +664,9 @@ falls back to its plain list of pages. Raised, not worked around.
   Scripts compare dates in UTC, so a record with an expiry date of 11 October
   stops being offered at 11:00 on 11 October in Melbourne (10:00 outside
   daylight saving). The platform has no operation time zone for a script to
-  ask. Raised as a platform gap, not worked around.
+  ask. Raised as a platform gap, not worked around. **A time zone per
+  operation is now direction** (2026-11-23, BLUEPRINT *Operation time zone*),
+  agreed for Part 2's report; it fixes this too.
 - **Code references on old findings.** The report reads a finding's code
   references through the mapping, so changing the mapping later changes what an
   old report would cite. Whether a finding keeps its own copy.
@@ -673,12 +680,20 @@ falls back to its plain list of pages. Raised, not worked around.
 Added 2026-10-10. Builds on Part 1 unchanged except where *Changes to Part 1*
 says otherwise. Ids are proposals, as above.
 
-Part 2 needs four platform additions, recorded as direction in the blueprint
-([Documents and email](../../../docs/BLUEPRINT.md#documents-and-email--direction-agreed-2026-10-10)):
+Part 2 needs five platform additions, recorded as direction in the blueprint
+([Documents and email](../../../docs/BLUEPRINT.md#documents-and-email--direction-agreed-2026-10-10),
+[Operation time zone](../../../docs/BLUEPRINT.md#operation-time-zone--direction-agreed-2026-11-23)):
 real email delivery with attachments, a service that turns an HTML template
-into a PDF, a service saving a file onto a record from the server, and a page
-component that opens a file saved on a record. None is built. Each needs its
-own platform spec before Part 2 is built.
+into a PDF, a service saving a file onto a record from the server, a page
+component that opens a file saved on a record, and a **time zone per
+operation** (2026-11-23), so the dates and times the PDF prints are
+Melbourne's, not UTC. None is built. Each needs its own platform spec before
+Part 2 is built.
+
+**Cold review, 2026-11-23** — Part 2 was reviewed again after the two levels,
+the quote record, live roles and the report's structure; the user accepted
+Claude's resolutions to all 18 findings. They are folded in below, each marked
+(2026-11-23).
 
 ### The job's life, continued
 
@@ -694,22 +709,28 @@ own platform spec before Part 2 is built.
 
 1. **Review — status stays Inspected.** The inspector reviews their own report.
    Area inspections and findings can still be added, changed and removed.
-2. **Finalise Report → Report Ready.** The after hook gathers the job, its area
-   inspections and their findings, fills the job type's report template, has it turned into a PDF and
-   saves the PDF on the job. Changes after this need Reopen Report.
+2. **Finalise Report → Report Ready.** The before hook repeats Finish
+   Inspection's checks, since review can undo them (2026-11-23); the after hook
+   gathers the job, its area inspections and their findings, has the report
+   made into a PDF and saves the PDF on the job. Changes after this need
+   Reopen Report.
 3. **Reopen Report → Inspected.** Allowed in Report Ready and Awaiting Payment.
    The job goes back to review; Finalise Report makes the PDF again. Payment
    can be recorded only once the job is back in Awaiting Payment, so Send
    Report Ready runs again and the customer gets the payment request again —
-   even if they have already paid.
+   even if they have already paid. That is why only an Admin reopens from
+   Awaiting Payment (2026-11-23).
 4. **Send Report Ready → Awaiting Payment.** A manual step — it never follows
    Finalise Report on its own. Emails the customer that the report is ready and
-   that payment is due, with the amount (the quoted amount) and the firm's
-   bank details.
-5. **Record Payment → Paid.** Captures the amount, the date and a reference. If
-   the amount differs from the quoted amount, a reason is required. Once the
-   payment is saved, the report is emailed to the customer with the PDF
-   attached.
+   that payment is due, with the amount (the quote's `quoted_amount`), the
+   firm's bank details, and the job number to quote as the payment reference.
+5. **Record Payment → Paid.** Runs **on the job's quote record**, not the job
+   (2026-11-23): payment is money, and the quote is the record only Admins
+   read. Captures the amount, the date and the bank's reference for the
+   payment. If the amount differs from the quoted amount, a reason is
+   required. Its after hook sets the **job** to Paid — a hook writes another
+   record directly once inside an activity run — and the report is emailed
+   to the customer with the PDF attached.
 
 **When an email fails**, nothing is built for it, and the failure may not show
 anywhere a person looks — some failures reach only the server log. Follow-up is
@@ -718,9 +739,13 @@ the PDF from the job and sends it from their own email.
 
 ### Emails
 
-Both come from the firm's no-reply address (`sender_email` on the firm details
-record), on the firm's own domain. The firm adds the email provider's DNS
-records to its domain once.
+Both come from the firm's no-reply address on the firm's own domain. **It is
+set up once per firm, with the domain** — the firm adds the email provider's
+DNS records, and the address goes with that setup (2026-11-23; it was a
+`sender_email` field on firm details, which let anyone editing that record pick
+the sender, and a mistyped or unverified domain fail every send). How the
+setup is held is the email spec's; the blueprint already has emails coming
+from the org's own domain.
 
 | Sent by | To | Says | Attachment |
 | --- | --- | --- | --- |
@@ -736,14 +761,37 @@ changes are saved. Exact wording is settled when built.
   with Handlebars placeholders, written by hand. Claude writes the first one
   once the model exists in the Console. It lives in the database, never in the
   repo. **How a solution stores it is open** — records belong to operations, so
-  a template is a new kind of solution content, a platform decision.
+  a template is a new kind of solution content, a platform decision left to the
+  PDF service's spec. A hook cannot look a template up (scripts see only
+  `context`, `attributes`, `records` and `services`), so **the hook names the
+  template — by the job type — and the service refuses when there is none**
+  (2026-11-23).
 - **Operation-specific details** — the firm's name, logo and contacts, the
   owner's sign-off, the bank details — come from the operation's firm details
   record and are passed in with the data.
 - **The data** Finalise Report passes: the job's attributes, its inspector,
   the firm details, the defect counts, and its area inspections in the areas'
   `sequence` order, each with its findings, and each finding with the defect's
-  code references (through the defect ↔ code reference mapping).
+  code references (through the defect ↔ code reference mapping). Where it is
+  hard (2026-11-23):
+  - **The counts are worked out again** in the hook, by the same rule as the
+    Job page's summary line — category name, and the expired "Safety hazard"
+    category counting as a safety hazard. `act_summarise_findings` returns one
+    line of text, not numbers. The Summary's list of safety hazards follows
+    the same rule.
+  - **Nesting needs named functions.** The DSL cannot append to a list, and a
+    `select` cannot hold a reverse reference, so an area inspection's findings
+    and a finding's code references are each gathered by a named function
+    called from a `select` alias — the way `findingCount` works.
+  - **Only unexpired code references print** (2026-11-23) — an unexpired
+    mapping to an unexpired code reference, as the pickers offer. Changing the
+    mapping later changes what a re-made report cites (*Open*, Part 1).
+  - **The data's shape** — the names the template's placeholders read — is
+    the contract between hook and template. It is written here before the
+    build, once the PDF service's spec says how a template receives its data.
+- **Dates and times print in the operation's time zone** (2026-11-23) —
+  `inspected_at` and the sign-off date. Without it they print in UTC, so a
+  report finalised before 10–11am in Melbourne would carry yesterday's date.
 - **The PDF** is saved on the job's `report` attribute, replacing any earlier
   one.
 
@@ -799,16 +847,23 @@ reports is Claude's understanding, not checked.)
 
 | Attribute | Type | Notes |
 | --- | --- | --- |
-| `inspected_at` | datetime | when the inspection took place; captured at Start Inspection, required; correctable in Inspection Details (2026-11-23) |
+| `inspected_at` | datetime | when the inspection took place; captured at Start Inspection and in Inspection Details, required in both (2026-11-23) |
 | `report` | file, single, PDF | set by Finalise Report |
+
+`rt_quotes` gains — **on the quote, not the job** (2026-11-23): inspectors
+read jobs, and the quote was split out so an inspector never sees the money.
+
+| Attribute | Type | Notes |
+| --- | --- | --- |
 | `amount_paid` | decimal, 2 places | captured at Record Payment |
 | `paid_on` | date | captured at Record Payment |
-| `payment_reference` | text | captured at Record Payment |
+| `payment_reference` | text | the bank's reference for the payment, captured at Record Payment; the customer is asked to quote the job number (2026-11-23) |
 | `payment_difference_reason` | text, multiline | required when `amount_paid` ≠ `quoted_amount` |
 
 #### `rt_firm_details`
 
-One record, maintained by the firm.
+One record per operation, maintained by the firm. Create refuses a second
+(2026-11-23); the hooks read the one there is.
 
 | Attribute | Type | Notes |
 | --- | --- | --- |
@@ -820,83 +875,117 @@ One record, maintained by the firm.
 | `owner_name` | text | the report's sign-off (2026-11-22) |
 | `owner_email` | text | the report's sign-off (2026-11-22) |
 | `owner_registration` | text | building practitioner registration category and class, e.g. IN-L 40508 (2026-11-22) |
-| `sender_email` | text | the no-reply address emails come from |
 | `bsb` | text | |
 | `account_number` | text | |
 | `account_name` | text | |
 
 The fields dated 2026-11-22 are new with the report's structure; their ids are
-proposals, like every id here.
+proposals, like every id here. `sender_email` is gone (2026-11-23, *Emails*).
 
 #### Report template — solution content, not a record type
 
-| Holds | Notes |
-| --- | --- |
-| job type | which job type it is for — Pre-Purchase Inspection |
-| name | |
-| body | HTML and CSS with Handlebars placeholders |
+A template is the HTML for one job type — Pre-Purchase Inspection. How it is
+stored and named is the PDF service's spec (2026-11-23; a table of its fields
+stood here, setting a structure the blueprint leaves open).
 
 ### Workflows — Part 2
 
 #### Changes to Part 1
 
-| Activity | Was allowed when | Now allowed when |
-| --- | --- | --- |
-| `act_cancel_jobs` Cancel Job | an Admin; not Cancelled or Inspected | an Admin; not Cancelled or Paid |
-| `act_add_area_inspections` Add Area Inspection | the job is In Progress | the job is In Progress or Inspected |
-| `act_update_area_inspections` Update Area Inspection | the job is In Progress | the job is In Progress or Inspected |
-| `act_remove_area_inspections` Remove Area Inspection | the job is In Progress | the job is In Progress or Inspected |
-| `act_add_findings` Add Finding | the job is In Progress | the job is In Progress or Inspected |
-| `act_update_findings` Update Finding | the job is In Progress | the job is In Progress or Inspected |
-| `act_remove_findings` Remove Finding | In Progress | In Progress or Inspected |
-| `act_update_jobs` Inspection Details | In Progress | In Progress or Inspected |
-| `act_assess_jobs` Assessment | In Progress | In Progress or Inspected |
-| `act_update_quotes` Quote (on the quote record since 2026-10-12) | an Admin; not Cancelled or Inspected | not Cancelled, Inspected, Report Ready, Awaiting Payment or Paid |
+**Only the status part changes** (2026-11-23); every other part of each
+condition stays as built — the assigned inspector or an Admin, an Admin only,
+Remove Area Inspection's "no findings", Add Finding's "the outcome is
+Inspected – defects". *Where* says where the status check lives: the
+availability condition, or — for the two CREATEs, which run with no record —
+the before hook, against the job named.
+
+| Activity | Status was | Status now | Where |
+| --- | --- | --- | --- |
+| `act_cancel_jobs` Cancel Job | not Cancelled or Inspected | not Cancelled or Paid | condition |
+| `act_add_area_inspections` Add Area Inspection | the job In Progress | the job In Progress or Inspected | before hook |
+| `act_update_area_inspections` Update Area Inspection | the job In Progress | the job In Progress or Inspected | condition |
+| `act_remove_area_inspections` Remove Area Inspection | the job In Progress | the job In Progress or Inspected | condition |
+| `act_add_findings` Add Finding | the job In Progress | the job In Progress or Inspected | before hook |
+| `act_update_findings` Update Finding | the job In Progress | the job In Progress or Inspected | condition |
+| `act_remove_findings` Remove Finding | the job In Progress | the job In Progress or Inspected | condition |
+| `act_update_jobs` Inspection Details | In Progress | In Progress or Inspected | condition |
+| `act_assess_jobs` Assessment | In Progress | In Progress or Inspected | condition |
+| `act_update_quotes` Quote (on the quote record since 2026-10-12) | the job not Cancelled or Inspected | the job not Cancelled, Inspected, Report Ready, Awaiting Payment or Paid | condition |
 
 **The inspection date** (the user's ruling, 2026-11-23): Start Inspection
 (`act_start_jobs`) also captures `inspected_at`, required; Inspection Details
-(`act_update_jobs`) carries it too, so it can be corrected. Jobs started before
-it have none.
+(`act_update_jobs`) carries it too, required there as well, so it can be
+corrected but not cleared. Jobs started before it have none; Finalise Report
+refuses until it is filled in.
 
 #### `wf_jobs` gains
 
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
-| `act_finalise_jobs` | Finalise Report | UPDATE | — | Inspected | Report Ready |
-| `act_reopen_jobs` | Reopen Report | UPDATE | — | Report Ready or Awaiting Payment | Inspected |
-| `act_notify_jobs` | Send Report Ready | UPDATE | — | Report Ready | Awaiting Payment |
-| `act_pay_jobs` | Record Payment | UPDATE | amount, date, reference, difference reason | Awaiting Payment | Paid |
+| `act_finalise_jobs` | Finalise Report | UPDATE | — | Inspected; the assigned inspector or an Admin | Report Ready |
+| `act_reopen_jobs` | Reopen Report | UPDATE | — | Report Ready — the assigned inspector or an Admin; Awaiting Payment — an Admin | Inspected |
+| `act_notify_jobs` | Send Report Ready | UPDATE | — | Report Ready; an Admin | Awaiting Payment |
 
-- **Finalise Report** refuses when there is no template for the job's type.
-  If the PDF conversion fails, the job stays Inspected and its history keeps
-  the Finalise Report entry with nothing changed — the platform's normal
-  handling of a failed after hook, accepted as is.
-- **Send Report Ready** refuses when there is no firm details record.
-- **Record Payment**'s before hook refuses when the amount differs from
-  `quoted_amount` and no reason is given; the refusal names the quoted amount.
+"The assigned inspector or an Admin" is Part 1's expression; "an Admin" is
+`'role_admin' in context.user.roles` (2026-11-23 — roles are live).
+
+- **Finalise Report**'s before hook refuses (2026-11-23), naming what is
+  missing, when: an area has no area inspection, the Assessment is not done,
+  a required property fact is blank — Finish Inspection's checks again, since
+  review can undo them — `inspected_at` is blank, or there is no firm details
+  record. The service refuses when there is no template for the job's type.
+- **Finalise Report's PDF is made in the after hook, called and waited for —
+  never `queue`d** (2026-11-23). Then a failed conversion or save fails the
+  hook, the activity run rolls back, and the job stays Inspected with nothing
+  saved. `queue`d, the job would reach Report Ready with no PDF. The cost:
+  the activity run's transaction stays open while the converter works —
+  passed to the PDF service's spec.
+- **Send Report Ready** refuses when there is no firm details record or its
+  bank details are blank (2026-11-23).
+
+#### `wf_quotes` gains (2026-11-23)
+
+| Activity | Display name | Kind | Captures | Allowed when | Job status after |
+| --- | --- | --- | --- | --- | --- |
+| `act_pay_quotes` | Record Payment | UPDATE | amount, date, reference, difference reason | the job Awaiting Payment; an Admin | Paid |
+
+Its before hook refuses when the amount differs from `quoted_amount` and no
+reason is given; the refusal names the quoted amount. Its after hook sets the
+job to Paid and `queue`s the email with the report. It was `act_pay_jobs` on
+the job until the review.
 
 #### Firm details
 
-The same three as the master data: `act_create_firm_details`,
-`act_modify_firm_details`, `act_list_firm_details`.
+Three activities (2026-11-23; "the same three as the master data" was wrong —
+master data has four): `act_create_firm_details` (refuses when the operation
+already has one), `act_update_firm_details` (was `act_modify_firm_details`;
+one verb for edits), `act_list_firm_details`. All Admin only.
 
 ### Roles — Part 2
 
-Ignored for now, as in Part 1. The split below applies when roles come back.
+Roles are live (2026-11-23; this section said they were ignored). Who may run
+each new activity is in its *Allowed when*. Admin reads firm details; the
+Inspector role does not need to. Quotes stay Admin-only to read, so the
+payment fields are too.
 
-| Role | Runs |
-| --- | --- |
-| Admin | everything below, and firm details |
-| Inspector | the area inspection and finding actions while Inspected, Finalise Report, Reopen Report |
+### Apps — Part 2 (2026-11-23)
 
-Send Report Ready and Record Payment are Admin only.
+The server offers through an app only the activities on that app's list, so
+nothing new appears until it is added:
+
+- **The Job app** lists Finalise Report, Reopen Report and Send Report Ready;
+  the app the Quote tab's record runs through lists Record Payment.
+- **Firm details** is its own app in the operation's apps list — Admin's —
+  with a menu item, listing its three activities.
 
 ### Pages — Part 2
 
-- **Job** — opens the report through the new file component, and shows the
-  payment details always — blank until paid.
-  The new activities appear with the job's other activities.
-- **Firm details** — the one record, with modify.
+- **Job** — opens the report through the new file component. The Quote tab
+  shows the payment details — blank until paid — and Record Payment.
+- **Firm details** — a list page like the master data's (2026-11-23): the
+  one record with Update on its row, and Create, which refuses a second. A
+  page about one record needs its id in the address, and nothing would supply
+  it.
 
 ### Decided while writing — check these (Part 2)
 
@@ -909,8 +998,17 @@ Claude's calls, not discussed:
 - Quote is not allowed from Inspected on — the price is fixed once the report
   exists.
 - Send Report Ready and Record Payment are Admin only.
-- The sender address sits on the firm details record.
+- ~~The sender address sits on the firm details record.~~ Reversed
+  2026-11-23: set up once per firm with the domain (*Emails*). Claude's
+  recommendation; the user asked what the sender was and did not object.
 - A template is chosen by the job's type.
+- (2026-11-23, the cold review — the user accepted all of these) Payment on
+  the quote record; Finalise and Reopen from Report Ready the assigned
+  inspector's or an Admin's, Reopen from Awaiting Payment an Admin's; only
+  unexpired code references print; firm details as a list page with one
+  record; Finalise refuses a blank `inspected_at`; a time zone per operation.
+- (2026-11-23) The payment reference: the customer quotes the job number;
+  Record Payment captures the bank's own reference.
 - Reopen Report keeps the old PDF until Finalise Report replaces it.
 - The sign-off date is the day Finalise Report ran (2026-11-22).
 - The firm's contact email is its own field, apart from the no-reply sender
@@ -928,7 +1026,12 @@ Claude's calls, not discussed:
 
 ### Open — Part 2
 
-- ~~The payment reference~~ — settled 2026-10-11: the **job number**.
+- ~~The payment reference~~ — settled 2026-10-11: the **job number**, quoted
+  by the customer; Record Payment captures the bank's reference (2026-11-23).
+- **The report data's shape** — see *The report*.
+- **A job's own time zone**, for an operation working across zones — the
+  inspection's place is what counts. Not needed while each firm works in one
+  state.
 - **Photos in the PDF.** The converter has to reach them: short-lived links or
   embedded in the HTML. Settled in the PDF service's spec.
 - **Where the template is stored** in the solution — see *The report*.

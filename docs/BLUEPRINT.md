@@ -867,6 +867,27 @@ how the converter reaches photos
 (short-lived links or embedded); what happens to a PDF already rendered when
 the activity then fails; where Gotenberg is hosted.
 
+## Operation time zone — *Direction* (agreed 2026-11-23)
+
+**Each operation names its time zone** — a named zone such as
+`Australia/Melbourne`, so daylight saving is handled. Today the server has no
+zone: dates and times are stored in UTC and scripts compare and format them in
+UTC, which the browser hides by converting to its own zone. Anything made on
+the server shows it: a PDF prints an inspection entered at 9am on 23 November
+as 10pm on 22 November, and an expiry date takes effect at 10–11am Melbourne
+time instead of midnight. Found by inspections (Part 1 *Open*, Part 2's
+report).
+
+Considered and not chosen: **one zone for the platform** (e.g. Australian
+Eastern) — wrong for a Perth firm, and a fixed offset ignores daylight saving.
+
+Later, if needed: **a record's own zone** overriding the operation's, for an
+operation working across zones — the place a thing happened is what counts.
+Not built until someone needs it.
+
+Open: where the zone is set (the operation's settings in the Console is the
+likely place) and how scripts reach it — its own platform spec.
+
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)
 
 Hand-crafting a solution — model, activities, pages, roles — takes too long to
