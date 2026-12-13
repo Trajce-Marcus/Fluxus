@@ -936,8 +936,11 @@ refuses until it is filled in.
   record. The service refuses when there is no template for the job's type.
 - **Finalise Report's PDF is made in the after hook, called and waited for —
   never `queue`d** (2026-11-23). Then a failed conversion or save fails the
-  hook, the activity run rolls back, and the job stays Inspected with nothing
-  saved. `queue`d, the job would reach Report Ready with no PDF. The cost:
+  hook: the hook's changes are undone, so the job stays Inspected with no PDF.
+  The Finalise Report entry stays in the job's history, and the person sees
+  "Finalise Report could not be completed: … Nothing was changed." (corrected
+  2026-12-14 — the activity run is not undone whole; PDF_SERVICE §6).
+  `queue`d, the job would reach Report Ready with no PDF. The cost:
   the activity run's transaction stays open while the converter works —
   passed to the PDF service's spec.
 - **Send Report Ready** refuses when there is no firm details record or its

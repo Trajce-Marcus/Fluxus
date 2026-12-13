@@ -865,11 +865,23 @@ Considered and not chosen:
 Open: where Gotenberg is hosted.
 
 **Settled 2026-12-14** ([PDF_SERVICE](PDF_SERVICE.md), draft): templates are
-part of the solution's model, a seventh model table; `services.pdf.render(template, data)`;
-photos reach the converter as short-lived links to a **print copy** made at
-upload (Prince embeds images at full size); dates and amounts formatted in
-the template with the page columns' codes; a PDF left behind by a failed
-activity run is accepted, and earlier reports are kept, not deleted.
+part of the solution's model (`sdm_templates`), loaded only when a PDF is made;
+`services.pdf.render(template, data)`; dates and amounts formatted in the
+template with the page columns' codes; a PDF left behind by a failed activity
+run is accepted, and earlier reports are kept, not deleted. The every-page
+header and footer use Prince-only CSS — **an exception to "plain HTML and
+CSS"**, rewritten if Gotenberg replaces DocRaptor.
+
+**Photo sizes, made on request and kept as a cache** (the user's design,
+2026-12-14). Prince puts a photo into the PDF at full size, so photos reach the
+converter as short-lived links to a smaller copy. The server makes a size the
+first time it is asked for — from a fixed list of widths — keeps it in storage
+under `sizes/`, and a storage rule deletes sizes six months old; a size still
+in use is made again. The resizing sits behind one function, so Cloudflare's
+image service can take it over if ours is too slow. **The upload rule is
+restated**: uploads never pass through our server (a Vercel function takes a
+request of about 4.5 MB); the server may read a photo from storage to make a
+size of it.
 
 **Later — a cleanup of stored files nothing points to** (the user,
 2026-12-14). The uploads ledger already shows them (never committed); nothing
@@ -894,6 +906,35 @@ operation working across zones — the place a thing happened is what counts.
 Not built until someone needs it.
 
 Spec: [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) (draft 2026-11-23).
+
+## Operation settings — *Later* (agreed 2026-12-14)
+
+A place on each operation for a short list of named values the operation's
+admins can change — the time zone first, a maximum photo size next. Nothing
+about an operation can be changed after it is created today (not even its
+name), so this needs: where the values are kept, a Console screen, who may
+change them, and how the server, the browser and scripts read them. Settings
+only — never records. Built when the first setting is needed; the time zone
+spec then uses it.
+
+## Loading the whole model — *Committed, after the inspections Part 2 build* (2026-12-14)
+
+**Every request loads the solution's whole model** and builds an engine from
+it — every record type, activity, workflow, function and role
+(`getSolutionModel`, `server/src/host.ts:99-122`). Measured 2026-12-14: one
+query, about 56 KB for inspections, about 40 ms on top of a round trip from a
+developer's machine; the engine is built from it on every request too. It
+grows with the solution. How it came about: the engine was first built for the
+browser, which held the whole model, and the server host was built the same
+way when activity runs moved to the server; on Vercel nothing stays in memory
+between requests. The user was never asked, and does not accept it (2026-12-14):
+**it is fixed, not left** — deferred only so the Part 2 build does not stall.
+
+Two ways, not yet chosen: **keep the model in memory between requests** while
+a server instance stays warm, reloading only when the model has changed (small,
+covers most requests); or **load only the parts a request needs** (much larger
+— a hook can reach any part of the model). Templates already load on their own
+(PDF_SERVICE).
 
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)
 
