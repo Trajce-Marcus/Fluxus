@@ -885,8 +885,7 @@ Later, if needed: **a record's own zone** overriding the operation's, for an
 operation working across zones — the place a thing happened is what counts.
 Not built until someone needs it.
 
-Open: where the zone is set (the operation's settings in the Console is the
-likely place) and how scripts reach it — its own platform spec.
+Spec: [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) (draft 2026-11-23).
 
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)
 
