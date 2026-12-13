@@ -917,6 +917,23 @@ change them, and how the server, the browser and scripts read them. Settings
 only — never records. Built when the first setting is needed; the time zone
 spec then uses it.
 
+## Storage per organisation — *Later* (agreed 2026-12-14)
+
+**Today one private bucket per environment (dev, prod) holds every org's
+files**, and the uploads ledger records each file's size but not its org or
+operation — so storage cannot be counted per org or per operation, and the 8 GB
+limit is one total across everything. Billing will need the count.
+
+**The direction: the uploads ledger records each file's org and operation**
+(the upload request already knows its operation). That gives storage per org
+and per operation, and closes a gap reported 2026-12-14: a download link is
+signed for any stored file to anyone admitted to the solution, because nothing
+says which operation a file belongs to (PDF_SERVICE, *Not in this spec*).
+**Not a bucket per org** — a bucket and keys for every new org, which the
+ledger makes unnecessary; each org's files under its own folder in the shared
+bucket is the middle ground, if exporting or deleting one org's files needs it.
+Lands with usage and billing on the platform plane.
+
 ## Loading the whole model — *Committed, after the inspections Part 2 build* (2026-12-14)
 
 **Every request loads the solution's whole model** and builds an engine from
@@ -927,8 +944,11 @@ developer's machine; the engine is built from it on every request too. It
 grows with the solution. How it came about: the engine was first built for the
 browser, which held the whole model, and the server host was built the same
 way when activity runs moved to the server; on Vercel nothing stays in memory
-between requests. The user was never asked, and does not accept it (2026-12-14):
-**it is fixed, not left** — deferred only so the Part 2 build does not stall.
+between requests. **It breaks the platform's first rule** — *Loading only what a
+request needs* (2026-09-25): that work fixed records, and named the model as a
+caching candidate for later; nothing followed. The user does not accept it
+(2026-12-14): **it is fixed, not left** — deferred only so the Part 2 build does
+not stall.
 
 Two ways, not yet chosen: **keep the model in memory between requests** while
 a server instance stays warm, reloading only when the model has changed (small,
