@@ -13,8 +13,8 @@ has DocRaptor turn it into a PDF, and hands the PDF back to the script, which
 can only pass it on to be saved. Templates are part of the solution's model.
 Photos reach the converter as short-lived links to a copy at the size the
 template asks for; the server makes each size the first time it is asked for
-and keeps it in storage, where it is deleted after six months unless asked for
-again. Saving the PDF onto a record is not this service — that is the
+and keeps it in storage, where it is deleted six months after it was made —
+and made again if it is asked for after that. Saving the PDF onto a record is not this service — that is the
 server-side file save, its own spec.
 
 ## Rulings this spec rests on
@@ -34,8 +34,10 @@ The user, 2026-12-13/14:
 3. **Photos are resized on request, and the sizes kept as a cache** (the
    user's design, from an image cache he built before). A size is made the
    first time it is asked for, from a short fixed list of widths, and kept in
-   storage; sizes are deleted after six months and simply made again if
-   asked for. This replaced a print copy made at upload (`print_key`), which
+   storage; sizes are deleted six months after they were made and simply made
+   again if asked for. **Built first, on its own, as server code with tests —
+   no web address of its own yet**; `render` is its first caller (the user,
+   2026-12-14, after the section's own cold review). This replaced a print copy made at upload (`print_key`), which
    gave one fixed size and nothing for photos uploaded before it. Prince
    embeds a JPEG as it receives it and has no setting that reduces its
    pixels (Prince forum and docs, older versions, to confirm), so full-size
@@ -143,9 +145,11 @@ The validator's "prefer `queue`" warning on a waiting effect call
     file does, so a file in the data (an earlier report) is never mistaken for
     a photo.
 
-In order: read the template; for every photo in `data` at every width the
-template asks for, get a link to that size (§4 — all before filling, since it
-waits and Handlebars does not); fill the template; send the HTML to DocRaptor
+In order: read the template; **fill it once with a `photo` helper that only
+notes each photo and width it is asked for** — so only sizes the report will
+print are made, not every photo at every width the template mentions; get a
+link to each of those sizes (§4 — before the real fill, since it waits and
+Handlebars does not); fill the template for real; send the HTML to DocRaptor
 and wait; return the PDF, or fail.
 
 **Fails** — and so fails the hook — when: the template is unknown; the service
@@ -175,7 +179,7 @@ Handlebars as it comes (`{{value}}`, `{{#each}}`, `{{#if}}`), plus:
 | Helper | Does |
 | --- | --- |
 | `format value "pattern"` / `format value "pattern" "currency"` | a date, time or number formatted with the page columns' codes (`dd/MM/yyyy`, `d MMMM yyyy`, `h:mm a`, `C2`, `N0`, `P1`…). A currency code (`"AUD"`) gives `C` its symbol. Dates in the operation's time zone. Blank in, blank out. |
-| `photo descriptor width` | the short-lived link to that photo at that width — `<img src="{{photo this 1200}}">`. The width must be one of the list in §4.1, or the template is refused at save. |
+| `photo descriptor width` | the short-lived link to that photo at that width — `<img src="{{photo this 1200}}">`. The width is written as a number, one of 320, 800, 1200, 2000 (§4.1), or the template is refused at save. A missing photo prints blank; a file that is not a photo (no `thumb_key`) fails the render. |
 
 **`format` is the page columns' formatter, moved where both can use it** —
 from `page-runtime/src/components/columnFormat.ts` to `@fluxus/engine`
@@ -206,22 +210,48 @@ swap rewrites that part of each template (BLUEPRINT notes the exception to
 
 ### 4.1 Sizes made on request
 
-A photo at a given width is asked for by `render` (and later, if wanted, by
-pages). The widths are a **fixed list: 320, 800, 1200, 2000** pixels on the
-long edge — so storage holds a few copies of a photo at most, never one per
-pixel width.
+A photo at a given width is asked for by `render` — its only caller for now.
+**"Width" means the long edge**: a portrait photo at 800 is 800 tall. The
+widths are a **fixed list: 320, 800, 1200, 2000** — so storage holds a few
+copies of a photo at most, never one per pixel width. **320 is the photo's
+existing thumbnail** (`thumb_key`, made at upload, `client/src/upload.ts:181`);
+nothing is made for it.
 
-1. The server looks in storage for that size, kept apart from the photos
-   themselves under `sizes/`: `sizes/<photo's storage key>/w<width>.jpg`.
-2. **Not there**: the server downloads the original from storage, makes the
-   size (`sharp`, JPEG, white background — a transparent logo would otherwise
-   print on black), and saves it at that path.
-3. It returns a short-lived link to the size.
+For each photo, with all the widths the template asks for:
 
-Asking storage whether a size exists is one small request per photo; storage
-is asked, not the uploads ledger, because sizes are deleted by storage itself
-(§4.2). Two requests making the same size at once both write the same file —
+1. **Ask storage whether each size exists** —
+   `sizes/<photo's storage key>/w<width>.jpg`, apart from the photos
+   themselves, e.g. `sizes/2026/12/<uuid>/IMG_1.jpg/w800.jpg`. The checks for
+   all photos run together. Storage is asked, not the uploads ledger, because
+   storage deletes sizes itself (§4.2).
+2. **For the sizes not there**: read the original's size first and **refuse
+   one over 20 MB** (`PLATFORM_MAX_BYTES`) — an upload link is signed for the
+   file's type, not its length (`server/src/services/blob.ts:100-105`), so a
+   larger object can exist. Download the original **once**, for all the widths
+   it needs. With `sharp`: **apply the photo's rotation first** (phones store
+   it as a flag, which `sharp` ignores unless told — an upright photo would
+   print sideways), cap the pixel count, **never enlarge** (an original
+   smaller than the width is kept at its own size), white background (a
+   transparent logo would otherwise print on black), JPEG. Save each size at
+   its path.
+3. Return a short-lived link to each size.
+
+**At most 4 photos are resized at once.** A first report with 30 new photos —
+about 90–180 MB of originals — may take roughly 10–25 seconds to resize
+(estimate, not measured), on top of DocRaptor's time, while the activity run's
+transaction is open (§6). Every later report only asks whether the sizes exist.
+
+Two requests making the same size at once both write the same file —
 harmless.
+
+**HEIC photos are refused at upload** (the user, 2026-12-14). A desktop browser
+can upload an iPhone `.heic`, and the resizer most likely cannot read one (not
+checked), which would fail the whole report. Photo fields accept JPEG, PNG and
+WebP; the upload check refuses anything else with a clear message.
+
+**Who may ask for a size.** Only `render`, for the photos its hook put in the
+data — the hook's own reads are the check. A web address for pages to ask for
+sizes needs a real permission check first (*Not in this spec*).
 
 **The resizing sits behind one function**, as the converter does. If making
 sizes on our server proves too slow, Cloudflare's image service can take it
@@ -234,14 +264,23 @@ later report reuses them.
 
 ### 4.2 Sizes are deleted after six months
 
-An R2 rule deletes everything under `sizes/` six months after it was made. A
-size still in use is simply made again the next time it is asked for. No
-tracking, no cleanup code of ours, and storage for sizes cannot grow without
-bound. Originals and thumbnails are never touched by it. (That R2's rules go
-by an object's age and a path prefix is **to confirm** before the build.)
+An R2 rule deletes everything under `sizes/` six months after it was made —
+reusing a size does not restart its six months. A size still in use is simply
+made again the next time it is asked for. No tracking, no cleanup code of
+ours, and storage for sizes cannot grow without bound. Originals and
+thumbnails are never touched by it.
 
-**Sizes are not counted toward the 8 GB storage limit** (Claude's call): the
-limit guards uploads (`blob.ts:15-21`), and sizes delete themselves.
+**The rule carries weight**, so it is flagged clearly:
+
+- That R2's rules go by an object's age and a path prefix is **to confirm**
+  before the build.
+- **Sizes are not counted toward the 8 GB storage limit** (Claude's call) —
+  safe only because the rule deletes them. Without the rule, sizes would grow
+  unseen in the headroom the limit protects.
+- The rule is **set up by hand on each bucket**, dev and prod — written into
+  DEPLOYMENT.md.
+- A size deleted between the existence check and DocRaptor's download fails
+  that report (§4.4). Rare; the person runs Finalise again.
 
 ### 4.3 The upload rule, restated
 
@@ -308,27 +347,39 @@ PGlite, which serves one transaction at a time (`server/docs/SPEC.md:89-91`).
 - **server** — `sdm_templates` and its migration; model save, publish and
   validation carry templates, `getSolutionModel` leaves them out; router and
   client calls to save and delete one; `services.pdf` (Handlebars, DocRaptor,
-  photo links); making sizes (`sharp`); `presignGet` with a lifetime; the
-  file store passed into hosts. SPEC updated.
+  photo links); making sizes (`sharp`); the file store gains **exists, read
+  (with size) and write** — `blob.ts` stays the only module touching storage,
+  and a stub in memory (as `test/files.test.ts:18-21`) lets sizes be tested
+  without R2; `presignGet` with a lifetime; the file store passed into hosts;
+  the upload check refuses HEIC. SPEC updated.
+- **deployment** — **`sharp` is left out of the single-file Vercel bundle**
+  (`build:vercel`, as `pg` is), since it loads a compiled binary it finds at
+  run time; the lockfile must carry its Linux binaries; DEPLOYMENT.md updated;
+  **one resize smoke-tested on a preview deploy before anything else** — a
+  bundled S3 client failed every request in July (DEPLOYMENT.md).
 - **dsl** — the PDF value (refused in fields, attributes, comparison, text,
   serialisation); `queue render` refused. DSL_SPEC updated.
 - **engine** — the template entity in `SolutionModel`; the shared formatter;
   the after-hook failure message. SPEC updated.
-- **page-runtime** — columns use the moved formatter.
+- **page-runtime** — columns use the moved formatter; photo inputs accept
+  JPEG, PNG and WebP only.
 - **console** — the Document templates section.
 - **dependencies** — `handlebars` and `sharp` (both long-established).
 - **storage** — the R2 rule deleting `sizes/` after six months.
 - **docs** — BLUEPRINT *Documents and email*; ATTRIBUTE_TYPES_FILES_SCALARS:
-  §6's rule restated (§4.3), §12's "local offset is the report-facing truth"
-  retired (dates print in the operation's zone); GLOSSARY "document template",
+  §6's rule restated (§4.3), §6's "signed for the declared content length"
+  corrected (the code signs the type only), §12's "local offset is the
+  report-facing truth" retired (dates print in the operation's zone);
+  DEPLOYMENT.md (`sharp`, the R2 rule); GLOSSARY "document template",
   "photo size"; inspections SPEC's Finalise failure wording.
 
 ## 8. Names — approved
 
 By the user, 2026-12-14: `services.pdf.render`, `sdm_templates`, `tpl_` ids,
 the `format` and `photo` helpers, `FLUXUS_DOCRAPTOR_API_KEY`, "Document
-templates". The storage path `sizes/<storage key>/w<width>.jpg` follows the
-existing `thumb.jpg` naming.
+templates". The storage path `sizes/<storage key>/w<width>.jpg` was in the
+design the user agreed; it sits apart from the photo's own folder, where the
+thumbnail is, so one storage rule can delete sizes and nothing else.
 
 ## 9. Decided while writing — check these
 
@@ -338,7 +389,9 @@ Claude's calls, not discussed:
 - A whole record or a reference in the data is refused; a missing value prints
   blank; an unknown helper or width is refused at save.
 - One template is one HTML document with its CSS inside it.
-- Widths 320, 800, 1200, 2000; links valid 15 minutes.
+- Widths 320 (the thumbnail), 800, 1200, 2000 — 320 and HEIC by the user;
+  links valid 15 minutes; at most 4 photos resized at once; an original over
+  20 MB refused.
 - Sizes are not counted toward the 8 GB limit.
 - No real report before the time zone is built; until then dates format in
   UTC.
@@ -352,7 +405,14 @@ Claude's calls, not discussed:
   photo field stays as it is (BLUEPRINT).
 - **Loading only the parts of the model a request needs** — BLUEPRINT, after
   the Part 2 build.
-- **Pages showing photo sizes** — they could; not part of this.
+- **Pages showing photo sizes** — they could, through a web address of their
+  own, which needs a real permission check first.
+- **An existing gap, reported 2026-12-14, not fixed here:** `files.presignGet`
+  signs a link to any stored file for anyone admitted to any operation of the
+  solution, given its storage location (`server/src/router.ts:1116-1125`); the
+  uploads ledger does not record which operation a file belongs to, and a
+  submitted photo's location is checked only for being text. The random id in
+  every location makes guessing hard, but it is not a permission check.
 - **A preview** of a template in the Console.
 - **Gotenberg**, and **Cloudflare resizing**.
 - **Partials or shared styles** between templates.
