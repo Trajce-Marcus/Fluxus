@@ -862,10 +862,18 @@ Considered and not chosen:
   poor for a professional report) and **pdfmake's document format** (light,
   but clumsy to write by hand).
 
-Open: where a solution stores its templates; the service and function names;
-how the converter reaches photos
-(short-lived links or embedded); what happens to a PDF already rendered when
-the activity then fails; where Gotenberg is hosted.
+Open: where Gotenberg is hosted.
+
+**Settled 2026-12-14** ([PDF_SERVICE](PDF_SERVICE.md), draft): templates are
+part of the solution's model, a seventh model table; `services.pdf.render(template, data)`;
+photos reach the converter as short-lived links to a **print copy** made at
+upload (Prince embeds images at full size); dates and amounts formatted in
+the template with the page columns' codes; a PDF left behind by a failed
+activity run is accepted, and earlier reports are kept, not deleted.
+
+**Later — a cleanup of stored files nothing points to** (the user,
+2026-12-14). The uploads ledger already shows them (never committed); nothing
+deletes them yet.
 
 ## Operation time zone — *Direction* (agreed 2026-11-23)
 
