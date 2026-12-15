@@ -8,7 +8,7 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, inArray, sql } from 'drizzle-orm';
-import { FkPointer } from '@fluxus/dsl';
+import { FkPointer, PdfValue } from '@fluxus/dsl';
 import { AfterHookFailedError, APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { records } from './db/schema';
@@ -1594,6 +1594,8 @@ export function forWire(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (value instanceof Date) return wallClock(value);
   if (value instanceof FkPointer) return value.id;
+  // A PDF never leaves the server as a script's result (PDF_SERVICE §2.3).
+  if (value instanceof PdfValue) throw new Error('A PDF cannot be returned — pass it on to be saved as a file');
   if (Array.isArray(value)) return value.map((v) => forWire(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {

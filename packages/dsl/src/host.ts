@@ -24,6 +24,32 @@ export class FkPointer {
   ) {}
 }
 
+/**
+ * A PDF made by `services.pdf.render` (PDF_SERVICE §2.3): a value of its own
+ * kind that a script can hold in a variable and pass to a service that takes
+ * one (`takesPdf`) — the server-side file save — and nothing else. The
+ * evaluator refuses to store it in a field, compare it, join it into text, or
+ * pass it to any other service; the engine refuses to serialise it. So a
+ * mistake can never write megabytes into a record and, through it, history.
+ */
+export class PdfValue {
+  constructor(
+    readonly bytes: Uint8Array,
+    /** Pages, when the converter says. */
+    readonly pages: number | null = null,
+  ) {}
+}
+
+/** Whether a value is, or holds anywhere inside it, a PDF. */
+export function holdsPdf(value: unknown): boolean {
+  if (value instanceof PdfValue) return true;
+  if (Array.isArray(value)) return value.some(holdsPdf);
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.values(value).some(holdsPdf);
+  }
+  return false;
+}
+
 /** A value a host may hand back now or later (SERVER_DATA_LOADING §4.1). */
 export type MaybePromise<T> = T | Promise<T>;
 
@@ -196,6 +222,15 @@ export interface ServiceFunctionDef {
    * error there.
    */
   fn: (...args: unknown[]) => unknown;
+  /**
+   * Its result is the point, so it is never queued: a queued call runs after
+   * the activity run, where nothing can use what it returns (refused at save
+   * and at run). `services.pdf.render` (PDF_SERVICE §2.3).
+   */
+  neverQueued?: boolean;
+  /** Takes a PDF (`PdfValue`) among its arguments; every other function is
+   *  refused one (PDF_SERVICE §2.3). */
+  takesPdf?: boolean;
 }
 
 /** A service module: the unit registered under the `services` root. */

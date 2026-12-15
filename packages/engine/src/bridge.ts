@@ -4,7 +4,7 @@
 // the store uses prefixed ids (rt_assets) — the bridge owns that translation.
 
 import { withModelTypes, resolvedCaptureLists } from './modelProjection';
-import { FkPointer, parseFunction, servicesSchema, type DslRecord, type DslSchema, type EvalHost, type QueryExpr, type Quotas, type RecordQuery, type RecordsHost, type RecordsMutationHost, type ServiceModuleDef, type WriteThroughMutationHost } from '@fluxus/dsl';
+import { FkPointer, PdfValue, parseFunction, servicesSchema, type DslRecord, type DslSchema, type EvalHost, type QueryExpr, type Quotas, type RecordQuery, type RecordsHost, type RecordsMutationHost, type ServiceModuleDef, type WriteThroughMutationHost } from '@fluxus/dsl';
 import type {
   ActivityRawDef,
   AttributeDef,
@@ -113,6 +113,9 @@ export function functionSignatures(config: ClientSolutionModel): Record<string, 
  * local midnight (matching hand-entered form values), full ISO otherwise.
  */
 function serializeFieldValue(value: unknown): unknown {
+  // Never written anywhere (PDF_SERVICE §2.3) — the evaluator refuses first;
+  // this is the last line, so a PDF cannot reach a record or its history.
+  if (value instanceof PdfValue) throw new Error('A PDF cannot be stored in a field — pass it on to be saved as a file');
   if (value instanceof Date) {
     if (value.getHours() === 0 && value.getMinutes() === 0 && value.getSeconds() === 0) {
       const mm = String(value.getMonth() + 1).padStart(2, '0');

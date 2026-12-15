@@ -37,6 +37,8 @@ export interface TypeSchema {
 export interface ServiceFunctionSchema {
   params: string[];
   kind: 'read' | 'effect';
+  /** Never queued — its result is the point (`ServiceFunctionDef.neverQueued`). */
+  neverQueued?: boolean;
 }
 
 export interface ServiceModuleSchema {
@@ -186,7 +188,7 @@ export function servicesSchema(modules: ServiceModuleDef[]): Record<string, Serv
   for (const module of modules) {
     out[module.name] = {
       functions: Object.fromEntries(
-        Object.entries(module.functions).map(([name, fn]) => [name, { params: fn.params, kind: fn.kind }]),
+        Object.entries(module.functions).map(([name, fn]) => [name, { params: fn.params, kind: fn.kind, ...(fn.neverQueued ? { neverQueued: true } : {}) }]),
       ),
     };
   }
@@ -305,6 +307,9 @@ class Validator {
         at,
         `${label}(${fn.params.join(', ')}) takes ${fn.params.length} argument${fn.params.length === 1 ? '' : 's'}, got ${argCount}`,
       );
+    }
+    if (fn.neverQueued && opts.queued) {
+      this.error(at, `'${label}' cannot be queued — a queued call runs after the activity run, where nothing can use what it returns`);
     }
     if (fn.kind === 'effect' && !opts.queued) {
       if (this.mode === 'expression') {

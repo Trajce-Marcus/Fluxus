@@ -232,6 +232,13 @@ The manifest feeds the validator: `DslSchema.services` (derived via `servicesSch
 
 **Async posture (decided July 2026, built 2026-09-25):** service functions may return Promises — the registry API was async-shaped from day one. The **waiting** evaluator (the server's, §10) awaits them: the "interpreter awaits internally" promise of §4 is kept, with no script, manifest, or module signature changed. The **immediate** evaluator (the browser's) handles a Promise only on `queue` dispatch (fire-and-forget; a rejection lands on the host's `onQueuedFailure` hook, since the script has already returned); a *waiting* call that returns one there is a runtime error pointing at `queue`.
 
+**Two more flags on a function** (PDF_SERVICE §2.3, 2026-12-16):
+
+- **`neverQueued`** — its result is the point, so `queue` is refused, at save (validator error) and at run: a queued call runs after the activity run, where nothing can use what it returns. `services.pdf.render` carries it (DocRaptor would still charge for a queued call).
+- **`takesPdf`** — it accepts a **PDF value** among its arguments.
+
+**The PDF value** (`PdfValue`, `host.ts`) is what `services.pdf.render` returns: a value of its own kind that a script can hold in a variable and pass to a function that `takesPdf` (the server-side file save, once built) — **and nothing else**. The evaluator refuses it in a record field (`create`/`update`, anywhere inside the value), in `=`/`!=`/ordering/`in`, in text (`+`), and as an argument to any other service; the engine's field serialisation and the server's result wire refuse it as a last line. So a mistake can never write megabytes into a record and, through it, into history.
+
 First two modules live in the sdm workbench (see its SPEC): `notify` (effect — in-app notification centre, stub email) and `geo` (read — suburbs lookup backing the suburb datasource).
 
 ## 8. Named functions

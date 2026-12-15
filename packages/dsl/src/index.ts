@@ -10,7 +10,7 @@ export { validateExpression, validateScript, validateFunction, lintSchema, servi
 export type { DslSchema, TypeSchema, FieldSchema, Diagnostic, ValidateOptions, ScriptValidateOptions, ServiceModuleSchema, ServiceFunctionSchema } from './validator';
 export { FluxSyntaxError, FluxFailError } from './errors';
 export { TokenType, KEYWORDS } from './tokens';
-export { FkPointer, DEFAULT_QUOTAS } from './host';
+export { FkPointer, DEFAULT_QUOTAS, PdfValue, holdsPdf } from './host';
 export type { Token } from './tokens';
 export type { DslRecord, MaybePromise, RecordsHost, RecordsMutationHost, WriteThroughMutationHost, MutationOp, EvalHost, Quotas, ServiceModuleDef, ServiceFunctionDef, RecordQuery, QueryExpr, QueryFieldStep, QueryFunction } from './host';
 export { fieldValueType, REFUSED } from './queryFilter';

@@ -1,7 +1,7 @@
 import type { Arg, Call, Expr, FunctionDecl, Position, QueueStmt, Script, Stmt } from './ast';
 import { parseExpression, parseFunction, parseScript } from './parser';
 import { FluxFailError, FluxSyntaxError } from './errors';
-import { DEFAULT_QUOTAS, DslRecord, EvalHost, FkPointer, MutationOp, Quotas, RecordsHost, RecordsMutationHost, ServiceFunctionDef, ServiceModuleDef, WriteThroughMutationHost } from './host';
+import { DEFAULT_QUOTAS, DslRecord, EvalHost, FkPointer, holdsPdf, MutationOp, PdfValue, Quotas, RecordsHost, RecordsMutationHost, ServiceFunctionDef, ServiceModuleDef, WriteThroughMutationHost } from './host';
 import type { QueryExpr, QueryFieldStep, QueryFunction, RecordQuery } from './host';
 import { analyseFilter, declaredKey, fieldValueType, REFUSED, type FilterAnalysis, type QuerySchema, type QueryValueType } from './queryFilter';
 import { addToInstant, article, convertValue, parseInstant, queryCompare, queryEquals, queryLike, queryPartType as partType, readStored, valueTypeOf } from './queryValues';
@@ -203,6 +203,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     !(value instanceof RecordsRoot) &&
     !(value instanceof ServicesRoot) &&
     !(value instanceof ServiceModuleValue) &&
+    !(value instanceof PdfValue) &&
     !isRecord(value)
   );
 }
@@ -531,10 +532,17 @@ class Evaluator {
     if (resolved === null) {
       throw new FluxRuntimeError(`Service '${object.def.name}' has no function '${callee.name}'`, stmt.pos);
     }
+    if (resolved.def.neverQueued) {
+      throw new FluxRuntimeError(
+        `'services.${object.def.name}.${resolved.key}' cannot be queued — a queued call runs after the activity run, where nothing can use what it returns`,
+        stmt.pos,
+      );
+    }
     // Arguments evaluate now (snapshot); the call itself dispatches after commit.
     // `queue` is the effect path, so `kind` is not checked here.
     const args: unknown[] = [];
     for (const a of stmt.call.args) args.push(((this.v = this.leaf(a.value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(a.value, scope)));
+    this.refusePdfArgs(`services.${object.def.name}.${resolved.key}`, resolved.def, args, stmt.pos);
     this.queued.push({ label: calleePath(callee), invoke: () => resolved.def.fn(...args) });
     return null;
   }
@@ -644,6 +652,9 @@ class Evaluator {
         const target = unwrap(((this.v = this.leaf(expr.target, scope)) !== NOT_LEAF ? this.v : yield* this.eval(expr.target, scope)));
         const sourceValue = ((this.v = this.leaf(expr.source, scope)) !== NOT_LEAF ? this.v : yield* this.eval(expr.source, scope));
         const list = Array.isArray(sourceValue) ? sourceValue : sourceValue === null ? [] : [sourceValue];
+        if (target instanceof PdfValue || list.some((item) => item instanceof PdfValue)) {
+          throw new FluxRuntimeError("'in' cannot be used on a PDF — it can only be passed on to be saved", expr.pos);
+        }
         const found = list.some((item) => this.looseEquals(target, unwrap(item)));
         return expr.negated ? !found : found;
       }
@@ -772,6 +783,9 @@ class Evaluator {
   }
 
   private applyBinary(op: string, left: unknown, right: unknown, pos: Position): unknown {
+    if (left instanceof PdfValue || right instanceof PdfValue) {
+      throw new FluxRuntimeError(`'${op}' cannot be used on a PDF — it can only be passed on to be saved`, pos);
+    }
     if (op === '=') return this.looseEquals(unwrap(left), unwrap(right));
     if (op === '!=') return !this.looseEquals(unwrap(left), unwrap(right));
 
@@ -1140,6 +1154,7 @@ class Evaluator {
       }
       const args: unknown[] = [];
       for (const arg of expr.args) args.push(((this.v = this.leaf(arg.value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(arg.value, scope)));
+      this.refusePdfArgs(label, resolved.def, args, expr.pos);
       const result = resolved.def.fn(...args);
       if (isThenable(result) && !this.waiting) {
         result.then(undefined, () => undefined);
@@ -2359,7 +2374,24 @@ class Evaluator {
     this.writeThroughBegun = true;
   }
 
+  /** A PDF only ever goes to a service that takes one (PDF_SERVICE §2.3). */
+  private refusePdfArgs(label: string, def: ServiceFunctionDef, args: unknown[], pos: Position): void {
+    if (!def.takesPdf && args.some(holdsPdf)) {
+      throw new FluxRuntimeError(`'${label}' does not take a PDF — a PDF can only be passed on to be saved`, pos);
+    }
+  }
+
+  /** A PDF is never stored in a field (PDF_SERVICE §2.3). */
+  private refusePdfFields(fields: Record<string, unknown>, pos: Position): void {
+    for (const [key, value] of Object.entries(fields)) {
+      if (holdsPdf(value)) {
+        throw new FluxRuntimeError(`A PDF cannot be stored in '${key}' — pass it on to be saved as a file`, pos);
+      }
+    }
+  }
+
   private *createRecord(type: string, fields: Record<string, unknown>, pos: Position): Gen<DslRecord> {
+    this.refusePdfFields(fields, pos);
     const mutate = this.mutationHost(pos, 'create');
     if (isWriteThrough(mutate)) {
       yield* this.beginWriteThrough(mutate, pos);
@@ -2382,6 +2414,7 @@ class Evaluator {
     if (record.type.startsWith(MODEL_PREFIX)) {
       throw new FluxRuntimeError('The model is read-only — it changes through the SDM editors, not a script', pos);
     }
+    this.refusePdfFields(fields, pos);
     const mutate = this.mutationHost(pos, 'update');
 
     if (isWriteThrough(mutate)) {
@@ -2515,6 +2548,7 @@ function describe(value: unknown): string {
   if (Array.isArray(value)) return 'a list';
   if (value instanceof Date) return 'a date';
   if (value instanceof FkPointer) return 'a reference';
+  if (value instanceof PdfValue) return 'a PDF';
   if (value instanceof ServicesRoot) return 'the services root';
   if (value instanceof ServiceModuleValue) return `the '${value.def.name}' service`;
   if (isRecord(value)) return `a ${value.type} record`;
