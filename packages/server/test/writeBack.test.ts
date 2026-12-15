@@ -145,7 +145,7 @@ describe('write-back sends only what changed', () => {
     const id = await create('Before', '1');
     await expect(
       caller().activities.run({ operationId: OP, activityId: 'act_rename_failing_items', recordId: id, attributes: { name: 'After' } }),
-    ).rejects.toThrow(/no changes were applied/);
+    ).rejects.toThrow(/could not be completed: .*Nothing was changed\./);
 
     const saved = (await row(id))!;
     expect(saved.customFields.name).toBe('After');

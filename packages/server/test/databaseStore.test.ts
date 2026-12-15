@@ -177,7 +177,7 @@ describe('writes go through as they happen (ruling 10)', () => {
     await create('act_create_tags', { name: 'old' });
     await create('act_create_tags', { name: 'doomed' });
 
-    await expect(runOn('act_shuffle_failing_items', item, { name: 'After' })).rejects.toThrow(/no changes were applied: refused/);
+    await expect(runOn('act_shuffle_failing_items', item, { name: 'After' })).rejects.toThrow(/could not be completed: refused.*Nothing was changed\./);
 
     expect(await tagNames()).toEqual(['doomed', 'old']);
     const saved = (await row(item))!;
@@ -295,7 +295,7 @@ describe('queued calls wait for the commit', () => {
 
   it('never fire when the hook fails', async () => {
     const id = await create('act_create_items', { name: 'Quiet' });
-    await expect(runOn('act_notify_failing_items', id)).rejects.toThrow(/no changes were applied/);
+    await expect(runOn('act_notify_failing_items', id)).rejects.toThrow(/could not be completed: .*Nothing was changed\./);
     expect(notifications).toEqual([]);
   });
 

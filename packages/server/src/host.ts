@@ -37,6 +37,9 @@ import { buildNotifyModule, consoleNotifySink, type NotifySink } from './service
 import { withSpan } from './perf';
 import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
+import { buildPdfModule } from './services/pdf';
+import { docRaptorConverter, type PdfConverter } from './services/docraptor';
+import type { BlobStore } from './services/blob';
 
 export { DatabaseStore, RecordDeletedMeanwhileError, type WriteCounts } from './databaseStore';
 
@@ -165,12 +168,27 @@ export async function getOperation(db: Db, operationId: string): Promise<Operati
  * solution's model, and build an engine over a database store for the
  * operation. No record is read here — the store reads what the request touches.
  */
-export async function loadOperationHost(db: Db, operationId: string, sink: NotifySink = consoleNotifySink, user?: ContextUser): Promise<OperationHost> {
+export async function loadOperationHost(
+  db: Db,
+  operationId: string,
+  sink: NotifySink = consoleNotifySink,
+  user?: ContextUser,
+  /** What `services.pdf` needs (PDF_SERVICE §2.1): the file store, for photo
+   *  links, and the converter — DocRaptor from the environment unless given. */
+  extras: { blob?: BlobStore; pdfConverter?: PdfConverter | null } = {},
+): Promise<OperationHost> {
   return withSpan('host_load', operationId, async () => {
     const op = await getOperation(db, operationId);
     const config = await getSolutionModel(db, op.solutionId);
     const store = new DatabaseStore(db, operationId, config);
-    const services = [buildNotifyModule(sink), buildGeoModule(store), buildTimeModule(), buildMathModule()];
+    const pdf = buildPdfModule({
+      // Read through the store's own connection: inside an activity run that
+      // is the run's transaction.
+      getTemplate: (id) => getTemplate(store.connection, op.solutionId, id),
+      blob: extras.blob,
+      convert: extras.pdfConverter !== undefined ? extras.pdfConverter : docRaptorConverter(),
+    });
+    const services = [buildNotifyModule(sink), buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf];
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,
@@ -689,7 +707,8 @@ async function validateModelGraph(
   const engine = createEngine({
     store: adapter,
     model: config,
-    services: [buildNotifyModule(sink), buildGeoModule(adapter), buildTimeModule(), buildMathModule()],
+    // `pdf` for its manifest only — nothing runs at save.
+    services: [buildNotifyModule(sink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null })],
   });
   const errors = engine.validateModel({ appLists: new Set(lists.keys()) }).filter((f) => f.diagnostic.severity === 'error');
   if (errors.length > 0) {

@@ -1404,6 +1404,37 @@ process log: real delivery/storage is deliberately deferred to the open
 unified-log/notification design — no notifications table was added (One
 Pipeline Invariant).
 
+### `pdf` — document templates to PDF (PDF_SERVICE §2, built 2026-12-16)
+
+`services.pdf.render(template, data)`, server hosts only
+(`services/pdf.ts`). **`effect`, and `neverQueued`** — called and waited for
+in an after hook; `queue` is refused at save and at run. In order: read the
+named template (through the store's connection, so inside the run's
+transaction); fill it once with a `photo` helper that only notes the photos
+and widths asked for; get a link to each size (`photoSizeLinks`); fill it for
+real; send the HTML to the converter; return a **PDF value** (`PdfValue`,
+DSL_SPEC §7a) that the script can only pass on to be saved.
+
+- **Data**: values the hook selected. A whole record or a reference anywhere
+  in it is refused, naming where. A missing photo prints blank; a file that
+  is not a photo fails.
+- **Helpers**: `format value "pattern" ["currency"]` — the engine's formatter,
+  dates in **UTC until the operation time zone is built** (no real report
+  before then); `photo descriptor width`.
+- **The converter** (`services/docraptor.ts`, the only file that names
+  DocRaptor): `FLUXUS_DOCRAPTOR_API_KEY`, test documents unless
+  `VERCEL_ENV=production`, `ignore_resource_errors: false` so a photo that
+  does not download fails the document, 75 s before giving up (DocRaptor's own
+  limit is 60). Its refusal text is passed on.
+- **Fails** — so the hook fails, in the engine's words ("<Activity> could not
+  be completed: … Nothing was changed."): unknown template; converter or file
+  store not configured (the file store only when the template prints photos);
+  any photo that cannot be made; DocRaptor refusing or timing out.
+- **Wiring**: `loadOperationHost` takes `{ blob, pdfConverter }` — the router
+  passes `ctx.blob` and `ctx.pdfConverter` (absent: DocRaptor from the
+  environment; tests pass a stub). The save check registers the module for
+  its manifest only.
+
 ## Blob storage (R2)
 
 `src/services/blob.ts` is the only module that touches the S3 client — the

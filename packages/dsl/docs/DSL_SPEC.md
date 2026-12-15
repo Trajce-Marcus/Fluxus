@@ -206,7 +206,7 @@ than offering an unchecked list.
 
 **After hook = effects.** Runs after the activity persists. Contains the data logic: loops, conditional mutations, service calls, invoice-style derivations.
 
-Failure semantics: a runtime error in a before hook blocks the activity exactly like `fail` (a broken gate must never wave submissions through). A failing after hook applies none of its mutations (§7) but does not un-record the activity — history stays truthful; the surface reports that the activity was recorded and no changes applied.
+Failure semantics: a runtime error in a before hook blocks the activity exactly like `fail` (a broken gate must never wave submissions through). A failing after hook applies none of its mutations (§7) but does not un-record the activity — history stays truthful; the surface says "<Activity name> could not be completed: <reason>. Nothing was changed." (one wording for every activity, 2026-12-16 — PDF_SERVICE §6).
 
 ## 7. Transactions and `queue`
 

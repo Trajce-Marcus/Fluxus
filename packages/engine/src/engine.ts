@@ -47,13 +47,16 @@ export interface ActivityAvailability {
 }
 
 /**
- * The after hook failed: the activity was recorded — its record map's change
- * and its entry stand — but none of the hook's changes were applied. A caller
- * that holds the writes in a transaction commits them and then reports this.
+ * The after hook failed: the activity's entry in the history stands, but none
+ * of the hook's changes were applied. A caller that holds the writes in a
+ * transaction commits them and then reports this. Said the same way for every
+ * activity (the user, 2026-12-14 — PDF_SERVICE §6): "<Activity name> could not
+ * be completed: … Nothing was changed."
  */
 export class AfterHookFailedError extends Error {
-  constructor(message: string, readonly reason: unknown) {
-    super(`After hook failed — the activity was recorded but no changes were applied: ${message}`);
+  constructor(message: string, readonly reason: unknown, activityName = 'The activity') {
+    const cause = message.trim().replace(/[.\s]+$/, '');
+    super(`${activityName} could not be completed: ${cause}. Nothing was changed.`);
   }
 }
 
@@ -646,7 +649,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     });
 
     if (afterHookError !== null) {
-      throw new AfterHookFailedError(afterHookError.message, afterHookError.reason);
+      throw new AfterHookFailedError(afterHookError.message, afterHookError.reason, activity.name);
     }
 
     // After-hook warnings are informational (the commit already happened);

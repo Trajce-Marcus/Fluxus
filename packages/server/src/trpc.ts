@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Db } from './db/client';
 import type { AuthUser, RolesResolver } from './auth';
 import type { BlobStore } from './services/blob';
+import type { PdfConverter } from './services/docraptor';
 import type { NotifySink } from './services/notify';
 import {
   ModelValidationError,
@@ -42,6 +43,9 @@ export interface AppContext {
   sink?: NotifySink;
   /** The blob store (R2) for `files` presigns; unconfigured when FLUXUS_R2_* is unset. */
   blob?: BlobStore;
+  /** The HTML-to-PDF converter for `services.pdf` — DocRaptor from the
+   *  environment when absent; tests pass their own, or null for none. */
+  pdfConverter?: PdfConverter | null;
   /**
    * The per-request verified identity (RBAC_COMPACT "Auth") — produced by
    * Auth.authenticate in createApp's createContext. Absent (tests, direct

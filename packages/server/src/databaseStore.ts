@@ -76,6 +76,12 @@ export class DatabaseStore implements WaitingStore {
   private readonly recordTypes: Map<string, RecordTypeDef>;
   /** The database, or the run's open transaction. */
   private handle: DbOrTx;
+
+  /** Where a read beside the store's own goes — the run's transaction while
+   *  one is open (PGlite serves one at a time; Postgres would read outside it). */
+  get connection(): DbOrTx {
+    return this.handle;
+  }
   private transaction: { finish: (commit: boolean) => void; done: Promise<void> } | null = null;
   private readonly held = new Map<string, RecordInstance>();
   private readonly undoLogs: UndoLog[] = [];

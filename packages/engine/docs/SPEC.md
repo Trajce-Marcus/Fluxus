@@ -125,7 +125,9 @@ the store (`Engine<S>`), so `engine.store` keeps its type — a browser host's
   stop returning `needs-confirmation`) → record_map mapping (CREATE/UPDATE/
   DELETE/append) → after hook → history append. `options`:
   `acknowledgedWarnings`, `waived`. Refuses a GET. A failing after hook throws
-  `AfterHookFailedError` ("recorded, but no changes were applied") after the
+  `AfterHookFailedError` ("<Activity name> could not be completed: … Nothing
+  was changed." — one wording for every activity since 2026-12-16,
+  PDF_SERVICE §6; it was "recorded, but no changes were applied") after the
   entry is appended, so a caller holding the writes in a transaction knows to
   commit them (the server does).
 - `engine.runQuery(activity, captured, anchorRecord, options?)` — the read
