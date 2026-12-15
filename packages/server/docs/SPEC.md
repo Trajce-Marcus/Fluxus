@@ -1109,6 +1109,7 @@ config spells it.
 | `sdm_workflows` | `(solution_id, id)` | `workflows[]` — each an ordered list of `{ activity_ref }` |
 | `sdm_functions` | `(solution_id, id)` | `functions[]` |
 | `sdm_roles` | `(solution_id, id)` | `access.roles[]` |
+| `sdm_templates` | `(solution_id, id)` | `templates[]` — document templates (**since 2026-12-16**, migration 0025; see *Document templates* below) |
 | ~~`sdm_menus`~~ | `(solution_id)` | `default_menu` — **dropped 2026-10-18** (0023) |
 
 **`sdm_menus` was the odd one, until migration 0023 dropped it** with the
@@ -1171,6 +1172,30 @@ defines one activity id two ways cannot be converted, and the rollback is
 refused naming the id. One test fixture runs through both the SQL and the
 converter (`test/activityPool.test.ts`).
 
+### Document templates (PDF_SERVICE §1, built 2026-12-16)
+
+The seventh table, `sdm_templates`, shaped like `sdm_functions`; `def` is a
+`TemplateDef` — `id` (`tpl_…`), `name`, optional `description`, `body` (HTML
+and CSS with Handlebars placeholders). It differs from the other collections
+in one way: **`getSolutionModel` leaves templates out** unless asked
+(`{ templates: true }`) — the model is loaded for every request and only
+`services.pdf.render` needs a template, which it reads alone (`getTemplate`).
+So `model.get` does not carry them; the Console reads them with
+`model.listTemplates` (sol admin) and writes them with `model.putTemplate` /
+`deleteTemplate`.
+
+Every model write re-reads the graph **with** templates, and
+`validateModelGraph` checks each (`services/templates.ts` `checkTemplate`):
+the id's prefix, a name, a body that parses and compiles with
+`knownHelpersOnly` (helpers `format` and `photo` only), no partials or
+decorators, and every `photo` call given a width written as a number from the
+fixed list. Handlebars is a server dependency only — the engine goes to every
+browser.
+
+Publish and import carry templates: a version holds them, `model.put` replaces
+them, and **rolling back to a version saved before templates existed deletes
+every template** (PDF_SERVICE §1.1, accepted).
+
 ### What does not change
 
 - **`sdm_model_versions`** — untouched. Publish still assembles the graph into
@@ -1190,7 +1215,7 @@ converter (`test/activityPool.test.ts`).
   2026-08-09 it is sol-admin gated and no longer the runtime plane's door — see
   "What the client is given" above.
 - **`model.put`** (whole config) — kept, as the **import** path: it explodes an
-  incoming config into rows, replacing all six collections and the menu (rows
+  incoming config into rows, replacing every collection, templates included (rows
   absent from the incoming config are deleted). `rollbackModel` depends on it,
   and installing a solution package will too. A model in the shape before the
   activity pool is converted first (`toActivityPool`).

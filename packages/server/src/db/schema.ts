@@ -24,6 +24,7 @@ import type {
   ActivityRawDef,
   AttributeDef,
   FunctionDef,
+  TemplateDef,
   RecordTypeDef,
   RoleDef,
   SolutionModel,
@@ -375,6 +376,21 @@ export const sdmRoles = pgTable('sdm_roles', {
   solutionId: text('solution_id').notNull().references(() => solutions.id),
   id: text('id').notNull(),
   def: jsonb('def').$type<RoleDef>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: text('created_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text('updated_by'),
+}, (t) => [
+  primaryKey({ columns: [t.solutionId, t.id] }),
+]);
+
+// Document templates (PDF_SERVICE §1) — the seventh model table, shaped like
+// `sdm_functions`. Left out of the model loaded for a request
+// (`getSolutionModel`); `services.pdf.render` reads the one it names.
+export const sdmTemplates = pgTable('sdm_templates', {
+  solutionId: text('solution_id').notNull().references(() => solutions.id),
+  id: text('id').notNull(),
+  def: jsonb('def').$type<TemplateDef>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   createdBy: text('created_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -782,6 +782,24 @@ export const appRouter = t.router({
       .input(z.object({ solutionId: solutionInput, id: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => entityDelete(ctx, input.solutionId, modelCollections.roles, input.id)),
 
+    // Document templates (PDF_SERVICE §1). Not on `model.get` — the model is
+    // loaded without them — so the Console's Document templates section reads
+    // them here. Sol admin: templates are authored, never used, in the Console.
+    listTemplates: t.procedure
+      .input(z.object({ solutionId: solutionInput }))
+      .query(async ({ ctx, input }) => {
+        try {
+          await requireSolAdmin(ctx, input.solutionId);
+          return await modelCollections.templates.list(ctx.db, input.solutionId);
+        } catch (err) {
+          rethrow(err);
+        }
+      }),
+    putTemplate: entityPut(modelCollections.templates),
+    deleteTemplate: t.procedure
+      .input(z.object({ solutionId: solutionInput, id: z.string().min(1) }))
+      .mutation(async ({ ctx, input }) => entityDelete(ctx, input.solutionId, modelCollections.templates, input.id)),
+
     // Model history (ruled 2026-07-26) — the same publish surface pages have.
     // Readme required: a version without release notes is a diff nobody can
     // read later, which is the whole point of keeping the history.

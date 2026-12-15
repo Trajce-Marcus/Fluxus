@@ -176,6 +176,13 @@
       "when": 1785201600000,
       "tag": "0024_config_to_model",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1785201700000,
+      "tag": "0025_document_templates",
+      "breakpoints": true
     }
   ]
 }

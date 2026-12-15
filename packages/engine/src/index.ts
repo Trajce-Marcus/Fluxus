@@ -93,6 +93,7 @@ export type {
   RecordInstance,
   RecordTypeDef,
   RoleDef,
+  TemplateDef,
   ReverseRefEntry,
   QueryActivityResult,
   RunActivityResult,

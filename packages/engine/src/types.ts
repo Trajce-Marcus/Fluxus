@@ -365,6 +365,24 @@ export interface SolutionModel extends ClientSolutionModel {
   /** Solution-scoped RBAC role definitions (RBAC_COMPACT). Absent ⇒ RBAC
    *  dormant (adoption posture): all record types/pages read open. */
   access?: { roles?: RoleDef[] };
+  /**
+   * Document templates (PDF_SERVICE §1). **Server only, and only where asked
+   * for**: the model loaded for a request leaves them out — `render` reads the
+   * one it names — and the browser's projection never carries them. Present
+   * on a published version and on an imported model.
+   */
+  templates?: TemplateDef[];
+}
+
+/**
+ * A document template (PDF_SERVICE §1): one HTML document, styles inside it,
+ * with Handlebars placeholders, which `services.pdf.render` fills. Id `tpl_…`.
+ */
+export interface TemplateDef {
+  id: string;
+  name: string;
+  description?: string;
+  body: string;
 }
 
 // Reverse-FK index entry — one per (sourceType, fieldKey) pair that points at a given target type

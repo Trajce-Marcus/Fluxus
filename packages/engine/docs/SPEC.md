@@ -392,7 +392,7 @@ Every config type has a `Client*` grade — what a browser on the **runtime**
 plane is given — and a full grade that **extends** it:
 
 ```
-ClientSolutionModel      ← SolutionModel      (adds access.roles)
+ClientSolutionModel      ← SolutionModel      (adds access.roles, templates)
 ClientRecordTypeDef       ← RecordTypeDef       (adds access.read + storage constraints)
 ClientActivityRawDef      ← ActivityRawDef      (adds before_hook / after_hook / returns / show_condition)
 ClientAttributeTypeConfig ← AttributeTypeConfig (adds max_count / max_size_mb)
@@ -417,6 +417,12 @@ config they resolve to `null`, which is already a legal state.
 **The client never executes a hook** regardless: scripts and persistence are
 server-side by ruling, and a browser evaluates expressions only
 (`show_condition`, `validation`, datasources).
+
+**Document templates** (`SolutionModel.templates`, `TemplateDef`, PDF_SERVICE
+§1, 2026-12-16) are on the full grade only, and even there are present only
+where the server asks for them (publishing, importing, the save check) — the
+model loaded for a request leaves them out. The engine defines the shape and
+never reads it; Handlebars stays out of the engine.
 
 ### RBAC config surface (RBAC_COMPACT; enforced outside the engine)
 

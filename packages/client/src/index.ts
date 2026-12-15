@@ -16,6 +16,7 @@ import type {
   AttributeDef,
   ClientSolutionModel,
   FunctionDef,
+  TemplateDef,
   QueryActivityResult,
   RecordInstance,
   ReferenceLabel,
@@ -851,6 +852,18 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   }
   async deleteFunction(id: string): Promise<void> {
     await this.trpc.model.deleteFunction.mutate({ solutionId: this.solutionId, id });
+  }
+
+  /** Document templates (PDF_SERVICE §1) — not part of the model this client
+   *  holds; the Console's Document templates section reads them here. */
+  async listTemplates(): Promise<TemplateDef[]> {
+    return this.trpc.model.listTemplates.query({ solutionId: this.solutionId }) as Promise<TemplateDef[]>;
+  }
+  async putTemplate(def: TemplateDef): Promise<void> {
+    await this.trpc.model.putTemplate.mutate({ solutionId: this.solutionId, def });
+  }
+  async deleteTemplate(id: string): Promise<void> {
+    await this.trpc.model.deleteTemplate.mutate({ solutionId: this.solutionId, id });
   }
 
   async putRole(def: RoleDef): Promise<void> {

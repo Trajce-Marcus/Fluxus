@@ -27,14 +27,16 @@ import {
   type Engine,
   type RecordTypeDef,
   type RoleDef,
+  type TemplateDef,
   type WorkflowRawDef,
 } from '@fluxus/engine';
 import type { Db, DbOrTx } from './db/client';
-import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
+import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
 import { normaliseEmail } from './users';
 import { buildNotifyModule, consoleNotifySink, type NotifySink } from './services/notify';
 import { withSpan } from './perf';
 import { DatabaseStore } from './databaseStore';
+import { checkTemplate } from './services/templates';
 
 export { DatabaseStore, RecordDeletedMeanwhileError, type WriteCounts } from './databaseStore';
 
@@ -87,7 +89,7 @@ export class OrgNotFoundError extends Error {
 }
 
 /**
- * The solution's model, assembled from the seven `sdm_*` tables — **one round
+ * The solution's model, assembled from the `sdm_*` tables — **one round
  * trip**, which is what let the derived `sdm_configs` snapshot be dropped
  * (2026-08-09) rather than kept as a second copy of the truth.
  *
@@ -95,8 +97,13 @@ export class OrgNotFoundError extends Error {
  * exist": a solution with no model yet assembles to the empty model, while an
  * unknown solution has no row at all and throws. Ordering is by identity —
  * rows carry no authored order, by design.
+ *
+ * **Document templates are left out** unless `templates` is asked for
+ * (PDF_SERVICE §1.1): the model is loaded for every request and only `render`
+ * needs a template, which it reads by itself. Saving, publishing and
+ * exporting the model ask for them.
  */
-export async function getSolutionModel(db: DbOrTx, solutionId: string): Promise<SolutionModel> {
+export async function getSolutionModel(db: DbOrTx, solutionId: string, opts: { templates?: boolean } = {}): Promise<SolutionModel> {
   const [row] = await db
     .select({
       attributes: sql<AttributeDef[] | null>`(SELECT jsonb_agg(${sdmAttributes.def} ORDER BY ${sdmAttributes.key}) FROM ${sdmAttributes} WHERE ${eq(sdmAttributes.solutionId, solutionId)})`,
@@ -105,6 +112,9 @@ export async function getSolutionModel(db: DbOrTx, solutionId: string): Promise<
       workflows: sql<WorkflowRawDef[] | null>`(SELECT jsonb_agg(${sdmWorkflows.def} ORDER BY ${sdmWorkflows.id}) FROM ${sdmWorkflows} WHERE ${eq(sdmWorkflows.solutionId, solutionId)})`,
       functions: sql<FunctionDef[] | null>`(SELECT jsonb_agg(${sdmFunctions.def} ORDER BY ${sdmFunctions.id}) FROM ${sdmFunctions} WHERE ${eq(sdmFunctions.solutionId, solutionId)})`,
       roles: sql<RoleDef[] | null>`(SELECT jsonb_agg(${sdmRoles.def} ORDER BY ${sdmRoles.id}) FROM ${sdmRoles} WHERE ${eq(sdmRoles.solutionId, solutionId)})`,
+      templates: opts.templates
+        ? sql<TemplateDef[] | null>`(SELECT jsonb_agg(${sdmTemplates.def} ORDER BY ${sdmTemplates.id}) FROM ${sdmTemplates} WHERE ${eq(sdmTemplates.solutionId, solutionId)})`
+        : sql<null>`NULL`,
     })
     .from(solutions)
     .where(eq(solutions.id, solutionId));
@@ -119,7 +129,18 @@ export async function getSolutionModel(db: DbOrTx, solutionId: string): Promise<
     // an empty array would not say.
     ...(row.functions ? { functions: row.functions } : {}),
     ...(row.roles ? { access: { roles: row.roles } } : {}),
+    ...(row.templates ? { templates: row.templates } : {}),
   } as SolutionModel;
+}
+
+/** One document template of a solution, or null — what `render` reads
+ *  (PDF_SERVICE §1.1). */
+export async function getTemplate(db: DbOrTx, solutionId: string, id: string): Promise<TemplateDef | null> {
+  const [row] = await db
+    .select({ def: sdmTemplates.def })
+    .from(sdmTemplates)
+    .where(and(eq(sdmTemplates.solutionId, solutionId), eq(sdmTemplates.id, id)));
+  return row?.def ?? null;
 }
 
 export interface OperationRow {
@@ -660,6 +681,10 @@ async function validateModelGraph(
   // activity_ref and workflow_ref, throwing on danglers…
   const adapter = new MemoryAdapter(config);
   for (const rt of config.recordTypes) adapter.getRecordTypeDef(rt.id);
+  // Document templates are checked on their own: they name nothing else in
+  // the model (PDF_SERVICE §1.1).
+  const templateFindings = (config.templates ?? []).flatMap(checkTemplate);
+  if (templateFindings.length > 0) throw new ModelValidationError(templateFindings);
   // …then every FluxScript surface against the schema + service registry.
   const engine = createEngine({
     store: adapter,
@@ -702,7 +727,7 @@ async function validateModelGraph(
  *
  * Since the storage split this is the **import** path, not the editing path
  * (the Console saves one entity at a time): it explodes the incoming config
- * into rows, replacing all six collections and the menu, and **rows absent
+ * into rows, replacing every collection (templates included), and **rows absent
  * from the incoming config are deleted**. `rollbackModel` depends on it, and
  * installing a solution package will too.
  *
@@ -948,6 +973,37 @@ export const modelCollections = {
       ));
     },
   } as ModelCollection<RoleDef>,
+
+  // Document templates (PDF_SERVICE §1). Not part of the model loaded for a
+  // request; part of every save's check, every published version and import.
+  templates: {
+    name: 'templates',
+    idField: 'id',
+    read: (c) => c.templates ?? [],
+    list: async (tx, solutionId) => (await tx
+      .select({ def: sdmTemplates.def })
+      .from(sdmTemplates)
+      .where(eq(sdmTemplates.solutionId, solutionId))
+      .orderBy(asc(sdmTemplates.id))).map((r) => r.def),
+    put: async (tx, solutionId, id, def, author) => {
+      await tx
+        .insert(sdmTemplates)
+        .values({ solutionId, id, def, createdBy: author, updatedBy: author })
+        .onConflictDoUpdate({
+          target: [sdmTemplates.solutionId, sdmTemplates.id],
+          set: { def, updatedAt: new Date(), updatedBy: author },
+        });
+    },
+    remove: async (tx, solutionId, id) => {
+      await tx.delete(sdmTemplates).where(and(eq(sdmTemplates.solutionId, solutionId), eq(sdmTemplates.id, id)));
+    },
+    removeExcept: async (tx, solutionId, keep) => {
+      await tx.delete(sdmTemplates).where(and(
+        eq(sdmTemplates.solutionId, solutionId),
+        keep.length > 0 ? not(inArray(sdmTemplates.id, keep)) : undefined,
+      ));
+    },
+  } as ModelCollection<TemplateDef>,
 } as const;
 
 /**
@@ -966,6 +1022,7 @@ const COLLECTIONS_IN_FK_ORDER: readonly ModelCollection<unknown>[] = [
   modelCollections.recordTypes,
   modelCollections.functions,
   modelCollections.roles,
+  modelCollections.templates,
 ];
 
 /** The identity an entity carries in its own def — nothing reconstructs it, so
@@ -1010,7 +1067,7 @@ async function editModel(
     if (!solution) throw new SolutionNotFoundError(solutionId);
     const before = await tx.select({ id: sdmWorkflows.id }).from(sdmWorkflows).where(eq(sdmWorkflows.solutionId, solutionId));
     await writeRows(tx);
-    const next = await getSolutionModel(tx, solutionId);
+    const next = await getSolutionModel(tx, solutionId, { templates: true });
     await validateModelGraph(tx, solutionId, next, sink, new Set(before.map((r) => r.id)));
   });
 }
@@ -1076,13 +1133,15 @@ async function appendModelVersion(db: Db, solutionId: string, config: SolutionMo
  * against the truth instead of against a snapshot.
  */
 export async function publishModel(db: Db, solutionId: string, readme: string, publishedBy: string): Promise<{ version: number }> {
-  const config = await getSolutionModel(db, solutionId);
+  // A version is the whole model, templates included (PDF_SERVICE §1.1).
+  const config = await getSolutionModel(db, solutionId, { templates: true });
   const empty = config.attributes.length === 0
     && config.activities.length === 0
     && config.recordTypes.length === 0
     && config.workflows.length === 0
     && (config.functions?.length ?? 0) === 0
-    && (config.access?.roles?.length ?? 0) === 0;
+    && (config.access?.roles?.length ?? 0) === 0
+    && (config.templates?.length ?? 0) === 0;
   if (empty) throw new ModelDraftNotFoundError(solutionId);
   return appendModelVersion(db, solutionId, config, readme, publishedBy);
 }
