@@ -71,7 +71,13 @@ give us environments almost free when we want them:
   Splitting local dev off the deployed database is required from the first
   deploy — see below.
 - **preview/test** = Vercel's automatic preview deployments per push/PR;
-  Neon branch-per-preview can be automated later if ever needed.
+  Neon branch-per-preview can be automated later if ever needed. **Previews
+  use the Neon `dev` branch** (2026-12-16): `fluxus-server` has two
+  `DATABASE_URL`s, Production → `production`, Preview → `dev` (the same
+  string as `packages/server/.env`). Until that day one value served both, so
+  a preview of a feature branch ran against the production database —
+  unmigrated for that branch, and real data. Previews get no `FLUXUS_R2_*`,
+  so uploads there answer "not configured".
 - **tests** = in-memory PGlite (unchanged).
 
 Hard rule from the first deploy: **local dev must not share a database with
