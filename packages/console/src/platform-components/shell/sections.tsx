@@ -69,6 +69,9 @@ export const SOLUTION_SECTIONS: ConsoleSection[] = [
   { id: 'activities', label: 'Activities', group: SDM_GROUP, render: () => <SdmView tab="activities" />, canLeave: canLeaveSdm },
   { id: 'workflows', label: 'Workflows', group: SDM_GROUP, render: () => <SdmView tab="workflows" />, canLeave: canLeaveSdm },
   { id: 'roles', label: 'Roles', group: SDM_GROUP, render: () => <SdmView tab="roles" />, canLeave: canLeaveSdm },
+  // Document templates (PDF_SERVICE §1.2) — "template" alone already names the
+  // page builder's templates folder.
+  { id: 'document-templates', label: 'Document templates', group: SDM_GROUP, render: () => <SdmView tab="document-templates" />, canLeave: canLeaveSdm },
   // The model's Menu editor (the solution's default menu) went with apps
   // Part 2 step 2: each operation's admin builds its app menu instead.
   { id: 'workbench', label: 'Workbench', group: DATA_GROUP, render: () => <WorkbenchView /> },

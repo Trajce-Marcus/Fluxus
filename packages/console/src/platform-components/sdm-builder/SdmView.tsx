@@ -6,6 +6,7 @@ import { AttributesEditor } from './AttributesEditor';
 import { ActivitiesEditor } from './ActivitiesEditor';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { RolesEditor } from './RolesEditor';
+import { TemplatesEditor, css as templatesEditorCss } from './TemplatesEditor';
 import { ModelPublishControl } from './ModelPublishControl';
 import { css as publishControlCss } from '../page-builder/PublishControl';
 import { css as rolesEditorCss } from './RolesEditor';
@@ -35,6 +36,8 @@ function sdmSection(tab: string) {
       return <WorkflowsEditor />;
     case 'roles':
       return <RolesEditor />;
+    case 'document-templates':
+      return <TemplatesEditor />;
     default:
       return <div className="admin-panel"><p className="admin-muted">Unknown SDM view: {tab}</p></div>;
   }
@@ -91,4 +94,5 @@ export const css = `
   .sdm-view-body { flex: 1; min-height: 0; overflow: auto; }
   ${publishControlCss}
   ${rolesEditorCss}
+  ${templatesEditorCss}
 `;
