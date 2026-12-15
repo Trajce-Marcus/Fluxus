@@ -424,6 +424,18 @@ where the server asks for them (publishing, importing, the save check) — the
 model loaded for a request leaves them out. The engine defines the shape and
 never reads it; Handlebars stays out of the engine.
 
+### Formatting values for people (`src/format.ts`, 2026-12-16)
+
+Numbers, dates, times and true/false written with the page columns' codes
+(`N2`, `C2`, `P1`, `dd/MM/yyyy`, `d MMMM yyyy`, `h:mm a`, `Yes/No`) — moved
+from page-runtime's `columnFormat` so page columns and document templates
+(`{{format …}}`, PDF_SERVICE §3) share it. Always **English (`en-AU`)**. An
+instant's parts are read in a **given time zone** (`Intl.DateTimeFormat`; none
+= the machine's); a date (`YYYY-MM-DD`) and a time (`HH:MM`) are laid out
+from their text, never through a `Date`. `formatValue` reads a value's kind
+from the value itself (a template has no column type) and gives blank for
+blank. Pure; never throws — what does not read as its kind is shown as it is.
+
 ### RBAC config surface (RBAC_COMPACT; enforced outside the engine)
 
 `SolutionModel.access.roles` (`RoleDef[]`, solution-scoped role definitions) and
