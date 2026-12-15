@@ -22,6 +22,9 @@ const blob: BlobStore = {
   configured: true,
   presignUpload: async (key) => { signed.push(key); return `https://put.example/${key}`; },
   presignGet: async (key) => `https://get.example/${key}`,
+  exists: async () => false,
+  read: async () => null,
+  write: async () => {},
 };
 
 // Minimal self-contained SDM: a widget with a code, a multi photo attribute,
@@ -82,7 +85,15 @@ describe('files.presignUpload — cost safeguards (§7)', () => {
     await expect(caller().files.presignUpload({ ...good, size: 11 * 1024 * 1024 })).rejects.toThrow(/10 MB limit/);
   });
   it('rejects a non-image for a photo attribute', async () => {
-    await expect(caller().files.presignUpload({ ...good, mime: 'application/pdf', name: 'a.pdf' })).rejects.toThrow(/images only/);
+    await expect(caller().files.presignUpload({ ...good, mime: 'application/pdf', name: 'a.pdf' })).rejects.toThrow(/JPEG, PNG or WebP photos only/);
+  });
+  it('rejects a HEIC photo (PDF_SERVICE §4.1)', async () => {
+    await expect(caller().files.presignUpload({ ...good, mime: 'image/heic', name: 'IMG_1.heic' })).rejects.toThrow(/JPEG, PNG or WebP photos only/);
+  });
+  it('accepts PNG and WebP photos', async () => {
+    for (const [mime, name] of [['image/png', 'a.png'], ['image/webp', 'a.webp']]) {
+      await expect(caller().files.presignUpload({ ...good, mime, name })).resolves.toHaveProperty('thumbKey');
+    }
   });
   it('rejects a file outside its accept filter', async () => {
     await expect(caller().files.presignUpload({ solutionId: SCOPE, operationId: SCOPE, attributeKey: 'permit', name: 'a.png', mime: 'image/png', size: 10 })).rejects.toThrow(/not an accepted type/);

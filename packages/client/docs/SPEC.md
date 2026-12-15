@@ -149,7 +149,9 @@ one file: read bytes → **SHA-256** (Web Crypto) → for images, **EXIF**
 on anything unexpected) + a **canvas thumbnail** (~320 px long edge, JPEG) →
 `files.presignUpload` → **direct PUT to R2** (XMLHttpRequest, upload progress;
 fetch can't report it) → the thumbnail PUT for photos → return the descriptor
-(`FileDescriptor` / `PhotoDescriptor`, §4). Bytes never transit our server. The
+(`FileDescriptor` / `PhotoDescriptor`, §4). Uploads never pass through our
+server (the server may read a stored photo to make a size of it — PDF_SERVICE
+§4.3, restated 2026-12-14). The
 descriptor types are exported here and reused by the widgets. The `presign`
 step is injected into `runUpload`, so the core is transport-agnostic;
 `FluxusClient` binds it to its tRPC client + solution.

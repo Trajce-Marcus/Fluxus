@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "build:vercel": "esbuild src/vercel.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.mjs --external:pg --external:@electric-sql/pglite --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" && mkdir -p public && printf '@fluxus/server — tRPC at /trpc, health at /health\\n' > public/index.html",
+    "build:vercel": "esbuild src/vercel.ts --bundle --platform=node --format=esm --target=node20 --outfile=api/index.mjs --external:pg --external:@electric-sql/pglite --external:sharp --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" && mkdir -p public && printf '@fluxus/server — tRPC at /trpc, health at /health\\n' > public/index.html",
     "test": "vitest run",
     "bootstrap": "tsx scripts/bootstrap.ts",
     "db:generate": "drizzle-kit generate",
@@ -26,6 +26,7 @@
     "hono": "^4.8.3",
     "jose": "^6.2.3",
     "pg": "^8.16.0",
+    "sharp": "^0.35.6",
     "zod": "^3.25.0"
   },
   "devDependencies": {

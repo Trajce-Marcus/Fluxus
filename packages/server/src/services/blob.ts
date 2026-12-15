@@ -1,15 +1,16 @@
 // The blob-store seam (ATTRIBUTE_TYPES_FILES_SCALARS §6): the ONLY module that
-// touches the S3 client. Bytes never transit our server — the browser PUTs
-// directly to the bucket via short-TTL presigned URLs, and display fetches
-// presigned GETs on demand. We speak the genuine S3 API (Cloudflare R2 today,
-// byte-portable to AWS S3 / Backblaze B2), so the provider never leaks past
-// this file.
+// touches the S3 client. Uploads never pass through our server — the browser
+// PUTs directly to the bucket via short-TTL presigned URLs, and display fetches
+// presigned GETs on demand. The server may read a photo from storage to make a
+// size of it, and write the size back (exists/read/write — PDF_SERVICE §4).
+// We speak the genuine S3 API (Cloudflare R2 today, byte-portable to AWS S3 /
+// Backblaze B2), so the provider never leaks past this file.
 //
 // Provisioning is deferred — with no FLUXUS_R2_* env the store reports
 // `configured: false` and the files router answers a clear "not configured"
 // error, so the rest of the platform builds and runs against the seam.
 
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 /** Platform per-file byte ceiling (§7 #2) — regardless of a type_config typo. */
@@ -37,8 +38,24 @@ export interface BlobStore {
   readonly configured: boolean;
   /** Presign a direct PUT for `key`, signed to the declared content type. */
   presignUpload(key: string, contentType: string): Promise<string>;
-  /** Presign a direct GET for `key` (browser-cacheable, short TTL). */
-  presignGet(key: string): Promise<string>;
+  /** Presign a direct GET for `key`, valid `seconds` (default 5 minutes). */
+  presignGet(key: string, seconds?: number): Promise<string>;
+  /** Whether an object is stored at `key`. */
+  exists(key: string): Promise<boolean>;
+  /**
+   * Read the object at `key`: null when there is none. Its size is read from
+   * the response before the body; over `maxBytes`, or not given, the body is
+   * not downloaded and `bytes` is absent.
+   */
+  read(key: string, maxBytes: number): Promise<{ size: number; bytes?: Uint8Array } | null>;
+  /** Store `bytes` at `key`, replacing anything there. */
+  write(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+}
+
+/** An S3 "no such object" answer — HEAD says NotFound, GET says NoSuchKey. */
+function isMissing(err: unknown): boolean {
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e?.name === 'NotFound' || e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404;
 }
 
 /** Strip a filename to a safe key segment; keep the extension. */
@@ -87,7 +104,14 @@ export function createBlobStore(): BlobStore {
     const notConfigured = () => {
       throw new Error('Blob storage is not configured (set FLUXUS_R2_* env vars)');
     };
-    return { configured: false, presignUpload: notConfigured, presignGet: notConfigured };
+    return {
+      configured: false,
+      presignUpload: notConfigured,
+      presignGet: notConfigured,
+      exists: notConfigured,
+      read: notConfigured,
+      write: notConfigured,
+    };
   }
   // R2's S3 endpoint; region 'auto' (R2 ignores it but the SDK requires one).
   const client = new S3Client({
@@ -103,7 +127,37 @@ export function createBlobStore(): BlobStore {
         new PutObjectCommand({ Bucket: env.bucket, Key: key, ContentType: contentType }),
         { expiresIn: UPLOAD_TTL, signableHeaders: new Set(['content-type']) },
       ),
-    presignGet: (key) =>
-      getSignedUrl(client, new GetObjectCommand({ Bucket: env.bucket, Key: key }), { expiresIn: GET_TTL }),
+    presignGet: (key, seconds = GET_TTL) =>
+      getSignedUrl(client, new GetObjectCommand({ Bucket: env.bucket, Key: key }), { expiresIn: seconds }),
+    exists: async (key) => {
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: env.bucket, Key: key }));
+        return true;
+      } catch (err) {
+        if (isMissing(err)) return false;
+        throw err;
+      }
+    },
+    read: async (key, maxBytes) => {
+      let res;
+      try {
+        res = await client.send(new GetObjectCommand({ Bucket: env.bucket, Key: key }));
+      } catch (err) {
+        if (isMissing(err)) return null;
+        throw err;
+      }
+      // No size given is treated as too large: refused, never downloaded blind.
+      const size = res.ContentLength ?? Number.POSITIVE_INFINITY;
+      if (!res.Body) return { size, bytes: new Uint8Array() };
+      if (size > maxBytes) {
+        // Drop the connection rather than download what will be refused.
+        (res.Body as { destroy?: () => void }).destroy?.();
+        return { size };
+      }
+      return { size, bytes: await res.Body.transformToByteArray() };
+    },
+    write: async (key, bytes, contentType) => {
+      await client.send(new PutObjectCommand({ Bucket: env.bucket, Key: key, Body: bytes, ContentType: contentType }));
+    },
   };
 }

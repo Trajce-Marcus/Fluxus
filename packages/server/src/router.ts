@@ -1024,7 +1024,7 @@ export const appRouter = t.router({
   }),
 
   // Blob uploads (ATTRIBUTE_TYPES_FILES_SCALARS §6): the presign chokepoint.
-  // Bytes never transit here — the browser PUTs straight to R2 with the URL
+  // Uploads never pass through here — the browser PUTs straight to R2 with the URL
   // this returns. presignUpload is where every cost safeguard is enforced
   // BEFORE any bytes move (§7): the platform ceiling, the per-attribute
   // max_size_mb, the file `accept` filter, and the environment storage fuse.
@@ -1075,9 +1075,11 @@ export const appRouter = t.router({
           if (typeof cfg.max_size_mb === 'number' && input.size > cfg.max_size_mb * 1024 * 1024) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: `File exceeds the ${cfg.max_size_mb} MB limit for '${attr.label}'` });
           }
-          // MIME: photos are images; files honour the accept filter.
-          if (attr.type === 'photo' && !input.mime.toLowerCase().startsWith('image/')) {
-            throw new TRPCError({ code: 'BAD_REQUEST', message: `'${attr.label}' takes images only` });
+          // MIME: photos are JPEG, PNG or WebP — HEIC and the rest refused, so
+          // every stored photo is one the resizer can read (PDF_SERVICE §4.1);
+          // files honour the accept filter.
+          if (attr.type === 'photo' && !['image/jpeg', 'image/png', 'image/webp'].includes(input.mime.toLowerCase())) {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: `'${attr.label}' takes JPEG, PNG or WebP photos only` });
           }
           if (attr.type === 'file' && cfg.accept && cfg.accept.length > 0 && !matchesAccept(cfg.accept, input.mime, input.name)) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: `'${input.name}' is not an accepted type for '${attr.label}'` });

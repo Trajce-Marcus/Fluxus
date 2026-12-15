@@ -169,8 +169,12 @@ src/router.ts          — the tRPC router: orgs.get/putProfile,
                          (routers/perf.ts);
                          DEFAULT_ORG/DEFAULT_SOLUTION/DEFAULT_OPERATION
 src/services/blob.ts   — the blob-store seam (R2): the ONLY module touching the
-                         S3 client; presign helpers, key generation, cost
-                         constants. Unconfigured when FLUXUS_R2_* is unset
+                         S3 client; presign helpers, exists/read/write, key
+                         generation, cost constants. Unconfigured when
+                         FLUXUS_R2_* is unset
+src/services/photoSizes.ts — photo sizes made on request (below):
+                         `photoSizeLinks`, the one function that makes them
+                         (sharp). No caller yet — `services.pdf.render` will be
 src/perf/              — performance logging (below): context.ts (the
                          AsyncLocalStorage trace + `withSpan`), settings.ts
                          (the switches, 30s cache), store.ts (insert +
@@ -465,14 +469,17 @@ takes `operationId?` (both default `demo/sdm`):
   door (ATTRIBUTE_TYPES_FILES_SCALARS §6). Since 2026-10-18 both name the
   operation — whose entry gate they pass, and which must run the solution
   named — and, from the Runtime, the app, which gets checks 1 and 2; before,
-  they checked nothing but the blob store. Bytes never transit the server: the
-  browser PUTs straight to R2 with the returned URL. `presignUpload` is the
+  they checked nothing but the blob store. Uploads never pass through the
+  server: the browser PUTs straight to R2 with the returned URL. `presignUpload` is the
   cost chokepoint (§7), enforced BEFORE any bytes move: the attribute must be
   an **upload** type (`isUploadType` — photo/file; it was "has a descriptor"
   until `geopoint` became a descriptor bag that is not a file, 2026-09-22), the
   platform per-file
   ceiling (20 MB), the attribute's `max_size_mb`, the `file` `accept` filter
-  (photos are images), and the environment storage fuse (ledger SUM(size) vs
+  (photos are **JPEG, PNG or WebP** only — HEIC and every other type refused
+  with "'<label>' takes JPEG, PNG or WebP photos only", so every stored photo
+  is one the resizer can read; any `image/*` until 2026-12-14, PDF_SERVICE
+  §4.1), and the environment storage fuse (ledger SUM(size) vs
   8 GB). It inserts the `pending` ledger row and, for photos, a second
   presigned PUT for the thumbnail. `max_count` is enforced at submit
   (`validateSubmission`). Both procedures answer a clean error when
@@ -1388,6 +1395,59 @@ B2. Cost enforcement is ours (R2 has no hard spend cap): the per-file platform
 ceiling and per-attribute `max_size_mb`/`accept` at presign, the environment
 fuse (ledger `SUM(size)`), and a Cloudflare billing notification as backstop.
 Read ops (thumb fetches) are unreachable at POC scale against the free tier.
+
+**Uploads never pass through the server; the server may read a photo from
+storage to make a size of it** (restated 2026-12-14, PDF_SERVICE §4.3 — the
+rule was written about uploads, which a Vercel function cannot take at about
+4.5 MB a request). So the store has, besides the two presigns:
+`presignGet(key, seconds?)` (5 minutes unless told), `exists(key)` (a HEAD),
+`read(key, maxBytes)` — null when nothing is there; the size is read from the
+response before the body, and over `maxBytes` — or not given, which counts as
+too large — the body is dropped undownloaded and only the size comes back —
+and `write(key, bytes, contentType)`. An upload
+link is signed for the file's type, not its length, so an object larger than
+the 20 MB the presign allowed can exist; `read`'s limit is where that is met.
+
+### Photo sizes (PDF_SERVICE §4, built 2026-12-14)
+
+`photoSizeLinks(blob, [{ photo, width }…])` (`src/services/photoSizes.ts`)
+answers a link to each photo at each width — storage key → width → link,
+valid `SIZE_LINK_SECONDS` (15 minutes; a converter downloads while it works).
+**Width is the long edge**, from a fixed list, `PHOTO_WIDTHS` = 320, 800,
+1200, 2000; **320 is the photo's own thumbnail** (`thumb_key`, made at
+upload) — linked, never checked or made. For the other widths:
+
+1. **Every existence check runs at once** —
+   `sizes/<storage key>/w<width>.jpg`, apart from the photos' own folders so
+   one storage rule deletes sizes and nothing else. Storage is asked, not the
+   uploads ledger, because storage deletes sizes itself (six months, an R2
+   rule — DEPLOYMENT.md). Sizes are not in the ledger and not counted toward
+   the 8 GB fuse; the rule is what keeps that safe.
+2. **The missing ones are made, at most 4 photos at a time.** Each original is
+   read **once** for all its widths, refused over 20 MB
+   (`PLATFORM_MAX_BYTES`) without downloading it, and refused over
+   `MAX_PHOTO_PIXELS` (64 million — every phone's ordinary and 48–50 MP
+   shots fit; it bounds memory with 4 at once). With `sharp`: the stored
+   rotation applied first (phones keep it as a flag), fitted inside
+   width × width and **never enlarged**, transparency on **white**, JPEG at
+   quality 80; sharp writes no metadata, so a size carries no GPS. Two
+   requests making the same size both write it — harmless.
+3. A link to every size asked for.
+
+**It fails, naming the photo**, when a width is not on the list, a value has
+no `thumb_key` (a file is not a photo), the original is missing, over 20 MB,
+over the pixel cap, or not readable as an image (an original whose size
+storage does not give is refused too). After a failure no further photo is
+started, but those already being made are waited for, so nothing is still
+working when the call returns; then the first failure is thrown. The caller
+(`render`) fails with it. **Who may ask** is the caller's business: only `render`, for photos
+its own hook read — there is no web address for sizes (PDF_SERVICE, *Not in
+this spec*). **Everything about making sizes is behind this one function**,
+so Cloudflare's image service could take it over and nothing else would
+change. `sharp` loads a compiled binary at run time, so the Vercel bundle
+leaves it out (DEPLOYMENT.md). Tests: `test/photoSizes.test.ts`, against an
+in-memory store (dimensions, rotation, white background, the refusals, the
+cache, one download per original, the 4-at-once limit).
 
 ## Nothing is prepopulated (ruled 2026-08-05)
 

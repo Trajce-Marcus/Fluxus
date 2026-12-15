@@ -14,7 +14,7 @@ Attribute types define **how data is captured and how it is displayed** (photo �
 
 | type | value | type_config | Capture / display |
 | :--- | :--- | :--- | :--- |
-| `photo` | descriptor bag (§4) | `multi`, `max_count`, `max_size_mb` | Camera/gallery, images only. Thumb grid with add tile (messenger-style), tap for full size. |
+| `photo` | descriptor bag (§4) | `multi`, `max_count`, `max_size_mb` | Camera/gallery, JPEG, PNG or WebP only (HEIC refused since 2026-12-14, PDF_SERVICE §4.1; any image before). Thumb grid with add tile (messenger-style), tap for full size. |
 | `file` | descriptor bag (§4) | `multi`, `max_count`, `max_size_mb`, `accept` (ext/MIME list) | Picker + drag-drop. Paperclip/name/size chip rows, click to download. No thumbnails. |
 | `text` | string | `multiline` (textarea; one value with many lines — deliberately not the multi mechanism) | Existing, extended. |
 | `datetime` | ISO 8601 **with local offset**, e.g. `2026-07-18T14:30:00+10:00` | — | Native picker; rendered local. Offset preserved so reports keep the wall-clock the user saw. |
@@ -59,7 +59,11 @@ User meant "S3-type"; R2 chosen on free tier: **10 GB storage / 1M writes / 10M 
 
 ### Upload flow (messenger-style)
 
-Pick/drag/camera → immediate local preview with progress → client computes SHA-256, extracts EXIF (`lat`/`lng`/`taken_at`), generates thumb (canvas, ~320 px long edge) → `files.presignUpload` per object → browser `PUT`s directly to R2 (bytes never transit our server) → form stays editable; **submit waits for uploads to settle** (failed uploads: retry/remove) → submission carries descriptors through the normal pipeline. Presigned URL is signed for the declared content length + MIME, so it can't be reused for something bigger. Display fetches presigned GETs on demand (browser-cacheable).
+Pick/drag/camera → immediate local preview with progress → client computes SHA-256, extracts EXIF (`lat`/`lng`/`taken_at`), generates thumb (canvas, ~320 px long edge) → `files.presignUpload` per object → browser `PUT`s directly to R2 (uploads never pass through our server) → form stays editable; **submit waits for uploads to settle** (failed uploads: retry/remove) → submission carries descriptors through the normal pipeline. Display fetches presigned GETs on demand (browser-cacheable).
+
+**Corrected 2026-12-14:** this said the presigned URL "is signed for the declared content length + MIME, so it can't be reused for something bigger". The code signs the **type only** (`blob.ts`, `signableHeaders: content-type`), so an object larger than the size the presign checked can be stored. What reads a stored file checks its size itself (photo sizes refuse an original over 20 MB — PDF_SERVICE §4.1).
+
+**The rule, restated 2026-12-14** (PDF_SERVICE §4.3): "bytes never transit our server" was written about **uploads** — a Vercel function takes a request of about 4.5 MB, and photos are larger. It is now: **uploads never pass through our server; the server may read a photo from storage to make a size of it.** Sending an email with a file attached (BLUEPRINT *Documents and email*) is the other exception.
 
 ## 7. Cost safeguards (R2 has no native hard spend cap — enforcement is ours, at the presign chokepoint)
 

@@ -228,7 +228,8 @@ export function PhotoInput(props: CaptureProps) {
           </button>
         )}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple={multi}
+      {/* JPEG, PNG, WebP only — the server refuses the rest (HEIC), PDF_SERVICE §4.1. */}
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple={multi}
         style={{ display: 'none' }} onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} />
     </div>
   );

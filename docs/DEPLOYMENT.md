@@ -233,3 +233,45 @@ Vercel host URLs for prod) with methods `PUT, GET`, `AllowedHeaders: *`.
 Applying the ledger table: migration `0002_*` adds `attachments`. Run
 `npm run db:migrate` against each `DATABASE_URL` before deploying code that
 uploads — the same pre-deploy step as any schema change.
+
+### Photo sizes — the R2 rule that deletes them (set up by hand, per bucket)
+
+The server makes smaller copies of photos for PDFs and keeps them under
+`sizes/` (PDF_SERVICE §4; server SPEC *Photo sizes*). **They are not counted
+toward the 8 GB fuse** — safe only because a storage rule deletes them, so
+**this rule must exist on every bucket, dev and prod.** Without it sizes grow
+unseen in the headroom the fuse protects. A size still in use is simply made
+again the next time it is asked for.
+
+1. Cloudflare dashboard → **R2 object storage** → select the bucket →
+   **Settings**.
+2. Under **Object Lifecycle Rules**, **Add rule**: prefix **`sizes/`**
+   (exactly — originals and thumbnails live under `<yyyy>/`, and the rule must
+   not reach them), delete objects **180 days** after upload.
+3. **Save changes.**
+
+What Cloudflare's page says (checked 2026-12-14,
+developers.cloudflare.com/r2/buckets/object-lifecycles/): a rule can be limited
+to a prefix and delete after a number of days; objects are typically removed
+within 24 hours after that. **It does not say the age counts from upload** — that
+is S3's meaning (R2 speaks S3's API; not confirmed for R2), under which reading
+an object does not restart it and remaking a size (a new write) does.
+
+## `sharp` on Vercel (photo sizes)
+
+The server resizes photos with `sharp`, which loads a compiled binary
+(libvips) it finds at run time by platform. So `build:vercel` leaves it **out
+of the single-file bundle** (`--external:sharp`, as `pg` is), and the function
+loads it from `node_modules`. The Vercel build machine installs from the
+lockfile, so **`package-lock.json` must list sharp's Linux packages**
+(`@img/sharp-linux-x64`, `@img/sharp-libvips-linux-x64`) — npm records every
+platform's optional package, so an install on a Mac keeps them; check the
+lockfile still has them after any change to sharp's version.
+
+**Not yet proven on Vercel** (2026-12-14): sharp finds its binary through a
+computed `require`, and whether Vercel's file tracing copies that binary into
+the function is unchecked. **One resize is smoke-tested on a preview deploy
+before anything else depends on it** — a bundled S3 client failed every
+request in July (above). If the binary is missing, the fix belongs in
+`vercel.json` (`functions` → `includeFiles`), the one other place Vercel
+settings may live.

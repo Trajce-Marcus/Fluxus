@@ -2,8 +2,8 @@
 // React — hashing, EXIF extraction, canvas thumbnails, and the direct-to-R2 PUT
 // with progress. It lives here (the browser door both hosts stand on) so the
 // capture widgets in any host stay pure controlled components that just call an
-// injected UploadService. The bytes never transit our server: the browser PUTs
-// straight to the bucket using the presigned URL the server hands back.
+// injected UploadService. Uploads never pass through our server: the browser
+// PUTs straight to the bucket using the presigned URL the server hands back.
 
 // ── Descriptor value types (§4) ──────────────────────────────────────────────
 // The by-value bag a file/photo attribute stores in place of the bytes.
