@@ -197,6 +197,12 @@ disabled (`files.*` return a clean "not configured" error) — nothing else is
 blocked.
 
 **One private bucket per environment** (mirrors the Neon dev/prod split).
+**State, 2026-12-16:** `fluxus-blobs-dev` (in `packages/server/.env`) and
+`fluxus-blobs-prod`, created that day — private, CORS for the two deployed
+hosts, its own Object Read & Write token scoped to it alone, and the four
+`FLUXUS_R2_*` set on the `fluxus-server` project for **Production only**.
+They take effect with the next production deploy (the merge of
+`feat/apps-part2`).
 Setup, per environment:
 
 1. Cloudflare dashboard → **R2** → *Create bucket* (private; never enable
@@ -249,6 +255,9 @@ again the next time it is asked for.
    (exactly — originals and thumbnails live under `<yyyy>/`, and the rule must
    not reach them), delete objects **180 days** after upload.
 3. **Save changes.**
+
+**Set on both buckets, 2026-12-16** — `fluxus-blobs-dev` and
+`fluxus-blobs-prod`. A new bucket needs it before any size is made in it.
 
 What Cloudflare's page says (checked 2026-12-14,
 developers.cloudflare.com/r2/buckets/object-lifecycles/): a rule can be limited
