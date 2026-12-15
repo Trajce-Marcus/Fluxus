@@ -43,8 +43,8 @@ The user, 2026-12-13/14:
    2026-12-14, after the section's own cold review). This replaced a print copy made at upload (`print_key`), which
    gave one fixed size and nothing for photos uploaded before it. Prince
    embeds a JPEG as it receives it and has no setting that reduces its
-   pixels (Prince forum and docs, older versions, to confirm), so full-size
-   photos would make a report of 100 MB and more.
+   pixels (confirmed with a DocRaptor test document 2026-12-16, §5), so
+   full-size photos would make a report of 100 MB and more.
 4. **`services.pdf.render(template, data)`**, returning the PDF.
 5. **Dates and amounts formatted in the template with the page columns'
    codes**; the currency named by the template (`{{format amount "C2"
@@ -302,9 +302,9 @@ store's 5 (`blob.ts:26`) is short for a report with many photos;
 sizes from storage while converting; our server sends only the HTML.
 
 **A photo that does not download must fail the conversion**, not leave a gap
-in a report a customer pays for. Whether DocRaptor can be told to fail on a
-missing image is **to confirm**; if it cannot, the service checks each link
-answers before sending.
+in a report a customer pays for. DocRaptor does this when sent
+`ignore_resource_errors: false` (checked 2026-12-16, §5) — so the service does
+not check links itself.
 
 ## 5. The converter — DocRaptor
 
@@ -316,17 +316,37 @@ answers before sending.
 - **Hidden inside the service.** Nothing outside the module names DocRaptor.
 - **What goes to DocRaptor:** the filled HTML — customer details included —
   and, by download, the photo sizes. Accepted while DocRaptor is in place.
-- **To confirm before the build:** how long DocRaptor keeps documents and
-  fetched images, and whether that can be turned off; its time limit for a
-  document; free test documents; failing on a missing image; that Prince
-  does not reduce image pixels in the current version.
+- **The call:** `POST https://api.docraptor.com/docs`, JSON body, the key as
+  the Basic-auth user name with a blank password; `type: "pdf"`,
+  `document_content`, `test`, `ignore_resource_errors: false`. The PDF comes
+  back in the response; a failure comes back as a 4xx with an XML
+  `<errors><error>…</error></errors>` body, whose text goes into the message.
+
+**Checked 2026-12-16** — DocRaptor's docs, and free test documents sent from
+the dev key (marked *test* below):
+
+| Question | Answer |
+| --- | --- |
+| Fail on a missing image? | **Yes**, with `ignore_resource_errors: false` (by default errors are ignored). *Test:* an image answering 404 → **422**, "Error with resource(s): [[<url>, The requested URL returned error: 404]]"; without the setting, a PDF with the gap. Also fails on 5xx, DNS, timeouts, TLS. |
+| Time limit per document | **60 seconds** for an ordinary (synchronous) call; 10 minutes asynchronous. Over it, the document is killed and an error returned. **Each image download: 10 seconds** by default (`prince_options.http_timeout`, up to 60). At most 30 documents at once per account. |
+| Free test documents | **Yes, unlimited, on every plan**, not counted against the plan; watermarked. `test: true`. *Test:* four sent, all answered. |
+| How long DocRaptor keeps documents | An **account setting**, from a week down to **"as short as possible"**: input deleted once consumed, output once downloaded (15 minutes if never downloaded). Cannot be turned off entirely. Logs hold metadata only. How long fetched images are kept — not stated. **The account must be set to "as short as possible" by hand** — DEPLOYMENT.md. |
+| Does Prince reduce image pixels? | **No.** *Test:* a 4000×3000 JPEG of 7.0 MB printed 8 cm wide → a 7.0 MB PDF (35 s, mostly upload); the same at 800 px → 44 KB (3 s). §4's sizes are needed. |
+
+**What follows for the time limit:** a report's DocRaptor call must finish
+in 60 seconds, and every photo size must download in 10. Sizes are small
+(800 px ≈ 25–100 KB), so the second is not a worry; the first holds for the
+reports planned. If a report ever runs over, DocRaptor's asynchronous mode
+(10 minutes) is the way, behind the same function.
 
 ## 6. Time and failure
 
 **The activity run's transaction stays open while DocRaptor works** — the call
 is waited for inside the after hook. A report with 30 photos may take some
-seconds, more when its sizes are made for the first time. The server's
-function time limit on Vercel is **to confirm** against the worst case.
+seconds, more when its sizes are made for the first time. DocRaptor's own
+limit is 60 seconds (§5). The server's function time limit on Vercel (Hobby)
+is **to confirm** against the worst case — first sizes (≈10–25 s, §4.1) plus
+DocRaptor's time.
 
 **When `render` fails, the activity run does not disappear.** A failing after
 hook undoes only the hook's own changes; the activity's entry in the history

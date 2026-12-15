@@ -295,3 +295,20 @@ Vercel settings may live. The same day the file store's
 `exists`/`read`/`write` and a size made through it were run from a dev
 machine against the dev bucket (objects written, sized, linked, downloaded,
 deleted).
+
+## DocRaptor (PDF reports)
+
+The PDF service (docs/PDF_SERVICE.md) sends report HTML to DocRaptor.
+
+- **Key:** `FLUXUS_DOCRAPTOR_API_KEY` — in `packages/server/.env` for dev; on
+  Vercel for Preview and Production. Not set → the service says "not
+  configured".
+- **Real documents only when `VERCEL_ENV` is `production`** — every other
+  place sends free, watermarked test documents. Nothing to set; Vercel sets
+  `VERCEL_ENV` itself.
+- **Data retention — set by hand in DocRaptor's account settings to "as
+  short as possible"** (input deleted once consumed, output once downloaded).
+  The default keeps documents — customer details included — for up to a week.
+  Not done as of 2026-12-16.
+- Limits (2026-12-16): 60 seconds per document, 10 seconds per image download,
+  30 documents at once.
