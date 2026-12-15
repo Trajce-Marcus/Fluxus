@@ -268,10 +268,15 @@ lockfile, so **`package-lock.json` must list sharp's Linux packages**
 platform's optional package, so an install on a Mac keeps them; check the
 lockfile still has them after any change to sharp's version.
 
-**Not yet proven on Vercel** (2026-12-14): sharp finds its binary through a
-computed `require`, and whether Vercel's file tracing copies that binary into
-the function is unchecked. **One resize is smoke-tested on a preview deploy
-before anything else depends on it** — a bundled S3 client failed every
-request in July (above). If the binary is missing, the fix belongs in
-`vercel.json` (`functions` → `includeFiles`), the one other place Vercel
-settings may live.
+**Proven on a preview deploy, 2026-12-16** (the worry: sharp finds its binary
+through a computed `require`, and Vercel's file tracing might not copy it into
+the function — a bundled S3 client failed every request in July, above). A
+throwaway branch, never merged, answered one address that ran
+`photoSizeLinks` in memory: an 800 size from a 3000×2000 original in 224 ms,
+`linux-x64`, Node 24.24, sharp 0.35.6 / libvips 8.18.8 — with nothing added
+to `vercel.json`. If a later sharp version stops loading there, the fix
+belongs in `vercel.json` (`functions` → `includeFiles`), the one other place
+Vercel settings may live. The same day the file store's
+`exists`/`read`/`write` and a size made through it were run from a dev
+machine against the dev bucket (objects written, sized, linked, downloaded,
+deleted).
