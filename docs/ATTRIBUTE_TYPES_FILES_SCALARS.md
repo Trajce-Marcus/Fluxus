@@ -110,7 +110,7 @@ Rebuildable from bucket listing + history if ever lost; losing it costs nothing 
 
 ## 12. Standing assumptions (flag if they break)
 
-- Operations effectively single-timezone near-term: `datetime` with local offset is the right report-facing truth (approved 2026-07-18, recap deferred by user).
+- ~~Operations effectively single-timezone near-term: `datetime` with local offset is the right report-facing truth (approved 2026-07-18, recap deferred by user).~~ **Retired 2026-12-16** (PDF_SERVICE §3): a report is made on the server, which has no local offset worth printing — dates print in the operation's time zone (OPERATION_TIME_ZONE), and in UTC until that is built.
 - No invoicing-grade money fields near-term (float decimal acceptable).
 
 ## 13. Migration & docs impact

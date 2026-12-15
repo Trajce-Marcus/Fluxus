@@ -883,6 +883,16 @@ restated**: uploads never pass through our server (a Vercel function takes a
 request of about 4.5 MB); the server may read a photo from storage to make a
 size of it.
 
+**Built 2026-12-16:** templates in the model with the Console's Document
+templates section, `services.pdf.render` with the `format` and `photo`
+helpers, DocRaptor behind one function (test documents outside production;
+a photo that does not download fails the document), the PDF value scripts can
+only pass on, and one failure message for every activity. DocRaptor's limits
+and retention were checked (PDF_SERVICE §5) — **its data retention must be
+set to "as short as possible" by hand** (DEPLOYMENT.md). Still to build here:
+the server-side file save (so the PDF can be kept on a record), real email,
+the file-open component.
+
 **Later — a cleanup of stored files nothing points to** (the user,
 2026-12-14). The uploads ledger already shows them (never committed); nothing
 deletes them yet.

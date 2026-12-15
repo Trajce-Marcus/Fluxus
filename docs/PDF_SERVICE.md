@@ -5,8 +5,11 @@ findings and the user's rulings on them. **§4 (photo sizes) BUILT 2026-12-16**
 (62e2215 — server code with tests, no caller yet; sharp proven on a Vercel
 preview; the `sizes/` R2 rule set on both buckets — server SPEC *Photo sizes*,
 DEPLOYMENT.md). **§5 checked 2026-12-16. §1 storage, §2 `render`, §3
-helpers and the formatter's move, §6's message BUILT 2026-12-16**; the
-Console's Document templates section (§1.2) follows. Direction: BLUEPRINT
+helpers and the formatter's move, §1.2 the Console's Document templates
+section, §6's message BUILT 2026-12-16** (packages' SPECs: server *Document
+templates* and *`pdf`*, engine *Formatting values*, DSL_SPEC §7a, console
+*Document templates*). Not yet: the first real template (Claude writes it with
+inspections Part 2), and a real report — the time zone first. Direction: BLUEPRINT
 *Documents and email* (2026-10-10). First user: inspections Part 2's report
 (`solutions/inspections/docs/SPEC.md`).
 
