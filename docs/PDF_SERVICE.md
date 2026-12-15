@@ -1,7 +1,10 @@
 # The PDF service — spec
 
 **Status: DRAFT 2026-12-14, revised the same day** with the cold review's
-findings and the user's rulings on them. Not built. Direction: BLUEPRINT
+findings and the user's rulings on them. **§4 (photo sizes) BUILT 2026-12-16**
+(62e2215 — server code with tests, no caller yet; sharp proven on a Vercel
+preview; the `sizes/` R2 rule set on both buckets — server SPEC *Photo sizes*,
+DEPLOYMENT.md). The rest is not built. Direction: BLUEPRINT
 *Documents and email* (2026-10-10). First user: inspections Part 2's report
 (`solutions/inspections/docs/SPEC.md`).
 
@@ -272,8 +275,9 @@ thumbnails are never touched by it.
 
 **The rule carries weight**, so it is flagged clearly:
 
-- That R2's rules go by an object's age and a path prefix is **to confirm**
-  before the build.
+- That R2's rules go by an object's age and a path prefix — **confirmed
+  2026-12-16** (Cloudflare's docs: a prefix and a number of days; that the age
+  counts from upload is S3's meaning, not stated by Cloudflare — DEPLOYMENT.md).
 - **Sizes are not counted toward the 8 GB storage limit** (Claude's call) —
   safe only because the rule deletes them. Without the rule, sizes would grow
   unseen in the headroom the limit protects.
