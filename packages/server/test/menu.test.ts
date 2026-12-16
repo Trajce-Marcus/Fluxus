@@ -110,10 +110,7 @@ describe('the app menu, checked at save (APPS_AND_INSTANCES §2.5)', () => {
 // carrying one (as old exports and published versions do) has it dropped.
 describe('the default menu is gone (apps Part 2 step 3)', () => {
   it('drops an imported default_menu instead of storing or checking it', async () => {
-    await expect(open().model.put({
-      solutionId: SOL,
-      model: { ...config, default_menu: [{ label: 'X', page: 'pages/ghost', roles: ['role_zzz'] }] } as SolutionModel,
-    })).resolves.toEqual({ ok: true });
+    await expect(putModel(db, SOL, { ...config, default_menu: [{ label: 'X', page: 'pages/ghost', roles: ['role_zzz'] }] } as SolutionModel)).resolves.toBeUndefined();
     expect(await open().model.get({ solutionId: SOL })).not.toHaveProperty('default_menu');
   });
 });

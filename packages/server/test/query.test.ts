@@ -222,7 +222,7 @@ describe('config validation of GET activities', () => {
     mutate(broken);
     const id = `demo/get-broken-${++solutionCount.n}`;
     await ensureSolution(db, id, 'Broken');
-    return caller().model.put({ solutionId: id, model: broken });
+    return putModel(db, id, broken);
   };
   const workOrderActivities = (c: typeof config) => c.activities;
   const getActivity = (c: typeof config) =>

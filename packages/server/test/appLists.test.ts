@@ -168,7 +168,7 @@ describe('a page\'s list is protected, and checked when the page is published', 
     // version does (rollback goes through the same import).
     const { version } = await open().model.publish({ solutionId: SOL, readme: 'with the list' });
     const current = await getSolutionModel(db, SOL);
-    await expect(open().model.put({ solutionId: SOL, model: { ...current, workflows: current.workflows.filter((w) => w.id !== 'wf_app_board') } }))
+    await expect(putModel(db, SOL, { ...current, workflows: current.workflows.filter((w) => w.id !== 'wf_app_board') }))
       .rejects.toThrow(/list of pages\/board/);
     expect(version).toBeGreaterThan(0);
   });

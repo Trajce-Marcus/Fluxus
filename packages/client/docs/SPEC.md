@@ -58,8 +58,8 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    `putRole`/`deleteRole` each round-trip the matching
    `config.*` mutation, which validates the whole graph under a per-solution
    lock — so two people editing two different entities no longer overwrite each
-   other. `saveModel` still round-trips `model.put`, but as the **import**
-   path (installing or rolling back a whole config), not the editing path.
+   other. `saveModel` (whole config, `model.put`) was removed 2026-12-16 — nothing
+   called it, and saving back a model read without its templates deleted them.
    `publishModel`/`modelVersions`/`rollbackModel` are the model's version
    history (the surface pages have had since M3). `operationsForSolution`
    (static) lists a solution's operations for the Console data picker.

@@ -50,7 +50,6 @@ import {
   publishPage,
   rollbackModel,
   rollbackPage,
-  putModel,
   putOperationMenu,
   putPage,
   usedStorageBytes,
@@ -333,7 +332,7 @@ const appIdInput = z.string().min(1).optional();
 
 /**
  * The put half of one collection's per-entity mutations. `def` is opaque on the
- * wire exactly as `model.put`'s whole config is — the entity's shape is the
+ * wire — the entity's shape is the
  * graph validation's business, not the transport's; all this layer insists on is
  * that a def is an object carrying its own identity.
  */
@@ -696,7 +695,7 @@ export const appRouter = t.router({
     // authoring them is the job. **Sol admin, or an admin of one of the
     // solution's operations** (APPS_AND_INSTANCES §2.6, 2026-10-18): operation
     // admins use the Console's workbench on their records, which runs on this
-    // model. Writing it (`model.put` and the per-entity writes) stays sol admin.
+    // model. Writing it (the per-entity writes) stays sol admin.
     get: t.procedure
       .input(z.object({ solutionId: solutionInput }).default({}))
       .query(async ({ ctx, input }) => {
@@ -731,22 +730,8 @@ export const appRouter = t.router({
           rethrow(err);
         }
       }),
-    put: t.procedure
-      .input(z.object({ solutionId: solutionInput, model: z.unknown() }))
-      .mutation(async ({ ctx, input }) => {
-        try {
-          await requireSolAdmin(ctx, input.solutionId);
-          // An imported model's `default_menu` is dropped (apps Part 2 step 3):
-          // each operation sets up its own apps and menu.
-          await putModel(ctx.db, input.solutionId, input.model as SolutionModel, ctx.sink, ctx.user?.email ?? null);
-          return { ok: true as const };
-        } catch (err) {
-          rethrow(err);
-        }
-      }),
-
-    // Per-entity model writes (model storage split, step 1). Same tier as
-    // model.put — sol admin — and the same validation: the consistency unit is
+    // Per-entity model writes (model storage split, step 1). Sol admin, and
+    // whole-model validation: the consistency unit is
     // the whole graph, only the *write* unit narrows to one entity. That is what
     // ends the lost update two admins editing two different record types used to
     // suffer. `def` is the entity verbatim, carrying its own key/id.

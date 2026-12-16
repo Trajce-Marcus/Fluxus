@@ -290,7 +290,7 @@ takes `operationId?` (both default `demo/sdm`):
   | `solAdmins.*`, `opAdmins.appoint` / `remove` | org admin |
   | `opUsers.add` | op admin **or** org admin |
   | `opUsers.remove`, `userRoles.*`, `operations.putMenu`, `apps.list` / `get` / `put` | op admin |
-  | `model.put`, the per-entity model writes, `pages.*` (draft `pages.list` included), `publish`, `model.versions` / `pages.versions` / `pages.getVersion` (gated 2026-11-03) | sol admin |
+  | The per-entity model writes, `pages.*` (draft `pages.list` included), `publish`, `model.versions` / `pages.versions` / `pages.getVersion` (gated 2026-11-03) | sol admin |
   | `model.get`, `pages.publishedPaths` | sol admin **or** op admin of one of the solution's operations (2026-10-18) |
 
   **Sol admins have no user-facing grant at all** — including `solAdmins.list`,
@@ -522,10 +522,10 @@ takes `operationId?` (both default `demo/sdm`):
   (with sign-in off it lets everything through): `get` of an app's id answers
   "Record access denied", and `list` leaves them out — see "An
   operation's apps" below.
-- **`model.get` / `model.put`** `{ solutionId?, config }` — the **design
+- **`model.get`** `{ solutionId? }` — the **design
   plane's** door: the whole model, hooks and access rules included, because
-  authoring them is the job. Since 2026-08-09 `get` requires **sol admin** like
-  `put` — reading a model and writing it are the same privilege in a one-grade
+  authoring them is the job. Since 2026-08-09 it requires **sol admin** like
+  the model writes — reading a model and writing it are the same privilege in a one-grade
   world (see "What the client is given" below). *Widened 2026-10-18:* an admin
   of one of the solution's operations may `get` it too — operation admins use
   the Console's workbench on their records, which runs on this model
@@ -572,7 +572,7 @@ takes `operationId?` (both default `demo/sdm`):
 - **`pages.list` / `pages.put` / `pages.delete`** `{ solutionId?, path, def }`
   (backend stage 3, 2026-07-16) — page definitions on the config pipeline.
   Defs are **opaque jsonb**: `PageDef` and `validatePage` live in the page
-  builder, and the server never depends on a peer host, so unlike `model.put`
+  builder, and the server never depends on a peer host, so unlike the model writes
   there is no save-time validation here. `put` is an unconditional upsert, and
   the only caller is the Console: pages are authored artifacts, and no repo file
   installs one (the "deploying pages = deploying files" posture and the demo
@@ -846,7 +846,7 @@ rev 6 §0). What the server implements:
   it. One grade, so one boolean (2026-08-04); the `read`/`write` split bought
   nothing once appointment moved onto the admin tiers. Keyed on **email**, so a
   caller with no email can never match. Checked by
-  `model.put`, the per-entity model writes, `pages.*` and `publish` via `requireSolAdmin`;
+  the per-entity model writes, `pages.*` and `publish` via `requireSolAdmin`;
   `solutions.update|delete`, operations, users and roles left this check when the
   admin tiers landed. `requireSolAdmin` is a **no-op when auth is unconfigured**
   (env stub open, §7).
@@ -1165,8 +1165,8 @@ new shape, and new code cannot read the old.
 
 **Published versions keep the old shape** — `sdm_model_versions` is immutable.
 `toActivityPool` (engine) states the migration's rules again in TypeScript, and
-every path that accepts a whole model runs it: `model.put` (import) and
-`rollbackModel`. A rollback stores the **converted** model as its new version,
+every path that accepts a whole model runs it: `rollbackModel` (and, later,
+installing a solution package). A rollback stores the **converted** model as its new version,
 so the newest version always matches the live tables; an old snapshot that
 defines one activity id two ways cannot be converted, and the rollback is
 refused naming the id. One test fixture runs through both the SQL and the
@@ -1192,7 +1192,7 @@ decorators, and every `photo` call given a width written as a number from the
 fixed list. Handlebars is a server dependency only — the engine goes to every
 browser.
 
-Publish and import carry templates: a version holds them, `model.put` replaces
+Publish and rollback carry templates: a version holds them, a rollback replaces
 them, and **rolling back to a version saved before templates existed deletes
 every template** (PDF_SERVICE §1.1, accepted).
 
@@ -1214,8 +1214,10 @@ every template** (PDF_SERVICE §1.1, accepted).
 - **`model.get`** — unchanged by the split (it assembles the tables). Since
   2026-08-09 it is sol-admin gated and no longer the runtime plane's door — see
   "What the client is given" above.
-- **`model.put`** (whole config) — kept, as the **import** path: it explodes an
-  incoming config into rows, replacing every collection, templates included (rows
+- **`model.put`** (whole config) — **removed 2026-12-16**: nothing called it, and a
+  model read without its templates and saved back through it deleted them all
+  (PDF_SERVICE cold test). The host function `putModel` stays: it explodes a
+  whole config into rows, replacing every collection, templates included (rows
   absent from the incoming config are deleted). `rollbackModel` depends on it,
   and installing a solution package will too. A model in the shape before the
   activity pool is converted first (`toActivityPool`).
@@ -1230,13 +1232,12 @@ position). Callers that sorted by `sort_order` take the list as given.
 
 ### The write path (BUILT 2026-08-08)
 
-Thirteen per-entity mutations sit beside `model.put`: `model.putAttribute` /
+Thirteen per-entity mutations write the model: `model.putAttribute` /
 `deleteAttribute`, `model.putActivity` / `deleteActivity` (the pool, since
 2026-10-10), `model.putRecordType` / `deleteRecordType`,
 `model.putWorkflow` / `deleteWorkflow`, `model.putFunction` /
 `deleteFunction` and `model.putRole` / `deleteRole` (`model.putDefaultMenu`
-went 2026-10-18, with the default menu's editor) — sol admin, like
-`model.put`. Each runs one transaction:
+went 2026-10-18, with the default menu's editor) — sol admin. Each runs one transaction:
 
 1. `SELECT … FROM solutions WHERE id = $1 FOR UPDATE` — this **serialises
    validation per solution** while leaving writes per entity. Two admins editing
@@ -1292,8 +1293,7 @@ refused.
 Details settled in the build:
 
 - **A put addresses the entity by the identity its own `def` carries** — the
-  wire input is `{ solutionId, def }`, and `def` is opaque exactly as
-  `model.put`'s whole config is. A def with no `key`/`id` is rejected before
+  wire input is `{ solutionId, def }`, and `def` is opaque. A def with no `key`/`id` is rejected before
   anything is locked: assembly never reconstructs an identity, so a def without
   one has nowhere to live. A delete names it explicitly, in the collection's own
   spelling: `deleteAttribute({ key })`, the other four `({ id })`.
@@ -1305,7 +1305,7 @@ Details settled in the build:
 - **`default_menu` validation moved into the host** (`validateDefaultMenu`) so
   both doors run one implementation, and it runs on **every** entity write, not
   just menu writes — that is what makes deleting a role a menu item still names
-  fail. `model.put`'s own behaviour and error text are unchanged.
+  fail.
 - A **rename is not one call**: it is `put` of the new identity plus `delete` of
   the old, and the delete fails while anything still references the old one.
   That is the same answer the whole-config door gave (a renamed attribute its
@@ -1329,7 +1329,7 @@ since a test database is migrated from empty and has nothing to backfill.
 
 One behaviour the FKs add beyond the storage move: **a model cannot exist
 without its solution.** Every entity row references `solutions.id`, so
-`model.put` (and every per-entity write) on an unknown solution is refused —
+every model write on an unknown solution is refused —
 asked explicitly up front, so it reads as "no such solution" rather than as a
 constraint violation. Two older tests stored configs for solutions they never
 created and were fixed to create them.

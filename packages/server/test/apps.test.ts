@@ -141,7 +141,7 @@ describe('operation admins in the Console (§2.6)', () => {
   it('lets an operation admin read the model and the published pages, but not change the model', async () => {
     await expect(as(opBoss).model.get({ solutionId: SOL })).resolves.toMatchObject({ recordTypes: [{ id: 'rt_jobs' }, { id: 'rt_ledgers' }] });
     await expect(as(opBoss).pages.publishedPaths({ solutionId: SOL })).resolves.toEqual(['pages/board', 'pages/scheduler']);
-    await expect(as(opBoss).model.put({ solutionId: SOL, model: config })).rejects.toThrow(/admin of this solution/);
+    await expect(as(opBoss).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).rejects.toThrow(/admin of this solution/);
     await expect(as(opBoss).pages.list({ solutionId: SOL })).rejects.toThrow(/admin of this solution/);
   });
 

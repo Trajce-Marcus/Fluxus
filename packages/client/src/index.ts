@@ -802,19 +802,12 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     return rows.filter((o) => o.solutionId === options.solutionId).map((o) => ({ id: o.id, name: o.name }));
   }
 
-  /** Replace the solution's whole SDM config — the **import** path (installing a
-   *  config, rolling one back), not the editing path. Editors save one entity at
-   *  a time; see the per-entity writes below. */
-  async saveModel(config: SolutionModel): Promise<void> {
-    await this.trpc.model.put.mutate({ solutionId: this.solutionId, model: config });
-  }
-
   // ── Per-entity model writes ────────────────────────────────────────────────
   // The change unit is one entity, so the write unit is too: an editor saves the
   // attribute it touched, not the graph it happens to hold. The server still
   // validates the whole graph under a per-solution lock, so two people editing
   // two different entities no longer overwrite each other. The caller reloads
-  // afterwards to rebuild the adapter/pageRuntime, as with saveModel.
+  // afterwards to rebuild the adapter/pageRuntime.
 
   async putAttribute(def: AttributeDef): Promise<void> {
     await this.trpc.model.putAttribute.mutate({ solutionId: this.solutionId, def });

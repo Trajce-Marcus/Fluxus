@@ -91,11 +91,11 @@ describe('config storage', () => {
     const first = broken.activities.find((a) => a.id === broken.workflows[0].activities[0].activity_ref)!;
     first.before_hook = 'records.nonexistent_type.count() > 0';
     await ensureSolution(db, 'demo/broken', 'Broken');
-    await expect(caller().model.put({ solutionId: 'demo/broken', model: broken })).rejects.toThrow(/Model rejected/);
+    await expect(putModel(db, 'demo/broken', broken)).rejects.toThrow(/Model rejected/);
   });
 
   it('refuses a config for a solution that does not exist', async () => {
-    await expect(caller().model.put({ solutionId: 'demo/ghost', model: config })).rejects.toThrow(/No model stored for solution 'demo\/ghost'/);
+    await expect(putModel(db, 'demo/ghost', config)).rejects.toThrow(/No model stored for solution 'demo\/ghost'/);
   });
 
   it('blocks removing/renaming a record type that stored records still reference', async () => {
@@ -112,9 +112,9 @@ describe('config storage', () => {
     // A stored record of the type (test fixture insert — not an app write path).
     await db.insert(records).values({ operationId: OP, id: 'GUARD-1', typeRef: 'rt_guard_only', customFields: { id: 'GUARD-1' }, activityHistory: [] });
     // Saving a config without the type would orphan GUARD-1 — must be rejected.
-    await expect(caller().model.put({ solutionId: SOL, model: config })).rejects.toThrow(/stored records still reference 'rt_guard_only'/);
+    await expect(putModel(db, SOL, config)).rejects.toThrow(/stored records still reference 'rt_guard_only'/);
     // The type back in place saves fine.
-    await expect(caller().model.put({ solutionId: SOL, model: withGuardType })).resolves.toEqual({ ok: true });
+    await expect(putModel(db, SOL, withGuardType)).resolves.toBeUndefined();
   });
 });
 

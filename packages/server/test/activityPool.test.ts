@@ -92,7 +92,7 @@ describe('an activity no workflow lists', () => {
   it('cannot be invoked, which save says', async () => {
     const withInvoke = structuredClone(config);
     withInvoke.activities.find((a) => a.id === 'act_note_items')!.before_hook = "invoke('act_pool_only', {})";
-    await expect(caller().model.put({ solutionId: SOL, model: withInvoke }))
+    await expect(putModel(db, SOL, withInvoke))
       .rejects.toThrow(/invoke\('act_pool_only'\) — no workflow includes this activity/);
   });
 });
@@ -146,7 +146,7 @@ describe('save refuses what the pool cannot mean', () => {
     const shared = structuredClone(config);
     shared.activities.find((a) => a.id === 'act_note_items')!.show_condition = "context.record.note != 'locked'";
     shared.workflows.find((w) => w.id === 'wf_sites')!.activities.push({ activity_ref: 'act_note_items' });
-    const err = await caller().model.put({ solutionId: SOL, model: shared }).catch((e: Error) => e);
+    const err = await putModel(db, SOL, shared).catch((e: Error) => e);
     expect(err).toBeInstanceOf(Error);
     const message = (err as Error).message;
     expect(message).toMatch(/act_note_items show_condition \(on rt_sites\)/);
@@ -213,7 +213,7 @@ const byId = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) => a
 
 describe('a model in the old shape', () => {
   it('imports, converted: one pool activity per id, references in sort_order order', async () => {
-    await caller().model.put({ solutionId: SOL, model: nested });
+    await putModel(db, SOL, nested);
     const stored = await getSolutionModel(db, SOL);
     expect(stored.activities.map((a) => a.id).sort()).toEqual(['act_create_pumps', 'act_create_valves', 'act_note_items']);
     expect(stored.activities.some((a) => 'sort_order' in a)).toBe(false);
@@ -222,7 +222,7 @@ describe('a model in the old shape', () => {
   });
 
   it('is refused on import when one id has two definitions, naming the id', async () => {
-    await expect(caller().model.put({ solutionId: SOL, model: conflicting }))
+    await expect(putModel(db, SOL, conflicting))
       .rejects.toThrow(/Activity 'act_note_items' is defined differently in two workflows/);
   });
 

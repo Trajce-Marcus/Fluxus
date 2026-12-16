@@ -4,7 +4,7 @@
 //
 // The point of the exercise is the concurrency fix — two sol admins editing two
 // different entities have no logical conflict, and must both keep their work.
-// `model.put` cannot give them that: it writes the whole graph, so the second
+// A whole-model save cannot give them that: it writes the whole graph, so the second
 // save silently overwrites the first. Everything else here guards the property
 // that makes the narrower write safe: the *write* unit narrows to one entity,
 // the *consistency* unit stays the whole graph.
@@ -74,7 +74,7 @@ beforeEach(async () => {
 
 describe('the lost update this replaces', () => {
   it('two admins editing two different entities both keep their work', async () => {
-    // Both read the same starting model — the situation model.put resolves by
+    // Both read the same starting model — the situation a whole-model save resolved by
     // dropping whichever save lands second.
     const before = await getSolutionModel(db, SOL);
     expect(before.attributes).toHaveLength(1);
@@ -93,8 +93,8 @@ describe('the lost update this replaces', () => {
     expect(after.recordTypes[0].name).toBe('Plant assets');
   });
 
-  it('the whole-config door still works — it is the import path', async () => {
-    await stub().model.put({ solutionId: SOL, model: { ...config, functions: [] } });
+  it('the whole-model save still works — rollback and installs use it', async () => {
+    await putModel(db, SOL, { ...config, functions: [] });
     expect((await getSolutionModel(db, SOL)).recordTypes).toHaveLength(1);
   });
 });
@@ -193,7 +193,7 @@ describe('the graph is validated on every entity write', () => {
 describe('the default menu is gone', () => {
   it('drops the default menu an imported model carries', async () => {
     const current = await getSolutionModel(db, SOL);
-    await stub().model.put({ solutionId: SOL, model: { ...current, default_menu: [{ label: 'Home', page: 'pages/home', roles: ['role_crew'] }] } as SolutionModel });
+    await putModel(db, SOL, { ...current, default_menu: [{ label: 'Home', page: 'pages/home', roles: ['role_crew'] }] } as SolutionModel);
     expect(await getSolutionModel(db, SOL)).not.toHaveProperty('default_menu');
   });
 });
@@ -234,14 +234,14 @@ describe('the tables are truth', () => {
     expect(updated.updatedBy).toBe('outsider@example.com');
   });
 
-  it('model.put is the import path — rows absent from the incoming config go', async () => {
+  it('the whole-model save replaces — rows absent from the incoming config go', async () => {
     await stub().model.putAttribute({
       solutionId: SOL,
       def: { key: 'serial', label: 'Serial', description: '', type: 'text' },
     });
     expect((await db.select().from(sdmAttributes).where(eq(sdmAttributes.solutionId, SOL)))).toHaveLength(2);
     // The original config knows nothing of `serial`, so importing it removes it.
-    await stub().model.put({ solutionId: SOL, model: config });
+    await putModel(db, SOL, config);
     const rows = await db.select().from(sdmAttributes).where(eq(sdmAttributes.solutionId, SOL));
     expect(rows.map((r) => r.key)).toEqual(['name']);
   });
@@ -269,7 +269,7 @@ describe('the tables are truth', () => {
   });
 });
 
-describe('the gate is sol admin, exactly like model.put', () => {
+describe('the gate is sol admin', () => {
   it('lets the appointed sol admin through', async () => {
     await expect(as(admin).model.putAttribute({
       solutionId: SOL,

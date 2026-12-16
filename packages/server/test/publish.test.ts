@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../src/db/client';
 import { appRouter } from '../src/router';
-import { ensureSolution, listPublishedPages } from '../src/host';
+import { ensureSolution, listPublishedPages, putModel } from '../src/host';
 
 const SOL = 'test/publish';
 let db: Db;
@@ -67,7 +67,7 @@ describe('SDM config publishing', () => {
   });
 
   it('publishes the current draft config as version 1', async () => {
-    await caller().model.put({ solutionId: CSOL, model: model('first') });
+    await putModel(db, CSOL, model('first'));
     const res = await caller().model.publish({ solutionId: CSOL, readme: 'initial model' });
     expect(res.version).toBe(1);
     const versions = await caller().model.versions({ solutionId: CSOL });
@@ -76,7 +76,7 @@ describe('SDM config publishing', () => {
   });
 
   it('bumps the version and keeps history newest-first', async () => {
-    await caller().model.put({ solutionId: CSOL, model: model('second') });
+    await putModel(db, CSOL, model('second'));
     const res = await caller().model.publish({ solutionId: CSOL, readme: 'renamed attribute' });
     expect(res.version).toBe(2);
     const versions = await caller().model.versions({ solutionId: CSOL });

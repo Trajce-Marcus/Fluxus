@@ -1,4 +1,4 @@
-// M5 design plane: `sol_admins` gates the Console write surfaces (model.put,
+// M5 design plane: `sol_admins` gates the Console write surfaces (the model writes,
 // pages.*, publish).
 //
 // **Strict, not dormant** (ruled 2026-08-02): you build a solution only if you
@@ -59,18 +59,18 @@ describe('sol-admin enforcement', () => {
   it('strict: a solution nobody builds admits nobody to the design plane', async () => {
     // The old posture let an unconfigured solution stay open to everyone. That
     // is gone — this asks "do you belong to this", and an empty list answers it.
-    await expect(as(builder).model.put({ solutionId: SOL, model: config })).rejects.toThrow(denied);
-    await expect(as(outsider).model.put({ solutionId: SOL, model: config })).rejects.toThrow(denied);
+    await expect(as(builder).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).rejects.toThrow(denied);
+    await expect(as(outsider).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).rejects.toThrow(denied);
   });
 
   it('once appointed, they build; everyone else is still refused', async () => {
     await appointSolAdmin(db, { solutionId: SOL, email: 'builder@example.com' });
 
-    await expect(as(builder).model.put({ solutionId: SOL, model: config })).resolves.toEqual({ ok: true });
+    await expect(as(builder).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).resolves.toEqual({ ok: true });
     await expect(as(builder).pages.put({ solutionId: SOL, path: 'pages/x', def: {} })).resolves.toEqual({ ok: true });
     await expect(as(builder).pages.publish({ solutionId: SOL, path: 'pages/x', readme: 'v1' })).resolves.toMatchObject({ version: 1 });
 
-    await expect(as(outsider).model.put({ solutionId: SOL, model: config })).rejects.toThrow(denied);
+    await expect(as(outsider).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).rejects.toThrow(denied);
   });
 
   it('reading the model is the same grant as building it', async () => {
@@ -86,12 +86,12 @@ describe('sol-admin enforcement', () => {
     // The key is the email; an auth id alone has nothing to match against. This
     // is why the rekey had to come with the pool — identity arrives by
     // invitation, and an invitation is an email.
-    await expect(as(anonymous).model.put({ solutionId: SOL, model: config })).rejects.toThrow(denied);
+    await expect(as(anonymous).model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).rejects.toThrow(denied);
   });
 
   it('rows are matched case-insensitively, like every other email key', async () => {
     await expect(
-      as({ ...builder, email: 'BUILDER@Example.com' }).model.put({ solutionId: SOL, model: config }),
+      as({ ...builder, email: 'BUILDER@Example.com' }).model.putAttribute({ solutionId: SOL, def: config.attributes[0] }),
     ).resolves.toEqual({ ok: true });
   });
 
@@ -99,8 +99,8 @@ describe('sol-admin enforcement', () => {
     // The bootstrap that strictness forces. Creating a solution and appointing
     // its first admin are one act — the rule the org tier already follows.
     await as(boss).solutions.create({ id: 'test/fresh', name: 'Fresh' });
-    await expect(as(boss).model.put({ solutionId: 'test/fresh', model: config })).resolves.toEqual({ ok: true });
-    await expect(as(outsider).model.put({ solutionId: 'test/fresh', model: config })).rejects.toThrow(denied);
+    await expect(as(boss).model.putAttribute({ solutionId: 'test/fresh', def: config.attributes[0] })).resolves.toEqual({ ok: true });
+    await expect(as(outsider).model.putAttribute({ solutionId: 'test/fresh', def: config.attributes[0] })).rejects.toThrow(denied);
   });
 
   it('bootstrapOrgAdmin opens solutions that already have nobody', async () => {
@@ -119,6 +119,6 @@ describe('sol-admin enforcement', () => {
   });
 
   it('the env stub (no auth) keeps the design plane open', async () => {
-    await expect(stub().model.put({ solutionId: SOL, model: config })).resolves.toEqual({ ok: true });
+    await expect(stub().model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).resolves.toEqual({ ok: true });
   });
 });

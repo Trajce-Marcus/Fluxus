@@ -75,7 +75,7 @@ export function appScope(app: { pageId: string; label: string; definition: strin
 
 export class SolutionNotFoundError extends Error {
   constructor(solutionId: string) {
-    super(`No model stored for solution '${solutionId}' — author one in the Console, or put one via model.put`);
+    super(`No model stored for solution '${solutionId}' — author one in the Console`);
   }
 }
 
@@ -666,7 +666,7 @@ export async function pageLists(db: DbOrTx, solutionId: string): Promise<Map<str
 
 /**
  * Everything a stored model has to satisfy, whichever door it came through:
- * `model.put` (the whole graph at once) and the per-entity mutations below run
+ * the whole-model save (rollback) and the per-entity mutations below run
  * exactly this. The consistency unit is the **whole graph** — a workflow
  * references attributes — so no per-entity write gets a smaller check.
  */
