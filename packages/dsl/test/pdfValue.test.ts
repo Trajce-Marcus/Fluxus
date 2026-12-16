@@ -69,6 +69,8 @@ describe('a PDF in a script', () => {
       if pdf = null { return 1 }`)).rejects.toThrow(/cannot be used on a PDF/);
     await expect(run(`let pdf = services.pdf.render('tpl_report', {})
       if pdf in [1] { return 1 }`)).rejects.toThrow(/cannot be used on a PDF/);
+    await expect(run(`let pdf = services.pdf.render('tpl_report', {})
+      return exact(pdf, pdf)`)).rejects.toThrow(/'exact' cannot be used on a PDF/);
   });
 
   it('is refused in text', async () => {

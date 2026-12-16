@@ -1215,6 +1215,10 @@ class Evaluator {
         need(2);
         const a = ((this.v = this.leaf(args[0].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(args[0].value, scope));
         const b = ((this.v = this.leaf(args[1].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(args[1].value, scope));
+        // A PDF is compared by nothing (PDF_SERVICE §2.3), as with '='.
+        if (a instanceof PdfValue || b instanceof PdfValue) {
+          throw new FluxRuntimeError("'exact' cannot be used on a PDF — it can only be passed on to be saved", expr.pos);
+        }
         return typeof a === 'string' && typeof b === 'string' ? a === b : a === b;
       }
       case 'len': {
