@@ -890,12 +890,97 @@ a photo that does not download fails the document), the PDF value scripts can
 only pass on, and one failure message for every activity. DocRaptor's limits
 and retention were checked (PDF_SERVICE §5) — **its data retention must be
 set to "as short as possible" by hand** (DEPLOYMENT.md). Still to build here:
-the server-side file save (so the PDF can be kept on a record), real email,
-the file-open component.
+the server-side file save (so the PDF can be kept on a record — redesigned
+2026-12-18, see *Files and automation entries*), real email, the file-open
+component.
 
 **Later — a cleanup of stored files nothing points to** (the user,
-2026-12-14). The uploads ledger already shows them (never committed); nothing
+2026-12-14). The uploads ledger shows them (rows still `pending`); nothing
 deletes them yet.
+
+## Files and automation entries — *Direction* (agreed 2026-12-18)
+
+Reached while specifying the server-side file save. It replaces that spec's
+first draft ([SERVER_FILE_SAVE](SERVER_FILE_SAVE.md), 083f402), which is to be
+rewritten.
+
+**One table holds every stored file's details: the uploads ledger,
+`attachments`** — photos, PDFs and every other kind of file. An attribute
+holding a file — in an activity history entry, a record field, a composite,
+later a repeating row — holds only the file's **id** in that table. The
+details live once, in the file's row:
+
+| Column | Holds |
+| --- | --- |
+| `id` (uuid) | what attributes hold |
+| `storage_key` | where the file is in storage |
+| `name` | the file name people see |
+| `mime`, `size`, `hash` | type, bytes, SHA-256 |
+| `thumb_key`, `width`, `height`, `lat`, `lng`, `taken_at` | photos only |
+| `added_by` | the user's id, or the automation marker |
+| `operation_id` | the operation the file belongs to |
+| `status` | `pending` → `committed` |
+| `created_at` | when it was added |
+
+New: `id` as a uuid, `name`, `thumb_key`, `added_by`, `operation_id` (names
+approved by the user, 2026-12-18).
+
+- **A row is written when the file is stored**, `pending`: when a browser
+  upload is signed, or when the server saves a file it made. Its id goes into
+  the attribute's value.
+- **When an activity history entry holding that id is saved, the row turns
+  `committed`.**
+- **A row still `pending` after some time was never kept** — the activity run
+  failed or the upload was abandoned — and the later cleanup deletes the row
+  and its file. The row is written outside the activity run's transaction, so
+  a run that fails cannot take the row with it and leave a file nothing knows
+  about.
+- **Showing a file means looking its id up in `attachments`.**
+- **`operation_id` lets a download link be checked** against the operation
+  the person is working in, which closes the gap reported 2026-12-14 (see
+  *Storage per organisation*).
+
+**Reversal** (of ATTRIBUTE_TYPES_FILES_SCALARS §4 and §8, July 2026). A file
+attribute held the whole descriptor (key, name, type, size, hash, photo
+details) by value, and nothing pointed at ledger rows, so a bug in a cleanup
+could never damage history. Dropped because the details were copied into every
+entry and field holding the file; the user wants one place for a file's
+details, with attributes pointing to it. The cost: a cleanup bug could now
+remove a file an attribute still points to, so the cleanup deletes only
+`pending` rows.
+
+**Hooks record automated data capture as activity history** (the user,
+2026-12-18). All data comes in through activities, and so does what
+automation produces:
+
+- **On the current activity run's own entry** — a hook adds attributes for
+  extra information (`attributes.x = …`; built).
+- **As an entry of its own** — a hook writes an activity history entry for
+  another activity, one defined in the model with its attributes but never
+  offered to people, and fills its attributes itself. The entry carries an
+  **automation marker in place of a person**, and **a field holding the id of
+  the entry that triggered it**, so automated steps can always be traced back.
+  It is written within the hook, so it is undone if the hook fails. This is
+  not running the activity: no gates, roles or hooks of its own. **Not built**
+  — a hook cannot write a separate entry today (`invoke` runs GET activities
+  only).
+- **Activity history entries get an id of their own** — they have none today.
+
+Names (approved by the user, 2026-12-18): the entry's id is **`id`**; the
+field linking to the entry that caused it is **`predecessorId`**; the
+author of an automation entry is **`"automation"`**; the hook call is
+**`context.record.addActivity('<activity id>', { …attributes })`**. The
+platform fills in `id`, `author`, `predecessorId`, the activity's name
+and the time. `addActivity` changes no field of the record (`update` does)
+and runs no gates, roles or hooks.
+
+**The first case — Finalise Report** (inspections Part 2). The after hook makes
+the PDF; saves it (storage, and a `pending` row); writes an **Inspection
+Report** entry on the job, holding a status and the file's id; and last sets
+the job's `report` field to the same id, for convenience. When the activity
+run's changes are saved, the row turns `committed`. The job's `report` field
+is its latest report; the Inspection Report entries keep every report made.
+If anything fails, nothing lands on the job and the row stays `pending`.
 
 ## Operation time zone — *Direction* (agreed 2026-11-23)
 
@@ -942,7 +1027,9 @@ says which operation a file belongs to (PDF_SERVICE, *Not in this spec*).
 **Not a bucket per org** — a bucket and keys for every new org, which the
 ledger makes unnecessary; each org's files under its own folder in the shared
 bucket is the middle ground, if exporting or deleting one org's files needs it.
-Lands with usage and billing on the platform plane.
+Lands with usage and billing on the platform plane. *2026-12-18:* the
+operation comes sooner, with *Files and automation entries* (`operation_id`);
+the org follows from the operation.
 
 ## Loading the whole model — *Committed, after the inspections Part 2 build* (2026-12-14)
 
