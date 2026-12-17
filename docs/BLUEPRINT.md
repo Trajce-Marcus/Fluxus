@@ -900,9 +900,10 @@ deletes them yet.
 
 ## Files and automation entries — *Direction* (agreed 2026-12-18)
 
-Reached while specifying the server-side file save. It replaces that spec's
-first draft ([SERVER_FILE_SAVE](SERVER_FILE_SAVE.md), 083f402), which is to be
-rewritten.
+Reached while specifying the server-side file save. Spec:
+[FILES_AND_AUTOMATION_ENTRIES](FILES_AND_AUTOMATION_ENTRIES.md) (draft
+2026-12-18); it replaced the first file save spec (SERVER_FILE_SAVE, 083f402,
+deleted).
 
 **One table holds every stored file's details: the uploads ledger,
 `attachments`** — photos, PDFs and every other kind of file. An attribute
