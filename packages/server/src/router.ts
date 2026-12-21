@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { AfterHookFailedError, APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { AfterHookFailedError, APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { records } from './db/schema';
 import {
@@ -317,7 +317,7 @@ async function checkCallApp(ctx: AppContext, op: { id: string; solutionId: strin
 
 /** `files.*` (§2.3): the operation's entry gate, the operation running the
  *  solution named, and checks 1–2 — or, naming no app, an operation admin. */
-async function fileCallAccess(ctx: AppContext, input: { solutionId: string; operationId: string; appId?: string }): Promise<void> {
+async function fileCallAccess(ctx: AppContext, input: { solutionId: string; operationId: string; appId?: string }): Promise<ContextUser> {
   const user = await resolveUser(ctx, input.operationId);
   const op = await getOperation(ctx.db, input.operationId);
   if (op.solutionId !== input.solutionId) {
@@ -325,6 +325,7 @@ async function fileCallAccess(ctx: AppContext, input: { solutionId: string; oper
   }
   if (input.appId === undefined) await requireNoAppCaller(ctx, op);
   else await checkCallApp(ctx, op, input.appId, user);
+  return user;
 }
 
 /** The app a Runtime call names: the id of an app in the operation's apps list. */
@@ -1057,7 +1058,7 @@ export const appRouter = t.router({
       )
       .mutation(async ({ ctx, input }) => {
         try {
-          await fileCallAccess(ctx, input);
+          const user = await fileCallAccess(ctx, input);
           const blob = ctx.blob;
           if (!blob?.configured) {
             throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Blob storage is not configured (FLUXUS_R2_*)' });
@@ -1094,8 +1095,16 @@ export const appRouter = t.router({
           }
 
           const { storageKey, thumbKey } = makeStorageKey(input.name);
-          await insertPendingAttachment(ctx.db, {
+          const isPhoto = attr.type === 'photo';
+          // The row carries the file's details (FILES_AND_AUTOMATION_ENTRIES
+          // Part 2): its name, a photo's thumbnail key, who added it, and the
+          // operation it belongs to. Its id goes back with the keys.
+          const id = await insertPendingAttachment(ctx.db, {
             storageKey,
+            name: input.name,
+            thumbKey: isPhoto ? thumbKey : null,
+            addedBy: user.id,
+            operationId: input.operationId,
             size: input.size,
             mime: input.mime,
             hash: input.hash,
@@ -1107,13 +1116,13 @@ export const appRouter = t.router({
           });
           const uploadUrl = await blob.presignUpload(storageKey, input.mime);
           // Photos carry a thumbnail object (§6): a second presigned PUT the
-          // client fills with the canvas thumb. thumb_key is derived, not
-          // separately ledgered (small, GC'd with its folder).
-          if (attr.type === 'photo') {
+          // client fills with the canvas thumb. The thumbnail has no row of its
+          // own: its key sits on the photo's row (small, GC'd with its folder).
+          if (isPhoto) {
             const thumbUploadUrl = await blob.presignUpload(thumbKey, 'image/jpeg');
-            return { storageKey, uploadUrl, thumbKey, thumbUploadUrl };
+            return { id, storageKey, uploadUrl, thumbKey, thumbUploadUrl };
           }
-          return { storageKey, uploadUrl };
+          return { id, storageKey, uploadUrl };
         } catch (err) {
           rethrow(err);
         }

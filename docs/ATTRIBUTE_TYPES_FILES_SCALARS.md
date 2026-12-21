@@ -78,6 +78,8 @@ Read ops (thumb fetches vs 10M/month free) are unreachable at POC scale.
 
 Table `attachments`: one row per bucket object — `storage_key`, `size`, `mime`, `hash`, photo metadata, `status: pending → committed`, `created_at`. Row inserted at presign; flipped to `committed` when a submission referencing it lands.
 
+**Since 2026-12-21** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. The new columns are nullable until Part 3's conversion fills existing rows. **Part 3 reverses the paragraph below** — attributes will hold the row's id, so the ledger becomes where every file's details live; the paragraph stands until that is built.
+
 **It is not the source of truth and nothing references its rows** — pipeline values stay by-value (a GC bug can therefore never corrupt history). It exists for the bucket-side and cross-system questions the pipeline is bad at:
 - **Quota fuse**: local `SUM(size)` — no Cloudflare usage-API integration.
 - **Duplicate / integrity queries** *(TT: deceptive photo reuse, duplicate standard docs)*: same `hash` re-uploaded across jobs → flag at upload or sweep in a report. (Hash catches identical files; near-duplicates need perceptual hashing — deferred §11. Legitimate sharing of standard docs is modelled as a document record type that jobs *reference*, vs deceptive re-upload, which the hash catches. EXIF `lat`/`lng`/`taken_at` support the same integrity story — photo geotagged miles from site, or timestamped before the job existed.)

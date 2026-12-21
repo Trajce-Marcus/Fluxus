@@ -218,11 +218,20 @@ export async function usedStorageBytes(db: Db): Promise<number> {
   return Number(row?.total ?? 0);
 }
 
-/** Record a pending bucket object at presign time (§8). */
+/**
+ * Record a pending bucket object at presign time (§8); answers the row's id
+ * (a uuid — FILES_AND_AUTOMATION_ENTRIES Part 2).
+ */
 export async function insertPendingAttachment(
   db: Db,
   row: {
     storageKey: string;
+    name?: string | null;
+    /** A photo's thumbnail object; files have none. */
+    thumbKey?: string | null;
+    /** The user's id, "automation" or "unknown". */
+    addedBy?: string | null;
+    operationId?: string | null;
     size: number;
     mime: string;
     hash?: string | null;
@@ -232,9 +241,13 @@ export async function insertPendingAttachment(
     lng?: number | null;
     takenAt?: Date | null;
   },
-): Promise<void> {
-  await db.insert(attachments).values({
+): Promise<string> {
+  const [inserted] = await db.insert(attachments).values({
     storageKey: row.storageKey,
+    name: row.name ?? null,
+    thumbKey: row.thumbKey ?? null,
+    addedBy: row.addedBy ?? null,
+    operationId: row.operationId ?? null,
     size: row.size,
     mime: row.mime,
     hash: row.hash ?? null,
@@ -243,7 +256,8 @@ export async function insertPendingAttachment(
     lat: row.lat ?? null,
     lng: row.lng ?? null,
     takenAt: row.takenAt ?? null,
-  });
+  }).returning({ id: attachments.id });
+  return inserted.id;
 }
 
 // ── Page storage ──────────────────────────────────────────────────────────────

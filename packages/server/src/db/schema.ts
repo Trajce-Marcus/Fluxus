@@ -18,7 +18,7 @@
 // links to exactly one solution, so a runtime call resolves operation →
 // solution to read the config while its data stays operation-partitioned.
 
-import { pgTable, text, jsonb, timestamp, bigserial, bigint, integer, doublePrecision, foreignKey, index, primaryKey } from 'drizzle-orm/pg-core';
+import { pgTable, text, jsonb, timestamp, bigserial, bigint, integer, doublePrecision, foreignKey, index, primaryKey, uuid } from 'drizzle-orm/pg-core';
 import type {
   ActivityHistoryEntry,
   ActivityRawDef,
@@ -498,9 +498,20 @@ export const rptActivities = pgTable('rpt_activities', {
 // Cloudflare usage API), duplicate/integrity queries (same hash re-uploaded;
 // EXIF geo/time miles or years off), and trivial deferred GC (stale `pending`
 // rows). Rebuildable from a bucket listing + history if ever lost.
+//
+// FILES_AND_AUTOMATION_ENTRIES Part 2 (2026-12-21): `id` is a uuid — the id an
+// attribute holding the file will hold (Part 3) — and the row carries the
+// file's name, a photo's thumbnail key, who added it (a user id, "automation"
+// or "unknown") and its operation. Nullable until Part 3's conversion fills
+// them on existing rows; migration 0028 then makes name/added_by/operation_id
+// required.
 export const attachments = pgTable('attachments', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  id: uuid('id').primaryKey().defaultRandom(),
   storageKey: text('storage_key').notNull(),
+  name: text('name'),
+  thumbKey: text('thumb_key'),
+  addedBy: text('added_by'),
+  operationId: text('operation_id'),
   size: bigint('size', { mode: 'number' }).notNull(),
   mime: text('mime').notNull(),
   hash: text('hash'),

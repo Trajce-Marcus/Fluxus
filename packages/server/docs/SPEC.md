@@ -464,7 +464,10 @@ takes `operationId?` (both default `demo/sdm`):
   that fails check 1 or 2, every item answers empty (2026-10-18). Tests:
   `test/pageActivities.test.ts`.
 - **`files.presignUpload`** `{ solutionId?, operationId?, appId?, attributeKey, name, mime, size, hash?,
-  photo metadata? }` → `{ storageKey, uploadUrl, thumbKey?, thumbUploadUrl? }`
+  photo metadata? }` → `{ id, storageKey, uploadUrl, thumbKey?, thumbUploadUrl? }`
+  (`id` — the ledger row's uuid, since 2026-12-21; the row records the name,
+  a photo's thumbnail key, the caller's user id as `added_by` and the
+  operation — FILES_AND_AUTOMATION_ENTRIES Part 2)
   / **`files.presignGet`** `{ solutionId?, operationId?, appId?, key }` → `{ url }` — the blob upload/read
   door (ATTRIBUTE_TYPES_FILES_SCALARS §6). Since 2026-10-18 both name the
   operation — whose entry gate they pass, and which must run the solution
@@ -960,8 +963,11 @@ rev 6 §0). What the server implements:
   the outbox/async upgrade replaces that body, not its callers. Rebuild-by-re-projection is possible by construction (the
   entries live on the records) but no rebuild tool exists yet.
 - `attachments` — the blob ledger (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row
-  per uploaded object (`storage_key`, `size`, `mime`, `hash`, photo metadata,
-  `status: pending → committed`, `created_at`). Inserted `pending` at presign;
+  per uploaded object (`id` uuid, `storage_key`, `name`, `thumb_key`,
+  `added_by`, `operation_id`, `size`, `mime`, `hash`, photo metadata,
+  `status: pending → committed`, `created_at`; the uuid id and the four named
+  columns since 2026-12-21, migration 0027, nullable until
+  FILES_AND_AUTOMATION_ENTRIES Part 3's conversion). Inserted `pending` at presign;
   the entry append flips every `storage_key` the entry references to
   `committed` in the same statement. It is **not the source of truth and nothing
   references its rows** — pipeline values stay by-value, so a GC bug can never

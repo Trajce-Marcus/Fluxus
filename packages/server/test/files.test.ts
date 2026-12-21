@@ -109,6 +109,25 @@ describe('files.presignUpload — cost safeguards (§7)', () => {
     expect(rows[0].status).toBe('pending');
     expect(rows[0].size).toBe(1234);
   });
+
+  // FILES_AND_AUTOMATION_ENTRIES Part 2: the row carries the file's details
+  // and its id goes back with the keys.
+  it('fills name, thumb_key, added_by and operation_id, and returns the row id', async () => {
+    const res = await caller().files.presignUpload(good);
+    expect(res.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    const [row] = await db.select().from(attachments).where(eq(attachments.id, res.id));
+    expect(row).toMatchObject({
+      storageKey: res.storageKey, name: 'a.jpg', thumbKey: 'thumbKey' in res ? res.thumbKey : undefined,
+      addedBy: 'demo', operationId: SCOPE, status: 'pending',
+    });
+  });
+
+  it('a file has no thumb_key', async () => {
+    const res = await caller().files.presignUpload({ solutionId: SCOPE, operationId: SCOPE, attributeKey: 'permit', name: 'p.pdf', mime: 'application/pdf', size: 10 });
+    expect('thumbKey' in res).toBe(false);
+    const [row] = await db.select().from(attachments).where(eq(attachments.id, res.id));
+    expect(row).toMatchObject({ name: 'p.pdf', thumbKey: null, addedBy: 'demo', operationId: SCOPE });
+  });
 });
 
 describe('descriptor pipeline — projection (§9) + ledger commit (§8)', () => {

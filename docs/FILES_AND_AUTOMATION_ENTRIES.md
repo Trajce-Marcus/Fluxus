@@ -3,7 +3,7 @@
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
 second cold review's findings and the user's seven answers (2026-12-21).
-**Part 1 BUILT 2026-12-21**; Parts 2–5 not built. Direction: BLUEPRINT
+**Parts 1–2 BUILT 2026-12-21**; Parts 3–5 not built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).

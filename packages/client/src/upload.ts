@@ -30,6 +30,8 @@ export type Descriptor = FileDescriptor | PhotoDescriptor;
 
 /** What the server's files.presignUpload returns (thumb fields on photos only). */
 export interface Presigned {
+  /** The uploads ledger row's id (FILES_AND_AUTOMATION_ENTRIES Part 2). */
+  id: string;
   storageKey: string;
   uploadUrl: string;
   thumbKey?: string;
