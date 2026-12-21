@@ -987,8 +987,9 @@ rev 6 §0). What the server implements:
   per uploaded object (`id` uuid, `storage_key`, `name`, `thumb_key`,
   `added_by`, `operation_id`, `size`, `mime`, `hash`, photo metadata,
   `status: pending → committed`, `created_at`; the uuid id and the four named
-  columns since 2026-12-21, migration 0027, nullable until
-  FILES_AND_AUTOMATION_ENTRIES Part 3's conversion). Inserted `pending` at presign;
+  columns since 2026-12-21, migration 0027; `name`, `added_by` and
+  `operation_id` required since 0028, after FILES_AND_AUTOMATION_ENTRIES
+  Part 3's conversion filled existing rows). Inserted `pending` at presign;
   the entry append flips the rows the entry's files name to `committed` in the
   same statement — by id, compared as text, limited to the operation (by
   `storage_key` until 2026-12-21). **Since 2026-12-21 it is where every file's

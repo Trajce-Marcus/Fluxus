@@ -20,7 +20,8 @@
 //
 // A value already stored as `{ id }` is left as it is and keeps its row. A
 // second run finds nothing to replace. Migrations are not applied: the script
-// reads the database as it stands, and refuses to run before 0027.
+// reads the database as it stands, and refuses to run before 0027. Run on dev
+// 2026-12-21; 0028 has since made name/added_by/operation_id required.
 
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { eq, sql } from 'drizzle-orm';
@@ -151,6 +152,8 @@ export async function applyFilesById(db: DbOrTx, plan: Plan): Promise<void> {
       }).where(eq(attachments.id, e.id));
     } else {
       const f = p.from;
+      // Name is required since 0028; the report's "still missing" says which.
+      if (p.fill.name === null) throw new Error(`No name for ${p.storageKey} — nothing written`);
       await db.insert(attachments).values({
         id: p.id,
         storageKey: p.storageKey,

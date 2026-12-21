@@ -82,7 +82,7 @@ Read ops (thumb fetches vs 10M/month free) are unreachable at POC scale.
 
 Table `attachments`: one row per bucket object — `storage_key`, `size`, `mime`, `hash`, photo metadata, `status: pending → committed`, `created_at`. Row inserted at presign; flipped to `committed` when a submission referencing it lands.
 
-**Since 2026-12-21** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. The new columns are nullable until Part 3's conversion (`scripts/files-by-id.ts`) fills existing rows; migration 0028 then makes `name`, `added_by`, `operation_id` required.
+**Since 2026-12-21** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. Part 3's conversion (`scripts/files-by-id.ts`) filled existing rows on dev; migration 0028 then made `name`, `added_by`, `operation_id` required (2026-12-21).
 
 **Since Part 3 (2026-12-21) the paragraph below is reversed:** attributes hold the row's id (§4), so `attachments` is where every file's details live and its rows **are** referenced. Saving an entry flips the rows its files name to `committed` — by id, compared as text, limited to the entry's operation; a file only on a record field, in no entry, stays `pending`. A write naming an id that is no row of the operation fails ("File not found").
 

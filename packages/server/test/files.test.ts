@@ -135,8 +135,8 @@ describe('file pipeline — projection (§9) + attachments committed (§8)', () 
   // attachment's id: the reporting copy gets the stored form, a row `<key>.id`.
   it('captures a multi photo: positional rpt rows of the ids, attachments committed', async () => {
     // Two pending blobs of this operation, as if presigned earlier.
-    const id1 = await insertPendingAttachment(db, { storageKey: 'K1', operationId: SCOPE, size: 1234, mime: 'image/jpeg', hash: 'h1' });
-    const id2 = await insertPendingAttachment(db, { storageKey: 'K2', operationId: SCOPE, size: 5678, mime: 'image/jpeg', hash: 'h2' });
+    const id1 = await insertPendingAttachment(db, { storageKey: 'K1', name: 'a.jpg', addedBy: 'u', operationId: SCOPE, size: 1234, mime: 'image/jpeg', hash: 'h1' });
+    const id2 = await insertPendingAttachment(db, { storageKey: 'K2', name: 'b.jpg', addedBy: 'u', operationId: SCOPE, size: 5678, mime: 'image/jpeg', hash: 'h2' });
 
     const created = await caller().activities.run({ operationId: SCOPE, activityId: 'act_create_widgets', attributes: { code: 'W-1' } });
     expect(created.recordId).toBeTruthy();

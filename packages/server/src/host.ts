@@ -226,12 +226,12 @@ export async function insertPendingAttachment(
   db: Db,
   row: {
     storageKey: string;
-    name?: string | null;
+    name: string;
     /** A photo's thumbnail object; files have none. */
     thumbKey?: string | null;
     /** The user's id, "automation" or "unknown". */
-    addedBy?: string | null;
-    operationId?: string | null;
+    addedBy: string;
+    operationId: string;
     size: number;
     mime: string;
     hash?: string | null;
@@ -244,10 +244,10 @@ export async function insertPendingAttachment(
 ): Promise<string> {
   const [inserted] = await db.insert(attachments).values({
     storageKey: row.storageKey,
-    name: row.name ?? null,
+    name: row.name,
     thumbKey: row.thumbKey ?? null,
-    addedBy: row.addedBy ?? null,
-    operationId: row.operationId ?? null,
+    addedBy: row.addedBy,
+    operationId: row.operationId,
     size: row.size,
     mime: row.mime,
     hash: row.hash ?? null,

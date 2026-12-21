@@ -2,7 +2,7 @@
 // 3.7, scripts/files-by-id.ts), over rows written the old by-value way.
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
 import { ensureOperation, ensureSolution, insertPendingAttachment } from '../src/host';
 import { attachments, records } from '../src/db/schema';
@@ -29,13 +29,20 @@ beforeAll(async () => {
   db = await createDb();
   await ensureSolution(db, OP, 'Conversion');
   await ensureOperation(db, OP, OP, 'Conversion');
+  // The data the script converts is from before 0028, when a row could lack a
+  // name, an operation and an author — so this database goes back to that.
+  await db.execute(sql`ALTER TABLE attachments ALTER COLUMN name DROP NOT NULL, ALTER COLUMN added_by DROP NOT NULL, ALTER COLUMN operation_id DROP NOT NULL`);
+  const oldRow = async (storageKey: string, size: number, mime: string) => {
+    const result = await db.execute(sql`INSERT INTO attachments (storage_key, size, mime) VALUES (${storageKey}, ${size}, ${mime}) RETURNING id`);
+    return (result as unknown as { rows: { id: string }[] }).rows[0].id;
+  };
   // A row from before Part 2 (no name, no operation, no author), whose file is
   // on a record; and a row presigned since, already held by { id }.
-  await insertPendingAttachment(db, { storageKey: 'recorded', size: 100, mime: 'image/jpeg' });
+  await oldRow('recorded', 100, 'image/jpeg');
   alreadyId = await insertPendingAttachment(db, { storageKey: 'already', name: 'already.pdf', operationId: OP, addedBy: 'u1', size: 5, mime: 'application/pdf' });
   // Orphans: a pending upload nothing holds, and a committed row whose record was deleted.
-  await insertPendingAttachment(db, { storageKey: 'orphan-pending', size: 1, mime: 'x' });
-  keptId = await insertPendingAttachment(db, { storageKey: 'orphan-committed', size: 1, mime: 'x' });
+  await oldRow('orphan-pending', 1, 'x');
+  keptId = await oldRow('orphan-committed', 1, 'x');
   await db.update(attachments).set({ status: 'committed' }).where(eq(attachments.id, keptId));
 
   await db.insert(records).values([

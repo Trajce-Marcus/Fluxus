@@ -55,7 +55,7 @@ export function handedOutFile(row: Row): Bag {
   const out: Bag = {
     id: row.id,
     storage_key: row.storageKey,
-    name: row.name ?? '',
+    name: row.name,
     mime: row.mime,
     size: row.size,
   };

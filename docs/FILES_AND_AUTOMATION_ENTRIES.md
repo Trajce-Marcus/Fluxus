@@ -3,7 +3,7 @@
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
 second cold review's findings and the user's seven answers (2026-12-21).
-**Parts 1–3 BUILT 2026-12-21** (0028 waits for the conversion to run on dev); Parts 4–5 not built. Direction: BLUEPRINT
+**Parts 1–3 BUILT 2026-12-21** (conversion run on dev, 0028 committed after it); Parts 4–5 not built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -233,7 +233,10 @@ would apply 0028 before the script runs (`db/client.ts:58-73`).
 writes in one transaction; refuses before 0027; applies no migrations — so
 0028 in a later commit is now about order on dev, not the script's
 connection). A value already stored as `{ id }` keeps its row; a second run
-does nothing. Tested in `test/filesByIdConversion.test.ts`.
+does nothing. Tested in `test/filesByIdConversion.test.ts`. **Run on dev
+2026-12-21:** 33 rows filled, 318 values replaced on 106 records, 14 rows
+nothing held deleted (11 pending, 3 committed), none missing a value; a second
+run found nothing. 0028 followed in its own commit.
 
 ## Part 4 — All-or-nothing runs, and `addActivity`
 

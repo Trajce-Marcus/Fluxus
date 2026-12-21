@@ -502,16 +502,15 @@ export const rptActivities = pgTable('rpt_activities', {
 // FILES_AND_AUTOMATION_ENTRIES Part 2 (2026-12-21): `id` is a uuid — the id an
 // attribute holding the file will hold (Part 3) — and the row carries the
 // file's name, a photo's thumbnail key, who added it (a user id, "automation"
-// or "unknown") and its operation. Nullable until Part 3's conversion fills
-// them on existing rows; migration 0028 then makes name/added_by/operation_id
-// required.
+// or "unknown") and its operation. name/added_by/operation_id are required
+// since migration 0028, after Part 3's conversion filled existing rows.
 export const attachments = pgTable('attachments', {
   id: uuid('id').primaryKey().defaultRandom(),
   storageKey: text('storage_key').notNull(),
-  name: text('name'),
+  name: text('name').notNull(),
   thumbKey: text('thumb_key'),
-  addedBy: text('added_by'),
-  operationId: text('operation_id'),
+  addedBy: text('added_by').notNull(),
+  operationId: text('operation_id').notNull(),
   size: bigint('size', { mode: 'number' }).notNull(),
   mime: text('mime').notNull(),
   hash: text('hash'),
