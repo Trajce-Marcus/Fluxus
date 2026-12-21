@@ -10,8 +10,8 @@ user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`)
 
 ## What this adds, in one paragraph
 
-Every stored file — photo, PDF, anything — gets one row in the uploads
-ledger (`attachments`) holding its details, and an attribute holding a file
+Every stored file — photo, PDF, anything — gets one row in
+`attachments` holding its details, and an attribute holding a file
 holds only that row's id. The row starts `pending` and turns `committed` when
 an activity history entry holding its id is saved; a row left `pending` is
 what a later cleanup removes. Activity history entries get an id of their
@@ -63,7 +63,7 @@ The user's, 2026-12-18 and 2026-12-21:
   role). Conditions on a record type's workflow items are their own small
   build, outside this spec — until it lands, the activity's own
   `show_condition: false` does the same job.
-- **Built in parts**: entry ids → the ledger's columns → files held by id →
+- **Built in parts**: entry ids → the attachments' columns → files held by id →
   all-or-nothing runs and `addActivity` → the file save.
 - **Existing dev data is converted, not cleared**; rewriting dev activity
   history for it is acceptable. **Prod's data is cleared** before this reaches
@@ -91,7 +91,7 @@ The user's, 2026-12-18 and 2026-12-21:
   engine's `uuid` dependency — `crypto.randomUUID` needs a secure context in a
   browser); the migration's are v4. Both are uuids.
 
-## Part 2 — The uploads ledger's new columns
+## Part 2 — The attachments' new columns
 
 Migration 0027 on `attachments` (`server/src/db/schema.ts:501`):
 
@@ -139,7 +139,7 @@ is left alone.
 
 - **A submitted run's files, before anything runs.** The server takes each
   file in the captured values (declared photo and file attributes, composite
-  cells included), looks its id up **in this operation** in one ledger query,
+  cells included), looks its id up **in this operation** in one query of `attachments`,
   refuses the run with "File not found" if any is missing, and replaces each
   with the handed-out form from the row. So the before hook, the after hook,
   the PDF and the entry see the row's details, never the browser's (finding:
@@ -158,7 +158,7 @@ is left alone.
 ### 3.3 Files going out
 
 Every `{ id }` that names a row of the operation gets its details, in one
-ledger query per read that holds a file. The places:
+query of `attachments` per read that holds a file. The places:
 
 - **The store's reads**, all through `hold()` — `findRecord`,
   `getRecordTypeData`, `getRecordsByField`, `queryRecords`
@@ -217,7 +217,7 @@ migrations 0026–0027:
    a value found only in a field with no entry holding it); set `committed`;
    replace the object with `{ id }`. The same file in two places gets one row.
 2. Delete every row nothing holds, whatever its status — `pending` orphans and
-   `committed` rows whose record was deleted (a delete leaves the ledger alone,
+   `committed` rows whose record was deleted (a delete leaves `attachments` alone,
    `databaseStore.ts:430-441`). Their files stay in storage.
 3. Report what it did: rows made, rows filled, values replaced, rows deleted,
    rows still missing a value (must be none).
@@ -387,7 +387,7 @@ workbench addition, proposed separately.
   the run made callable from inside a run (log saved and restored, entry place
   reserved); the entry id in `ScriptContext` (Part 1); the value conversion
   above; the store method that runs 3.2 for a started run's files (the engine
-  has no ledger; `WaitingStore`, `store.ts:46-85`);
+  has no `attachments`; `WaitingStore`, `store.ts:46-85`);
 - server — the store method for 3.2; rollback on a failed after hook.
 
 **Docs and tests that change with Part 4:**
@@ -421,7 +421,7 @@ and the attribute's `max_size_mb`; the 8 GB storage limit ("Storage limit
 reached"); storage configured.
 
 **Steps**: make the storage key (`makeStorageKey`); work out the SHA-256;
-**write the ledger row, `pending`, on its own connection** (`added_by`
+**write the attachment, `pending`, on its own connection** (`added_by`
 `"automation"`, `operation_id` the run's); write the bytes to storage; return
 the file as handed out (3.1). On Postgres the run's transaction sees the row
 (read committed), so 3.2's check passes.

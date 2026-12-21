@@ -1,5 +1,5 @@
-// Files held by id (FILES_AND_AUTOMATION_ENTRIES Part 3). Every stored file has
-// one row in the uploads ledger (`attachments`); wherever a file sits — a
+// Files held by id (FILES_AND_AUTOMATION_ENTRIES Part 3). Every stored file is
+// one row in `attachments` — its attachment; wherever a file sits — a
 // record field, an activity history entry, a composite cell, a list of files —
 // what is **stored** is `{ "id": "<attachment id>" }`, and what is **handed
 // out** is that object with the file's details added from its row (today's
@@ -26,7 +26,7 @@ import { isUploadType, compositeSubs, type ActivityDef, type AttributeDef } from
 import type { DbOrTx } from './db/client';
 import { attachments } from './db/schema';
 
-/** A file the request names that is not in this operation's ledger. */
+/** A file the request names that is not one of this operation's attachments. */
 export class FileNotFoundError extends Error {
   constructor(readonly ids: string[]) {
     super(ids.length === 1 ? 'File not found' : `Files not found (${ids.length})`);
@@ -69,7 +69,7 @@ export function handedOutFile(row: Row): Bag {
   return out;
 }
 
-/** This operation's ledger rows for these ids, by id — one query, none for no ids. */
+/** This operation's attachments for these ids, by id — one query, none for no ids. */
 export async function loadFiles(handle: DbOrTx, operationId: string, ids: Iterable<string>): Promise<Map<string, Row>> {
   const wanted = [...new Set(ids)];
   if (wanted.length === 0) return new Map();
@@ -199,7 +199,7 @@ export function withFileDetails<T>(value: T, rows: Map<string, Row>): T {
 }
 
 /**
- * Values on their way out, given their files' details in one ledger query
+ * Values on their way out, given their files' details in one query of attachments
  * (3.3). `values` are read and answered in the same order; any value may be a
  * record's fields, an activity history, or anything else holding files.
  */

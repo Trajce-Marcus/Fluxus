@@ -447,7 +447,7 @@ export class DatabaseStore implements WaitingStore {
   }
 
   /**
-   * Append one history entry, its reporting rows and the ledger flip — **one
+   * Append one history entry, its reporting rows and the attachments flip — **one
    * statement**, so a GET, which opens no transaction, writes it atomically.
    * The entry lands on the record only if the record is still there; if it is
    * not, nothing lands and the request fails (ruling 17).
@@ -491,8 +491,8 @@ export class DatabaseStore implements WaitingStore {
   }
 
   /**
-   * Rows as held records, their files given their details first — one ledger
-   * query for all of them (FILES_AND_AUTOMATION_ENTRIES 3.3). A row already
+   * Rows as held records, their files given their details first — one query of
+   * attachments for all of them (FILES_AND_AUTOMATION_ENTRIES 3.3). A row already
    * held keeps the object it has.
    */
   private async holdAll(rows: { id: string; typeRef: string; customFields: Record<string, unknown> }[]): Promise<RecordInstance[]> {
@@ -575,7 +575,7 @@ export class DatabaseStore implements WaitingStore {
 
 /**
  * Append one history entry to a record, with its reporting rows and the
- * attachments ledger flip, in **one statement**; answers how many records it
+ * attachments flip, in **one statement**; answers how many records it
  * landed on (0 when the record is gone). The entry's files are written as
  * `{ id }`, each naming a row of this operation ("File not found" otherwise),
  * and the flip turns exactly those rows `committed` — by id, compared as text,
@@ -615,7 +615,7 @@ export async function appendHistoryEntry(handle: DbOrTx, operationId: string, re
       INSERT INTO rpt_attributes (activity_row_id, key, value, waive_desc)
       SELECT activity_row.id, a.key, a.value, a.waive_desc
       FROM activity_row, jsonb_to_recordset(${JSON.stringify(attributes)}::jsonb) AS a(key text, value text, waive_desc text)
-    ), ledger AS (
+    ), attachments_flip AS (
       UPDATE attachments SET status = 'committed'
       WHERE status = 'pending'
         AND operation_id = ${operationId}

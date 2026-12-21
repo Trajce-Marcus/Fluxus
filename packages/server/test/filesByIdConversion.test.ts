@@ -31,7 +31,7 @@ beforeAll(async () => {
   await ensureOperation(db, OP, OP, 'Conversion');
   // A row from before Part 2 (no name, no operation, no author), whose file is
   // on a record; and a row presigned since, already held by { id }.
-  await insertPendingAttachment(db, { storageKey: 'ledgered', size: 100, mime: 'image/jpeg' });
+  await insertPendingAttachment(db, { storageKey: 'recorded', size: 100, mime: 'image/jpeg' });
   alreadyId = await insertPendingAttachment(db, { storageKey: 'already', name: 'already.pdf', operationId: OP, addedBy: 'u1', size: 5, mime: 'application/pdf' });
   // Orphans: a pending upload nothing holds, and a committed row whose record was deleted.
   await insertPendingAttachment(db, { storageKey: 'orphan-pending', size: 1, mime: 'x' });
@@ -42,10 +42,10 @@ beforeAll(async () => {
     {
       operationId: OP, id: 'r1', typeRef: 'rt_x',
       // The same file on the field and in two entries; a list of photos in a composite cell.
-      customFields: { report: photo('ledgered'), only_field: photo('field-only') },
+      customFields: { report: photo('recorded'), only_field: photo('field-only') },
       activityHistory: [
-        entry('alice', { report: photo('ledgered') }),
-        entry(undefined, { check: { cell: [photo('unledgered'), photo('ledgered')] } }),
+        entry('alice', { report: photo('recorded') }),
+        entry(undefined, { check: { cell: [photo('unrecorded'), photo('recorded')] } }),
         entry('carol', { doc: { id: alreadyId } }),
       ] as never,
     },
@@ -58,8 +58,8 @@ beforeAll(async () => {
 
 describe('converting stored files to { id } (3.7)', () => {
   it('fills an existing row, credits the first entry holding it, and replaces every copy with its id', async () => {
-    const row = await byKey('ledgered');
-    expect(row).toMatchObject({ name: 'ledgered.jpg', thumbKey: 'ledgered-thumb', operationId: OP, addedBy: 'alice', status: 'committed' });
+    const row = await byKey('recorded');
+    expect(row).toMatchObject({ name: 'recorded.jpg', thumbKey: 'recorded-thumb', operationId: OP, addedBy: 'alice', status: 'committed' });
     const r1 = await record('r1');
     expect(r1.customFields.report).toEqual({ id: row.id });
     expect(r1.activityHistory[0].capturedAttributes.report).toEqual({ id: row.id });
@@ -67,8 +67,8 @@ describe('converting stored files to { id } (3.7)', () => {
   });
 
   it('makes a row from the object when none exists — "unknown" for an entry with no author', async () => {
-    const row = await byKey('unledgered');
-    expect(row).toMatchObject({ name: 'unledgered.jpg', mime: 'image/jpeg', size: 100, hash: 'h-unledgered', width: 8, height: 6, operationId: OP, addedBy: 'unknown', status: 'committed' });
+    const row = await byKey('unrecorded');
+    expect(row).toMatchObject({ name: 'unrecorded.jpg', mime: 'image/jpeg', size: 100, hash: 'h-unrecorded', width: 8, height: 6, operationId: OP, addedBy: 'unknown', status: 'committed' });
     expect(row.takenAt?.toISOString()).toBe('2026-01-02T03:04:05.000Z');
     expect(((await record('r1')).activityHistory[1].capturedAttributes.check as { cell: unknown[] }).cell[0]).toEqual({ id: row.id });
   });

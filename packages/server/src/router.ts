@@ -1048,7 +1048,7 @@ export const appRouter = t.router({
           mime: z.string().min(1),
           size: z.number().int().nonnegative(),
           hash: z.string().optional(),
-          // Photo metadata the client computed pre-upload — ledgered for the
+          // Photo metadata the client computed pre-upload — kept on the attachment for the
           // integrity/duplicate story (§8); the descriptor carries them too.
           width: z.number().int().optional(),
           height: z.number().int().optional(),
@@ -1089,7 +1089,7 @@ export const appRouter = t.router({
           if (attr.type === 'file' && cfg.accept && cfg.accept.length > 0 && !matchesAccept(cfg.accept, input.mime, input.name)) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: `'${input.name}' is not an accepted type for '${attr.label}'` });
           }
-          // Environment fuse: refuse once the ledger footprint would pass the
+          // Environment fuse: refuse once the attachments' footprint would pass the
           // threshold — a "storage limit reached", not a surprise bill (§7 #3).
           if ((await usedStorageBytes(ctx.db)) + input.size > ENV_FUSE_BYTES) {
             throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Storage limit reached — uploads are temporarily disabled' });
@@ -1220,7 +1220,7 @@ export const appRouter = t.router({
           const r = rows[0];
           const { found, withheld } = await referencedRecords(ctx.db, input.operationId, config, readable, [r]);
           // Files go out with their details, the record's and its references',
-          // in one ledger query (FILES_AND_AUTOMATION_ENTRIES 3.3).
+          // in one query of attachments (FILES_AND_AUTOMATION_ENTRIES 3.3).
           const [own, ...refs] = await fillStoredFiles(ctx.db, input.operationId, [r, ...found].map((x) => ({
             customFields: x.customFields, activityHistory: x.activityHistory,
           })));

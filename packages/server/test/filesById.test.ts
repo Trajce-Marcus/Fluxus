@@ -67,7 +67,7 @@ async function row(id: string) {
   const [r] = await db.select().from(records).where(and(eq(records.operationId, OP), eq(records.id, id)));
   return r as { customFields: Record<string, unknown>; activityHistory: ActivityHistoryEntry[] };
 }
-async function ledger(id: string) {
+async function attachment(id: string) {
   const [r] = await db.select().from(attachments).where(eq(attachments.id, id));
   return r;
 }
@@ -93,7 +93,7 @@ describe('files coming in (3.2)', () => {
     const stored = await row(job);
     expect(stored.customFields.doc).toEqual({ id });
     expect(stored.activityHistory.at(-1)!.capturedAttributes.doc).toEqual({ id });
-    expect((await ledger(id)).status).toBe('committed');
+    expect((await attachment(id)).status).toBe('committed');
   });
 
   it('refuses an id that names no row — "File not found", nothing written', async () => {
@@ -107,7 +107,7 @@ describe('files coming in (3.2)', () => {
     const job = (await run('act_create_jobs', undefined, { code: 'J-3' })).recordId!;
     const theirs = await file('their-key', OTHER);
     await expect(run('act_attach_jobs', job, { doc: { id: theirs } })).rejects.toThrow(/File not found/);
-    expect((await ledger(theirs)).status).toBe('pending');
+    expect((await attachment(theirs)).status).toBe('pending');
   });
 
   it('refuses a photo or file value that carries no id', async () => {
@@ -126,7 +126,7 @@ describe('files coming in (3.2)', () => {
     const entries = (await row(job)).activityHistory;
     expect(entries.at(-2)!.capturedAttributes).toMatchObject({ shot: { id: shot }, check: { cell_photo: { id: nested } } });
     expect(entries.at(-1)!.capturedAttributes).toMatchObject({ check: { cell_photo: { id: flat } } });
-    for (const id of [shot, nested, flat]) expect((await ledger(id)).status).toBe('committed');
+    for (const id of [shot, nested, flat]) expect((await attachment(id)).status).toBe('committed');
   });
 });
 

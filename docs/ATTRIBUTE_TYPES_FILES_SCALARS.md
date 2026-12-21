@@ -61,7 +61,7 @@ User meant "S3-type"; R2 chosen on free tier: **10 GB storage / 1M writes / 10M 
 
 ### Upload flow (messenger-style)
 
-Pick/drag/camera → immediate local preview with progress → client computes SHA-256, extracts EXIF (`lat`/`lng`/`taken_at`), generates thumb (canvas, ~320 px long edge) → `files.presignUpload` per object → browser `PUT`s directly to R2 (uploads never pass through our server) → form stays editable; **submit waits for uploads to settle** (failed uploads: retry/remove) → submission carries descriptors through the normal pipeline (since 2026-12-21 each carries the ledger row's `id`, which is all the server keeps — §4). Display fetches presigned GETs on demand (browser-cacheable).
+Pick/drag/camera → immediate local preview with progress → client computes SHA-256, extracts EXIF (`lat`/`lng`/`taken_at`), generates thumb (canvas, ~320 px long edge) → `files.presignUpload` per object → browser `PUT`s directly to R2 (uploads never pass through our server) → form stays editable; **submit waits for uploads to settle** (failed uploads: retry/remove) → submission carries descriptors through the normal pipeline (since 2026-12-21 each carries its attachment's `id`, which is all the server keeps — §4). Display fetches presigned GETs on demand (browser-cacheable).
 
 **Corrected 2026-12-14:** this said the presigned URL "is signed for the declared content length + MIME, so it can't be reused for something bigger". The code signs the **type only** (`blob.ts`, `signableHeaders: content-type`), so an object larger than the size the presign checked can be stored. What reads a stored file checks its size itself (photo sizes refuse an original over 20 MB — PDF_SERVICE §4.1).
 
@@ -73,18 +73,18 @@ Pick/drag/camera → immediate local preview with progress → client computes S
 
 1. **Per-attribute** — `max_size_mb` / `max_count`: refused at presign, re-checked at submit.
 2. **Platform per-file ceiling** (default 20 MB) regardless of config — a config typo can't open the door to video uploads.
-3. **Environment fuse** — server refuses all presigns once the ledger's `SUM(size)` (§8) passes a threshold (default 8 GB, under the free 10): uploads fail with "storage limit reached" instead of a bill arriving.
+3. **Environment fuse** — server refuses all presigns once the `attachments` `SUM(size)` (§8) passes a threshold (default 8 GB, under the free 10): uploads fail with "storage limit reached" instead of a bill arriving.
 4. **Cloudflare billing notification** as backstop (dashboard task on the user's account).
 
 Read ops (thumb fetches vs 10M/month free) are unreachable at POC scale.
 
-## 8. Attachments ledger *(TT: proposed the table; shaped in discussion to ledger-not-reference)*
+## 8. Attachments *(TT: proposed the table; shaped in discussion to ledger-not-reference — reversed 2026-12-21, §4)*
 
 Table `attachments`: one row per bucket object — `storage_key`, `size`, `mime`, `hash`, photo metadata, `status: pending → committed`, `created_at`. Row inserted at presign; flipped to `committed` when a submission referencing it lands.
 
 **Since 2026-12-21** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. The new columns are nullable until Part 3's conversion (`scripts/files-by-id.ts`) fills existing rows; migration 0028 then makes `name`, `added_by`, `operation_id` required.
 
-**Since Part 3 (2026-12-21) the paragraph below is reversed:** attributes hold the row's id (§4), so the ledger is where every file's details live and rows **are** referenced. Saving an entry flips the rows its files name to `committed` — by id, compared as text, limited to the entry's operation; a file only on a record field, in no entry, stays `pending`. A write naming an id that is no row of the operation fails ("File not found").
+**Since Part 3 (2026-12-21) the paragraph below is reversed:** attributes hold the row's id (§4), so `attachments` is where every file's details live and its rows **are** referenced. Saving an entry flips the rows its files name to `committed` — by id, compared as text, limited to the entry's operation; a file only on a record field, in no entry, stays `pending`. A write naming an id that is no row of the operation fails ("File not found").
 
 **It is not the source of truth and nothing references its rows** — pipeline values stay by-value (a GC bug can therefore never corrupt history). It exists for the bucket-side and cross-system questions the pipeline is bad at:
 - **Quota fuse**: local `SUM(size)` — no Cloudflare usage-API integration.
@@ -108,7 +108,7 @@ Rebuildable from bucket listing + history if ever lost; losing it costs nothing 
 
 ## 11. Deferred (noted, not built)
 
-- Garbage collection (ledger makes it a small job: stale `pending` rows).
+- Garbage collection (`attachments` makes it a small job: stale `pending` rows).
 - Repeating composites (`multi` on `composite` + repeat widget).
 - Perceptual hashing for near-duplicate photos.
 - Server-side image processing (thumbs/EXIF server-made, same `thumb_key` seam).
@@ -127,4 +127,4 @@ Rebuildable from bucket listing + history if ever lost; losing it costs nothing 
 
 - No DB migration for values (JSONB); **new table** `attachments` (§8) via Drizzle migration.
 - Delete `selection` from `AttributeTypeConfig` and its two `"selection": "single"` occurrences in `packages/sdm/config/attributes.json` — `list` adopts `multi` (one spelling of cardinality platform-wide).
-- Docs-with-code at build time: engine SPEC (type registry, validation, coercion), sdm SPEC (capture components), server SPEC (blob seam, `files` router, ledger, projection extension), GLOSSARY ("file descriptor", "attachments ledger", "blob store"), DEPLOYMENT.md (`FLUXUS_R2_*` per environment).
+- Docs-with-code at build time: engine SPEC (type registry, validation, coercion), sdm SPEC (capture components), server SPEC (blob seam, `files` router, attachments, projection extension), GLOSSARY ("file descriptor", "attachments", "blob store"), DEPLOYMENT.md (`FLUXUS_R2_*` per environment).

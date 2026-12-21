@@ -242,7 +242,7 @@ Setup, per environment:
 Runtime/Console origins (e.g. `http://localhost:5173` for dev and the
 Vercel host URLs for prod) with methods `PUT, GET`, `AllowedHeaders: *`.
 
-Applying the ledger table: migration `0002_*` adds `attachments`. Run
+Applying the attachments table: migration `0002_*` adds `attachments`. Run
 `npm run db:migrate` against each `DATABASE_URL` before deploying code that
 uploads — the same pre-deploy step as any schema change.
 

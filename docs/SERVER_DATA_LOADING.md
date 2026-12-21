@@ -148,7 +148,7 @@ Done:
     log entry lands on a deleted anchor included.
   - The engine never removes a field key. If a key present in the baseline is
     missing after a run, write-back throws rather than guess.
-  - **Deleted**, reporting rows, attachment ledger: as today, in the same
+  - **Deleted**, reporting rows, attachments: as today, in the same
     transaction.
 - The perf counts on `write_back` (`created`, `changed`, `deleted`) are
   unchanged.
@@ -269,7 +269,7 @@ missing key reads `''` in memory today and NULL from `->>`; no caller passes
   changed means the record was deleted meanwhile (ruling 17);
 - **delete:** `DELETE`;
 - **history entry:** `activity_history = activity_history || $entry`, plus its
-  reporting rows and the ledger flip, in the same transaction.
+  reporting rows and the attachments flip, in the same transaction.
 - `updated_at` is set on every write.
 
 **Held for the request.** Every record read is kept by id, and the store hands
@@ -651,7 +651,7 @@ contract*) and the server SPEC (*The request model*).
   inside a hook fails the whole run (§4.2) even though the hook's savepoint has
   already rolled back and the engine has appended the entry.
 - **The entry append is one statement** — the append, the reporting rows and the
-  ledger flip, as data-modifying CTEs — for a GET (no transaction) and inside a
+  attachments flip, as data-modifying CTEs — for a GET (no transaction) and inside a
   run alike.
 - **`write_back` stays the span name for the commit**, with the same counts,
   now counted as the store writes. A GET and `scripts.query` have no

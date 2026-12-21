@@ -16,7 +16,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 /** Platform per-file byte ceiling (§7 #2) — regardless of a type_config typo. */
 export const PLATFORM_MAX_BYTES = 20 * 1024 * 1024;
 /**
- * Environment storage fuse (§7 #3): once the ledger's SUM(size) passes this,
+ * Environment storage fuse (§7 #3): once the attachments' SUM(size) passes this,
  * all presigns are refused (uploads fail with "storage limit reached" instead
  * of a bill arriving). 8 GB — under R2's permanent 10 GB free tier.
  */

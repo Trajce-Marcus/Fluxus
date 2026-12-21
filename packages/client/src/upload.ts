@@ -9,7 +9,7 @@
 // The by-value bag a file/photo attribute stores in place of the bytes.
 
 export interface FileDescriptor {
-  /** The uploads ledger row's id — what is stored; the rest is handed out
+  /** The attachment's id — what is stored; the rest is handed out
    *  from the row (FILES_AND_AUTOMATION_ENTRIES 3.1). */
   id: string;
   storage_key: string;
@@ -33,7 +33,7 @@ export type Descriptor = FileDescriptor | PhotoDescriptor;
 
 /** What the server's files.presignUpload returns (thumb fields on photos only). */
 export interface Presigned {
-  /** The uploads ledger row's id (FILES_AND_AUTOMATION_ENTRIES Part 2). */
+  /** The attachment's id (FILES_AND_AUTOMATION_ENTRIES Part 2). */
   id: string;
   storageKey: string;
   uploadUrl: string;

@@ -934,7 +934,7 @@ the server-side file save (so the PDF can be kept on a record — redesigned
 component.
 
 **Later — a cleanup of stored files nothing points to** (the user,
-2026-12-14). The uploads ledger shows them (rows still `pending`); nothing
+2026-12-14). `attachments` shows them (rows still `pending`); nothing
 deletes them yet.
 
 ## Files and automation entries — *Direction* (agreed 2026-12-18)
@@ -944,8 +944,7 @@ Reached while specifying the server-side file save. Spec:
 2026-12-18); it replaced the first file save spec (SERVER_FILE_SAVE, 083f402,
 deleted).
 
-**One table holds every stored file's details: the uploads ledger,
-`attachments`** — photos, PDFs and every other kind of file. An attribute
+**One table holds every stored file's details: `attachments`** — photos, PDFs and every other kind of file. An attribute
 holding a file — in an activity history entry, a record field, a composite,
 later a repeating row — holds only the file's **id** in that table. The
 details live once, in the file's row:
@@ -982,7 +981,7 @@ approved by the user, 2026-12-18).
 
 **Reversal** (of ATTRIBUTE_TYPES_FILES_SCALARS §4 and §8, July 2026). A file
 attribute held the whole descriptor (key, name, type, size, hash, photo
-details) by value, and nothing pointed at ledger rows, so a bug in a cleanup
+details) by value, and nothing pointed at attachments, so a bug in a cleanup
 could never damage history. Dropped because the details were copied into every
 entry and field holding the file; the user wants one place for a file's
 details, with attributes pointing to it. The cost: a cleanup bug could now
@@ -1090,17 +1089,17 @@ spec then uses it.
 ## Storage per organisation — *Later* (agreed 2026-12-14)
 
 **Today one private bucket per environment (dev, prod) holds every org's
-files**, and the uploads ledger records each file's size but not its org or
+files**, and `attachments` records each file's size but not its org or
 operation — so storage cannot be counted per org or per operation, and the 8 GB
 limit is one total across everything. Billing will need the count.
 
-**The direction: the uploads ledger records each file's org and operation**
+**The direction: `attachments` records each file's org and operation**
 (the upload request already knows its operation). That gives storage per org
 and per operation, and closes a gap reported 2026-12-14: a download link is
 signed for any stored file to anyone admitted to the solution, because nothing
 says which operation a file belongs to (PDF_SERVICE, *Not in this spec*).
-**Not a bucket per org** — a bucket and keys for every new org, which the
-ledger makes unnecessary; each org's files under its own folder in the shared
+**Not a bucket per org** — a bucket and keys for every new org, which
+`attachments` makes unnecessary; each org's files under its own folder in the shared
 bucket is the middle ground, if exporting or deleting one org's files needs it.
 Lands with usage and billing on the platform plane. *2026-12-18:* the
 operation comes sooner, with *Files and automation entries* (`operation_id`);

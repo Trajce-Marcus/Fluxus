@@ -489,7 +489,7 @@ export const rptActivities = pgTable('rpt_activities', {
   index('rpt_activities_operation_activity').on(t.operationId, t.activityId),
 ]);
 
-// The attachments ledger (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row per
+// Attachments (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row per
 // uploaded blob object, inserted `pending` at presign and flipped `committed`
 // when a submission referencing its storage_key lands. It is NOT the source of
 // truth and nothing references its rows — pipeline values stay by-value, so a

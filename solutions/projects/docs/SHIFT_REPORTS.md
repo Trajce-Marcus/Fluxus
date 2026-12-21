@@ -1227,8 +1227,8 @@ against a measured figure — the same method as a stocktake against running
 inventory — not correcting each day's entry.
 
 **Photographs.** R2 is configured. A loader must build the descriptor itself:
-SHA-256 from `node:crypto`, dimensions from the JPEG header, and a row in the
-attachments ledger per photo. There is no separate thumbnail, so `thumb_key` is
+SHA-256 from `node:crypto`, dimensions from the JPEG header, and an
+attachment per photo. There is no separate thumbnail, so `thumb_key` is
 set to the `storage_key` — the full image. It cannot be left out: it is a
 required part of a photo, and although display never checks, Modify re-submits
 a report's photos and the server refused them (corrected 2026-09-23, after the

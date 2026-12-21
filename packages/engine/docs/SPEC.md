@@ -657,8 +657,8 @@ is; typed dot-paths in hooks/validations are a later, additive step.
   single-vs-array cardinality, `max_count`, and per-file `max_size_mb` (the
   presign gate is the first check; this is the re-check at submit). **Since
   2026-12-21** (FILES_AND_AUTOMATION_ENTRIES 3.4) a photo or file value — and
-  a photo/file composite cell — must be an object carrying an `id` (the uploads
-  ledger row's); its other fields are no longer checked here, because the
+  a photo/file composite cell — must be an object carrying an `id` (its
+  attachment's); its other fields are no longer checked here, because the
   server replaces them with the row's before validation runs. A geopoint is
   still checked field by field (`descriptorShapeIssues`).
 

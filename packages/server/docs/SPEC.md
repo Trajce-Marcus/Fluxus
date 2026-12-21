@@ -64,7 +64,7 @@ it created or deleted). Discarded with the store — not caching (ruling 2).
 clashing id; ids are UUIDv7). Update: `custom_fields = custom_fields ||
 $changed` — only the fields given. Delete: `DELETE`. A history entry:
 **one statement** — the append, its `rpt_activities` and `rpt_attributes` rows
-and the ledger flip, as data-modifying CTEs that land only if the record is
+and the `attachments` flip, as data-modifying CTEs that land only if the record is
 still there. `updated_at` on every write. Unique and immutable checks run
 before the write, against the database.
 
@@ -113,7 +113,7 @@ src/db/schema.ts       — Drizzle schema: orgs + solutions + operations (the ti
                          page_versions (append-only published snapshots, §3),
                          records (transactional, operation-keyed),
                          rpt_activities + rpt_attributes (reporting,
-                         operation-keyed), attachments (blob ledger),
+                         operation-keyed), attachments (stored files),
                          perf_spans + perf_settings (the performance log —
                          disconnected from working data, see below)
 src/db/client.ts       — driver selection (DATABASE_URL → node-postgres/Neon;
@@ -123,7 +123,7 @@ src/auth.ts            — bearer-JWT verification against Neon Auth's JWKS
                          roles-resolver seam (stubbed)
 src/databaseStore.ts   — DatabaseStore: reads on demand, writes through, the
                          run's transaction + hook savepoints, the one-statement
-                         entry append (+ reporting rows, ledger flip), record
+                         entry append (+ reporting rows, attachments flip), record
                          queries (`queryRecords`)
 src/recordQuery.ts     — a record query as one SQL statement (step 3)
 src/host.ts            — loadOperationHost (resolve operation → solution, load
@@ -465,7 +465,7 @@ takes `operationId?` (both default `demo/sdm`):
   `test/pageActivities.test.ts`.
 - **`files.presignUpload`** `{ solutionId?, operationId?, appId?, attributeKey, name, mime, size, hash?,
   photo metadata? }` → `{ id, storageKey, uploadUrl, thumbKey?, thumbUploadUrl? }`
-  (`id` — the ledger row's uuid, since 2026-12-21; the row records the name,
+  (`id` — the attachment's uuid, since 2026-12-21; the row records the name,
   a photo's thumbnail key, the caller's user id as `added_by` and the
   operation — FILES_AND_AUTOMATION_ENTRIES Part 2)
   / **`files.presignGet`** `{ solutionId?, operationId?, appId?, key }` → `{ url }` — the blob upload/read
@@ -482,8 +482,8 @@ takes `operationId?` (both default `demo/sdm`):
   (photos are **JPEG, PNG or WebP** only — HEIC and every other type refused
   with "'<label>' takes JPEG, PNG or WebP photos only", so every stored photo
   is one the resizer can read; any `image/*` until 2026-12-14, PDF_SERVICE
-  §4.1), and the environment storage fuse (ledger SUM(size) vs
-  8 GB). It inserts the `pending` ledger row and, for photos, a second
+  §4.1), and the environment storage fuse (`attachments` SUM(size) vs
+  8 GB). It inserts the `pending` attachment and, for photos, a second
   presigned PUT for the thumbnail. `max_count` is enforced at submit
   (`validateSubmission`). Both procedures answer a clean error when
   FLUXUS_R2_* is unset. **`presignGet` signs only a key of this operation**
@@ -504,7 +504,7 @@ takes `operationId?` (both default `demo/sdm`):
   object holding nothing else) naming a row of the operation gets its details
   — in the store's reads (`holdAll`: `findRecord`, `getRecordTypeData`,
   `getRecordsByField`, `queryRecords`), `records.list` rows, and `records.get`
-  (record, its history, each reference's fields and history), one ledger query
+  (record, its history, each reference's fields and history), one `attachments` query
   per read; an `{ id }` naming nothing goes out as it is. Those are the only
   paths record data leaves by (app records, `apps.get`'s history, hold no
   files). Existing data is converted once by `scripts/files-by-id.ts`.
@@ -983,7 +983,7 @@ rev 6 §0). What the server implements:
   in the same statement as the entry append (`DatabaseStore.appendActivity`);
   the outbox/async upgrade replaces that body, not its callers. Rebuild-by-re-projection is possible by construction (the
   entries live on the records) but no rebuild tool exists yet.
-- `attachments` — the blob ledger (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row
+- `attachments` — every stored file (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row
   per uploaded object (`id` uuid, `storage_key`, `name`, `thumb_key`,
   `added_by`, `operation_id`, `size`, `mime`, `hash`, photo metadata,
   `status: pending → committed`, `created_at`; the uuid id and the four named
@@ -1480,7 +1480,7 @@ and runs against the seam before R2 is provisioned. The client (`@aws-sdk/*`)
 speaks the genuine S3 API, so the code is byte-portable to AWS S3 / Backblaze
 B2. Cost enforcement is ours (R2 has no hard spend cap): the per-file platform
 ceiling and per-attribute `max_size_mb`/`accept` at presign, the environment
-fuse (ledger `SUM(size)`), and a Cloudflare billing notification as backstop.
+fuse (`attachments` `SUM(size)`), and a Cloudflare billing notification as backstop.
 Read ops (thumb fetches) are unreachable at POC scale against the free tier.
 
 **Uploads never pass through the server; the server may read a photo from
@@ -1506,9 +1506,9 @@ upload) — linked, never checked or made. For the other widths:
 
 1. **Every existence check runs at once** —
    `sizes/<storage key>/w<width>.jpg`, apart from the photos' own folders so
-   one storage rule deletes sizes and nothing else. Storage is asked, not the
-   uploads ledger, because storage deletes sizes itself (six months, an R2
-   rule — DEPLOYMENT.md). Sizes are not in the ledger and not counted toward
+   one storage rule deletes sizes and nothing else. Storage is asked, not
+   `attachments`, because storage deletes sizes itself (six months, an R2
+   rule — DEPLOYMENT.md). Sizes are not in `attachments` and not counted toward
    the 8 GB fuse; the rule is what keeps that safe.
 2. **The missing ones are made, at most 4 photos at a time.** Each original is
    read **once** for all its widths, refused over 20 MB

@@ -238,7 +238,7 @@ export async function validateSubmission(
 
     // Photo/file: shape, count, and per-file size (§5/§7). A single-valued
     // attribute must not carry an array; a multi one is length-checked against
-    // max_count. A photo or file is an object carrying the uploads ledger row's
+    // max_count. A photo or file is an object carrying its attachment's
     // `id` — the server replaces the rest with the row's details before this
     // runs (FILES_AND_AUTOMATION_ENTRIES 3.2, 3.4), so the other descriptor
     // fields are not checked here. A geopoint is shape-checked as before.
@@ -331,7 +331,7 @@ export async function validateSubmission(
 
 /**
  * A structured value's shape problems. A photo or file is an object carrying
- * the uploads ledger row's `id`; the server fills in the rest from the row
+ * its attachment's `id`; the server fills in the rest from the attachment
  * (FILES_AND_AUTOMATION_ENTRIES 3.4). A geopoint is checked field by field.
  */
 function valueShapeIssues(type: string | undefined, value: unknown, label: string): string[] {

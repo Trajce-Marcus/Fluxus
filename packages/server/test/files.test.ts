@@ -1,7 +1,7 @@
 // Slice 2 (ATTRIBUTE_TYPES_FILES_SCALARS): the files presign chokepoint and
 // its cost safeguards (§6/§7), plus the by-value descriptor path end-to-end —
 // capture a multi photo, then assert the reporting projection flattened it with
-// positional segments (§9) and the ledger flipped pending → committed (§8).
+// positional segments (§9) and the attachments flipped pending → committed (§8).
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -99,7 +99,7 @@ describe('files.presignUpload — cost safeguards (§7)', () => {
     await expect(caller().files.presignUpload({ solutionId: SCOPE, operationId: SCOPE, attributeKey: 'permit', name: 'a.png', mime: 'image/png', size: 10 })).rejects.toThrow(/not an accepted type/);
   });
 
-  it('signs a photo (full + thumb) and ledgers a pending row', async () => {
+  it('signs a photo (full + thumb) and records a pending attachment', async () => {
     const res = await caller().files.presignUpload(good);
     expect(res.storageKey).toMatch(/\/a\.jpg$/);
     expect(res.uploadUrl).toContain(res.storageKey);
@@ -130,9 +130,9 @@ describe('files.presignUpload — cost safeguards (§7)', () => {
   });
 });
 
-describe('file pipeline — projection (§9) + ledger commit (§8)', () => {
-  // Since FILES_AND_AUTOMATION_ENTRIES Part 3 a file is held by its ledger
-  // row's id: the reporting copy gets the stored form, a row `<key>.id`.
+describe('file pipeline — projection (§9) + attachments committed (§8)', () => {
+  // Since FILES_AND_AUTOMATION_ENTRIES Part 3 a file is held by its
+  // attachment's id: the reporting copy gets the stored form, a row `<key>.id`.
   it('captures a multi photo: positional rpt rows of the ids, attachments committed', async () => {
     // Two pending blobs of this operation, as if presigned earlier.
     const id1 = await insertPendingAttachment(db, { storageKey: 'K1', operationId: SCOPE, size: 1234, mime: 'image/jpeg', hash: 'h1' });
@@ -156,7 +156,7 @@ describe('file pipeline — projection (§9) + ledger commit (§8)', () => {
     expect(byKey.get('site_photos.1.id')).toBe(id2);
     expect([...byKey.keys()].filter((k) => k.startsWith('site_photos.'))).toHaveLength(2);
 
-    // Ledger: both rows flipped to committed.
+    // Attachments: both flipped to committed.
     for (const id of [id1, id2]) {
       const [row] = await db.select().from(attachments).where(eq(attachments.id, id));
       expect(row.status).toBe('committed');

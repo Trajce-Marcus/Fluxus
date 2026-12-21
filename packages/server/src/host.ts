@@ -209,8 +209,8 @@ export function findActivity(host: OperationHost, activityId: string): ActivityD
   return null;
 }
 
-// ── Attachments ledger ───────────────────────────────────────────────────────
-/** Ledger's live footprint — the quota fuse's SUM(size) (§7 #3). */
+// ── Attachments ───────────────────────────────────────────────────────────────
+/** The attachments' live footprint — the quota fuse's SUM(size) (§7 #3). */
 export async function usedStorageBytes(db: Db): Promise<number> {
   const [row] = await db
     .select({ total: sql<number>`COALESCE(SUM(${attachments.size}), 0)` })

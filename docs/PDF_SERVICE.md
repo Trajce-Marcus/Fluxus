@@ -230,7 +230,7 @@ For each photo, with all the widths the template asks for:
 1. **Ask storage whether each size exists** —
    `sizes/<photo's storage key>/w<width>.jpg`, apart from the photos
    themselves, e.g. `sizes/2026/12/<uuid>/IMG_1.jpg/w800.jpg`. The checks for
-   all photos run together. Storage is asked, not the uploads ledger, because
+   all photos run together. Storage is asked, not `attachments`, because
    storage deletes sizes itself (§4.2).
 2. **For the sizes not there**: read the original's size first and **refuse
    one over 20 MB** (`PLATFORM_MAX_BYTES`) — an upload link is signed for the
@@ -366,8 +366,8 @@ again.
 Nothing was changed." The engine's SPEC and DSL_SPEC §6 are updated with it.
 
 **A PDF saved before a later failure** stays in storage, pointed at by
-nothing; the uploads ledger shows it as never committed
-(ATTRIBUTE_TYPES_FILES_SCALARS §8). Writing that ledger row so the rollback
+nothing; `attachments` shows it as never committed
+(ATTRIBUTE_TYPES_FILES_SCALARS §8). Writing that attachment so the rollback
 does not erase it is the server-side file save's to work out — tests run on
 PGlite, which serves one transaction at a time (`server/docs/SPEC.md:89-91`).
 
@@ -439,7 +439,7 @@ Claude's calls, not discussed:
 - **An existing gap, reported 2026-12-14, not fixed here:** `files.presignGet`
   signs a link to any stored file for anyone admitted to any operation of the
   solution, given its storage location (`server/src/router.ts:1116-1125`); the
-  uploads ledger does not record which operation a file belongs to, and a
+  `attachments` does not record which operation a file belongs to, and a
   submitted photo's location is checked only for being text. The random id in
   every location makes guessing hard, but it is not a permission check.
 - **A preview** of a template in the Console.

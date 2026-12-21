@@ -1038,6 +1038,6 @@ Claude's calls, not discussed:
 - **Photos in the PDF.** The converter has to reach them: short-lived links or
   embedded in the HTML. Settled in the PDF service's spec.
 - **Where the template is stored** in the solution — see *The report*.
-- **Saving the PDF from the server.** The uploads ledger and the storage limit
+- **Saving the PDF from the server.** `attachments` and the storage limit
   count only files captured by an activity — part of the server-side file save
   addition.

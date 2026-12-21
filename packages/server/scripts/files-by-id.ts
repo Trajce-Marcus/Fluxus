@@ -33,7 +33,7 @@ type Bag = Record<string, unknown>;
 type Row = typeof attachments.$inferSelect;
 const isBag = (v: unknown): v is Bag => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** What the plan does to one ledger row. */
+/** What the plan does to one attachment. */
 interface RowPlan {
   /** The row, when one exists; null for a row the plan makes. */
   existing: Row | null;
@@ -58,9 +58,9 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export async function planFilesById(db: DbOrTx): Promise<Plan> {
-  const ledger = await db.select().from(attachments);
-  const byKey = new Map(ledger.map((r) => [r.storageKey, r]));
-  const byId = new Map(ledger.map((r) => [r.id, r]));
+  const stored = await db.select().from(attachments);
+  const byKey = new Map(stored.map((r) => [r.storageKey, r]));
+  const byId = new Map(stored.map((r) => [r.id, r]));
   const rows = new Map<string, RowPlan>();
   const held = new Set<string>();
   let valuesReplaced = 0;
@@ -132,7 +132,7 @@ export async function planFilesById(db: DbOrTx): Promise<Plan> {
     else changedRecords.push({ operationId: r.operationId, id: r.id, customFields: w.value as Bag, activityHistory: r.activityHistory });
   }
 
-  const unheld = ledger.filter((r) => !held.has(r.id));
+  const unheld = stored.filter((r) => !held.has(r.id));
   // A `{ id }` naming no row is reported, not invented.
   for (const id of held) if (!byId.has(id) && ![...rows.values()].some((p) => p.id === id)) console.warn(`  a stored file names no row: ${id}`);
   return { rows, records: changedRecords, valuesReplaced, unheld };
