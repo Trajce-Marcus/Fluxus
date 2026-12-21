@@ -7,11 +7,12 @@
 
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { eq, and, inArray, sql } from 'drizzle-orm';
+import { eq, and, inArray, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
 import { AfterHookFailedError, APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
-import { records } from './db/schema';
+import { attachments, records } from './db/schema';
+import { fillStoredFiles, fillSubmittedFiles } from './files';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -1136,6 +1137,17 @@ export const appRouter = t.router({
           if (!blob?.configured) {
             throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Blob storage is not configured (FLUXUS_R2_*)' });
           }
+          // Only a file of this operation (FILES_AND_AUTOMATION_ENTRIES 3.6):
+          // the key is the storage key or thumbnail key of one of its rows.
+          const [known] = await ctx.db
+            .select({ one: sql<number>`1` })
+            .from(attachments)
+            .where(and(
+              eq(attachments.operationId, input.operationId),
+              or(eq(attachments.storageKey, input.key), eq(attachments.thumbKey, input.key)),
+            ))
+            .limit(1);
+          if (!known) throw new TRPCError({ code: 'NOT_FOUND', message: 'File not found' });
           return { url: await blob.presignGet(input.key) };
         } catch (err) {
           rethrow(err);
@@ -1179,8 +1191,10 @@ export const appRouter = t.router({
               eq(records.typeRef, input.typeId),
               input.fieldKey !== undefined ? sql`${records.customFields}->>${input.fieldKey} = ${input.value ?? ''}` : undefined,
             ));
+          // Files go out with their details (FILES_AND_AUTOMATION_ENTRIES 3.3).
+          const fields = await fillStoredFiles(ctx.db, input.operationId, rows.map((r) => r.customFields));
           return {
-            rows: rows.map((r) => ({ id: r.id, typeRef: r.typeRef, customFields: r.customFields, activityHistory: [] })),
+            rows: rows.map((r, i) => ({ id: r.id, typeRef: r.typeRef, customFields: fields[i], activityHistory: [] })),
             labels: await referenceLabels(ctx.db, input.operationId, config, input.typeId, rows),
           };
         } catch (err) {
@@ -1205,12 +1219,17 @@ export const appRouter = t.router({
           if (isAppRecord(rows[0]) || (readable !== null && !readable.has(rows[0].typeRef))) throw accessDenied();
           const r = rows[0];
           const { found, withheld } = await referencedRecords(ctx.db, input.operationId, config, readable, [r]);
+          // Files go out with their details, the record's and its references',
+          // in one ledger query (FILES_AND_AUTOMATION_ENTRIES 3.3).
+          const [own, ...refs] = await fillStoredFiles(ctx.db, input.operationId, [r, ...found].map((x) => ({
+            customFields: x.customFields, activityHistory: x.activityHistory,
+          })));
           return {
-            id: r.id, typeRef: r.typeRef, customFields: r.customFields, activityHistory: r.activityHistory,
+            id: r.id, typeRef: r.typeRef, customFields: own.customFields, activityHistory: own.activityHistory,
             // What it points at, so the browser can follow a reference without
             // a round trip per field, and what it points at that this caller
             // may not read (see referencedRecords).
-            references: found.map((x) => ({ id: x.id, typeRef: x.typeRef, customFields: x.customFields, activityHistory: x.activityHistory })),
+            references: found.map((x, i) => ({ id: x.id, typeRef: x.typeRef, customFields: refs[i].customFields, activityHistory: refs[i].activityHistory })),
             withheld,
           };
         } catch (err) {
@@ -1329,17 +1348,22 @@ export const appRouter = t.router({
               }
             }
 
+            // The run's files, before anything runs (FILES_AND_AUTOMATION_ENTRIES
+            // 3.2): each is looked up in this operation and replaced with its
+            // row's details, so no hook sees details the browser sent.
+            const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
+
             // Check 5 (§2.3) covers what the run's reference fields send back:
             // a record the caller may not read is refused, as its anchor is.
             const canRead = (r: { typeRef: string }) => !isAppRecord(r) && (readable === null || readable.has(r.typeRef));
             const issues = await withSpan('validate', activity.id, () =>
-              validateSubmission(host.engine, activity, input.attributes, anchorRecord, input.waived ?? {}, canRead));
+              validateSubmission(host.engine, activity, attributes, anchorRecord, input.waived ?? {}, canRead));
             if (issues.length > 0) {
               throw new TRPCError({ code: 'BAD_REQUEST', message: issues.map((i) => i.message).join(' · ') });
             }
 
             result = await withSpan('engine', activity.id, () =>
-              host.engine.runActivity(activity, input.attributes, anchorRecord, {
+              host.engine.runActivity(activity, attributes, anchorRecord, {
                 acknowledgedWarnings: input.acknowledgedWarnings,
                 waived: input.waived,
                 condition,
@@ -1446,8 +1470,10 @@ export const appRouter = t.router({
             if (isAppRecord(anchorRecord) || (readable !== null && !readable.has(anchorRecord.typeRef))) throw accessDenied();
           }
 
+          // A GET's files come in as a run's do (FILES_AND_AUTOMATION_ENTRIES 3.2).
+          const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
           const issues = await withSpan('validate', activity.id, () =>
-            validateSubmission(host.engine, activity, input.attributes, anchorRecord, {}));
+            validateSubmission(host.engine, activity, attributes, anchorRecord, {}));
           if (issues.length > 0) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: issues.map((i) => i.message).join(' · ') });
           }
@@ -1455,7 +1481,7 @@ export const appRouter = t.router({
           return await withSpan(
             'engine',
             activity.id,
-            () => host.engine.runQuery(activity, input.attributes, anchorRecord, { condition, log: !appsOwn }),
+            () => host.engine.runQuery(activity, attributes, anchorRecord, { condition, log: !appsOwn }),
             (r) => (Array.isArray(r.data) ? { rows: r.data.length } : undefined),
           );
         } catch (err) {

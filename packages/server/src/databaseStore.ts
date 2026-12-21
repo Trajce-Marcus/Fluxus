@@ -38,6 +38,7 @@ import type { RecordQuery } from '@fluxus/dsl';
 import type { Db, DbOrTx } from './db/client';
 import { records } from './db/schema';
 import { canFailOnRows, recordQuerySql } from './recordQuery';
+import { FileNotFoundError, fillStoredFiles, loadFiles, reduceFiles } from './files';
 
 /**
  * A run changed a record that another request deleted while it ran
@@ -277,7 +278,8 @@ export class DatabaseStore implements WaitingStore {
         .from(records)
         .where(and(eq(records.operationId, this.operationId), eq(records.id, recordId))),
     );
-    return rows.length === 0 ? null : this.hold(rows[0]);
+    if (rows.length === 0) return null;
+    return (await this.holdAll(rows))[0];
   }
 
   /**
@@ -292,7 +294,7 @@ export class DatabaseStore implements WaitingStore {
         .where(and(eq(records.operationId, this.operationId), eq(records.typeRef, typeId)))
         .orderBy(asc(records.id)),
     );
-    return rows.map((row) => this.hold(row));
+    return this.holdAll(rows);
   }
 
   /** Compared as text, as MemoryAdapter compares; a missing key never matches. */
@@ -308,7 +310,7 @@ export class DatabaseStore implements WaitingStore {
         ))
         .orderBy(asc(records.id)),
     );
-    return rows.map((row) => this.hold(row));
+    return this.holdAll(rows);
   }
 
   /**
@@ -343,8 +345,8 @@ export class DatabaseStore implements WaitingStore {
     if (name) await this.run(this.handle.execute(sql.raw(`RELEASE SAVEPOINT ${name}`)));
     const rows = (result as { rows: Record<string, unknown>[] }).rows;
     if (query.count) return Number(rows[0]?.n ?? 0);
-    return rows.map((row) =>
-      this.hold({ id: row.id as string, typeRef: row.type_ref as string, customFields: parseJson(row.custom_fields) }),
+    return this.holdAll(
+      rows.map((row) => ({ id: row.id as string, typeRef: row.type_ref as string, customFields: parseJson(row.custom_fields) })),
     );
   }
 
@@ -371,12 +373,15 @@ export class DatabaseStore implements WaitingStore {
 
   /** The primary key refuses a clashing id — ids are UUIDv7, so nothing reads to check. */
   async insertRecord(record: RecordInstance): Promise<void> {
+    // Files are written as { id } (FILES_AND_AUTOMATION_ENTRIES 3.2); the held
+    // record keeps their details.
+    const stored = await this.storedForm(record.customFields);
     await this.run(
       this.handle.insert(records).values({
         operationId: this.operationId,
         id: record.id,
         typeRef: record.typeRef,
-        customFields: record.customFields,
+        customFields: stored,
         activityHistory: [],
         updatedAt: new Date(),
       }),
@@ -411,11 +416,12 @@ export class DatabaseStore implements WaitingStore {
     const current = await this.getRecord(recordId);
     const rt = this.recordTypes.get(current.typeRef);
     const changed = rt ? coerceFieldValues(rt, fields) : fields;
+    const stored = await this.storedForm(changed);
     const updated = await this.run(
       this.handle
         .update(records)
         .set({
-          customFields: sql`${records.customFields} || ${JSON.stringify(changed)}::jsonb`,
+          customFields: sql`${records.customFields} || ${JSON.stringify(stored)}::jsonb`,
           updatedAt: new Date(),
         })
         .where(and(eq(records.operationId, this.operationId), eq(records.id, recordId)))
@@ -484,6 +490,35 @@ export class DatabaseStore implements WaitingStore {
     }
   }
 
+  /**
+   * Rows as held records, their files given their details first — one ledger
+   * query for all of them (FILES_AND_AUTOMATION_ENTRIES 3.3). A row already
+   * held keeps the object it has.
+   */
+  private async holdAll(rows: { id: string; typeRef: string; customFields: Record<string, unknown> }[]): Promise<RecordInstance[]> {
+    const fresh = rows.filter((row) => !this.held.has(row.id));
+    const fields = await this.run(fillStoredFiles(this.handle, this.operationId, fresh.map((row) => row.customFields)));
+    fresh.forEach((row, i) => {
+      row.customFields = fields[i];
+    });
+    return rows.map((row) => this.hold(row));
+  }
+
+  /**
+   * Fields as the database stores them: every file as { id }, each naming a
+   * row of this operation ("File not found" otherwise — the hook or run that
+   * wrote it fails, the store is not at fault).
+   */
+  private async storedForm(fields: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { value, ids } = reduceFiles(fields);
+    if (ids.size > 0) {
+      const found = await this.run(loadFiles(this.handle, this.operationId, ids));
+      const missing = [...ids].filter((id) => !found.has(id));
+      if (missing.length > 0) throw new FileNotFoundError(missing);
+    }
+    return value;
+  }
+
   /** The held object for a row — the one already held for its id, if any. */
   private hold(row: { id: string; typeRef: string; customFields: Record<string, unknown> }): RecordInstance {
     const held = this.held.get(row.id);
@@ -541,18 +576,29 @@ export class DatabaseStore implements WaitingStore {
 /**
  * Append one history entry to a record, with its reporting rows and the
  * attachments ledger flip, in **one statement**; answers how many records it
- * landed on (0 when the record is gone). Every history entry is written
+ * landed on (0 when the record is gone). The entry's files are written as
+ * `{ id }`, each naming a row of this operation ("File not found" otherwise),
+ * and the flip turns exactly those rows `committed` — by id, compared as text,
+ * limited to the operation (FILES_AND_AUTOMATION_ENTRIES 3.2, 3.5). The
+ * reporting rows get the stored form, `<key>.id`. Every history entry is written
  * through here: an activity run's (`appendActivity`) and a Console change to
  * an operation's app (APPS_AND_INSTANCES §2.4), so both reach `rpt_activities`
  * the same way.
  */
-export async function appendHistoryEntry(handle: DbOrTx, operationId: string, recordId: string, entry: ActivityHistoryEntry): Promise<number> {
+export async function appendHistoryEntry(handle: DbOrTx, operationId: string, recordId: string, given: ActivityHistoryEntry): Promise<number> {
+  const { value: capturedAttributes, ids } = reduceFiles(given.capturedAttributes);
+  const entry: ActivityHistoryEntry = { ...given, capturedAttributes };
+  if (ids.size > 0) {
+    const found = await loadFiles(handle, operationId, ids);
+    const missing = [...ids].filter((id) => !found.has(id));
+    if (missing.length > 0) throw new FileNotFoundError(missing);
+  }
+  const fileIds = [...ids];
   const attributes = projectionAttributeRows(entry).map((row) => ({
     key: row.key,
     value: row.value,
     waive_desc: row.waiveDesc,
   }));
-  const storageKeys = [...collectStorageKeys(entry.capturedAttributes)];
   const result = await handle.execute(sql`
     WITH appended AS (
       UPDATE records
@@ -572,7 +618,8 @@ export async function appendHistoryEntry(handle: DbOrTx, operationId: string, re
     ), ledger AS (
       UPDATE attachments SET status = 'committed'
       WHERE status = 'pending'
-        AND storage_key IN (SELECT jsonb_array_elements_text(${JSON.stringify(storageKeys)}::jsonb))
+        AND operation_id = ${operationId}
+        AND id::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(fileIds)}::jsonb))
         AND EXISTS (SELECT 1 FROM appended)
     )
     SELECT count(*)::int AS appended FROM appended
@@ -641,21 +688,4 @@ function projectionAttributeRows(entry: ActivityHistoryEntry): { key: string; va
     rows.push({ key: 'system_warnings', value: JSON.stringify(entry.warnings), waiveDesc: null });
   }
   return rows;
-}
-
-/**
- * Every `storage_key` a value references (ATTRIBUTE_TYPES_FILES_SCALARS §8):
- * a file/photo descriptor bag carries one; multi values are arrays of them;
- * composite cells nest them. Walked structurally so the ledger commit finds
- * them wherever they sit in an entry's capturedAttributes.
- */
-function collectStorageKeys(value: unknown, out: Set<string> = new Set()): Set<string> {
-  if (Array.isArray(value)) {
-    for (const item of value) collectStorageKeys(item, out);
-  } else if (value !== null && typeof value === 'object') {
-    const bag = value as Record<string, unknown>;
-    if (typeof bag.storage_key === 'string') out.add(bag.storage_key);
-    for (const v of Object.values(bag)) collectStorageKeys(v, out);
-  }
-  return out;
 }

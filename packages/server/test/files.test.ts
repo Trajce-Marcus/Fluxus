@@ -130,11 +130,13 @@ describe('files.presignUpload — cost safeguards (§7)', () => {
   });
 });
 
-describe('descriptor pipeline — projection (§9) + ledger commit (§8)', () => {
-  it('captures a multi photo: positional rpt rows, attachments committed', async () => {
-    // Two pending blobs, as if presigned earlier.
-    await insertPendingAttachment(db, { storageKey: 'K1', size: 1234, mime: 'image/jpeg', hash: 'h1' });
-    await insertPendingAttachment(db, { storageKey: 'K2', size: 5678, mime: 'image/jpeg', hash: 'h2' });
+describe('file pipeline — projection (§9) + ledger commit (§8)', () => {
+  // Since FILES_AND_AUTOMATION_ENTRIES Part 3 a file is held by its ledger
+  // row's id: the reporting copy gets the stored form, a row `<key>.id`.
+  it('captures a multi photo: positional rpt rows of the ids, attachments committed', async () => {
+    // Two pending blobs of this operation, as if presigned earlier.
+    const id1 = await insertPendingAttachment(db, { storageKey: 'K1', operationId: SCOPE, size: 1234, mime: 'image/jpeg', hash: 'h1' });
+    const id2 = await insertPendingAttachment(db, { storageKey: 'K2', operationId: SCOPE, size: 5678, mime: 'image/jpeg', hash: 'h2' });
 
     const created = await caller().activities.run({ operationId: SCOPE, activityId: 'act_create_widgets', attributes: { code: 'W-1' } });
     expect(created.recordId).toBeTruthy();
@@ -143,21 +145,20 @@ describe('descriptor pipeline — projection (§9) + ledger commit (§8)', () =>
       operationId: SCOPE,
       activityId: 'act_log_photos',
       recordId: created.recordId!,
-      attributes: { site_photos: [photo('K1', 'h1'), photo('K2', 'h2')] },
+      attributes: { site_photos: [{ ...photo('K1', 'h1'), id: id1 }, { id: id2 }] },
     });
 
-    // Projection: one row per descriptor leaf, positional segment for the array.
+    // Projection: the stored form, positional segment for the array.
     const [act] = await db.select().from(rptActivities).where(eq(rptActivities.activityId, 'act_log_photos'));
     const attrRows = await db.select().from(rptAttributes).where(eq(rptAttributes.activityRowId, act.id));
     const byKey = new Map(attrRows.map((r) => [r.key, r.value]));
-    expect(byKey.get('site_photos.0.hash')).toBe('h1');
-    expect(byKey.get('site_photos.0.storage_key')).toBe('K1');
-    expect(byKey.get('site_photos.1.hash')).toBe('h2');
-    expect(byKey.get('site_photos.1.storage_key')).toBe('K2');
+    expect(byKey.get('site_photos.0.id')).toBe(id1);
+    expect(byKey.get('site_photos.1.id')).toBe(id2);
+    expect([...byKey.keys()].filter((k) => k.startsWith('site_photos.'))).toHaveLength(2);
 
-    // Ledger: both referenced blobs flipped to committed.
-    for (const key of ['K1', 'K2']) {
-      const [row] = await db.select().from(attachments).where(eq(attachments.storageKey, key));
+    // Ledger: both rows flipped to committed.
+    for (const id of [id1, id2]) {
+      const [row] = await db.select().from(attachments).where(eq(attachments.id, id));
       expect(row.status).toBe('committed');
     }
   });

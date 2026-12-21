@@ -3,7 +3,7 @@
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
 second cold review's findings and the user's seven answers (2026-12-21).
-**Parts 1–2 BUILT 2026-12-21**; Parts 3–5 not built. Direction: BLUEPRINT
+**Parts 1–3 BUILT 2026-12-21** (0028 waits for the conversion to run on dev); Parts 4–5 not built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -171,6 +171,13 @@ ledger query per read that holds a file. The places:
 An `{ id }` naming nothing is handed out as it is. The build confirms there is
 no other way record data leaves the server; the cold test checks each path.
 
+*As built:* confirmed — the other reads of `records` are app records
+(`apps.ts`, `apps.get`'s history), model-save's type check and reference
+labels, none handing out a file. A GET's parameters come in as a run's do
+(`activities.query`). A record field's members (`context.record.report.name`)
+are refused at model save, whatever the field's type — the deferred
+descriptor typing; noted, not changed here.
+
 ### 3.4 Submitting a form
 
 - **The browser** builds the file value from the presign answer, with the
@@ -221,6 +228,12 @@ same commit: migrations apply on connect, and the script's own connection
 would apply 0028 before the script runs (`db/client.ts:58-73`).
 
 **Prod**: its data is cleared, then migrated (`db:migrate`) to 0028.
+
+*As built:* `server/scripts/files-by-id.ts` (dry run by default, `--apply`
+writes in one transaction; refuses before 0027; applies no migrations — so
+0028 in a later commit is now about order on dev, not the script's
+connection). A value already stored as `{ id }` keeps its row; a second run
+does nothing. Tested in `test/filesByIdConversion.test.ts`.
 
 ## Part 4 — All-or-nothing runs, and `addActivity`
 

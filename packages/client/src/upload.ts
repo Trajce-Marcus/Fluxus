@@ -9,6 +9,9 @@
 // The by-value bag a file/photo attribute stores in place of the bytes.
 
 export interface FileDescriptor {
+  /** The uploads ledger row's id — what is stored; the rest is handed out
+   *  from the row (FILES_AND_AUTOMATION_ENTRIES 3.1). */
+  id: string;
   storage_key: string;
   name: string;
   mime: string;
@@ -262,7 +265,7 @@ export async function runUpload(
     await putWithProgress(presigned.thumbUploadUrl, thumb.blob, 'image/jpeg');
   }
 
-  const base: FileDescriptor = { storage_key: presigned.storageKey, name: file.name, mime: file.type, size: file.size, hash };
+  const base: FileDescriptor = { id: presigned.id, storage_key: presigned.storageKey, name: file.name, mime: file.type, size: file.size, hash };
   if (isImage && thumb && presigned.thumbKey) {
     return { ...base, width: thumb.width, height: thumb.height, thumb_key: presigned.thumbKey, ...exif };
   }

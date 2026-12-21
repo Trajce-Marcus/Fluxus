@@ -24,7 +24,7 @@ import type { Engine } from './engine';
 import type { WaitingStore } from './store';
 import type { ActivityDef, AttributeDef, RecordInstance } from './types';
 import { coerceCaptured, coerceCapturedValue, compositeSubs, flattenCaptured, fullId, isBlank, shortName } from './bridge';
-import { descriptorShapeIssues, isDescriptorType } from './attributeTypes';
+import { descriptorShapeIssues, isDescriptorType, isUploadType } from './attributeTypes';
 
 export interface SubmissionIssue {
   /** The attribute at fault; null for payload-shape issues. */
@@ -182,7 +182,7 @@ export async function validateSubmission(
           if (sub.required) issues.push({ attribute: path, message: `${cellLabel} is required` });
           continue;
         }
-        for (const m of descriptorShapeIssues(sub.type, cellVal, cellLabel)) issues.push({ attribute: path, message: m });
+        for (const m of valueShapeIssues(sub.type, cellVal, cellLabel)) issues.push({ attribute: path, message: m });
         if (sub.validation) {
           try {
             const ok = await engine.evaluateAsync(sub.validation, { ...scriptBase, extras: { value: coerceCapturedValue(sub.type, cellVal) } });
@@ -236,10 +236,13 @@ export async function validateSubmission(
       continue;
     }
 
-    // Photo/file: server-authoritative descriptor shape, count, and per-file
-    // size (§5/§7). A single-valued attribute must not carry an array; a multi
-    // one is length-checked against max_count; each descriptor is shape- and
-    // size-checked (max_size_mb re-checked here after the presign gate).
+    // Photo/file: shape, count, and per-file size (§5/§7). A single-valued
+    // attribute must not carry an array; a multi one is length-checked against
+    // max_count. A photo or file is an object carrying the uploads ledger row's
+    // `id` — the server replaces the rest with the row's details before this
+    // runs (FILES_AND_AUTOMATION_ENTRIES 3.2, 3.4), so the other descriptor
+    // fields are not checked here. A geopoint is shape-checked as before.
+    // max_size_mb is re-checked after the presign gate.
     if (isDescriptorType(attr.type)) {
       const cfg = attr.type_config ?? {};
       const isMulti = cfg.multi === true;
@@ -252,7 +255,7 @@ export async function validateSubmission(
       }
       items.forEach((item, i) => {
         const lbl = isMulti ? `${attr.label} #${i + 1}` : attr.label;
-        for (const m of descriptorShapeIssues(attr.type, item, lbl)) issues.push({ attribute: attr.key, message: m });
+        for (const m of valueShapeIssues(attr.type, item, lbl)) issues.push({ attribute: attr.key, message: m });
         const size = item && typeof item === 'object' ? (item as Record<string, unknown>).size : undefined;
         if (typeof cfg.max_size_mb === 'number' && typeof size === 'number' && size > cfg.max_size_mb * 1024 * 1024) {
           issues.push({ attribute: attr.key, message: `${lbl} exceeds ${cfg.max_size_mb} MB` });
@@ -324,4 +327,18 @@ export async function validateSubmission(
   }
 
   return issues;
+}
+
+/**
+ * A structured value's shape problems. A photo or file is an object carrying
+ * the uploads ledger row's `id`; the server fills in the rest from the row
+ * (FILES_AND_AUTOMATION_ENTRIES 3.4). A geopoint is checked field by field.
+ */
+function valueShapeIssues(type: string | undefined, value: unknown, label: string): string[] {
+  if (isUploadType(type)) {
+    const ok = value !== null && typeof value === 'object' && !Array.isArray(value)
+      && typeof (value as Record<string, unknown>).id === 'string';
+    return ok ? [] : [`${label} is not a valid ${type}`];
+  }
+  return descriptorShapeIssues(type, value, label);
 }

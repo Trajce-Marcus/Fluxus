@@ -148,7 +148,8 @@ one file: read bytes → **SHA-256** (Web Crypto) → for images, **EXIF**
 (`lat`/`lng`/`taken_at`, a focused hand-rolled JPEG APP1 reader — no dep, `{}`
 on anything unexpected) + a **canvas thumbnail** (~320 px long edge, JPEG) →
 `files.presignUpload` (whose answer carries the ledger row's `id` since
-2026-12-21 — `Presigned.id`; the descriptor does not hold it until
+2026-12-21 — `Presigned.id`, which the descriptor carries as `id`: the server
+keeps only that, and hands the rest back from its row —
 FILES_AND_AUTOMATION_ENTRIES Part 3) → **direct PUT to R2** (XMLHttpRequest, upload progress;
 fetch can't report it) → the thumbnail PUT for photos → return the descriptor
 (`FileDescriptor` / `PhotoDescriptor`, §4). Uploads never pass through our

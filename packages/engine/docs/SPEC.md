@@ -653,10 +653,14 @@ is; typed dot-paths in hooks/validations are a later, additive step.
 - **validateModel** rejects `multi` on `composite` and any `type_config` key
   not in a type's registry entry. Types absent from the registry
   (custom/experimental) are left unchecked.
-- **validateSubmission** re-checks, server-authoritatively: descriptor shape
-  (missing required field, wrong scalar kind, non-object), single-vs-array
-  cardinality, `max_count`, and per-file `max_size_mb` (the presign gate is the
-  first check; this is the re-check at submit).
+- **validateSubmission** re-checks, server-authoritatively: shape,
+  single-vs-array cardinality, `max_count`, and per-file `max_size_mb` (the
+  presign gate is the first check; this is the re-check at submit). **Since
+  2026-12-21** (FILES_AND_AUTOMATION_ENTRIES 3.4) a photo or file value — and
+  a photo/file composite cell — must be an object carrying an `id` (the uploads
+  ledger row's); its other fields are no longer checked here, because the
+  server replaces them with the row's before validation runs. A geopoint is
+  still checked field by field (`descriptorShapeIssues`).
 
 ## Numbers are stored as numbers (2026-09-22)
 

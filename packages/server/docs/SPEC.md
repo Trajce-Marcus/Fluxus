@@ -486,7 +486,28 @@ takes `operationId?` (both default `demo/sdm`):
   8 GB). It inserts the `pending` ledger row and, for photos, a second
   presigned PUT for the thumbnail. `max_count` is enforced at submit
   (`validateSubmission`). Both procedures answer a clean error when
-  FLUXUS_R2_* is unset.
+  FLUXUS_R2_* is unset. **`presignGet` signs only a key of this operation**
+  (since 2026-12-21, FILES_AND_AUTOMATION_ENTRIES 3.6): the `storage_key` or
+  `thumb_key` of an `attachments` row whose `operation_id` is the one named;
+  any other key is NOT_FOUND "File not found".
+- **Files held by id** (FILES_AND_AUTOMATION_ENTRIES Part 3, 2026-12-21;
+  `src/files.ts`). Stored form `{ id }`; handed-out form = the row's details
+  plus `id` (today's descriptor). *Coming in:* `activities.run` and
+  `activities.query` replace every object carrying an `id` inside a declared
+  photo/file attribute (composite cells nested or flat included) with the
+  row's details, looked up in the run's operation in one query, before
+  `validateSubmission` and before any script ("File not found" otherwise).
+  *Written:* `DatabaseStore` record create/update and `appendHistoryEntry`
+  reduce every handed-out file (`id` + `storage_key`) to `{ id }`, its id
+  required to name a row of the operation; only the database write is reduced
+  — the store's held copy keeps the details. *Going out:* every `{ id }` (an
+  object holding nothing else) naming a row of the operation gets its details
+  — in the store's reads (`holdAll`: `findRecord`, `getRecordTypeData`,
+  `getRecordsByField`, `queryRecords`), `records.list` rows, and `records.get`
+  (record, its history, each reference's fields and history), one ledger query
+  per read; an `{ id }` naming nothing goes out as it is. Those are the only
+  paths record data leaves by (app records, `apps.get`'s history, hold no
+  files). Existing data is converted once by `scripts/files-by-id.ts`.
 - **`records.list`** `{ operationId?, typeId, fieldKey?, value? }` /
   **`records.get`** `{ operationId?, appId?, recordId }` (`appId` runs checks
   1 and 2 first, 2026-10-18) — the platform data channel (RecordInstance
@@ -968,13 +989,15 @@ rev 6 §0). What the server implements:
   `status: pending → committed`, `created_at`; the uuid id and the four named
   columns since 2026-12-21, migration 0027, nullable until
   FILES_AND_AUTOMATION_ENTRIES Part 3's conversion). Inserted `pending` at presign;
-  the entry append flips every `storage_key` the entry references to
-  `committed` in the same statement. It is **not the source of truth and nothing
-  references its rows** — pipeline values stay by-value, so a GC bug can never
-  corrupt history. It exists for the bucket-side questions the pipeline is bad
-  at: the quota fuse (`SUM(size)`, no Cloudflare usage API), duplicate/
-  integrity queries (same `hash`, EXIF geo/time off), and trivial deferred GC
-  (stale `pending` rows). Rebuildable from a bucket listing + history.
+  the entry append flips the rows the entry's files name to `committed` in the
+  same statement — by id, compared as text, limited to the operation (by
+  `storage_key` until 2026-12-21). **Since 2026-12-21 it is where every file's
+  details live** (FILES_AND_AUTOMATION_ENTRIES Part 3, `src/files.ts`): a stored
+  file is `{ id }`; it is handed out with the row's details; it also serves the
+  quota fuse (`SUM(size)`), duplicate/integrity queries (same `hash`, EXIF
+  geo/time off), and deferred GC (stale `pending` rows). *Until then it was not
+  the source of truth and nothing referenced its rows — pipeline values were
+  by-value.*
 
 **Solution history** (M9, ruled 2026-07-26): the database is the source of
 truth for a solution, so its change record lives beside it — `page_versions`
