@@ -1,8 +1,9 @@
 # Files and automation entries — spec
 
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
-findings and the user's answers to them. Not built. Part 4's second cold
-review is back (2026-12-21); its findings are being decided. Direction: BLUEPRINT
+findings and the user's answers to them, then Part 4 revised again with its
+second cold review's findings and the user's seven answers (2026-12-21). Not
+built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -40,9 +41,13 @@ The user's, 2026-12-18 and 2026-12-21:
   nothing of it is kept. Reverses DSL_SPEC §6's "does not un-record the
   activity".
 - **`addActivity` runs the activity as a person's run does** (2026-12-21) —
-  hooks and record map included; no check on which kind of activity, a wrong
-  one is a setup error and surfaces as one. Reverses the blueprint's "not
-  running the activity" (2026-12-18).
+  hooks and record map included. Reverses the blueprint's "not running the
+  activity" (2026-12-18). Then, answering Part 4's second review: conditions
+  skipped; a `warn()` in its before hook continues, kept on the entry; delete
+  activities refused (`r.delete()` unchanged); a create's before hook sees
+  `context.record` null; it returns the record it ran on; no read check on
+  references the hook passes; the entry's time is when it is written; refused
+  on the in-memory store.
 - **The run's own entry comes before the entries of the runs its hooks start**
   (2026-12-21).
 - **The link is `predecessorId` alone** (2026-12-21) — holding the causing
@@ -222,82 +227,163 @@ would apply 0028 before the script runs (`db/client.ts:58-73`).
   record map's change commit (`engine.ts:596-650`, router
   `AfterHookFailedError` → commit, `router.ts:1339-1345`).
 - **Now** a failing after hook fails the run: the router rolls back the whole
-  transaction, as for any other failure. The engine no longer appends the
-  entry when the after hook fails, on any store (a staging store keeps
-  nothing).
+  transaction, as for any other failure, and the engine no longer appends the
+  entry when the after hook fails.
+- **It is the server's guarantee.** The in-memory store (`MemoryAdapter` —
+  engine tests, the Console workbench's held records) has no transaction: the
+  record map writes to it before the after hook runs (`engine.ts:547`, `:562`).
+  There a failed after hook leaves no entry, and the record map's change stays.
+  Hooks run there only in the engine's own tests.
 - The message stays "<Activity> could not be completed: … Nothing was
   changed." — now true. `AfterHookFailedError` keeps carrying the activity's
-  name for it.
+  name. When the failure comes from a run a hook started, the reason is given
+  once, naming that activity: "Finalise Report could not be completed:
+  Inspection Report: … Nothing was changed." — not wrapped twice
+  (`engine.ts:56-61`).
 - A row written by `services.files.save` (Part 5) is on its own connection and
   stays, `pending`.
-- DSL_SPEC §6–§7, engine SPEC, server SPEC (lines 78-85) and PDF_SERVICE §6
-  change with it.
 
 ### 4.2 `addActivity`
 
 ```
-r.addActivity('<activity id>', { attribute: value, … })
+let r2 = r.addActivity('<activity id>', { attribute: value, … })
 ```
 
+**Where it can be called**
+
 - **A method on a record, like `update`**: `context.record.addActivity(…)` or
-  on any record a hook holds. **After hooks only**, like every mutation.
-  Refused on an app's record, as `update` and `delete` are (`bridge.ts:264`).
-  Not on a list of records.
-- **It runs the activity on that record as a person's run does**: the values
-  are prepared as a submission's (below), checked like a submission, then the
-  before hook, the record map, the after hook, and the entry. What each kind
-  does is the engine's ordinary behaviour; **no check on the kind** — naming a
-  create or delete activity does what that kind does, and a mistake surfaces
-  as an error.
-- **The entry it writes:**
+  on any record a hook holds. **After hooks only**, like every mutation. Not
+  on a list of records.
+- **Refused on an app's record**, as `update` and `delete` are
+  (`bridge.ts:264`).
+- **Refused on the in-memory store** ("addActivity runs only on the server"):
+  it has no transaction to undo a started run with (the user, 2026-12-21).
+  Tested in the server's tests.
 
-  ```json
-  { "id": "<new uuid>", "activityId": "<activity id>",
-    "activityName": "<the activity's name>", "author": "automation",
-    "predecessorId": "<the causing run's entry id>",
-    "timestamp": "…", "capturedAttributes": { … } }
-  ```
+**Which activities**
 
-  `ActivityHistoryEntry` gains `predecessorId`, optional — only automation
-  entries carry it.
-- **The values.** A hook passes typed values; a run takes form values. They are
-  turned into form values the way hook-written attributes are serialised for
-  an entry (`serializeFields`, `engine/src/bridge.ts`), files go through 3.2,
-  then `validateSubmission` checks them as it checks a form — required
-  attributes, references, datasources and validation rules of the target
-  activity. **Conditions are skipped** — the activity's availability check
-  (`engine.ts:488`) and any condition on its workflow item; attribute
-  conditions (which attributes are asked) still apply. Gaps the build finds between a hook's values and a
-  form's (a record passed where a reference id is wanted, say) are listed
-  and decided before building, not worked around.
-- **Who.** The entry's author is `"automation"`. The run's scripts see the
-  person who caused it as `context.user` — the same as the causing run's hooks.
-  **No role check**: the person ran the activity that caused it.
-- **No loops.** An activity already running in the chain that led here is
-  refused ("… is already running"), like `invoke`'s guard (`engine.ts:317-324`).
-- **Order.** The causing run's entry is written first, then the entries of the
-  runs its hooks started, in the order they were started. The started run's
-  record changes happen as it runs; its entry is held and written after its
-  predecessor's.
-- **Failure.** Any failure in the started run fails the hook that started it,
-  and so the whole activity run (4.1).
-- **On a write-through store** (the server's) the started run's writes land
-  inside the same transaction. **On a staging store** they are staged with the
-  other mutations.
-- **Model save** checks the method, its two arguments, and that a literal
-  activity id exists in the pool — in `engine/src/validateModel.ts`, beside the
-  check for `invoke`'s literal ids (`:312-350`).
-- **What it takes in the code** (finding): a method on
-  `WriteThroughMutationHost`, a `MutationOp` kind and its prepare step on
-  `RecordsMutationHost` (`dsl/src/host.ts:57-125`), both bridges
-  (`engine/src/bridge.ts:271-391`), the entry id in `ScriptContext` (Part 1),
-  and the engine's run made callable from inside a run.
-- **Hidden from people** by a `false` condition (see *Rulings*); the started
-  run skips it.
-- **Shown** in the activity history like any entry; **the workbench shows
-  "Automation"** for the author `"automation"` (`ActivityCard.tsx:100` shows the
-  first 8 characters of an author id today). No other screen change — a link to
-  the predecessor would be a workbench addition, proposed separately.
+- The activity must be **on the workflow of the record's type** — the check
+  the router makes for a person's run (`router.ts:1312-1320`), made here too.
+  For a create, the record type is the one whose workflow lists the activity,
+  as for a person's create.
+- **Refused: a delete activity** ("Delete activities cannot be started from a
+  hook — use r.delete()") and **a GET** (it reads; `invoke` runs those). A
+  hook deleting a record directly with `r.delete()` is unchanged (the user,
+  2026-12-21).
+- Update, create and log-only activities run.
+
+**What it does — a person's run, with these differences**
+
+1. **No conditions.** The activity's availability check (`engine.ts:488`) and
+   any condition on its workflow item are skipped; attribute conditions (which
+   attributes are asked) still apply. No role check — roles are written in
+   conditions.
+2. **Values.** The hook's values are turned into what a form would submit
+   (below), files go through 3.2, then `validateSubmission` checks them —
+   required attributes, references, datasources, validation rules.
+   **References are not checked against the person's read rules** — the hook
+   has already read those records (the user, 2026-12-21). A person's own form
+   is checked as today.
+3. **The before hook runs.** A `warn()` there does not stop it: the run
+   continues and the warning is kept on its entry as an acknowledged one, as
+   when a person continues (the user, 2026-12-21). `fail()` fails it.
+4. **For a create, `context.record` is null** in its before hook, as in a
+   person's create (the user, 2026-12-21); its after hook gets the new record,
+   as always.
+5. **The record map, then the after hook**, as for any run. Its `queue`d calls
+   join the request's, dispatched after the commit.
+6. **The entry**, written after its predecessor's (below):
+
+   ```json
+   { "id": "<new uuid>", "activityId": "<activity id>",
+     "activityName": "<the activity's name>", "author": "automation",
+     "predecessorId": "<the causing run's entry id>",
+     "timestamp": "<when written>", "capturedAttributes": { … } }
+   ```
+
+   `ActivityHistoryEntry` gains `predecessorId`, optional — only automation
+   entries carry it.
+
+**It returns the record it ran on** — for a create, the new record — read
+fresh after the run, so the hook carries on with it (the user, 2026-12-21).
+If the run was on the hook's own record, `context.record` is refreshed too,
+so the hook reads what the started run changed (DSL_SPEC §7: a script reads its
+own writes).
+
+**Values from a hook into form values.** A person's run takes what a form
+sends; a hook holds typed values. Each value becomes what the form would have
+sent for that attribute:
+
+| A hook passes | Becomes |
+| --- | --- |
+| a record or a reference — on its own, in a list, or in a composite cell | its id (the way `update` takes one, `evaluator.ts:2509-2511`) |
+| a number, true/false | the text a form sends (`"5"`, `"true"`) — so the entry matches a person's run |
+| a date-only value | `YYYY-MM-DD` |
+| a date and time | an ISO time, as a form's datetime input sends one |
+| a file (handed-out form, or the save's result) | through 3.2 |
+| a PDF value | refused, as today (`bridge.ts:118`) |
+
+A **sourced attribute** (filled by the form from `context.page.record`) has no
+page here: the hook supplies it, or it is blank — a required one fails,
+naming it.
+
+**Who.** The entry's author is `"automation"`. The started run's scripts see
+the person who caused it as `context.user`.
+
+**No loops.** An activity already running in the chain that led here is
+refused ("… is already running"), like `invoke`'s guard (`engine.ts:317-324`).
+
+**Order and time.** The causing run's entry is written first, then the entries
+of the runs its hooks started, in the order they were started — through a
+chain too (A starts B, B's after hook starts C: A, B, C). Each run **reserves
+its place when it starts** and fills it when it ends, so C, which finishes
+before B, is still written after B. Its timestamp is **when it is written**
+(the user, 2026-12-21), so times read in the activity history's order. The
+started run's record changes happen as it runs; only its entry waits.
+
+**Failure.** Any failure in the started run fails the hook that started it, and
+so the whole activity run (4.1). Warnings from its after hook are added to the
+causing run's result.
+
+**State the engine keeps per run.** The run's system log is one per engine
+today and a run replaces it (`engine.ts:226-229`, `:495`); a started run saves
+and restores the causing run's log, as `executeQuery` does (`:411-412`, `:465`,
+`:475`).
+
+**Model save** (`engine/src/validateModel.ts`, beside `invoke`'s literal-id
+check, `:312-350`): the method and its two arguments; a literal activity id
+must be on some record type's workflow (not merely in the pool —
+`findActivity` needs a workflow, `engine.ts:306-315`), and must not be a
+delete or a GET.
+
+**Shown** in the activity history like any entry; **the workbench shows
+"Automation"** for the author `"automation"` (`ActivityCard.tsx:100` shows the
+first 8 characters of an author id today — a UI fix the user approved
+2026-12-21). No other screen change — a link to the predecessor would be a
+workbench addition, proposed separately.
+
+**What it takes in the code:**
+- dsl — a method on `WriteThroughMutationHost`, a `MutationOp` kind and its
+  prepare step on `RecordsMutationHost` (`dsl/src/host.ts:57-125`), the
+  validator's knowledge of the method;
+- engine — both bridges (`engine/src/bridge.ts:271-391`), with a callback into
+  the engine passed to `buildRecordsHost` (`:176`, `:219`) the way `invoke` is;
+  the run made callable from inside a run (log saved and restored, entry place
+  reserved); the entry id in `ScriptContext` (Part 1); the value conversion
+  above; the store method that runs 3.2 for a started run's files (the engine
+  has no ledger; `WaitingStore`, `store.ts:46-85`);
+- server — the store method for 3.2; rollback on a failed after hook.
+
+**Docs and tests that change with Part 4:**
+- *Hooks never start another activity* — reversed (BLUEPRINT): CLIENT_TRUST_BOUNDARY
+  §1 (`:148-157`), DATA_THROUGH_ACTIVITIES (`:89-92`), engine SPEC (`:267-269`),
+  the comment at `engine.ts:296-299`.
+- *A failed after hook keeps the entry* — reversed: DSL_SPEC §6–§7, engine SPEC
+  (`:306-307`, `:354-358`), server SPEC (`:78-85`), SERVER_DATA_LOADING
+  (`:233-234`, `:647`), PDF_SERVICE §6, inspections SPEC (`:938-942`), the
+  comment at `client/src/index.ts:1144-1146`.
+- Tests asserting the old behaviour: `server/test/databaseStore.test.ts:174-186`,
+  `writeBack.test.ts:144-155`, `pdf.test.ts:176-183`.
 
 ## Part 5 — `services.files.save(file, attribute, name)`
 
@@ -372,7 +458,7 @@ If anything fails, nothing lands on the job and the row stays `pending`.
 | 1 | entry `id`; made at run start; in `ScriptContext`; GET entry | — | 0026; apps.ts entries | — | engine SPEC; GLOSSARY *activity history entry* |
 | 2 | — | — | 0027; presign fills and returns | client: presign answer carries `id` | ATTRIBUTE_TYPES §8 |
 | 3 | submission check | — | files in (run values, writes), files out (store reads, `records` routes); flip by id; presignGet check; conversion script; 0028 in a later commit | upload builds value with `id`; widgets, Photos, ActivityCard, RecordDetails unchanged (checked) | ATTRIBUTE_TYPES §4, §6, §8, §9; server SPEC |
-| 4 | all-or-nothing; `predecessorId`; run callable from a run; order; loop guard; literal-id check | `addActivity` op on both mutation hosts; validator | rollback on a failed after hook | workbench: "Automation" author | DSL_SPEC §4.3, §6, §7; engine SPEC; server SPEC; PDF_SERVICE §6 |
+| 4 | no entry on a failed after hook; `predecessorId`; run callable from a run (log saved, place reserved, conditions skipped, warnings accepted); value conversion; workflow check; return + refresh; loop guard; literal-id check | `addActivity` op on both mutation hosts; validator | rollback on a failed after hook; store method for 3.2; tests changed | workbench: "Automation" author | the list at the end of 4.2 |
 | 5 | — | — | `services/files.ts`; own connection (PGlite: run's); both registrations; check scripts; shared accept matcher | — | server SPEC *files*; PDF_SERVICE *Not in this spec*; BLUEPRINT built list |
 
 Each part: build, tests, its SPECs in the same commit. Cold tests after Part 3
@@ -393,8 +479,15 @@ Claude's calls, not discussed:
 - **A file only on a field stays `pending`** (3.5).
 - **The started run's scripts see the person as `context.user`**; only the
   entry's author is `"automation"` (4.2).
-- **Values passed to `addActivity` go through the form path** (4.2); gaps are
-  listed before building.
+- **Values passed to `addActivity` become what a form would send** — the
+  table in 4.2; a sourced attribute is the hook's to supply.
+- **A GET is refused through `addActivity`**, like a delete (4.2).
+- **`context.record` is refreshed** after `addActivity` on the hook's own
+  record (4.2).
+- **A started run's failure is reported once**, naming the started activity
+  (4.1); its after-hook warnings join the causing run's result (4.2).
+- **On the in-memory store a failed after hook leaves no entry but keeps the
+  record map's change** (4.1) — tests only.
 - **PGlite: every database call of the save goes through the run's
   connection** (Part 5).
 - **Conversion deletes every row nothing holds**, committed ones included;
@@ -413,3 +506,6 @@ Claude's calls, not discussed:
 - **The reporting copy's shape** (repeated rows for a list's values, the
   user's view 2026-12-18) — when reporting is taken up.
 - **Emailing a saved file** — the email spec.
+- **What still happens in the browser** — the Console workbench's in-memory
+  store and the rest: the user wants it revisited later, nothing decided now
+  (2026-12-21).
