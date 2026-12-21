@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n -i \"report\\\\b\\\\|Finalise Report\\\\|files.save\\\\|file save\\\\|report_pdf\\\\|\\\\`report\\\\`\" solutions/inspections/docs/SPEC.md)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc --noEmit *)"
+    ]
+  }
+}
