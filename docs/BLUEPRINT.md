@@ -704,6 +704,45 @@ are always named in full: Console app, Runtime app, Platform app. The
 glossary's old "App (module)" entry is retired (a reusable scheduler is a
 module), and so is "app-triggered run": it is just an activity run.
 
+## Workflows — one kind — *Direction* (agreed 2026-12-21)
+
+Settled while working out how a hook starts an activity (*Files and
+automation entries*). **Everything done is an activity on a workflow, and
+every workflow behaves the same** — the user's rule: common methods wherever
+possible.
+
+- **A workflow belongs to a record type, an app, or (later) an automation.**
+  - A **record type's workflow** lists everything that can happen to records
+    of that type — every way one is made, changed or deleted.
+  - An **app's activity list** is what a person does through the app. It picks
+    activities from the pool directly, across any record types — not record
+    types. Allocate Inspector (an update in `wf_jobs`) and Create Job (a create
+    in `wf_jobs`) can both sit on it.
+  - An **automation** is what the platform does with no person driving. For
+    now a hook starts any activity on the record type's workflow
+    (`addActivity`); an automation as a workflow of its own comes later.
+- **Any activity on any workflow may carry a condition**, which must pass
+  along with the activity's own. *Reverses* the rule that only an app's
+  activity list may carry one (`engine/src/validateModel.ts:277`, apps Part 2,
+  2026-10): it made two kinds of workflow where one will do.
+- **Kept strict: a create, update or delete belongs to a record type's
+  workflow**, so that workflow stays the one place that says what can happen
+  to the type. Variants that belong to the type are activities in its workflow
+  (Create Standard Job, Create Minor Job). An activity in no record type's
+  workflow — an app's own — logs on the app's record or reads; **its hooks may
+  create or change anything**. So an app needing its own way to make a job,
+  without adding to `wf_jobs`, has an activity of its own whose hook creates
+  the job.
+- **People reach activities through apps in the Runtime; an operation admin
+  opens record types directly in the Console's workbench**, offered the record
+  type's workflow under its conditions. Fine for now; the workbench, or
+  something like it, comes to the Runtime later. The standard record UI is the
+  same for every record type — anything different needs an app.
+- **Hiding an activity from people** — Inspection Report, say — is a `false`
+  condition on its item in the record type's workflow. **A run a hook starts
+  skips conditions** (the activity's own and its items'), so the platform can
+  still run it.
+
 ## The page header — *Built and Direction* (agreed 2026-09-23)
 
 **Built:** `PageHeader`, a component an author places — a back arrow (the
@@ -956,32 +995,67 @@ automation produces:
 
 - **On the current activity run's own entry** — a hook adds attributes for
   extra information (`attributes.x = …`; built).
-- **As an entry of its own** — a hook writes an activity history entry for
-  another activity, one defined in the model with its attributes but never
-  offered to people, and fills its attributes itself. The entry carries an
-  **automation marker in place of a person**, and **a field holding the id of
-  the entry that triggered it**, so automated steps can always be traced back.
-  It is written within the hook, so it is undone if the hook fails. This is
-  not running the activity: no gates, roles or hooks of its own. **Not built**
-  — a hook cannot write a separate entry today (`invoke` runs GET activities
-  only).
+- **As an activity run of its own** — a hook runs another activity, one
+  defined in the model with its attributes, and supplies the attributes
+  itself. **It runs as a person's run does** — its before hook, its record
+  map, its after hook — and writes its own activity history entry, which
+  carries an **automation marker in place of a person**, and **links to the
+  entry that caused it**, so automated steps can always be traced back. It
+  **skips conditions** (the user, 2026-12-21 — the simpler of two options;
+  the other was an Automation role that conditions would name): an activity a
+  person should never run by hand carries a `false` condition on its item in
+  the record type's workflow (*Workflows — one kind*), and the platform runs it
+  anyway. A condition guarding *when* an activity may run is skipped too, so a
+  rule that must always hold goes in the started activity's before hook,
+  which still runs. An activity already running in the chain cannot be started
+  again (no loops). **Not built** — a hook cannot run another activity today
+  (`invoke` runs GET activities only). *Reverses* "a workflow triggers another
+  by creating a record, never by calling an activity" (CLIENT_TRUST_BOUNDARY
+  §1, DATA_THROUGH_ACTIVITIES, engine SPEC), which follows from the user's
+  2026-12-21 ruling that a hook runs the activity.
 - **Activity history entries get an id of their own** — they have none today.
+  An activity run's entry is written before the entries of the runs its hooks
+  start, so the cause always comes first.
+
+*Reversed 2026-12-21* (the user, after the spec's cold review): this said
+"not running the activity: no gates, roles or hooks of its own" — an entry
+written as a record only. Dropped because it made a second way for an activity
+to happen; running it as a person's run does keeps one, and a setup mistake
+(say, naming a create or delete activity) surfaces as an ordinary error.
 
 Names (approved by the user, 2026-12-18): the entry's id is **`id`**; the
 field linking to the entry that caused it is **`predecessorId`**; the
 author of an automation entry is **`"automation"`**; the hook call is
 **`context.record.addActivity('<activity id>', { …attributes })`**. The
-platform fills in `id`, `author`, `predecessorId`, the activity's name
-and the time. `addActivity` changes no field of the record (`update` does)
-and runs no gates, roles or hooks.
+platform fills in `id`, `author`, `predecessorId`, the activity's name and the
+time. *Considered and dropped (the user, 2026-12-21):* also holding the id of
+the record the causing entry is on. When the two are on different records,
+those records are linked anyway, and the cause is found through that link; a
+generic "show the cause" link would need it, and can add it if ever built.
+Files of unknown origin (old entries made before sign-in) carry
+`added_by` `"unknown"` (the user, 2026-12-21).
+
+**An activity run is all or nothing** (the user, 2026-12-21). If any part of
+it fails — its after hook included — nothing of it is kept: not its entry,
+not what the person entered, not what its hooks did, not the runs its hooks
+started. The person sees "<Activity> could not be completed: … Nothing was
+changed.", which is then true. *Reversed:* a failing after hook used to undo
+only its own changes while the entry and the record map's change were kept
+("history stays truthful" — DSL_SPEC §6, PDF_SERVICE §6). Dropped because the
+hook's work is part of what the activity means — Finalise Report is the status
+change and the PDF together — and a half-done run is a state nobody designed.
+The cost: the activity history no longer shows failed attempts; the person is
+told, and that is enough for now. **What to do with errors in automation no
+person is watching is decided when that is built.**
 
 **The first case — Finalise Report** (inspections Part 2). The after hook makes
-the PDF; saves it (storage, and a `pending` row); writes an **Inspection
-Report** entry on the job, holding a status and the file's id; and last sets
-the job's `report` field to the same id, for convenience. When the activity
-run's changes are saved, the row turns `committed`. The job's `report` field
-is its latest report; the Inspection Report entries keep every report made.
-If anything fails, nothing lands on the job and the row stays `pending`.
+the PDF; saves it (storage, and a `pending` row); runs **Inspection Report** on
+the job with the file as its attribute, which records the file on its entry
+and, through its record map, sets the job's `report` field to the same id.
+When the activity run's changes are saved, the row turns `committed`. The
+job's `report` field is its latest report; the Inspection Report entries keep
+every report made. If anything fails, nothing lands on the job and the row
+stays `pending`.
 
 ## Operation time zone — *Direction* (agreed 2026-11-23)
 
