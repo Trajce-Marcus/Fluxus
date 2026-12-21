@@ -306,6 +306,14 @@ An app-triggered run and a workbench run are then the same run.
   the evaluator un-copied, and the engine diffs it after the after hook. If
   the after hook fails, its attribute writes are discarded with the rest of
   its effects ("recorded, but no changes applied").
+- **Entry ids** (FILES_AND_AUTOMATION_ENTRIES Part 1, 2026-12-21) — every
+  `ActivityHistoryEntry` carries `id`, a UUIDv7 from `newEntryId()` (beside
+  `newRecordId()`), made when the entry is made and never changed. An activity
+  run makes its entry's id at the start of the run and carries it in
+  `ScriptContext.entryId`, as it carries the anchor and user, so its hooks can
+  pass it on; no script reads it. A GET's light entry and the server's two
+  Console app entries make theirs when written. Entries stored before then got
+  one from the server's migration 0026. Nothing shows the id yet.
 - **`services.logger`** — engine-owned module, name reserved: `note(message)`
   appends to the run's system log, which lands on the entry as the reserved
   `system_log` attribute. The pipeline is the log — there is no separate log

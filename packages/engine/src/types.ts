@@ -441,6 +441,12 @@ export interface ContextUser {
 }
 
 export interface ActivityHistoryEntry {
+  /**
+   * The entry's own id: a uuid made when the entry is made, never changed
+   * (FILES_AND_AUTOMATION_ENTRIES Part 1). An activity run makes it at the
+   * start of the run, so its hooks can pass it on.
+   */
+  id: string;
   activityId: string;
   activityName: string;
   /**

@@ -2,8 +2,8 @@
 
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
-second cold review's findings and the user's seven answers (2026-12-21). Not
-built. Direction: BLUEPRINT
+second cold review's findings and the user's seven answers (2026-12-21).
+**Part 1 BUILT 2026-12-21**; Parts 2–5 not built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -87,6 +87,9 @@ The user's, 2026-12-18 and 2026-12-21:
   it on connect; prod gets it by `npm run db:migrate` (Vercel connects with
   migrations off, `vercel.ts:40`).
 - Nothing shows the id yet.
+- *As built:* ids are UUIDv7 (`newEntryId()`, beside `newRecordId()`, the
+  engine's `uuid` dependency — `crypto.randomUUID` needs a secure context in a
+  browser); the migration's are v4. Both are uuids.
 
 ## Part 2 — The uploads ledger's new columns
 

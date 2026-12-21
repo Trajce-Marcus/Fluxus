@@ -414,6 +414,14 @@ export function newRecordId(): string {
   return uuidv7();
 }
 
+/**
+ * A new activity history entry's id — UUIDv7 like a record's, made when the
+ * entry is made and never changed (FILES_AND_AUTOMATION_ENTRIES Part 1).
+ */
+export function newEntryId(): string {
+  return uuidv7();
+}
+
 /** The values a record would hold in its type's unique fields — what each store checks for a clash. */
 export function uniqueValues(rt: RecordTypeDef, fields: Record<string, unknown>): { key: string; value: string }[] {
   const out: { key: string; value: string }[] = [];

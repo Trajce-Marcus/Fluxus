@@ -931,6 +931,8 @@ rev 6 §0). What the server implements:
   invite-only, pending a company user-directory integration long term.
 - `records` — `(operation_id, id)` PK, `custom_fields` + `activity_history` JSONB:
   the RecordInstance shape verbatim. SDM edits never touch physical schema.
+  Every activity history entry carries an `id` (since 2026-12-21; migration
+  0026 gave stored entries one — FILES_AND_AUTOMATION_ENTRIES Part 1).
 - `pages` — `(solution_id, path)` PK, opaque `def` JSONB (backend stage 3): page
   definitions on the config pipeline, one row per page so the page builder
   saves a single page without touching the SDM config blob (the draft).

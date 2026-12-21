@@ -12,6 +12,7 @@ import { blockingReferences, buildEvalHost, coerceCaptured, compositeSubs, flatt
 import { validateModel, reportModelFindings, type Finding, type ValidateModelOptions } from './validateModel';
 import { buildLoggerModule } from './services/logger';
 import { attributeFieldRef } from './attributeTypes';
+import { newEntryId } from './memoryAdapter';
 import { recordTypesByActivity } from './activityPool';
 import type { AppScope } from './platformApps';
 
@@ -441,6 +442,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       entryAttributes[SYSTEM_DURATION] = Date.now() - startedAt;
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
       await store.appendActivity(anchorRecord.id, {
+        id: newEntryId(),
         activityId: activity.id,
         activityName: activity.name,
         ...(user ? { author: user.id } : {}),
@@ -493,6 +495,9 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     const waived = options?.waived ?? {};
     // Fresh system log per run (one engine per request — runs never interleave).
     runLog = [];
+    // The entry's id is made now, not when the entry is written, so the run's
+    // hooks can pass it on (FILES_AND_AUTOMATION_ENTRIES Part 1).
+    const entryId = newEntryId();
 
     // Hooks see captured values coerced to their attribute's declared type (DSL_SPEC §5).
     // The live bag is shared across both hooks WITHOUT copying: hooks may write
@@ -514,6 +519,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       anchorRecord,
       activity: { id: activity.id, name: activity.name },
       user,
+      entryId,
       invoke: (id, params) => invoke(id, params, anchorRecord),
     };
 
@@ -639,6 +645,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
 
     await store.appendActivity(targetRecordId, {
+      id: entryId,
       activityId: activity.id,
       activityName: activity.name,
       ...(user ? { author: user.id } : {}),

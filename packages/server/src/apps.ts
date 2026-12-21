@@ -12,7 +12,7 @@
 
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { APPS_RECORD_TYPE, CONSOLE_EDIT, formGetIds, newRecordId, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, CONSOLE_EDIT, formGetIds, newEntryId, newRecordId, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
 import type { DbOrTx } from './db/client';
 import { pageVersions, records, type MenuGroup, type MenuItem, type MenuLeaf } from './db/schema';
 import { appendHistoryEntry } from './databaseStore';
@@ -180,6 +180,7 @@ export async function putApp(
         .where(and(eq(records.operationId, operationId), eq(records.id, id)));
     }
     const entry: ActivityHistoryEntry = {
+      id: newEntryId(),
       activityId: edit.id,
       activityName: edit.name,
       author,
@@ -205,6 +206,7 @@ export async function expireApp(db: DbOrTx, operationId: string, appId: string, 
       .set({ customFields: { ...existing.customFields, status: 'expired' }, updatedAt: new Date() })
       .where(and(eq(records.operationId, operationId), eq(records.id, appId)));
     const entry: ActivityHistoryEntry = {
+      id: newEntryId(),
       activityId: CONSOLE_EDIT.id,
       activityName: CONSOLE_EDIT.name,
       author,

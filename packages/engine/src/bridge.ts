@@ -401,6 +401,12 @@ export interface ScriptContext {
   liveAttributes?: Record<string, unknown>;
   anchorRecord?: RecordInstance | null;
   activity?: { id: string; name: string };
+  /**
+   * The id of the activity history entry this run will write, made at the
+   * start of the run (FILES_AND_AUTOMATION_ENTRIES Part 1). Carried like the
+   * anchor and user; no script reads it.
+   */
+  entryId?: string;
   workflow?: { id: string; name: string };
   /** Embedding-point extra roots, e.g. { value } for attribute validation rules. */
   extras?: Record<string, unknown>;
