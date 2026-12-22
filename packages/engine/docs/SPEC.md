@@ -624,11 +624,13 @@ is; typed dot-paths in hooks/validations are a later, additive step.
   are what the UI draws with, since `String()` on a bag says `[object Object]`.
   A fuller `geo` type carrying lines and polygons may replace it later; the
   rest of GIS stays direction-only.
-- **Descriptor value** (`photo`/`file`, §4): a by-value bag
-  (`storage_key`/`name`/`mime`/`size`/`hash`; photo adds
-  `width`/`height`/`thumb_key` and optional EXIF `lat`/`lng`/`taken_at`).
-  Stored by-value in the pipeline exactly like a composite — history entries
-  stay self-contained; bytes never enter the pipeline. `isDescriptorType` /
+- **Descriptor value** (`photo`/`file`, §4): a bag
+  (`id`/`storage_key`/`name`/`mime`/`size`/`hash`; photo adds
+  `width`/`height`/`thumb_key` and optional EXIF `lat`/`lng`/`taken_at`),
+  which scripts read exactly like a composite; bytes never enter the pipeline.
+  **Since 2026-12-21 the server stores only `{ id }`** and adds the rest from
+  the file's attachment on the way out (FILES_AND_AUTOMATION_ENTRIES Part 3) —
+  the engine sees the full bag either way. Until then it was stored by value. `isDescriptorType` /
   `descriptorFields` / `descriptorShapeIssues` expose the schema and the shape
   check; `isUploadType` says which of them are files.
 - **Cardinality** is one flag, `type_config.multi: true` (§2): the value is
@@ -645,9 +647,9 @@ is; typed dot-paths in hooks/validations are a later, additive step.
   offset-bearing ISO string is what persists, so the entry keeps the
   wall-clock the user saw); `decimal`/`int` to numbers; `time` stays a string
   (`HH:MM`, zone-less, lexical comparison). `coerceCapturedValue` maps multi
-  arrays element-wise and passes descriptor bags through by-value.
+  arrays element-wise and passes descriptor bags through as objects.
 - **Structured threading**: `flattenCaptured` / `nestComposite` /
-  `coerceCaptured` keep descriptor objects and multi arrays by-value instead of
+  `coerceCaptured` keep descriptor objects and multi arrays as objects instead of
   stringifying them; `isBlank` is the shared emptiness test (empty string /
   empty array blank; a descriptor bag present).
 - **validateModel** rejects `multi` on `composite` and any `type_config` key

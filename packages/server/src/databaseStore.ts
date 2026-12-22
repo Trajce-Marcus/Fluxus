@@ -562,12 +562,17 @@ export class DatabaseStore implements WaitingStore {
     throw error;
   }
 
-  /** Every database call: a failure puts the store at fault (§4.2 — the whole run rolls back). */
+  /**
+   * Every database call: a failure puts the store at fault (§4.2 — the whole
+   * run rolls back). A file that is not this operation's is a refusal, not a
+   * database failure: it fails the write that named it, as a record write's
+   * check does (FILES_AND_AUTOMATION_ENTRIES 3.2).
+   */
   private async run<T>(query: PromiseLike<T>): Promise<T> {
     try {
       return await query;
     } catch (err) {
-      this.fault ??= err;
+      if (!(err instanceof FileNotFoundError)) this.fault ??= err;
       throw err;
     }
   }

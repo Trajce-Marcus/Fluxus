@@ -130,6 +130,41 @@ describe('files coming in (3.2)', () => {
   });
 });
 
+describe('the message for missing files (3.2)', () => {
+  it('is "File not found" however many are missing', async () => {
+    const job = (await run('act_create_jobs', undefined, { code: 'J-many' })).recordId!;
+    const attempt = run('act_shoot_jobs', job, { shot: { id: 'zz1' }, check: { cell_photo: { id: 'zz2' } } });
+    await expect(attempt).rejects.toThrow(/^File not found$/);
+  });
+});
+
+describe('a bare { id } written by a hook (3.2, 3.5)', () => {
+  it("is checked against the operation, and committed when an entry holds it", async () => {
+    const job = (await run('act_create_jobs', undefined, { code: 'J-bare' })).recordId!;
+    const mine = await file('bare-mine');
+    const theirs = await file('bare-theirs', OTHER);
+    const host = await loadOperationHost(db, OP);
+    await host.store.begin();
+    try {
+      await expect(host.store.updateRecord(job, { doc: { id: theirs } })).rejects.toThrow(/File not found/);
+      await expect(host.store.appendActivity(job, {
+        id: crypto.randomUUID(), activityId: 'act_attach_jobs', activityName: 'Attach', capturedAttributes: { doc: { id: theirs } }, timestamp: new Date().toISOString(),
+      })).rejects.toThrow(/File not found/);
+      await host.store.updateRecord(job, { doc: { id: mine } });
+      await host.store.appendActivity(job, {
+        id: crypto.randomUUID(), activityId: 'act_attach_jobs', activityName: 'Attach', capturedAttributes: { doc: { id: mine } }, timestamp: new Date().toISOString(),
+      });
+      await host.store.commit();
+    } catch (err) {
+      await host.store.rollback();
+      throw err;
+    }
+    expect((await row(job)).customFields.doc).toEqual({ id: mine });
+    expect((await attachment(mine)).status).toBe('committed');
+    expect((await attachment(theirs)).status).toBe('pending');
+  });
+});
+
 describe('files going out (3.3)', () => {
   let job: string;
   let id: string;

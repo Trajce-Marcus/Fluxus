@@ -171,6 +171,10 @@ query of `attachments` per read that holds a file. The places:
 An `{ id }` naming nothing is handed out as it is. The build confirms there is
 no other way record data leaves the server; the cold test checks each path.
 
+*After the cold test (2026-12-23):* writes also treat a bare `{ id }` as a file
+(checked against the operation, committed when an entry holds it) — a hook can
+write one; and the message is "File not found" however many are missing.
+
 *As built:* confirmed — the other reads of `records` are app records
 (`apps.ts`, `apps.get`'s history), model-save's type check and reference
 labels, none handing out a file. A GET's parameters come in as a run's do

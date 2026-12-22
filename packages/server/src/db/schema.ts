@@ -489,15 +489,15 @@ export const rptActivities = pgTable('rpt_activities', {
   index('rpt_activities_operation_activity').on(t.operationId, t.activityId),
 ]);
 
-// Attachments (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row per
-// uploaded blob object, inserted `pending` at presign and flipped `committed`
-// when a submission referencing its storage_key lands. It is NOT the source of
-// truth and nothing references its rows — pipeline values stay by-value, so a
-// GC bug can never corrupt history. It answers the bucket-side / cross-system
-// questions the pipeline is bad at: the quota fuse (local SUM(size), no
-// Cloudflare usage API), duplicate/integrity queries (same hash re-uploaded;
-// EXIF geo/time miles or years off), and trivial deferred GC (stale `pending`
-// rows). Rebuildable from a bucket listing + history if ever lost.
+// Attachments (ATTRIBUTE_TYPES_FILES_SCALARS §8): one row per stored file,
+// inserted `pending` at presign and flipped `committed` when an activity
+// history entry holding its id is saved. Every file's details live here: a
+// stored file is `{ id }`, and the details are added from this row on the way
+// out (FILES_AND_AUTOMATION_ENTRIES Part 3, src/files.ts — until 2026-12-21
+// values were by-value and nothing referenced these rows). It also answers
+// the quota fuse (local SUM(size), no Cloudflare usage API),
+// duplicate/integrity queries (same hash re-uploaded; EXIF geo/time miles or
+// years off), and deferred GC (stale `pending` rows).
 //
 // FILES_AND_AUTOMATION_ENTRIES Part 2 (2026-12-21): `id` is a uuid — the id an
 // attribute holding the file will hold (Part 3) — and the row carries the

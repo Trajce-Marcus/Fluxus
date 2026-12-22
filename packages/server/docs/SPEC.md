@@ -498,8 +498,10 @@ takes `operationId?` (both default `demo/sdm`):
   row's details, looked up in the run's operation in one query, before
   `validateSubmission` and before any script ("File not found" otherwise).
   *Written:* `DatabaseStore` record create/update and `appendHistoryEntry`
-  reduce every handed-out file (`id` + `storage_key`) to `{ id }`, its id
-  required to name a row of the operation; only the database write is reduced
+  write every file — handed out (`id` + `storage_key`) or already `{ id }`
+  alone, as a hook may write it — as `{ id }`, its id required to name a row of
+  the operation ("File not found", however many are missing; a refusal that
+  fails the write, not a database fault of the store); only the database write is reduced
   — the store's held copy keeps the details. *Going out:* every `{ id }` (an
   object holding nothing else) naming a row of the operation gets its details
   — in the store's reads (`holdAll`: `findRecord`, `getRecordTypeData`,

@@ -12,8 +12,9 @@
 //   attributes its activity declares as photo or file: each object carrying an
 //   `id` is looked up in this operation and replaced with the row's details,
 //   so no script ever sees details the browser sent;
-// - **written** (`reduceFiles`) — every handed-out file (`id` + `storage_key`)
-//   becomes `{ id }`, and its id must name a row of this operation;
+// - **written** (`reduceFiles`) — every file, handed out (`id` + `storage_key`)
+//   or already stored (`{ id }` alone), is written as `{ id }`, and its id must
+//   name a row of this operation;
 // - **going out** (`fillStoredFiles`) — every `{ id }` (an object holding
 //   nothing else) that names a row of this operation gets its details; one
 //   naming nothing is handed out as it is.
@@ -29,7 +30,7 @@ import { attachments } from './db/schema';
 /** A file the request names that is not one of this operation's attachments. */
 export class FileNotFoundError extends Error {
   constructor(readonly ids: string[]) {
-    super(ids.length === 1 ? 'File not found' : `Files not found (${ids.length})`);
+    super('File not found');
   }
 }
 
@@ -151,15 +152,18 @@ export async function fillSubmittedFiles(
 // ── Written (3.2) ────────────────────────────────────────────────────────────
 
 /**
- * A value as the database stores it: every handed-out file, wherever it sits,
- * becomes `{ id }`. Answers the reduced copy and the ids it holds; the value
- * given is not changed (the store's held copy keeps the details).
+ * A value as the database stores it: every file, wherever it sits, becomes
+ * `{ id }` — a handed-out one (`id` + `storage_key`) and one already in the
+ * stored form (`{ id }` alone, the form the way out gives details to), so a
+ * hook writing a bare `{ id }` is checked and committed like any other.
+ * Answers the reduced copy and the ids it holds; the value given is not
+ * changed (the store's held copy keeps the details).
  */
 export function reduceFiles<T>(value: T): { value: T; ids: Set<string> } {
   const ids = new Set<string>();
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(walk);
-    if (isHandedOutFile(v)) {
+    if (isHandedOutFile(v) || isStoredFile(v)) {
       ids.add(v.id);
       return { id: v.id };
     }

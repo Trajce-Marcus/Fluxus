@@ -86,7 +86,7 @@ Table `attachments`: one row per bucket object — `storage_key`, `size`, `mime`
 
 **Since Part 3 (2026-12-21) the paragraph below is reversed:** attributes hold the row's id (§4), so `attachments` is where every file's details live and its rows **are** referenced. Saving an entry flips the rows its files name to `committed` — by id, compared as text, limited to the entry's operation; a file only on a record field, in no entry, stays `pending`. A write naming an id that is no row of the operation fails ("File not found").
 
-**It is not the source of truth and nothing references its rows** — pipeline values stay by-value (a GC bug can therefore never corrupt history). It exists for the bucket-side and cross-system questions the pipeline is bad at:
+*July 2026, reversed 2026-12-21 (above):* ~~**It is not the source of truth and nothing references its rows** — pipeline values stay by-value (a GC bug can therefore never corrupt history).~~ It exists for the bucket-side and cross-system questions the pipeline is bad at — these three still stand:
 - **Quota fuse**: local `SUM(size)` — no Cloudflare usage-API integration.
 - **Duplicate / integrity queries** *(TT: deceptive photo reuse, duplicate standard docs)*: same `hash` re-uploaded across jobs → flag at upload or sweep in a report. (Hash catches identical files; near-duplicates need perceptual hashing — deferred §11. Legitimate sharing of standard docs is modelled as a document record type that jobs *reference*, vs deceptive re-upload, which the hash catches. EXIF `lat`/`lng`/`taken_at` support the same integrity story — photo geotagged miles from site, or timestamped before the job existed.)
 - **Deferred GC becomes trivial**: orphans are rows still `pending` after N days.
