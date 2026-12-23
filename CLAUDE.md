@@ -56,7 +56,7 @@ packages/<name>/
 
 ## Domain rules that look like bugs but aren't
 
-- Records are never edited directly — all mutation flows through activities. Do not add direct write paths to custom fields; fields like `status` change only via hooks (currently no-op slots awaiting DSL Phase 2).
+- Records are never edited directly — all mutation flows through activities. Do not add direct write paths to custom fields; fields like `status` change only through an activity — its record map or its hooks.
 - Activity attribute → custom field mapping is exact-key only; unmatched captured attributes are **intentionally** dropped.
 - DSL scripts are scope-blind: they must never name an organisation/operation/project — scope is injected via the four roots (`ctx`, `attrs`, `records`, `services`).
 

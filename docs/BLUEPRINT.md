@@ -17,8 +17,8 @@ one language. Apps come and go; the model accumulates.
 
 ## Who's involved
 
-- **Fluxus (the platform)** — the multi-tenant infrastructure: the two apps, the
-  server, the data stores.
+- **Fluxus (the platform)** — the multi-tenant infrastructure: the three apps
+  (Console, Runtime, Platform), the server, the data stores.
 - **Org** — a subscribing business (e.g. a water-maintenance company). Owns its
   users, data, and installed solutions.
 - **Solution provider** — whoever authors a solution: the org itself, or a
@@ -33,13 +33,13 @@ one language. Apps come and go; the model accumulates.
 | | **Runtime** | The end user's app: sign in, see your operation's menu, use its published pages. Shows the solution's identity, not the platform's. | Browser app — `@fluxus/runtime` |
 | | **Platform** | Our own app, above every org: register an organisation and its owner. The tier that answers who creates an org and who sees across orgs; usage, billing and cross-org entitlement land here. | Browser app — `@fluxus/platform` |
 | | **Page runtime** | Turns a stored page definition into working UI against live records; embedded by both apps. | Browser library — `@fluxus/page-runtime` |
-| **Model** | **SDM** | A solution's definition of its data and behaviour: record types, workflows, activities, hooks. Validated at save; versioned in the database. | Stored config artifact |
+| **Model** | **SDM** | A solution's definition of its data and behaviour: record types, workflows, activities, hooks. Validated at save; versioned in the database. | Database tables (`sdm_*`), one per collection |
 | **Business logic** | **Activity engine** | The one pipeline every change goes through: availability gate → capture → validate → before hook → persist → after hook → history. Never reimplemented. | Shared library, browser + server — `@fluxus/engine` |
 | | **FluxScript (DSL)** | The one scripting language — a SQL/JavaScript blend — for every expression, query, and hook. | One interpreter, browser + server — `@fluxus/dsl` |
 | **API** | **Server** | Activities are the API: every caller (page, workbench, external system) changes data only by running an activity. | Serverless functions — `@fluxus/server` |
-| | **Client** | The browser apps' door to the server: fetches the data snapshot at connect, sends activity runs. | Browser library — `@fluxus/client` |
+| | **Client** | The browser apps' door to the server: fetches the model and pages at connect and records as each screen needs them, sends activity runs. | Browser library — `@fluxus/client` |
 | **Data** | **Transactional store** | Live records as flexible JSON, partitioned per operation — fast writes, serves the running apps. | Postgres (Neon) |
-| | **Reporting store** | Relational tables projected from the activity stream — querying, BI, cross-operation views. | Postgres schemas (same Neon in v1) |
+| | **Reporting store** | Tables projected from the activity history on every run. **Parked:** written, but nothing reads them (below). | Postgres (same Neon database) |
 
 **Reporting is parked (the user, 2026-11-03).** No reporting is built, and
 nothing reads the reporting tables. What exists, written on every activity run
@@ -80,7 +80,7 @@ choice**: an org that wants one shared pool of jobs runs one operation, and
 models internal structure (regions, teams) as fields inside the SDM rather
 than as extra operations. End users sign into the Runtime app, which opens the
 apps of their operation they may run, from a menu the server builds for them. The database — not the
-repo — is the source of truth for a solution's config and pages.
+repo — is the source of truth for a solution's model and pages.
 
 **Reversed 2026-10-18 (apps Part 2 step 2, [APPS_AND_INSTANCES](APPS_AND_INSTANCES.md)):
 the solution's default menu and the operation's menu override.** A solution
@@ -96,12 +96,6 @@ back has its default menu dropped.
 from the **Catalogue**. Installed solutions carry provenance (the `origin`
 columns exist today; the install path doesn't).
 
-**Built 2026-10-18, as directed 2026-10-17 (spec [APPS_AND_INSTANCES](APPS_AND_INSTANCES.md)):**
-the solution's default menu and the operation's menu override went. An operation
-admin picks the solution's apps into the operation's apps list, each with its
-own id, name, roles and definition, and the operation's app menu points at
-apps in that list (§ Apps).
-
 ## Rules the platform never breaks — *Built*
 
 1. **All change goes through activities.** Records are never edited directly;
@@ -110,7 +104,7 @@ apps in that list (§ Apps).
    layer is projected from — so reporting can never miss a change. ("The only
    log" is about **working data**. Performance logging is a different thing,
    entirely disconnected from it — see *Performance logging*.)
-   *Direction (2026-10-17, apps Part 2):* one exception — the Console writes
+   *Built 2026-10-18 (apps Part 2):* one exception — the Console writes
    the apps in an operation's apps list directly, not through activities, since
    setting up an app is not working data; every such change still leaves a
    history entry on that app's record.
@@ -119,7 +113,9 @@ apps in that list (§ Apps).
 3. **Scripts are scope-blind.** A script never names its org or operation;
    scope is injected. No script ever needs rewriting when the hierarchy grows.
 4. **History is never edited.** Mistakes are reversed by compensating
-   activities; published versions are append-only, rollback = republish.
+   activities; published versions are append-only, rollback = republish. The
+   one exception is a delete, which destroys a record together with its
+   activity history (see *Deleting*).
 5. **Everything validates at save time.** Config and pages are checked against
    the model before anything runs — the guardrail that makes AI-authored
    artifacts safe.
@@ -157,9 +153,9 @@ menu, but stays in the operation's apps list with its history, read-only
 ([APPS_AND_INSTANCES](APPS_AND_INSTANCES.md) §3.2). The same idea is expected
 to retire an old version no longer used, once versioning lands (the user's; § Versioning).
 
-**Actions follow the page and the record type.** Whoever can open a page sees
-its actions; an action is restricted further only where it matters, by its
-availability condition (e.g. a payment only for admins). On the server, an
+**Actions follow the app and the record type.** Whoever may run an app sees
+the actions on its activity list; an action is restricted further only where
+it matters, by its condition (e.g. a payment only for admins). On the server, an
 action on an existing record is refused unless the caller may read that
 record's type.
 
@@ -173,31 +169,19 @@ inspections solution, whose menu vanished while its pages stayed open).
 Solutions with no roles in dev (next-solution, primary-school-victoria,
 inspections) go dark until roles are set up.
 
-**Direction — page-level checks on the server come with apps Part 2**
-([APPS_AND_INSTANCES](APPS_AND_INSTANCES.md)). *Partly built 2026-10-18 (step
-2): every Runtime call names its app, and the server checks the app is the
-operation's and the caller holds one of its roles, and that the caller may read
-every record the call sends, reference fields included; a call with no app is
-an operation admin's, who reads every record in it. Since step 3 (same day) a
-run and the offered actions are also checked against the app's own list, the
-call names its record type, and the app's condition on the item must pass;
-since step 4 a GET too must be on the app's list or be called by a listed
-activity's form (a dropdown's datasource), its item's condition passing.* Today a call carries the action
-and its record, not the page, so the server cannot tell which page it came
-from, and a create — which has no existing record to check — is not
-role-checked. Part 2 makes every call from the Runtime carry the id of its
-**app** in the operation's apps list, which holds the roles that may run it and
-covers apps with no record type. The server checks every call against that
-app, its list and both conditions, and record read rules still apply inside an app. A call with no app
-is refused unless the caller is an **admin of that operation**, who then reads
+**Built 2026-10-18 — every call is checked on the server** (apps Part 2,
+[APPS_AND_INSTANCES](APPS_AND_INSTANCES.md)). Every Runtime call names its
+**app** in the operation's apps list, and the activity, record type and record
+it is about. The server checks that the app is the operation's and the caller
+holds one of its roles; that the activity is on the app's list (a GET too, or
+called by a listed activity's form — a dropdown's datasource); that the call
+matches the model; that both conditions pass; and that the caller may read
+every record the call sends, reference fields included. A call with no app is
+refused unless the caller is an **admin of that operation**, who then reads
 every record in it whatever their roles, and nothing in operations they are
-not admins of (ruled 2026-10-17; it replaces 2026-10-15's "Console access to
-the solution", and closes today's hole where any operation user can run a
-script reading every record type). Activities run for users only
-through an app in the Runtime, or on records directly in the Console (ruled
-2026-10-17). Who may open a page moves from the page (`access.open`) to the
-app in the apps list, and menu items lose their own roles (2026-10-17). Not treated as a gap
-until then (the user's call).
+not admins of (ruled 2026-10-17; it replaced 2026-10-15's "Console access to
+the solution"). Activities run for users only through an app in the Runtime,
+or on records directly in the Console (ruled 2026-10-17).
 
 **Built — the server decides which actions are offered (agreed and built
 2026-10-11, spec [ACTIONS_OFFERED_BY_SERVER](ACTIONS_OFFERED_BY_SERVER.md)).** The browser
@@ -428,7 +412,8 @@ only over `context.`, the data the page already holds; how a page mixes its
 first GETs with data already in context, and when a lookup reuses what it has,
 is still to be worked out. Clients may later ask for operations by opaque
 strings only the server understands, to hide what is behind them — an idea,
-parked. The Console keeps its own app for now: page definitions cannot build
+dropped 2026-11-08 with the client handles (an app security review some day
+instead). The Console keeps its own app for now: page definitions cannot build
 the tool that builds page definitions.
 
 ## Solutions working together — *Direction*
@@ -743,6 +728,11 @@ possible.
   skips conditions** (the activity's own and its items'), so the platform can
   still run it.
 
+**Built:** a hook starting an activity (`addActivity`, 2026-12-23), skipping
+conditions. **Not built:** conditions on a record type's workflow items —
+`validateModel` still refuses them; until then the activity's own
+`show_condition: false` does the job.
+
 ## The page header — *Built and Direction* (agreed 2026-09-23)
 
 **Built:** `PageHeader`, a component an author places — a back arrow (the
@@ -885,8 +875,8 @@ and there is no document output. Three additions, each needing its own spec:
 
 **Templates belong to the solution**, not to an operation, so they travel with
 it; operation-specific details (bank details, firm name) are passed in with the
-data the hook gathers. How a solution stores a template is open: records belong
-to operations, so a template is a new kind of solution content.
+data the hook gathers. Records belong to operations, so a template is a new
+kind of solution content — stored in the model since 2026-12-14 (below).
 
 Considered and not chosen:
 
@@ -945,8 +935,8 @@ held by id (dev data converted), all-or-nothing runs with `addActivity`, and
 errors in automation no person is watching.
 
 Reached while specifying the server-side file save. Spec:
-[FILES_AND_AUTOMATION_ENTRIES](FILES_AND_AUTOMATION_ENTRIES.md) (draft
-2026-12-18); it replaced the first file save spec (SERVER_FILE_SAVE, 083f402,
+[FILES_AND_AUTOMATION_ENTRIES](FILES_AND_AUTOMATION_ENTRIES.md) (built and
+cold-tested 2026-12-23); it replaced the first file save spec (SERVER_FILE_SAVE, 083f402,
 deleted).
 
 **One table holds every stored file's details: `attachments`** — photos, PDFs and every other kind of file. An attribute
@@ -1012,12 +1002,13 @@ automation produces:
   anyway. A condition guarding *when* an activity may run is skipped too, so a
   rule that must always hold goes in the started activity's before hook,
   which still runs. An activity already running in the chain cannot be started
-  again (no loops). **Not built** — a hook cannot run another activity today
-  (`invoke` runs GET activities only). *Reverses* "a workflow triggers another
+  again (no loops). **Built 2026-12-23** (`addActivity`, server only). Not
+  built: conditions on a record type's workflow items — until they land, the
+  activity's own `show_condition: false` hides it. *Reverses* "a workflow triggers another
   by creating a record, never by calling an activity" (CLIENT_TRUST_BOUNDARY
   §1, DATA_THROUGH_ACTIVITIES, engine SPEC), which follows from the user's
   2026-12-21 ruling that a hook runs the activity.
-- **Activity history entries get an id of their own** — they have none today.
+- **Activity history entries have an id of their own** (built 2026-12-21).
   An activity run's entry is written before the entries of the runs its hooks
   start, so the cause always comes first.
 
@@ -1081,7 +1072,7 @@ Not built until someone needs it.
 
 Spec: [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) (draft 2026-11-23).
 
-## Operation settings — *Later* (agreed 2026-12-14)
+## Operation settings — *Direction* (agreed 2026-12-14; built when the first setting is needed)
 
 A place on each operation for a short list of named values the operation's
 admins can change — the time zone first, a maximum photo size next. Nothing
@@ -1091,26 +1082,22 @@ change them, and how the server, the browser and scripts read them. Settings
 only — never records. Built when the first setting is needed; the time zone
 spec then uses it.
 
-## Storage per organisation — *Later* (agreed 2026-12-14)
+## Storage per organisation — *Direction* (agreed 2026-12-14; lands with usage and billing)
 
-**Today one private bucket per environment (dev, prod) holds every org's
-files**, and `attachments` records each file's size but not its org or
-operation — so storage cannot be counted per org or per operation, and the 8 GB
-limit is one total across everything. Billing will need the count.
+**One private bucket per environment (dev, prod) holds every org's files.**
+Since 2026-12-23 `attachments` records each file's operation (`operation_id`,
+*Files and automation entries*), and the org follows from the operation — so
+storage can be counted per operation and per org. Nothing counts it yet, and
+the 8 GB limit is one total across everything. Billing will need the count.
+The same column closed the gap reported 2026-12-14: a download link is now
+signed only for a file of the operation the person is working in.
 
-**The direction: `attachments` records each file's org and operation**
-(the upload request already knows its operation). That gives storage per org
-and per operation, and closes a gap reported 2026-12-14: a download link is
-signed for any stored file to anyone admitted to the solution, because nothing
-says which operation a file belongs to (PDF_SERVICE, *Not in this spec*).
 **Not a bucket per org** — a bucket and keys for every new org, which
-`attachments` makes unnecessary; each org's files under its own folder in the shared
-bucket is the middle ground, if exporting or deleting one org's files needs it.
-Lands with usage and billing on the platform plane. *2026-12-18:* the
-operation comes sooner, with *Files and automation entries* (`operation_id`);
-the org follows from the operation.
+`attachments` makes unnecessary; each org's files under its own folder in the
+shared bucket is the middle ground, if exporting or deleting one org's files
+needs it.
 
-## Loading the whole model — *Committed, after the inspections Part 2 build* (2026-12-14)
+## Loading the whole model — *Direction* (committed 2026-12-14; fixed after the inspections Part 2 build)
 
 **Every request loads the solution's whole model** and builds an engine from
 it — every record type, activity, workflow, function and role
@@ -1262,19 +1249,19 @@ Canonical definitions live in [GLOSSARY.md](GLOSSARY.md); this is the working se
 | **SDM** | A solution's definition of its data and behaviour: record types, workflows, activities, hooks. |
 | **Record type / record** | A collection definition (e.g. Assets) / one entry in it. |
 | **Activity** | The unit of action and the only way data changes; headlessly, a callable function. |
-| **Workflow** | The ordered set of activities available on a record type. |
+| **Workflow** | An ordered list of activities from the solution's pool: a record type's (everything that can happen to its records) or an app's (what a person does through it). |
 | **Hook** | A FluxScript script on an activity: before = gate, after = effects. |
 | **Module** | A self-contained, reusable unit installed into a solution — its own model, workflow and records, hidden from the solution, reached only through callbacks. Direction. |
 | **Activity history** | The append-only record of who did what, with what inputs. The audit spine. |
 | **FluxScript** | The one scripting language (expressions → queries → scripts). |
-| **App** *(direction, 2026-10-17)* | The thing that is built: does something, with or without record types; for now a UI app is a page. Has one list of the activities and reads it uses. Picked into an operation's **apps list**, where each app has its own id, name, roles and definition (a record of `rt_sys_apps`); the app menu points at apps in the list. |
-| **Page** | A stored, validated screen definition rendered by the page runtime; direction: for now, what a UI app is. |
+| **App** *(built 2026-10-18)* | The thing that is built: does something, with or without record types; for now a UI app is a page. Has one list of the activities and reads it uses. Picked into an operation's **apps list**, where each app has its own id, name, roles and definition (a record of `rt_sys_apps`); the app menu points at apps in the list. |
+| **Page** | A stored, validated screen definition rendered by the page runtime; for now, what a UI app is. |
 | **Automation** *(direction)* | Work with no user interface, run by a schedule, an event or an outside caller — an app with no UI (2026-10-17); details, including what it runs as, later. |
 | **Component** | A model-blind UI block wired to the SDM per page; reused, never rewritten. |
 | **Solution** | The shippable design bundle: SDM + pages + roles. No data. (Its default menu went 2026-10-18: each operation sets up its own apps and menu.) |
-| **Operation** | A running instance of a solution: its records, users, and roles. |
+| **Operation** | A business unit running one solution: its records, users, role assignments, apps list and app menu. |
 | **Org** | The subscribing business everything hangs under. |
-| **Console / Runtime** | The builder's app / the end user's app. Always named in full, so a bare "app" means a solution's app. |
+| **Console / Runtime / Platform** | The builder's app / the end user's app / our own app above every org. Always named in full, so a bare "app" means a solution's app. |
 | **Release** *(direction)* | One numbered snapshot of a whole solution. |
 | **Pinning** *(direction)* | An operation staying on a chosen release until it opts to upgrade. |
 | **Solution connector** *(direction)* | A hook in one solution calling an activity in another. |
