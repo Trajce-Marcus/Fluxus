@@ -437,12 +437,12 @@ another kind hands it back the same way.
 | Argument | Is |
 | --- | --- |
 | `file` | a file the script holds (today: a PDF value) |
-| `attribute` | the key of the pool attribute the file is for, as text — of type `file` (a photo attribute is refused until a solution needs the server to save a photo; the server would then also make the thumbnail) |
+| `attribute` | the key of the attribute the file is for, as text — of type `file` (a photo attribute is refused until a solution needs the server to save a photo; the server would then also make the thumbnail) |
 | `name` | the name people see. The file type's extension (`.pdf`) is added first if the name lacks it, ignoring case. |
 
 **Checks**, in this order, each failing the hook with a message naming what
 was wrong: a file value; a non-blank name (extension added); a `file`
-attribute in the pool; its `accept` list, if set, allows the file (the
+attribute; its `accept` list, if set, allows the file (the
 matcher moves out of `router.ts:285` to be shared); the 20 MB platform limit
 and the attribute's `max_size_mb`; the 8 GB storage limit ("Storage limit
 reached"); storage configured.

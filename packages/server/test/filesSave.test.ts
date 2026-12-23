@@ -161,7 +161,7 @@ describe('the checks, each naming what was wrong', () => {
 
   it('a file value', () => fails("services.files.save('text', 'report', 'r')", /files\.save needs a file to save/));
   it('a non-blank name', () => fails(save("'report'", "'  '"), /files\.save needs a name/));
-  it('an attribute in the pool', () => fails(save("'nowhere'"), /no attribute 'nowhere' in the pool/));
+  it('an attribute of the model', () => fails(save("'nowhere'"), /no attribute 'nowhere' in the model/));
   it('a file attribute — not a photo', () => fails(save("'shot'"), /'shot' is a photo attribute — the server does not save photos yet/));
   it('a file attribute — not text', () => fails(save("'status'"), /'status' is not a file attribute/));
   it('its accept list', () => fails(save(), /'r\.pdf' is not an accepted type for 'Report'/, { type_config: { accept: ['.docx'] } }));

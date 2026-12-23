@@ -28,7 +28,7 @@ import { ENV_FUSE_BYTES, PLATFORM_MAX_BYTES, makeStorageKey, type BlobStore } fr
 export interface FilesServiceDeps {
   /** The operation the run is in — the file belongs to it. */
   operationId: string;
-  /** The solution's model, for the attribute pool. */
+  /** The solution's model, for its attributes. */
   model: SolutionModel;
   /** The file store. */
   blob?: BlobStore;
@@ -73,13 +73,13 @@ async function save(deps: FilesServiceDeps, file: unknown, attribute: unknown, n
   let fileName = name.trim();
   if (!fileName.toLowerCase().endsWith(kind.extension)) fileName += kind.extension;
 
-  // A file attribute in the pool. A photo is refused until a solution needs
+  // A file attribute of the model. A photo is refused until a solution needs
   // the server to save one (the server would then make the thumbnail too).
   if (typeof attribute !== 'string' || attribute === '') {
     throw new Error("files.save needs the key of the file attribute it is for, as text — e.g. 'report'");
   }
   const attr = deps.model.attributes.find((a) => a.key === attribute);
-  if (!attr) throw new Error(`files.save: no attribute '${attribute}' in the pool`);
+  if (!attr) throw new Error(`files.save: no attribute '${attribute}' in the model`);
   if (attr.type === 'photo') throw new Error(`files.save: '${attribute}' is a photo attribute — the server does not save photos yet`);
   if (attr.type !== 'file') throw new Error(`files.save: '${attribute}' is not a file attribute`);
   const cfg = (attr.type_config ?? {}) as { accept?: string[]; max_size_mb?: number };

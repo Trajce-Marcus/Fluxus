@@ -1479,13 +1479,13 @@ DSL_SPEC §7a) that the script can only pass on to be saved.
 `services.files.save(file, attribute, name)`, server hosts only
 (`services/files.ts`). **`effect`, `neverQueued`, `takesPdf`** (its only
 holder). `file` is a file the script holds — today the PDF value from
-`services.pdf.render`; `attribute` the key of a pool attribute of type `file`,
+`services.pdf.render`; `attribute` the key of an attribute of type `file`,
 as text (a photo attribute is refused until the server makes thumbnails);
 `name` the name people see, the type's extension (`.pdf`) added if it lacks
 it, ignoring case.
 
 - **Checks**, in order, each failing the hook naming what was wrong: a file
-  value; a non-blank name; a `file` attribute in the pool; its `accept` list
+  value; a non-blank name; a `file` attribute; its `accept` list
   (the matcher shared with the presign, `files.ts` `matchesAccept`); the 20 MB
   platform limit and the attribute's `max_size_mb`; the 8 GB storage limit
   ("Storage limit reached"); storage configured.
