@@ -11,7 +11,7 @@ Console none from 2026-11-09 ([CONSOLE_RECORD_FETCHING](CONSOLE_RECORD_FETCHING.
 
 It spans engine, dsl, server, client and page-runtime, which is why it sits in
 root `docs/`. It follows on from
-[docs/CLIENT_TRUST_BOUNDARY.md](CLIENT_TRUST_BOUNDARY.md), and **supersedes
+[docs/archive/CLIENT_TRUST_BOUNDARY.md](CLIENT_TRUST_BOUNDARY.md), and **supersedes
 that document's §3 gap 1** — the resolution written there ("declare the shape of
 `callbackData` and validate it") is withdrawn, for the reason in §4 below.
 
@@ -28,12 +28,12 @@ activities, and the model answers.
 > workflow belongs to a record type, so every run anchors on a record.
 
 Both halves are built: writes through `runActivity`, reads through `runQuery`
-and `invoke` ([DSL_SPEC §5a](../packages/dsl/docs/DSL_SPEC.md)), each recorded
+and `invoke` ([DSL_SPEC §5a](../../packages/dsl/docs/DSL_SPEC.md)), each recorded
 on the record it anchors on.
 
 **Where the code diverged.** A page's `dynamicProps` entry was a FluxScript
 expression stored on the page, evaluated in the browser against records the
-client was handed at connect ([pageHost.ts](../packages/page-runtime/src/pageHost.ts)).
+client was handed at connect ([pageHost.ts](../../packages/page-runtime/src/pageHost.ts)).
 So reads bypassed the pipeline entirely: no server-side act, no authorisation at
 read time, no log entry, and the query itself lived in the page rather than the
 model. Closing that is what this document is about. Since step 2 a prop **may**
@@ -66,7 +66,7 @@ finds or creates it at open.
 
 ## 2. GET activities — **BUILT 2026-08-09**
 
-The shape is already specified in [DSL_SPEC §5a](../packages/dsl/docs/DSL_SPEC.md)
+The shape is already specified in [DSL_SPEC §5a](../../packages/dsl/docs/DSL_SPEC.md)
 and is not restated here. What that section already settles: attributes are the
 **parameters**, a `returns` expression produces the response, GET never mutates
 (validator-enforced), and apps call GET activities instead of ad-hoc APIs via
@@ -82,7 +82,7 @@ parameters; that is the same thing named at the other end.
 
 **The result is not an attribute and is not stored.** `returns` produces the
 response. GET is **logged light** — parameters, caller, outcome, duration,
-never the returned data ([runtime SPEC](../packages/runtime/docs/SPEC.md), "the
+never the returned data ([runtime SPEC](../../packages/runtime/docs/SPEC.md), "the
 pipeline is the log"); `watch` escalates a particular read when you need to see
 what someone actually saw. Built at step 3, below.
 
@@ -144,7 +144,7 @@ for free rather than needing a shape of its own.
 becoming `string | { activity, params }`. It would have made async trivial and a
 page's data requirements readable without parsing FluxScript. It was declined as
 a second wiring language beside FluxScript: the same dropdown-built union
-[PAGE_WIRING_DESIGN](../packages/console/docs/PAGE_WIRING_DESIGN.md) decision 2
+[PAGE_WIRING_DESIGN](../../packages/console/docs/PAGE_WIRING_DESIGN.md) decision 2
 removed once already, and a shape the server would have to learn to interpret
 where `invoke` already works.
 
@@ -323,7 +323,7 @@ fails too. The cost is running the query a second time. That is the trade taken.
    `validateSubmission` re-evaluates it server-side as that user and **fails
    closed**, deliberately — "the datasource IS the validation here, so an
    evaluation error must not wave values through"
-   ([validateSubmission.ts](../packages/engine/src/validateSubmission.ts)).
+   ([validateSubmission.ts](../../packages/engine/src/validateSubmission.ts)).
 2. **The input does not → the before hook re-invokes and fails closed.** The
    author writes `invoke('act_get_…', params)` and compares. Same evaluation,
    triggered by hand.
@@ -371,7 +371,7 @@ hooks or `returns`; they were always given it.
 
 **The browser half is BUILT (2026-08-16).** A datasource is now evaluated
 through the engine's rounds
-([AttributesForm.tsx](../packages/page-runtime/src/capture/AttributesForm.tsx)),
+([AttributesForm.tsx](../../packages/page-runtime/src/capture/AttributesForm.tsx)),
 so the producer above fills the dropdown it guards: the round asks the GET, the
 answer becomes the options, and the same expression is what the server re-runs
 at submission. A datasource that names no GET resolves on the first round

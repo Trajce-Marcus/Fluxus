@@ -4,7 +4,7 @@
 > below as current design.** All five threads have moved:
 >
 > - **1 (storage split)** — BUILT. → [packages/server/docs/SPEC.md](../../packages/server/docs/SPEC.md) "Model storage: the SDM config as tables". Table and column names endorsed; **activities stay inside their workflow** — the sixth table proposed here was rejected, since the change unit is the workflow and nesting also preserves activity order.
-> - **2–5** → [docs/CLIENT_TRUST_BOUNDARY.md](../CLIENT_TRUST_BOUNDARY.md), which is now the single doc for the whole design.
+> - **2–5** → [docs/archive/CLIENT_TRUST_BOUNDARY.md](CLIENT_TRUST_BOUNDARY.md), which is now the single doc for the whole design.
 >
 > Where the two disagree, that doc wins. Notably it **reverses** this file on
 > two points: thread 4's three-way page taxonomy collapses to two kinds (pages

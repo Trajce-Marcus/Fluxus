@@ -155,7 +155,7 @@ workbench calls it too, although it is not a page.
 - **Action buttons in a list's rows** (`RunActivity` columns in `RecordList`)
   are not checked against availability today: they show, and the server
   refuses when run. Unchanged; the batched call can serve them later.
-- **Read conditions** — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md).
+- **Read conditions** — [RECORD_READ_CONDITIONS](../RECORD_READ_CONDITIONS.md).
 - **File links** — `files.presignGet` gives a link for any file key without a
   record check. A known gap, separate.
 

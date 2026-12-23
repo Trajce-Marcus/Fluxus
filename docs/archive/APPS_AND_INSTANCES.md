@@ -28,7 +28,7 @@ ran on the dev database between the second and third commits, at the user's
 go-ahead after a dry run — 18 links in 11 pages rewritten, 11 apps'
 definitions filled, nothing unresolved — and the old way of opening went.
 **Part 2 is complete.** Built from
-the exploration in [ideas/apps-and-instances.md](ideas/apps-and-instances.md)
+the exploration in [ideas/apps-and-instances.md](apps-and-instances.md)
 and the user's rulings below.
 
 **Words.** Since 2026-10-17 an **app** is the thing that is built (for now, a

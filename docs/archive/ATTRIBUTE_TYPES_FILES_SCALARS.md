@@ -45,7 +45,7 @@ A photo/file value is a typed bag, dot-addressed like a composite (`attrs.before
 
 Fields — `file`: `storage_key`, `name`, `mime`, `size` (int), `hash` (SHA-256, hex). `photo` adds: `width`, `height` (int), `thumb_key`, `lat`, `lng` (decimal), `taken_at` (datetime) *(TT: XY coordinates)*. In the DB this is nested JSON inside the same JSONB as every captured value — no special treatment, identical to composites.
 
-**Reversed 2026-12-21 — files are held by id** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 3; BLUEPRINT *Files and automation entries*). What is **stored**, wherever a file sits (record field, entry, composite cell, list), is `{ "id": "<attachment id>" }`. What is **handed out** — to pages, forms, the Console, scripts — is that object with the fields above added from the file's `attachments` row, plus `id`; so components, widgets, the PDF's `photo` helper and `attrs.before_photo.taken_at` read what they always read. The details come from the row, never from the browser: a submitted run's files are looked up (in the run's operation; "File not found" otherwise) and replaced before any script runs. The by-value paragraph above is the July design, kept as history.
+**Reversed 2026-12-21 — files are held by id** (docs/archive/FILES_AND_AUTOMATION_ENTRIES.md Part 3; BLUEPRINT *Files and automation entries*). What is **stored**, wherever a file sits (record field, entry, composite cell, list), is `{ "id": "<attachment id>" }`. What is **handed out** — to pages, forms, the Console, scripts — is that object with the fields above added from the file's `attachments` row, plus `id`; so components, widgets, the PDF's `photo` helper and `attrs.before_photo.taken_at` read what they always read. The details come from the row, never from the browser: a submitted run's files are looked up (in the run's operation; "File not found" otherwise) and replaced before any script runs. The by-value paragraph above is the July design, kept as history.
 
 ## 5. Type registry (engine)
 
@@ -82,7 +82,7 @@ Read ops (thumb fetches vs 10M/month free) are unreachable at POC scale.
 
 Table `attachments`: one row per bucket object — `storage_key`, `size`, `mime`, `hash`, photo metadata, `status: pending → committed`, `created_at`. Row inserted at presign; flipped to `committed` when a submission referencing it lands.
 
-**Since 2026-12-21** (docs/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. Part 3's conversion (`scripts/files-by-id.ts`) filled existing rows on dev; migration 0028 then made `name`, `added_by`, `operation_id` required (2026-12-21).
+**Since 2026-12-21** (docs/archive/FILES_AND_AUTOMATION_ENTRIES.md Part 2, migration 0027): `id` is a **uuid** (was bigserial), and the row carries `name`, `thumb_key` (photos only), `added_by` (the user's id, `"automation"` or `"unknown"`) and `operation_id`. `files.presignUpload` fills them and returns the row's `id`. Part 3's conversion (`scripts/files-by-id.ts`) filled existing rows on dev; migration 0028 then made `name`, `added_by`, `operation_id` required (2026-12-21).
 
 **Since Part 3 (2026-12-21) the paragraph below is reversed:** attributes hold the row's id (§4), so `attachments` is where every file's details live and its rows **are** referenced. Saving an entry flips the rows its files name to `committed` — by id, compared as text, limited to the entry's operation; a file only on a record field, in no entry, stays `pending`. A write naming an id that is no row of the operation fails ("File not found").
 
@@ -95,7 +95,7 @@ Rebuildable from bucket listing + history if ever lost; losing it costs nothing 
 
 ## 9. Reporting projection
 
-`rpt_attributes` already is the "queryable table of all attribute values" ([schema.ts](../packages/server/src/db/schema.ts)): one row per attribute per run, single text `value` cast on query, indexed `(key, value)`. The existing flattener ([host.ts](../packages/server/src/host.ts) `projectionAttributeRows`) already dot-flattens plain-object values — descriptors therefore project **automatically with zero new code**: `before_photo.hash`, `before_photo.taken_at`, … each an indexed row (`key = 'before_photo.hash' AND value = …`).
+`rpt_attributes` already is the "queryable table of all attribute values" ([schema.ts](../../packages/server/src/db/schema.ts)): one row per attribute per run, single text `value` cast on query, indexed `(key, value)`. The existing flattener ([host.ts](../../packages/server/src/host.ts) `projectionAttributeRows`) already dot-flattens plain-object values — descriptors therefore project **automatically with zero new code**: `before_photo.hash`, `before_photo.taken_at`, … each an indexed row (`key = 'before_photo.hash' AND value = …`).
 
 **Since 2026-12-21** (files held by id, §4) a file projects in its stored form — one row `<key>.id` (`site_photos.0.id`) — and the reporting copy is otherwise left as it is (parked). Rows projected before then keep their descriptor leaves.
 

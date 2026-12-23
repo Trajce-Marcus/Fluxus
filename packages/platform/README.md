@@ -51,4 +51,4 @@ sender exists. Tell the owner out of band.
 This is what retires `npm run bootstrap` for every org but the first.
 
 See [docs/SPEC.md](docs/SPEC.md) for the design, and root
-[docs/RBAC_COMPACT.md](../../docs/RBAC_COMPACT.md) for the tiers below it.
+[docs/archive/RBAC_COMPACT.md](../../docs/archive/RBAC_COMPACT.md) for the tiers below it.

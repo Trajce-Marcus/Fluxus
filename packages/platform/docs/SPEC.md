@@ -59,7 +59,7 @@ They cannot be two steps. After step 1 alone the org admits nobody — including
 whoever would perform step 2.
 
 The owner is deliberately **not** appointed an org admin here (rewritten
-2026-08-04, see root [USERS.md](../../../docs/USERS.md)): they *appoint* org
+2026-08-04, see root [USERS.md](../../../docs/archive/USERS.md)): they *appoint* org
 admins, and appoint themselves one if they mean to do ordinary org-admin work.
 Console access is derived from ownership, which is what makes that first
 appointment reachable on an org where nobody holds a grant yet. This is the same
@@ -126,7 +126,7 @@ exposed holes that were invisible while `'default'` was the only org
 
 The app's second screen, behind a two-item nav (Organisations · Performance) — no
 router, one piece of state. Design: root
-[docs/PERFORMANCE_LOGGING.md](../../../docs/PERFORMANCE_LOGGING.md) §8; data from
+[docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md) §8; data from
 `perf.*` on the server, all gated by `requirePlatformAdmin` like everything here.
 `Performance.tsx`, plain tables and no charts:
 

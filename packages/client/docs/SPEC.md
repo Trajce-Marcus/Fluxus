@@ -121,7 +121,7 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    to the browser that caused it, so refreshing would double the round trips of
    every page that reads.
 4a. **`pageActivities(items)`** (2026-10-11,
-   [ACTIONS_OFFERED_BY_SERVER](../../../docs/ACTIONS_OFFERED_BY_SERVER.md)) —
+   [ACTIONS_OFFERED_BY_SERVER](../../../docs/archive/ACTIONS_OFFERED_BY_SERVER.md)) —
    `page.activities` on the server: which actions each item offers the
    signed-in user, an item being `{ recordId }` (its actions), `{ typeId }`
    (its CREATEs, with no record — a create button) or an empty `{}` (the open
@@ -173,7 +173,7 @@ server side is a TODO: it answers `NOT_IMPLEMENTED` and destroys nothing),
 just the tRPC door for admin screens.
 
 **Users, admins and roles** (rewritten 2026-08-04, see root
-[USERS.md](../../../docs/USERS.md)) are one method group per list, because each
+[USERS.md](../../../docs/archive/USERS.md)) are one method group per list, because each
 list answers one question and is governed by one tier: the pool (`listUsers`,
 `inviteUser`, `setUserStatus`, `removeUser`), org admins (`listOrgAdmins`,
 `orgOwner`, `appointOrgAdmin`, `removeOrgAdmin` — the owner's alone), sol admins
@@ -278,7 +278,7 @@ Two things about its posture:
 `ScriptQueryResult` is re-exported from `@fluxus/server`, where the procedure
 defines it.
 
-## Browser performance logging (BUILT 2026-09-25, [docs/PERFORMANCE_LOGGING.md](../../../docs/PERFORMANCE_LOGGING.md))
+## Browser performance logging (BUILT 2026-09-25, [docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md))
 
 `src/perf.ts`. One `BrowserPerf` per tRPC client (kept in a `WeakMap` beside it,
 so the client's inferred type stays the plain one). **Inert until told**:

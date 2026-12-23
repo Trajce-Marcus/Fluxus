@@ -37,10 +37,10 @@ The entire environment a script can touch, dependency-injected by the host at ca
 | `records` | the project-scoped SDM data graph: `records.<record_type>` for query and mutation |
 | `services` | global add-on modules: `services.notify.email(...)`, `services.geo.geocode(...)`, published functions |
 
-Additional roots may be injected per embedding point (e.g. `callbackData` — the emitted value, `{ value }` — in page callback wiring; `value` in validation rules). Hooks get **no** extra root: `callbackData` was withdrawn from them 2026-08-09 ([DATA_THROUGH_ACTIVITIES §4](../../../docs/DATA_THROUGH_ACTIVITIES.md)), because a value a hook may act on must be a declared attribute. The converse also holds: an embedding point may **withhold** a standard root when it cannot exist there — activity availability conditions run before capture begins, so `attributes` is banned and the validator rejects a reference at config-save time; page embedding points ban `attributes` for the same reason (no activity in flight).
+Additional roots may be injected per embedding point (e.g. `callbackData` — the emitted value, `{ value }` — in page callback wiring; `value` in validation rules). Hooks get **no** extra root: `callbackData` was withdrawn from them 2026-08-09 ([DATA_THROUGH_ACTIVITIES §4](../../../docs/archive/DATA_THROUGH_ACTIVITIES.md)), because a value a hook may act on must be a declared attribute. The converse also holds: an embedding point may **withhold** a standard root when it cannot exist there — activity availability conditions run before capture begins, so `attributes` is banned and the validator rejects a reference at config-save time; page embedding points ban `attributes` for the same reason (no activity in flight).
 
 **`model` — a fifth root, and a lookup alias rather than a new environment**
-(BUILT 2026-09-22, `docs/QUERYING_THE_MODEL.md`). The SDM's own collections —
+(BUILT 2026-09-22, `docs/archive/QUERYING_THE_MODEL.md`). The SDM's own collections —
 record types, fields, attributes, workflows, activities, capture lists,
 functions, roles — are ordinary record types in the **same type table**, named
 `sdm_*`. `model.record_types` resolves `sdm_record_types` and returns the same

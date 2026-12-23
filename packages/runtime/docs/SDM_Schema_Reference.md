@@ -84,7 +84,7 @@ This matters at runtime because there can be **many instances** of the same Reco
 > **Forward note (POC2):** scheduled/CRON-triggered workflows follow this same pattern — a Record with a workflow — but additionally need a *temporal trigger* to start without a user. The trigger primitive is deferred to POC2 (see Section 4).
 
 ### 1.3 Activity
-A step within a workflow. Activities capture data and carry logic. Stored once per solution in the **activity pool** and listed by workflows by id, so one activity can serve several record types (docs/APPS_AND_INSTANCES.md Part 1, 2026-10-10). An activity no workflow lists cannot run.
+A step within a workflow. Activities capture data and carry logic. Stored once per solution in the **activity pool** and listed by workflows by id, so one activity can serve several record types (docs/archive/APPS_AND_INSTANCES.md Part 1, 2026-10-10). An activity no workflow lists cannot run.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |

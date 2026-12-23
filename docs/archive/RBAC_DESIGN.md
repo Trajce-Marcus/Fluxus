@@ -3,7 +3,7 @@
 Status: **rev 7 (2026-07-20); §0 auth BUILT 2026-07-19 (roles stubbed), RBAC
 stages 1+ not built.** Rev 7 closes the last fork: **§2a resolved — Option B,
 bespoke org-tier structure** (user ruling during the Console/Runtime spec
-session; see `docs/CONSOLE_RUNTIME_SPEC.md`). Rev 6
+session; see `docs/archive/CONSOLE_RUNTIME_SPEC.md`). Rev 6
 settles the **auth design** (§0 — recommended and approved 2026-07-19): bearer
 JWT transport, per-request verification in tRPC `createContext`, env-driven dev
 stub, and a two-lookup roles-resolver seam stubbed until RBAC stages 1–2. It
@@ -210,7 +210,7 @@ levels are plain auth-tier tables (`role_assignments` keyed
 RBAC-exempt bootstrap read, no org-level governance operation. Audit and admin
 UI are built by hand (Console admin surfaces). The governance-solution option
 remains a possible later migration, not a seam obligation. Build shape:
-`docs/CONSOLE_RUNTIME_SPEC.md` §2.
+`docs/archive/CONSOLE_RUNTIME_SPEC.md` §2.
 
 ## 3. What can be protected — three surfaces, three postures
 

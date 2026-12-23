@@ -9,7 +9,7 @@ lists. The brief is kept as the record of the rules the build had to satisfy.
 
 Written 2026-08-02, for handing to a design agent. The server half of the users
 model is built and pushed (`49acb79`); this is the only unbuilt piece. Domain
-rules here are settled — see `docs/RBAC_COMPACT.md` → *Users* + *Administration*
+rules here are settled — see `docs/archive/RBAC_COMPACT.md` → *Users* + *Administration*
 and `packages/server/docs/SPEC.md`. Do not reopen them.
 
 ---

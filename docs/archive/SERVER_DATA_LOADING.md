@@ -8,7 +8,7 @@ through both drivers). **Step 3 built** the same day
 (`packages/server/test/recordQuery.test.ts`, `packages/dsl/test/query.test.ts`);
 the save check ran clean over the dev database; prod is not checked — it is to be reset (§13). What the
 builds chose is in §12 (step 2) and §13 (step 3). Direction:
-[BLUEPRINT.md](BLUEPRINT.md) § Loading only what a request needs. Spans
+[BLUEPRINT.md](../BLUEPRINT.md) § Loading only what a request needs. Spans
 `@fluxus/dsl`, `@fluxus/engine` and `@fluxus/server`, so it lives in root
 `docs/`.
 
@@ -92,7 +92,7 @@ review's ("yes recommendations work for me"):
     field becomes a date). A stored value that does not fit its type reads as
     null.
 13. **A bare name inside a query means the record type's declared field**, as
-    [GRAMMAR.md §4.1](../packages/dsl/docs/GRAMMAR.md) states. A record missing
+    [GRAMMAR.md §4.1](../../packages/dsl/docs/GRAMMAR.md) states. A record missing
     that key reads it as null; outer variables are reached only by names that
     are not declared fields.
 14. **A filter that cannot become SQL is refused when it runs**, with an error
@@ -130,7 +130,7 @@ both cold reviews.
 
 Done:
 
-- `loadOperationHost` ([host.ts](../packages/server/src/host.ts)) selects `id`,
+- `loadOperationHost` ([host.ts](../../packages/server/src/host.ts)) selects `id`,
   `type_ref` and `custom_fields` only. Records enter the `MemoryAdapter` with an
   empty `activityHistory`.
 - The write-back baseline keeps each record's `custom_fields` only.
@@ -178,7 +178,7 @@ each other's untouched fields (§11).
 - **The records host tells the evaluator each type's declared fields and their
   types** — a new immediate method, needed for rulings 12 and 13.
   `withModelTypes` answers it for model collections from
-  `COLLECTIONS[].columns` ([modelProjection.ts](../packages/engine/src/modelProjection.ts)).
+  `COLLECTIONS[].columns` ([modelProjection.ts](../../packages/engine/src/modelProjection.ts)).
 - A service function may return a promise under the waiting driver. This
   retires the rule in `ServiceFunctionDef` that a waiting call returning a
   promise is a runtime error; the immediate driver keeps it.
@@ -211,7 +211,7 @@ each other's untouched fields (§11).
     `validateUpdate`, `updateRecord`, `deleteRecord`, `appendActivity`,
     `resolveDisplayLabel`;
   - **browser only:** `subscribe` (the workbench re-renders on it,
-    [WorkbenchContext.tsx:114](../packages/workbench/src/WorkbenchContext.tsx#L114));
+    [WorkbenchContext.tsx:114](../../packages/workbench/src/WorkbenchContext.tsx#L114));
     the database store does not have it.
   Browser code keeps an immediate `Store` type, so nothing in the browser has
   to handle a promise. `MemoryAdapter` satisfies both.
@@ -222,7 +222,7 @@ each other's untouched fields (§11).
   the browser keeps the immediate forms; the server's gate uses the waiting
   ones.
 - The `geo` service's `suburbsOf` chains `.map().sort()` straight onto
-  `getRecordsByField` ([geo.ts:22-26](../packages/engine/src/services/geo.ts#L22-L26)),
+  `getRecordsByField` ([geo.ts:22-26](../../packages/engine/src/services/geo.ts#L22-L26)),
   so it gets a form that works both ways.
 - **One engine per request, never shared.** The engine holds per-run state
   (`runLog`, the `invoke` in-flight set) that relies on runs not interleaving.
@@ -320,7 +320,7 @@ answers it in memory by §5.4. A host without it gets today's behaviour (read
 the type, filter).
 
 **The model is not in the database.** `withModelTypes`
-([modelProjection.ts:448-471](../packages/engine/src/modelProjection.ts#L448-L471))
+([modelProjection.ts:448-471](../../packages/engine/src/modelProjection.ts#L448-L471))
 spreads the base host, so it would pass the new method straight through and
 `model.record_types.where(...)` would query `records`. It must answer
 descriptions for model collections itself, in memory, and pass only record
@@ -424,7 +424,7 @@ Editor. This is what stops `records.jobs.where(true)` over a million jobs.
 The validator refuses every form §5.2 refuses, at every save that validates
 FluxScript: model save (`validateConfig`, which blocks the save) and page save
 (`validatePage`, whose findings are shown but never block,
-[persistence.ts:37](../packages/console/src/platform-components/page-builder/persistence.ts#L37)).
+[persistence.ts:37](../../packages/console/src/platform-components/page-builder/persistence.ts#L37)).
 The guarantee is ruling 14: whatever reaches the server — a page saved with
 findings, the DSL Editor, a model saved before the check — is refused when it
 runs. The browser does not refuse; it has no SQL to protect.
@@ -442,7 +442,7 @@ the same SQL, then write per record as §4.1 describes.
 
 None added (ruling 6). The primary key `(operation_id, id)` serves reads by id;
 `records_operation_type` `(operation_id, type_ref)` narrows every query to one
-type ([schema.ts:453-454](../packages/server/src/db/schema.ts#L453-L454)).
+type ([schema.ts:453-454](../../packages/server/src/db/schema.ts#L453-L454)).
 Filters on other fields slow down only on a very large type — the decision is
 needed before an operation grows that big, not before the build.
 
@@ -526,16 +526,16 @@ Step 3:
 
 ## 8. Docs to update (at build, same commit as the code)
 
-- [BLUEPRINT.md](BLUEPRINT.md): the direction and the reversal — **done with
+- [BLUEPRINT.md](../BLUEPRINT.md): the direction and the reversal — **done with
   this spec**.
-- [ARCHITECTURE.md](ARCHITECTURE.md): the "partition-fetch + filter" bullet, the
+- [ARCHITECTURE.md](../ARCHITECTURE.md): the "partition-fetch + filter" bullet, the
   Store paragraph under *Hosting options* and the headless-invocation bullet,
   rewritten when step 2 ships. Reversal notes are in now.
 - `packages/dsl/docs/DSL_SPEC.md` and `GRAMMAR.md`: the waiting evaluator,
   write-through mutations, `queue` after commit, the refused forms, what a query
   means (§5.3), bare names by declared field, the quota counting results, the
   time budget.
-- The engine's and server's `docs/SPEC.md`; [ROADMAP.md](ROADMAP.md).
+- The engine's and server's `docs/SPEC.md`; [ROADMAP.md](../ROADMAP.md).
 - [PERFORMANCE_LOGGING.md](PERFORMANCE_LOGGING.md): `host_load` no longer counts
   records (ruling 23).
 - No new terms, tables or columns. No GLOSSARY entry.
@@ -547,17 +547,17 @@ None. Every decision both reviews raised is answered in §2.
 ## 10. Checked against the code (2026-09-25, and by two cold reviews)
 
 - `loadOperationHost` reads every record of the operation, histories included
-  ([host.ts:125-150](../packages/server/src/host.ts#L125-L150)); it is called
+  ([host.ts:125-150](../../packages/server/src/host.ts#L125-L150)); it is called
   by `activities.run`, `activities.query` and `scripts.query`
-  ([router.ts](../packages/server/src/router.ts): 833, 920, 1011 in the working
+  ([router.ts](../../packages/server/src/router.ts): 833, 920, 1011 in the working
   tree of that date).
 - `writeBack` compares every record's JSON with its baseline and upserts
   changed records whole, `activity_history` included
-  ([host.ts:275-345](../packages/server/src/host.ts#L275-L345)).
+  ([host.ts:275-345](../../packages/server/src/host.ts#L275-L345)).
 - Nothing in the engine, the DSL or the server reads `activityHistory` during a
   run or GET.
 - `records.<type>` materializes the whole type the moment it is named
-  (`member` → `readAll`, [evaluator.ts:635](../packages/dsl/src/evaluator.ts#L635));
+  (`member` → `readAll`, [evaluator.ts:635](../../packages/dsl/src/evaluator.ts#L635));
   `where`, `orderby`, `select`, `values`, `top` then work on that list
   (`chainMethod`). A reverse reference reads the whole source type and filters
   (671). The row quota is checked against the whole type before filtering
@@ -572,7 +572,7 @@ None. Every decision both reviews raised is answered in §2.
   short-circuit.
 - Bare names in a query resolve by the record's own keys, then the outer scope
   (`itemScope`, 1065-1084); a bare reverse-reference name is not resolved there.
-- Every field starts as `''` (`buildRecord`, [memoryAdapter.ts:203](../packages/engine/src/memoryAdapter.ts#L203));
+- Every field starts as `''` (`buildRecord`, [memoryAdapter.ts:203](../../packages/engine/src/memoryAdapter.ts#L203));
   numbers are stored as numbers, blanks stay `''`.
 - Field types in real models include `time`, `photo`, `geopoint` and
   `datetime`; `report_date` is a `datetime` holding date-only text
@@ -583,11 +583,11 @@ None. Every decision both reviews raised is answered in §2.
   `engine.isActivityAvailable`.
 - The records table: primary key `(operation_id, id)`, index
   `records_operation_type` on `(operation_id, type_ref)`
-  ([schema.ts:445-455](../packages/server/src/db/schema.ts#L445-L455)).
+  ([schema.ts:445-455](../../packages/server/src/db/schema.ts#L445-L455)).
 - The server driver is node-postgres (`pg.Pool`) on Neon and PGlite in
   dev/test; both support a transaction held across awaits and savepoints.
 - `DEFAULT_QUOTAS`: `maxSteps` 100,000, `maxRows` 10,000, `timeoutMs` 1,000
-  ([dsl host.ts](../packages/dsl/src/host.ts)).
+  ([dsl host.ts](../../packages/dsl/src/host.ts)).
 - Not verified: the database locales of Neon and PGlite.
 
 ## 11. Things to know

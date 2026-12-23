@@ -1,101 +1,67 @@
 # Fluxus — Roadmap
 
-Cross-package phases and their interlocks only. Per-package detail lives in each package's `docs/phases/`.
+What has been built, in order, and what comes next. What each thing *is* lives
+in [BLUEPRINT.md](BLUEPRINT.md); how it was built lives in each package's
+`docs/phases/` and in the finished specs in [archive/](archive/).
 
-## Where things stand (July 2026)
+*Reset 2026-12-24. The July 2026 status table and phase diagram it replaced are
+in git history.*
 
-| Package | Status |
-|---|---|
-| `@fluxus/runtime` (was `@fluxus/sdm`) | POC1·a complete + DSL Phases 1–3 wired: `show_condition` / `List` datasources live (city → suburb acceptance), hooks fire for real (Complete Work Order acceptance), activity-level availability gate, and the services registry — `notify` (notification centre) + `geo` (service-backed suburb datasource); config incl. hooks/functions/services validated at startup. Since Extraction stage 1: hosts `@fluxus/engine` rather than owning the pipeline. Since 2026-07-19: renders published pages via `@fluxus/page-runtime` ("Pages" sidebar section) — first step of workbench → Runtime app. **Since M15 it renders published pages only**, and since the 2026-08-01 restructure it is an app with no library face: the workbench is `@fluxus/workbench`. **Connects with no records at all since 2026-08-16** (DATA_THROUGH_ACTIVITIES step 5): pages ask the model through GET activities and fetch the one record each page is about. |
-| `@fluxus/engine` | **Extraction complete (July 2026):** the shared activity engine — `runActivity` pipeline (`createEngine`), `Store` contract, `MemoryAdapter` (THE Store; `LocalStorageAdapter` deleted at backend stage 3 — no host after the hard cutover), DSL bridge, config validation, core SDM types. Stage 2 added app-triggered runs: `callbackData` root, hook-written attributes, `services.logger` → `system_log` on the entry. **The `callbackData` root was removed from hooks 2026-08-09** (DATA_THROUGH_ACTIVITIES step 0) — an app-triggered run carries the anchor record and declared attributes, nothing else. **The read half landed the same day** (step 1): `runQuery` for GET activities — same gate, same before hook, then the `returns` expression — plus the `invoke` built-in for hooks. **Its first caller arrived 2026-08-10** (step 2): a page names a GET for a dynamic prop, which needed no engine change — `invoke` was already host-supplied. **Reads are logged since 2026-08-11** (step 3): `runQuery` appends one light entry on the anchor — parameters, caller, `system_outcome`, `system_duration_ms`, never the answer — sharing the write path's entry building; a GET invoked from a hook is subsumed by the run that asked. Three live hosts. |
-| `@fluxus/console` (was `@fluxus/page-builder`) | Shell + layout editor + ComponentContainer architecture done. **Second engine host (Extraction stage 2)**, and since 2026-07-12 **FluxScript everywhere** (page wiring redesign): dynamic props are DSL expressions with datasource posture, callbacks are scripts (`callbackData` root — `{ value }` only since 2026-08-09) with UI effects on the host-injected `services.page` module (`setContext` / `hideComponent`) and activity runs on the host-neutral `services.activities.run`, page context IS the ctx root, save-time `validatePage`, Monaco expression dialog (`fluxscript`). Mock procedure registry and overlay stub removed. Since 2026-07-19 the run-a-page cluster lives in `@fluxus/page-runtime`; since M15 it hosts `@fluxus/workbench`. Renamed at the 2026-08-01 restructure — the package is the whole Console, not one of its views. |
-| `@fluxus/workbench` | **Extracted 2026-08-01** — the out-of-the-box record UI (record types → grid → record view + activities), shipped as one mountable `<Workbench client … />` with its own context and engine. Was `sdm/src/workbench/` from M15 (when it moved out of the Runtime app into the Console) until the restructure gave it a package. css ships as a string — the Console's shell is a shadow root. Sole host: the Console. Next: activity run/test console, after-hook `warn()` toast slot, data-gaps worklist. **Since 2026-08-16 the capture form and the attribute widgets live in `@fluxus/page-runtime`** — one form serves a record UI and a page, and this package supplies its host (engine, client query, uploads, label resolution) plus the record picker only it can offer. |
-| `@fluxus/page-runtime` | **Extracted 2026-07-19** (GLOSSARY "Page runtime"): PageRenderer + ComponentContainer + component registry/library + page expression host + `validatePage` + `ActivityFormModal`, all reaching the SDM through one injected `createPageRuntime({ client })` handle — no singletons. Two embedding hosts: the Console (editor preview) and the Runtime app (published pages). **Since 2026-08-10 a dynamic prop may name a GET activity** (DATA_THROUGH_ACTIVITIES step 2, the spine's last step): `invoke(...)` in the expression it already was, evaluated in rounds because the evaluator is sync and a GET is a round trip, checked at save by `validatePage`. **Since 2026-08-11 a page declares the record it is about** (step 3): `PageDef.record`, resolved at open — one instance found or created through the type's create activity, many taken from the URL — and passed as the anchor with every GET. **Since 2026-08-16 it owns the standard capture form** (`capture/`, step 4's browser half): the workbench's form moved here behind an injected `CaptureHost` and the workbench imports it, so a page runs a UI activity with dropdowns, conditions, validation and waivers instead of the text-box imitation it had — and a list attribute's datasource may name a GET, evaluated through the engine's rounds. 38 package tests. |
-| `@fluxus/dsl` | **Phase 3 complete** (207 tests incl. sdm wiring): services registry — module manifests, read/effect purity, registry-strict validation, async-shaped API (sync evaluator; async deferred to backend) — on top of Phases 1–2. **Phase 4 (headless) shipped 2026-07-12 with zero language change** — the backend's partition-snapshot model kept the evaluator sync. **Since 2026-09-25 the evaluator runs two ways** (SERVER_DATA_LOADING step 2): one generator-based implementation under an **immediate** driver (the browser, unchanged) and a **waiting** one (the server) that awaits the database, service calls and `invoke`; a write-through host takes each mutation as it happens. **Since the same day a record-query chain is one description a host may answer itself** (step 3): the server answers it with one SQL statement, a filter that cannot become SQL is refused at save and when it runs, and in memory the same rules apply (declared field types, blanks as null, UTC dates, the null rules, order by id). |
-| `@fluxus/server` | **Backend stage 1 (2026-07-12):** the third engine host — activities as the API surface (tRPC on Hono; Lambda entry unexercised), Postgres via Drizzle (PGlite in dev, Neon by `DATABASE_URL` — account pending), per-request partition snapshot → sync engine → transactional write-back + synchronous normalized reporting projection (`rpt_activities`/`rpt_attributes`), config as a stored validated artifact (`model.put`), engine-side `validateSubmission` (trio + datasource membership + reference existence). 13 acceptance tests incl. headless Complete Work Order. **Stage 2 done (2026-07-12):** browser hosts repointed — `records.partition` added; hooks + persistence are server-side only. **Since 2026-09-25 the partition snapshot is gone** (SERVER_DATA_LOADING step 2): a `DatabaseStore` reads each record when a script needs it and writes each change as it happens — one transaction per activity run, a savepoint per hook. **Step 3 the same day:** a record query is one SQL statement (`recordQuery.ts`), so no request reads a whole type to filter it. |
-| `@fluxus/client` | **Built at backend stage 2 (2026-07-12):** the browser hosts' door to the server — `connect()` fetches a scope's stored config (+ page set since stage 3) into the engine's `MemoryAdapter` (UI reads and FluxScript evaluation stay local + synchronous), `runActivity` round-trips `activities.run` then re-fetches what is held — *since 2026-11-09 no host is given records at connect; each screen fetches what it shows (CONSOLE_RECORD_FETCHING)*; `query()` (2026-08-09) round-trips `activities.query` for GET activities with no refetch, since nothing changed; `savePage`/`deletePage` write through the page snapshot. `@fluxus/server` is a type-only dependency; hard cutover — no localStorage fallback. **Since 2026-08-16 `connect({ records })` decides how much data a host is given** — `partition` (the default, what the Console's workbench needs) or `none`, with `fetchRecord`/`fetchRecords` filling the snapshot on demand and `refresh()` re-reading only what is held. The Runtime app takes `none`: signing in no longer ships an operation's records to a browser that renders pages. |
+## Next
 
-## Phase interlocks
+1. **Inspections Part 2** — the report: Finalise Report makes the PDF, keeps it
+   on the job, and emails it ([inspections SPEC](../solutions/inspections/docs/SPEC.md)).
+2. **Stop loading the whole model on every request** — committed, due straight
+   after inspections Part 2 (BLUEPRINT *Loading the whole model*).
 
-```
-DSL Phase 1 (expressions + queries + validator)
-  ├─► sdm: show_condition + List attribute datasources (incl. attrs.-dependent)
-  └─► page-builder: dynamic props are DSL expressions — built 2026-07-12,
-      extended to callbacks + services.page; see                     ✅ done
-      packages/console/docs/PAGE_WIRING_DESIGN.md
+## Agreed, not scheduled
 
-DSL Phase 2 (scripts: hooks, mutations, fail/queue)                  ✅ done
-  └─► sdm: before/after hooks fire for real (status finally moves)
+- Conditions on a record type's workflow items (BLUEPRINT *Workflows — one kind*).
+- Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md).
+- Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
+  operation settings it needs.
+- Real email delivery, and a page component that opens a file saved on a record
+  (BLUEPRINT *Documents and email*).
+- Cleanup of `pending` attachments (BLUEPRINT *Files*).
+- Page header status label and the standard starting layout (BLUEPRINT *The
+  page header*).
+- Performance budgets and publish checks (BLUEPRINT *Performance logging*).
+- Save for later — [SAVE_FOR_LATER](SAVE_FOR_LATER.md), on hold.
+- Prod: unused since the 2026-12-23 merge to main; clear it and redeploy the
+  hosts when it is needed (DEPLOYMENT.md).
 
-DSL Phase 3 (services registry)                                      ✅ done
-  └─► sdm: notify (notification centre) + geo (service-backed datasource);
-      page-builder picks the registry up at Extraction
+## Waiting on something
 
-Extraction (shared activity engine)                              ✅ done
-  ├─ stage 1: @fluxus/engine package; sdm repointed              ✅ done
-  └─ stage 2: page-builder hosts the SDM store; `run-activity`   ✅ done
-     callback action — named callback → activity, contract
-     (record, data object), `callbackData` root, hook-written
-     attributes, services.logger. Manifest shape contracts
-     deferred by ruling (standard form replaced payload mapping).
+Reporting (parked by the user), data retention, releases and pinning, modules,
+connectors and machine credentials, components over their own backend, the
+Catalogue and the commercial layer, building by AI assistance. Each is in the
+blueprint with what it waits for.
 
-Page validation (save-time validatePage in the page builder)        ✅ done
-  └─► AI-built pages: checked artifacts, same guardrail role as
-      validateModel for AI-authored SDM config
+## Built, in order
 
-DSL Phase 4 (headless invocation)                                ✅ done
-  ├─ stage 1: backend — activities as the API surface            (2026-07-12)
-  │  (tRPC + Hono/Lambda + Postgres per ARCHITECTURE.md)
-  ├─ stage 2: browser hosts repoint from localStorage to the     ✅ done
-  │  backend via @fluxus/client (Store swap made literal:        (2026-07-12)
-  │  partition snapshot in, activities.run out, shared scope)
-  └─ stage 3: page definitions repoint too — `pages` table on    ✅ done
-     the config pipeline, repo page files as the deploy input    (2026-07-16)
-     (deploying pages = deploying files); LocalStorageAdapter
-     deleted — no localStorage left outside per-device UI prefs
-
-Prod deploy (Vercel + Neon)                                      ✅ done
-  └─ ruling 2026-07-16: Vercel now, raw Lambda stays the warm    (2026-07-17)
-     exit path (decision record: docs/DEPLOYMENT.md); then point
-     hosts at the deployed URL, e2e verify
-
-Page-runtime extraction (workbench → Runtime app, step 1)        ✅ done
-  └─ @fluxus/page-runtime package (injected PageRuntime handle   (2026-07-19)
-     replaces host singletons); workbench renders published
-     pages ("Pages" sidebar section). Next per the direction
-     session: auth design → auth build → RBAC stage 1 + menu
-
-Auth build (RBAC phase 1 — roles stubbed)                        ✅ done
-  └─ Bearer JWT (Neon Auth / Managed Better Auth) verified       (2026-07-19)
-     per request in tRPC createContext; env-driven demo-stub
-     posture; two-lookup roles-resolver seam (stubbed);
-     entry.author = user id; host sign-in gates. Design:
-     docs/RBAC_COMPACT.md + RBAC_DESIGN §0 build note.
-     Next: RBAC stage 1 (record types + activities); §2a resolved
-     2026-07-20 (Option B bespoke — RBAC_DESIGN rev 7); build plan
-     in docs/CONSOLE_RUNTIME_SPEC.md
-```
-
-## Sequence
-
-1. **DSL Phase 1** — grammar, interpreter, schema-aware validator. Proven inside the sdm workbench: `show_condition` and `List` attributes with expression datasources (city → suburb dependency as the acceptance test).
-2. **DSL Phase 2** ✅ — statements, `fail()`/`warn()`, `records` mutations, transactional after hooks with `queue`, named functions. Fills the sdm hook slots (plus, same cut: warn soft-stop confirmation, waivers/`can_waive`).
-3. **DSL Phase 3** ✅ — `services` registry: module manifests with read/effect purity, registry-strict validation, `queue` dispatch incl. async posture; live modules `notify` + `geo` in the sdm workbench (plus, same cut: activity-level `show_condition` availability gate and the cancellation-as-compensation doctrine).
-4. **Extraction** ✅ (July 2026) — activity engine pulled out of the sdm package into a shared core so both hosts drive it. **Stage 1:** `@fluxus/engine` extracted along the existing seam (`runActivity` + `Store`), sdm repointed, behaviour unchanged; the engine derives a CREATE activity's target type from config and returns `recordId` so hosts own their reactions. **Stage 2:** page builder hosts a Store (platform singleton, own storage key, reachable only through the declarative wiring layer) and gains the `run-activity` callback action — named callback → activity, contract (record, one data object), `callbackData` root in hooks, hook-written entry attributes, `services.logger`. The `event`-root payload-mapping sketch and manifest item-shape contracts were **superseded/deferred by ruling**: attributes come from the standard capture form (UI activities) or hook logic (non-UI), not from wiring expressions. Full design record: `packages/engine/docs/phases/EXTRACTION_Build_Summary.md`.
-5. **Page wiring redesign + page validation** ✅ (2026-07-12) — pages speak FluxScript everywhere (design record: `packages/console/docs/PAGE_WIRING_DESIGN.md`): dynamic props are single expressions with datasource posture, callbacks are scripts receiving `callbackData`, UI effects live on the host-injected `services.page` module and activity runs on the host-neutral `services.activities.run` (same manifest in every host — activity-running scripts stay portable to the Phase 4 headless host), page context IS the ctx root (permissive `context.page.*` by ruling). The DSL gained a `callback` validate mode (effects allowed, mutations rejected); the engine bridge gained `contextExtras` / `readonlyRecords` / `functionSignatures`. Save-time `validatePage` ships with it — component names against the registry, bindings against component schemas, expressions/scripts against the SDM schema + declared roots, literal `services.activities.run` ids against real activities — the guardrail for AI-built pages, same posture as `validateModel` for AI-authored SDM config. Follow-ups left open by the design doc: expression↔function traversal + promote-to-function affordances, callback error contract shape, route params → ctx.
-6. **DSL Phase 4 + backend — stage 1** ✅ (2026-07-12) — headless activity invocation over the agreed stack, in `@fluxus/server` (build record: `packages/server/docs/phases/PHASE4_BACKEND_Build_Summary.md`). Rulings made at kickoff: the Store contract **stays synchronous** — the server loads the scope's partition into the engine's new `MemoryAdapter` per request and writes the diff back in one transaction (no async evaluator rewrite; the Phase 3 async-shaped seam remains); PGlite (in-process Postgres) is the dev/test driver behind the same Drizzle schema Neon uses; the scope key is an opaque path string (`demo/sdm`). Shipped with it: engine `validateSubmission` (the headless parameter contract), config as a stored validated artifact, the normalized reporting projection written synchronously in-transaction, `geo` moved into the engine as the shared Store-backed module. Deliberately not in stage 1: GET activities (blocked on the unified-log design), auth (demo author stub), notifications storage (sink is pluggable, pending the same design), Lambda/Neon exercised for real.
-7. **Backend stage 2 — hosts repoint** ✅ (2026-07-12) — the workbench and page builder swapped localStorage for the backend (build record: `packages/server/docs/phases/PHASE4_STAGE2_Build_Summary.md`). New `@fluxus/client` package (bootstrap snapshot: `model.get` + new `records.partition` into the engine's `MemoryAdapter`; re-fetch after every run; `@fluxus/server` type-only); both hosts share one scope (`demo/sdm`) and one stored config — "one model, many apps" literal. Rulings: bootstrap-snapshot + refetch (no async Store), server config with one shared scope, shared client package, hard cutover (no localStorage fallback; page builder's pages/templates stay local — they're not SDM records). The page-builder host sample's dispatch/reschedule activities merged into the sdm demo SDM (dispatch gains a `callbackData.crew is null` before-hook guard so a direct workbench run fails cleanly). Known consequence: the workbench notification bell is dormant — hooks (and their `notify`) run server-side; returns with the unified-log design. Still open: Neon account + first Lambda deploy, drizzle-kit migrations, GET activities, auth.
-
-8. **Backend stage 3 — pages repoint** ✅ (2026-07-16) — page definitions move from browser localStorage to the server on the config pipeline: new `pages` table (`(scope, path)` PK, opaque jsonb def — `PageDef`/`validatePage` stay in the page builder, no server-side validation by construction), `pages.list/put/delete` tRPC procedures, `@fluxus/client` snapshots the page set at connect and writes through (`savePage`/`deletePage`), the page builder's `persistence.ts` keeps its synchronous API over that snapshot. Deploy story ruled with it: repo files under `page-builder/pages/` are the deploy input — the seed script upserts every `*.json` (file path = page path), so **deploying pages = deploying files** and deploys overwrite live edits; the demo page became the first such file. `LocalStorageAdapter` deleted from the engine (no host after the hard cutover; git history keeps it) — localStorage now holds only per-device UI preferences (UAT labels, notification last-seen) by ruling. PGlite stays as the dev/test driver by ruling (prod ignores it; the offline-question building block).
-
-9. **Prod deploy — Vercel** ✅ (2026-07-16/17) — the whole platform lives on public URLs: server https://fluxus-server.vercel.app, workbench https://fluxus-sdm.vercel.app, page builder https://fluxus-page-builder.vercel.app. **Ruling: Vercel now, raw AWS Lambda later if needed** — full rationale, seam rules (Vercel-specifics confined to `api/` + `vercel.json`, `lambda.ts` kept compiling as the exit, no Vercel-proprietary services without a ruling), the environments posture (local dev on its own Neon `dev` branch — split done 2026-07-17) and the hosts' static-deploy procedure (`VITE_FLUXUS_API_URL` baked at build; localhost fallback keeps dev local) in `docs/DEPLOYMENT.md`. Verified e2e from a real browser: both hosts boot on the live URLs, a workbench-created record landed in Neon production. Auth/RBAC still explicitly deferred (`docs/RBAC_DESIGN.md`).
-
-10. **Page-runtime extraction** ✅ (2026-07-19) — the run-a-page cluster moved from the page builder into `@fluxus/page-runtime` (name endorsed; GLOSSARY "Page runtime"), the first step of **the SDM workbench becoming the Runtime app** (direction session 2026-07-19). The cluster's hard-wiring to the page builder's `sdm-runtime` singletons (`sdmClient`/`sdmStore`/`config`/`findActivity`) was replaced by one injected handle — `createPageRuntime({ client })` — created per host at bootstrap (platform singleton, never React context). The component library moved with it; page *editing* (layout editor, palette, Monaco, save path) stays Console-side in the page builder. Approved workbench MVP slice shipped with it: a "Pages" sidebar section; selecting a page swaps the content area to the rendered page, record grid/view untouched. Build record: `packages/page-runtime/docs/phases/EXTRACTION_Build_Summary.md`. Agreed sequencing next: auth design discussion → auth build → RBAC stage 1 + authored menu.
-
-11. **Platform plane — first cut** ✅ (2026-08-03) — the fourth package and the tier above every org: `@fluxus/platform`, administered by **platform admins**. It answers the two questions the org tier structurally cannot — who creates an org, and who sees across orgs — and in doing so retires `npm run bootstrap` for every org but the first: `platform.registerOrg` writes the org row and its owner's org-admin row **in one act**, in the request path, where the script had to sit outside it. Rulings: platform admins are an **env allowlist** (`FLUXUS_PLATFORM_ADMINS`), not a table, because a table recreates the same chicken-and-egg one tier up; the **org owner is not a new level** (the org's first admin, recorded as `orgs.contact_email`); **nothing is emailed** (an invite is a database row until a mail sender exists — owners are told out of band); and the **org lives in the URL** (`/o/<orgId>/…`, Neon's shape) as the only client-side home for org identity. A separate app rather than a Console section, so no customer-facing deploy ships tenant-spanning code. **No schema change** — `orgs` and `org_users` already had everything.
-
-    Registering a second org also turned `org_id` from decoration into a boundary, and what that had been hiding got fixed the same day: operations never set `org_id` (all landed in `'default'` regardless of their solution — they now inherit the solution's org), and six `requireOrgAdmin` call sites checked the default org rather than the one being written to, so a `default` admin governed everyone's solutions while the real owner was refused. 14 new server tests; 136 green. Design: `packages/platform/docs/SPEC.md`. Deliberately not built: usage, billing, plan/status writes, org suspension — usage should fall out of the unified log, not a counter table.
-
-12. **Server data loading — steps 1 and 2** ✅ (2026-09-25) — the server stops loading the whole operation per request ([SERVER_DATA_LOADING.md](SERVER_DATA_LOADING.md); blueprint § Loading only what a request needs, which records the reversal of partition-fetch + filter and of the synchronous Store). **Step 1:** no history is read, and writes are patches and appends. **Step 2:** the evaluator runs as generators under an immediate driver (browser) or a waiting one (server); the engine's `Store` splits into the model (immediate), the records (may wait) and `subscribe` (browser only), and `runActivity` / `runQuery` / `invoke` / `validateSubmission` wait; the server's `DatabaseStore` reads on demand and writes through inside one transaction per run with a savepoint per hook, and `queue`d calls fire after the commit. **Step 3** ✅ (same day): a record-query chain (`where*`, `orderby?`, `top?`, `.count` / `.first`) goes to the host as one description and the server runs it as one SQL statement; what a query means is fixed (declared field types, blanks as null, UTC, the null rules, nulls last, ties by id) and memory follows it; filters that cannot become SQL are refused at save and when they run; the row quota counts results. Not in this work: the Console workbench's whole-partition connect (§6), field indexes (ruling 6), `select` narrowing the columns read (ruling 21).
-
-Parked (deliberately, with invariants locked now): org → operation → project hierarchy; SDM import/replication between projects; one-way workflow visualisation; named-function governance constraints.
+| When | What | Record |
+|---|---|---|
+| 2026-07 | DSL Phases 1–3: expressions, queries, hooks, the services registry | `packages/dsl/docs/phases/` |
+| 2026-07 | The activity engine extracted into `@fluxus/engine`; page wiring in FluxScript; `validatePage` | `packages/engine/docs/phases/EXTRACTION_Build_Summary.md` |
+| 2026-07-12 – 16 | Backend: activities as the API (`@fluxus/server`), `@fluxus/client`, pages on the server | `packages/server/docs/phases/PHASE4_*` |
+| 2026-07-17 | Prod on Vercel + Neon | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| 2026-07-18 | Composite attributes; file, photo and scalar attribute types | `packages/engine/docs/phases/COMPOSITE_ATTRIBUTES_Build_Summary.md`, [archive](archive/ATTRIBUTE_TYPES_FILES_SCALARS.md) |
+| 2026-07-19 | `@fluxus/page-runtime` extracted | `packages/page-runtime/docs/phases/` |
+| 2026-07-19 – 20 | Sign-in and RBAC stage 1 | [archive](archive/RBAC_COMPACT.md) |
+| 2026-07 – 31 | Console and Runtime apps, M1–M17 | [archive](archive/CONSOLE_RUNTIME_SPEC.md) |
+| 2026-08-01 | Restructure into apps, libraries and core | ARCHITECTURE |
+| 2026-08-02 – 04 | Users model and the Console Users UI | `packages/server/docs/phases/USERS_MODEL_Build_Summary.md`, `packages/console/docs/phases/` |
+| 2026-08-03 | Platform plane — `@fluxus/platform` | `packages/platform/docs/phases/` |
+| 2026-08-08 – 09 | The model stored as tables; the client's model trimmed by role | `packages/server/docs/phases/CLIENT_TRIM_Build_Summary.md` |
+| 2026-08-09 – 16 | GET activities, pages naming GETs, page records, one capture form | [archive](archive/DATA_THROUGH_ACTIVITIES.md) |
+| 2026-09-18 – 26 | Platform-issued record ids; `delete()`; a blank is null | BLUEPRINT |
+| 2026-09-22 | Querying the model (`model.*`) and the Console's DSL Editor | [archive](archive/QUERYING_THE_MODEL.md) |
+| 2026-09-25 | The server reads only what a request needs; record queries as SQL | [archive](archive/SERVER_DATA_LOADING.md) |
+| 2026-09-25 | Performance logging MVP | [archive](archive/PERFORMANCE_LOGGING.md) |
+| 2026-10-10 | The activity pool (apps Part 1) | `packages/server/docs/phases/ACTIVITY_POOL_Build_Summary.md` |
+| 2026-10-11 – 12 | No role, no access; actions offered by the server; "Record access denied" | [archive](archive/ACTIONS_OFFERED_BY_SERVER.md) |
+| 2026-10-18 | Apps Part 2: apps list, app menu, every call checked, `services.app.open` | [archive](archive/APPS_AND_INSTANCES.md) |
+| 2026-11-03 | Apps Part 3 (example definitions, expiring apps, default roles); "config" → "model" | [archive](archive/APPS_AND_INSTANCES.md) |
+| 2026-11-09 | The Console fetches only what each screen shows | [archive](archive/CONSOLE_RECORD_FETCHING.md) |
+| 2026-12-14 – 16 | PDF service: templates in the model, `services.pdf.render`, photo sizes | [archive](archive/PDF_SERVICE.md) |
+| 2026-12-21 – 23 | Entry ids, `attachments`, files held by id, all-or-nothing runs, `addActivity`, `services.files.save` | [archive](archive/FILES_AND_AUTOMATION_ENTRIES.md) |

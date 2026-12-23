@@ -2,7 +2,7 @@
 
 **Status:** **built 2026-09-25** — the MVP as specified below; where the build differs or chose, §12 says
 so. Names endorsed and checked against the code 2026-09-24 (§10a). Direction:
-[BLUEPRINT.md](BLUEPRINT.md) § Performance logging.
+[BLUEPRINT.md](../BLUEPRINT.md) § Performance logging.
 
 ## 1. What this is
 

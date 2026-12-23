@@ -21,7 +21,7 @@ datasource.
 
 ## 2. Relation to the read rule
 
-[docs/DATA_THROUGH_ACTIVITIES.md](../../../docs/DATA_THROUGH_ACTIVITIES.md) §1
+[docs/archive/DATA_THROUGH_ACTIVITIES.md](../../../docs/archive/DATA_THROUGH_ACTIVITIES.md) §1
 requires application reads to go through GET activities, so they are declared in
 the model, authorised, and logged on the record they anchor to. That document is
 about the **application** data path — a page serving an end user.
@@ -225,7 +225,7 @@ No separator token, no statement splitting. One run = one request = one result.
 **`model.*` is declared here and nowhere else.** The editor merges
 `modelSchemaTypes()` into its schema so a model query validates in the browser
 exactly as the endpoint answers it; the page builder's dialog and every hook
-leave them out. Design: `docs/QUERYING_THE_MODEL.md`.
+leave them out. Design: `docs/archive/QUERYING_THE_MODEL.md`.
 
 `invoke(activityId, params?)` reaches GET activities only, and **is wired** —
 the endpoint supplies it from `host.engine.invoke` with the anchor. It was
@@ -408,7 +408,7 @@ Pinned by `packages/server/test/scriptResultWire.test.ts`.
 
 ### Access
 
-**Operation admins only, since 2026-10-18** ([APPS_AND_INSTANCES](../../../docs/APPS_AND_INSTANCES.md)
+**Operation admins only, since 2026-10-18** ([APPS_AND_INSTANCES](../../../docs/archive/APPS_AND_INSTANCES.md)
 §2.3). `scripts.query` is a call with no app, and such a call is refused unless
 the caller is an admin of that operation, who then reads every record in it
 whatever their roles — so a script reading every type is theirs. **Reversed: the
@@ -493,6 +493,6 @@ script.
 
 Same commit: `packages/server/docs/SPEC.md` (the procedure),
 `packages/client/docs/SPEC.md` (the new method),
-`packages/console/docs/SPEC.md` and `docs/CONSOLE_RUNTIME_SPEC.md` §3 (the
-section registry), and a note in `docs/DATA_THROUGH_ACTIVITIES.md` recording the
+`packages/console/docs/SPEC.md` and `docs/archive/CONSOLE_RUNTIME_SPEC.md` §3 (the
+section registry), and a note in `docs/archive/DATA_THROUGH_ACTIVITIES.md` recording the
 admin-inspection exemption in §2. GLOSSARY if "DSL Editor" sticks.

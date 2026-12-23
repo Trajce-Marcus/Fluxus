@@ -161,7 +161,7 @@ Building locally sidesteps it entirely.
 - CORS: the server runs wide-open `cors()` — deliberate for the
   unauthenticated POC phase (origin checks add nothing without auth);
   preflight verified against the live server.
-- Auth (RBAC phase 1, 2026-07-19; docs/RBAC_COMPACT.md): env-driven on both
+- Auth (RBAC phase 1, 2026-07-19; docs/archive/RBAC_COMPACT.md): env-driven on both
   sides. Server: `NEON_AUTH_URL` (Neon Auth / Managed Better Auth base URL,
   per environment — `neon_auth` branches with the DB) unset ⇒ demo stub,
   everything open; set ⇒ bearer JWT required on every tRPC call. Hosts:
@@ -298,7 +298,7 @@ deleted).
 
 ## DocRaptor (PDF reports)
 
-The PDF service (docs/PDF_SERVICE.md) sends report HTML to DocRaptor.
+The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
 
 - **Key:** `FLUXUS_DOCRAPTOR_API_KEY` — in `packages/server/.env` for dev; on
   Vercel for Preview and Production. Not set → the service says "not

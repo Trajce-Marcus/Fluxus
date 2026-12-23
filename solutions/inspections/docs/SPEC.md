@@ -401,7 +401,7 @@ holder of `role_admin`:
 `'role_admin' in context.user.roles or lower(<job>.inspector.email) = lower(context.user.email)`.
 It is part of each action's availability condition, so the server neither
 offers nor runs it for anyone else
-([ACTIONS_OFFERED_BY_SERVER](../../../docs/ACTIONS_OFFERED_BY_SERVER.md)). Two
+([ACTIONS_OFFERED_BY_SERVER](../../../docs/archive/ACTIONS_OFFERED_BY_SERVER.md)). Two
 exceptions: Add Finding is a CREATE, which runs with no record, so its before
 hook checks the job named and refuses with "Only the inspector assigned to this
 job, or an Admin, can add findings."; and Update Finding and Remove Finding are
@@ -681,8 +681,8 @@ Added 2026-10-10. Builds on Part 1 unchanged except where *Changes to Part 1*
 says otherwise. Ids are proposals, as above.
 
 Part 2 needs five platform additions, recorded as direction in the blueprint
-([Documents and email](../../../docs/BLUEPRINT.md#documents-and-email--direction-agreed-2026-10-10),
-[Operation time zone](../../../docs/BLUEPRINT.md#operation-time-zone--direction-agreed-2026-11-23)):
+([Documents and email](../../../docs/BLUEPRINT.md#documents-and-email--pdfs-built-email-direction-agreed-2026-10-10),
+[Operation time zone](../../../docs/BLUEPRINT.md#operation-time-zone)):
 real email delivery with attachments, a service that turns an HTML template
 into a PDF, a service saving a file onto a record from the server, a page
 component that opens a file saved on a record, and a **time zone per

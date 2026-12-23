@@ -106,7 +106,7 @@ Every place the server hands records to a caller directly:
 | `records.list` — one type's records | empty if the type is unreadable | only the records let through |
 | `activities.run` with a record | access denied if unreadable, checked before the availability gate | also access denied if the record is not let through |
 | `activities.query` (a GET) with a record | the same | the same |
-| `page.activities` with a record (added 2026-10-11, [ACTIONS_OFFERED_BY_SERVER](ACTIONS_OFFERED_BY_SERVER.md)) | an empty list if the type is unreadable | also an empty list if the record is not let through |
+| `page.activities` with a record (added 2026-10-11, [ACTIONS_OFFERED_BY_SERVER](archive/ACTIONS_OFFERED_BY_SERVER.md)) | an empty list if the type is unreadable | also an empty list if the record is not let through |
 
 One function answers for all six, beside `computeReadable`
 (`server/src/projection.ts`): for the caller's roles and each record type,

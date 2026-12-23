@@ -439,7 +439,7 @@ An app-triggered run and a workbench run are then the same run.
 
 ### Two grades of model (BUILT 2026-08-09)
 
-Design authority: root [docs/CLIENT_TRUST_BOUNDARY.md](../../../docs/CLIENT_TRUST_BOUNDARY.md) §2.
+Design authority: root [docs/archive/CLIENT_TRUST_BOUNDARY.md](../../../docs/archive/CLIENT_TRUST_BOUNDARY.md) §2.
 Every config type has a `Client*` grade — what a browser on the **runtime**
 plane is given — and a full grade that **extends** it:
 
@@ -910,12 +910,12 @@ Two readings, and the fix depends on which is intended:
 validate submissions — the first could start rejecting captures that pass
 today. It needs the user's ruling and a look at live configs first.
 
-Found while specifying `docs/QUERYING_THE_MODEL.md`, which wanted to project
+Found while specifying `docs/archive/QUERYING_THE_MODEL.md`, which wanted to project
 pool-level defaults and could not describe them truthfully.
 
 ## The activity pool (BUILT 2026-10-10)
 
-docs/APPS_AND_INSTANCES.md Part 1. Activities are stored **once per solution**
+docs/archive/APPS_AND_INSTANCES.md Part 1. Activities are stored **once per solution**
 (`SolutionModel.activities`); a workflow is an ordered list of
 `ActivityUsage` — `{ activity_ref }` — so one activity serves several record
 types. `sort_order` is gone from both activity types: order is the workflow's
@@ -1033,7 +1033,7 @@ without read rules omits it.
 ## The model projected as record types (BUILT 2026-09-22)
 
 `modelProjection.ts` turns a `SolutionModel` into the `sdm_*` collections
-behind the DSL's `model` root — see `docs/QUERYING_THE_MODEL.md` for the design
+behind the DSL's `model` root — see `docs/archive/QUERYING_THE_MODEL.md` for the design
 and `modelProjection.test.ts` for what is pinned.
 
 - `modelSchemaTypes()` — the collections as `DslSchema.types` entries, for a

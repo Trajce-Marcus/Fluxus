@@ -3,13 +3,13 @@
 **Status: designed 2026-08-08/09. Built so far:**
 
 - **the storage split** (`sdm_configs` → six `sdm_*` tables), 2026-08-08/09 —
-  [packages/server/docs/SPEC.md](../packages/server/docs/SPEC.md) "Model
+  [packages/server/docs/SPEC.md](../../packages/server/docs/SPEC.md) "Model
   storage: the SDM config as tables";
 - **§2, trim by role** (sequencing step 1), 2026-08-09 — `ClientSolutionModel`,
   `projectModel`, `model.getForOperation`, `model.get` tightened to sol
   admin. Specced in the same file under "What the client is given", in
-  [packages/engine/docs/SPEC.md](../packages/engine/docs/SPEC.md) "Two grades of
-  model", and in [packages/client/docs/SPEC.md](../packages/client/docs/SPEC.md).
+  [packages/engine/docs/SPEC.md](../../packages/engine/docs/SPEC.md) "Two grades of
+  model", and in [packages/client/docs/SPEC.md](../../packages/client/docs/SPEC.md).
   The per-**page** trim, the other half of §2, is still waiting on §7.
 
 The rest of this document is design, not code.
@@ -29,7 +29,7 @@ replaces it. Everything else here stands.
 
 This is the single doc for the whole design. It replaces the narrower
 client-trust version of 2026-08-08 and folds in the live parts of
-[docs/ideas/client-hardening-and-model-storage.md](ideas/client-hardening-and-model-storage.md),
+[docs/archive/client-hardening-and-model-storage.md](client-hardening-and-model-storage.md),
 which is now the historical discussion only. It spans engine, server, client
 and the page builder, which is why it sits in root `docs/`.
 
@@ -129,7 +129,7 @@ on inside it.
 So an after hook may update and create records of **other** record types,
 directly and in bulk, with no registered activity on the target. This is not a
 new exception; it is already how the code works
-([validator.ts:696-706](../packages/dsl/src/validator.ts#L696-L706) — before
+([validator.ts:696-706](../../packages/dsl/src/validator.ts#L696-L706) — before
 hooks, expressions and page callbacks all refuse mutations, after hooks allow
 them). CLAUDE.md's "records are never edited directly" was written about the
 outside surface only, and reads as broader than it is.
@@ -348,7 +348,7 @@ which already exists.
 - **Record type is worked out from the activity**, never accepted:
   `record_map` decides create vs anchored; supplying a `recordId` to a create
   is a hard error, omitting it on an anchored activity likewise
-  ([router.ts:831-848](../packages/server/src/router.ts#L831-L848)).
+  ([router.ts:831-848](../../packages/server/src/router.ts#L831-L848)).
 - **User and roles come from the JWT**, resolved per operation before the
   engine exists.
 - **`waived` is validated** against `can_waive` and applicability; forged
@@ -421,7 +421,7 @@ plane.
 ### Gap 3 — `acknowledgedWarnings: boolean`
 
 The client asserts that the user saw the warnings
-([router.ts:815](../packages/server/src/router.ts#L815)). **Resolution:** the
+([router.ts:815](../../packages/server/src/router.ts#L815)). **Resolution:** the
 `needs-confirmation` result carries a **confirmation token** — the warnings the
 server actually issued, signed — and the re-run must return it. The
 acknowledgement then refers to warnings that exist, instead of asserting a
@@ -621,7 +621,7 @@ revisitable, since nothing stored depends on it.
 of which now have the record they needed.
 
 **Today** pages are a path plus a jsonb blob
-([schema.ts:419-426](../packages/server/src/db/schema.ts#L419-L426)) —
+([schema.ts:419-426](../../packages/server/src/db/schema.ts#L419-L426)) —
 nothing says what record type a page is about, and the record is passed per
 component, call by call.
 
@@ -699,7 +699,7 @@ GLOSSARY carries the endorsed set; the rest go in when they are settled.
 
 ## The model as data (2026-09-22)
 
-`docs/QUERYING_THE_MODEL.md` makes the SDM queryable as `model.*` from the
+`docs/archive/QUERYING_THE_MODEL.md` makes the SDM queryable as `model.*` from the
 Console's DSL Editor, hook and `returns` source included.
 
 What that means for §2's grades: this is a **third reader of the server grade**,

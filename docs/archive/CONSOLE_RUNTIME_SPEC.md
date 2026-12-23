@@ -31,7 +31,7 @@ editor; "Shared Data Model" labels.
 ## 0. Scope
 
 - Build out **Console** (design plane: page builder + SDM authoring + admin) and **Runtime** (workbench → end-user app).
-- **Visual reference**: [prototype/console-runtime.html](prototype/console-runtime.html) — an interactive mockup of every surface below, built from this doc at rev 7 (2026-07-30). Self-contained HTML/CSS/JS with its own mock data; it imports nothing and nothing imports it. It is a **frozen design reference for the UI refactor**, never a code path — where it and this doc disagree, this doc wins. It predates M17, so it shows the two-column shell and the pre-M17 workspace nav; the built Console is ahead of it there. Published copy: `https://claude.ai/code/artifact/2353a485-564c-4361-aeba-b1d5e6754a0f`.
+- **Visual reference**: [prototype/console-runtime.html](../prototype/console-runtime.html) — an interactive mockup of every surface below, built from this doc at rev 7 (2026-07-30). Self-contained HTML/CSS/JS with its own mock data; it imports nothing and nothing imports it. It is a **frozen design reference for the UI refactor**, never a code path — where it and this doc disagree, this doc wins. It predates M17, so it shows the two-column shell and the pre-M17 workspace nav; the built Console is ahead of it there. Published copy: `https://claude.ai/code/artifact/2353a485-564c-4361-aeba-b1d5e6754a0f`.
 - Deliverables: operations tier; auth+RBAC wired into both apps; page publish w/ versioning + readme; per-operation runtime menus; page access control.
 - Baseline built: bearer-JWT auth (RBAC_COMPACT), `@fluxus/page-runtime`, pages on config pipeline, prod deploy.
 

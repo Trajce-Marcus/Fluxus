@@ -10,7 +10,7 @@ architecture; this SPEC covers what the server package owns.
 
 ## The request model: a database store, read on demand (**BUILT 2026-09-25**)
 
-[SERVER_DATA_LOADING](../../../docs/SERVER_DATA_LOADING.md) step 2. Per request
+[SERVER_DATA_LOADING](../../../docs/archive/SERVER_DATA_LOADING.md) step 2. Per request
 the server:
 
 1. resolves the operation to its solution and loads that solution's model —
@@ -448,7 +448,7 @@ takes `operationId?` (both default `demo/sdm`):
 - **`page.activities`** `{ operationId?, appId?, items: ({ recordId } | { typeId } | {})[] }`
   → `ActivityOption[][]` (`{ id, name }`, one list per item, in the order
   asked) — which actions each item offers the caller (built 2026-10-11,
-  [ACTIONS_OFFERED_BY_SERVER](../../../docs/ACTIONS_OFFERED_BY_SERVER.md)).
+  [ACTIONS_OFFERED_BY_SERVER](../../../docs/archive/ACTIONS_OFFERED_BY_SERVER.md)).
   `page` is the group for what the server prepares for a page, apart from
   `pages`, which holds page definitions; the Console workbench asks it too.
   The caller's user is resolved as for every operation call (entry gate,
@@ -853,7 +853,7 @@ with no app"); tests about what a role may read or do go through an app
 
 ## Auth (RBAC phase 1, built 2026-07-19 — roles stubbed)
 
-Design authority: root docs/RBAC_COMPACT.md (compressed from RBAC_DESIGN.md
+Design authority: root docs/archive/RBAC_COMPACT.md (compressed from RBAC_DESIGN.md
 rev 6 §0). What the server implements:
 
 - **Transport**: `Authorization: Bearer <JWT>` on every tRPC call — never
@@ -1042,7 +1042,7 @@ server-side, and an unhandled error event would crash the process.
 
 ## What the client is given (**BUILT 2026-08-09**)
 
-Design authority: root [docs/CLIENT_TRUST_BOUNDARY.md](../../../docs/CLIENT_TRUST_BOUNDARY.md) §2,
+Design authority: root [docs/archive/CLIENT_TRUST_BOUNDARY.md](../../../docs/archive/CLIENT_TRUST_BOUNDARY.md) §2,
 step 1 of its sequencing. The finding it closes: **the data was filtered, the
 model was not.** `model.get` returned the entire `SolutionModel` to anyone —
 so a runtime user who could read one record type still received every other
@@ -1183,7 +1183,7 @@ one reference the split can hand to Postgres. Named `workflow_ref` to match
 the config field, not `workflow_id`, because it *is* that field lifted out.
 
 ~~**Activities stay inside their workflow** (ruled 2026-08-08).~~ **Reversed
-2026-10-04, built 2026-10-10** (docs/APPS_AND_INSTANCES.md Part 1). The ruling
+2026-10-04, built 2026-10-10** (docs/archive/APPS_AND_INSTANCES.md Part 1). The ruling
 took the workflow as the change unit and kept activities nested in its def. It
 was reversed because **one activity is now shared by several workflows**, so it
 cannot live inside any one of them: activities are stored once per solution in
@@ -1643,7 +1643,7 @@ The Console's DSL Editor is its only caller
 (`packages/console/docs/DSL_EDITOR_SPEC.md`).
 
 **Why this is not a hole in the read rule.**
-`docs/DATA_THROUGH_ACTIVITIES.md` governs the *application* read path, where a
+`docs/archive/DATA_THROUGH_ACTIVITIES.md` governs the *application* read path, where a
 query belongs in the model as a GET so it can be authorised and logged. This is
 workbench-class admin inspection, as the workbench's own lists are
 (`records.list`, operation admins with no app); the browser gets only the
@@ -1710,7 +1710,7 @@ query in the app.
 ### `scripts.query` supplies the model (2026-09-22)
 
 The call passes `modelTypes: true`, so `model.*` answers from the operation's
-solution config alongside `records.*` (`docs/QUERYING_THE_MODEL.md`). Nothing
+solution config alongside `records.*` (`docs/archive/QUERYING_THE_MODEL.md`). Nothing
 else passes it — no hook, page binding, datasource or GET — so a model query
 outside the editor fails as an unknown collection rather than quietly working.
 
@@ -1719,7 +1719,7 @@ gate (the user's ruling, 2026-09-22, the same one that set this endpoint's
 access): operation users have no Console access. The wider-door caveat already
 recorded for this endpoint applies to model content too.
 
-## Performance logging (BUILT 2026-09-25, [docs/PERFORMANCE_LOGGING.md](../../../docs/PERFORMANCE_LOGGING.md))
+## Performance logging (BUILT 2026-09-25, [docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md))
 
 Timing about the platform, **entirely disconnected from working data**: never in
 a record's history, never audit, never projected to reporting. Migration

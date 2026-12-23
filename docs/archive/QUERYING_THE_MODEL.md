@@ -33,7 +33,7 @@ the `SolutionConfig` instead of the record store.
 The insight is the one .NET rests on: a type is a name with members, and the
 metadata is described the same way as everything else. The validator already
 has that shape — `TypeSchema` is `{ fields: Record<string, FieldSchema> }`
-([validator.ts](../packages/dsl/src/validator.ts)) and `records` resolves
+([validator.ts](../../packages/dsl/src/validator.ts)) and `records` resolves
 through it.
 
 What this buys, all of it load-bearing:
@@ -364,7 +364,7 @@ Same commit: `packages/dsl/docs/DSL_SPEC.md` (the `model` root as a lookup
 alias — the four roots statement stands), `packages/engine/docs/SPEC.md` (the
 projection and the config-backed records host), `packages/server/docs/SPEC.md`
 (what `scripts.query` supplies), `packages/console/docs/DSL_EDITOR_SPEC.md`,
-`docs/GLOSSARY.md` (the collections), and `docs/CLIENT_TRUST_BOUNDARY.md` §2,
+`docs/GLOSSARY.md` (the collections), and `docs/archive/CLIENT_TRUST_BOUNDARY.md` §2,
 whose table codifies what the design plane may see and which this touches
 directly.
 
