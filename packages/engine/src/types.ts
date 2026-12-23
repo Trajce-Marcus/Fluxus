@@ -457,6 +457,12 @@ export interface ActivityHistoryEntry {
    */
   author?: string;
   /**
+   * The id of the entry whose run caused this one — only on an automation
+   * entry, written by a run a hook started with `addActivity`, whose author is
+   * `"automation"` (FILES_AND_AUTOMATION_ENTRIES 4.2).
+   */
+  predecessorId?: string;
+  /**
    * The activity's attributes: what the user entered, plus attributes hook
    * logic wrote (`attributes.crew = …`), plus the run's system log under the
    * reserved `system_log` key. Immutable means users never edit them; hooks

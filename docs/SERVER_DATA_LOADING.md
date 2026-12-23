@@ -230,8 +230,10 @@ each other's untouched fields (§11).
   - the gate or before hook refuses, or the run needs confirmation (including a
     DELETE record map before it is confirmed): nothing has been written; the
     transaction is rolled back;
-  - the after hook fails: its savepoint is rolled back; the record map's change
-    and the history entry stay, and commit ("recorded, but no changes applied");
+  - the after hook fails: ~~its savepoint is rolled back; the record map's change
+    and the history entry stay, and commit ("recorded, but no changes applied")~~
+    — *reversed 2026-12-21*: the whole transaction is rolled back, and no entry
+    is made (FILES_AND_AUTOMATION_ENTRIES 4.1, all-or-nothing runs);
   - a GET's `returns` throws: its `error` entry is appended and committed;
   - anything else fails (ruling 17, a database error): the whole transaction is
     rolled back.
@@ -645,7 +647,9 @@ contract*) and the server SPEC (*The request model*).
   followed per row faster (16 → 13 ms); a 20,000-iteration script loop slower
   (8 → 9.5 ms, ~15%).
 - **`AfterHookFailedError`** (engine) marks the one failure that commits, so the
-  router can tell it from every other; the message is unchanged.
+  router can tell it from every other; the message is unchanged. (*Since
+  2026-12-21* it no longer commits — FILES_AND_AUTOMATION_ENTRIES 4.1; it only
+  carries the message.)
 - **`store.fault`.** A database error, or a record deleted meanwhile, is kept on
   the store; `commit()` refuses while one is set. That is how a database error
   inside a hook fails the whole run (§4.2) even though the hook's savepoint has

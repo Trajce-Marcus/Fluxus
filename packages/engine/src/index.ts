@@ -5,7 +5,7 @@
 // Named exports only (no wildcard barrels) — conventions.md tree-shaking rules.
 
 export { createEngine } from './engine';
-export { AfterHookFailedError } from './engine';
+export { AfterHookFailedError, AUTOMATION_AUTHOR } from './engine';
 export type { Engine, EngineOptions, ActivityAvailability, RunActivityOptions } from './engine';
 
 export type { ModelStore, Savepoint, Store, WaitingStore } from './store';

@@ -1127,6 +1127,12 @@ class Evaluator {
     if (method === 'create' && (Array.isArray(object) || isRecord(object))) {
       throw new FluxRuntimeError('create is collection-level: records.<type>.create({...})', expr.pos);
     }
+    if (method === 'addactivity' && isRecord(object)) {
+      return yield* this.addActivity(object, expr, scope);
+    }
+    if (method === 'addactivity' && Array.isArray(object)) {
+      throw new FluxRuntimeError('addActivity runs on one record, not a list', expr.pos);
+    }
 
     if (Array.isArray(object) && CHAIN_METHODS.has(method)) {
       return yield* this.chainMethod(object, method, expr.args, scope, expr.pos);
@@ -2487,6 +2493,45 @@ class Evaluator {
     this.stagedPatches.get(record.type)?.delete(record.id);
     this.staged.push({ op: 'delete', type: record.type, id: record.id });
     return record;
+  }
+
+  /**
+   * `r.addActivity(activityId, { attribute: value, … })` — run another
+   * activity on the record, as a person's run does, marked as automation
+   * (FILES_AND_AUTOMATION_ENTRIES 4.2). After hooks only, like every mutation;
+   * only on a host that writes through (the server's), since a started run is
+   * undone with the run that started it. Answers the record it ran on, read
+   * fresh; when that is the hook's own record, `context.record` reads it too.
+   */
+  private *addActivity(record: DslRecord, expr: Expr & { kind: 'call' }, scope: Scope): Gen<DslRecord> {
+    if (record.type.startsWith(MODEL_PREFIX)) {
+      throw new FluxRuntimeError('The model is read-only — it changes through the SDM editors, not a script', expr.pos);
+    }
+    if (expr.args.length !== 2) {
+      throw new FluxRuntimeError("addActivity() takes an activity id and an object: addActivity('act_…', { attribute: value, … })", expr.pos);
+    }
+    const activityId = ((this.v = this.leaf(expr.args[0].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(expr.args[0].value, scope));
+    if (typeof activityId !== 'string' || activityId === '') {
+      throw new FluxRuntimeError("addActivity() needs an activity id as its first argument: addActivity('act_…', { … })", expr.pos);
+    }
+    const values = ((this.v = this.leaf(expr.args[1].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(expr.args[1].value, scope));
+    if (!isPlainObject(values)) {
+      throw new FluxRuntimeError("addActivity() needs an object of attribute values: addActivity('act_…', { attribute: value, … })", expr.pos);
+    }
+    this.refusePdfFields(values, expr.pos);
+    const mutate = this.mutationHost(expr.pos, 'addActivity');
+    if (!isWriteThrough(mutate) || !mutate.addActivity) {
+      throw new FluxRuntimeError('addActivity runs only on the server', expr.pos);
+    }
+    yield* this.beginWriteThrough(mutate, expr.pos);
+    const ran = this.copyRecord(yield* this.mutation(() => mutate.addActivity!(record.type, record.id, activityId, values), expr.pos));
+    // The hook reads what the started run changed (DSL_SPEC §7): the record
+    // held in the variable, and `context.record` when it is the same record.
+    if (ran.id === record.id) Object.assign(record.fields, ran.fields);
+    const context = this.host.context;
+    const held = context?.record;
+    if (context && isRecord(held) && held.id === ran.id) context.record = this.copyRecord(ran);
+    return ran;
   }
 
   /** A method that answers nothing but the call itself — `delete()` takes no argument. */

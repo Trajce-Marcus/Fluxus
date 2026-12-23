@@ -141,15 +141,15 @@ describe('write-back sends only what changed', () => {
     expect(renames).toHaveLength(0);
   });
 
-  it('a failing after hook still saves the record map change and the entry, and none of the hook', async () => {
+  it('a failing after hook saves nothing: no record map change, no entry, none of the hook (all or nothing)', async () => {
     const id = await create('Before', '1');
     await expect(
       caller().activities.run({ operationId: OP, activityId: 'act_rename_failing_items', recordId: id, attributes: { name: 'After' } }),
     ).rejects.toThrow(/could not be completed: .*Nothing was changed\./);
 
     const saved = (await row(id))!;
-    expect(saved.customFields.name).toBe('After');
-    expect(saved.activityHistory.map((e) => e.activityId)).toEqual(['act_create_items', 'act_rename_failing_items']);
+    expect(saved.customFields.name).toBe('Before');
+    expect(saved.activityHistory.map((e) => e.activityId)).toEqual(['act_create_items']);
     const sideEffects = await db.select().from(records).where(eq(records.operationId, OP));
     expect(sideEffects.filter((r) => (r.customFields as Record<string, unknown>).name === 'side effect')).toHaveLength(0);
   });

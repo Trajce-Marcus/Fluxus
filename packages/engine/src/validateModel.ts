@@ -328,8 +328,23 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
     return recordMapById.get(id) !== 'GET' ? `invoke('${id}') — only GET activities can be invoked` : null;
   };
 
+  /** What is wrong with `r.addActivity('<id>', …)`, if anything
+   *  (FILES_AND_AUTOMATION_ENTRIES 4.2): the id must be on some record type's
+   *  workflow — not merely in the pool — and must not delete or read. */
+  const addActivityProblem = (id: string): string | null => {
+    if ((typesByActivity.get(id) ?? []).length === 0) {
+      return poolIds.has(id)
+        ? `addActivity('${id}') — no record type's workflow includes this activity, so it cannot run`
+        : `addActivity('${id}') — no such activity`;
+    }
+    const recordMap = recordMapById.get(id);
+    if (recordMap === 'DELETE') return `addActivity('${id}') — delete activities cannot be started from a hook; use r.delete()`;
+    if (recordMap === 'GET') return `addActivity('${id}') — a GET reads; use invoke('${id}', …)`;
+    return null;
+  };
+
   /**
-   * Resolve literal ids passed to `invoke(...)` against the model. A
+   * Resolve literal ids passed to `invoke(...)` and `addActivity(...)` against the model. A
    * non-literal first argument is left to runtime — same posture as
    * validatePage's activity-id check. Not so on a datasource's path, below.
    */
@@ -341,9 +356,14 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
       return; // syntax errors are already reported by the validator
     }
     walkCalls(body, (call) => {
-      if (call.callee.kind !== 'ident' || call.callee.name !== 'invoke') return;
       const first = call.args[0]?.value;
       if (first?.kind !== 'string') return;
+      if (call.callee.kind === 'member' && call.callee.name.toLowerCase() === 'addactivity') {
+        const problem = addActivityProblem(first.value);
+        if (problem) out.push({ where, diagnostic: { severity: 'error', message: problem, line: 1, col: 1 } });
+        return;
+      }
+      if (call.callee.kind !== 'ident' || call.callee.name !== 'invoke') return;
       const problem = invokeProblem(first.value);
       if (problem) out.push({ where, diagnostic: { severity: 'error', message: problem, line: 1, col: 1 } });
     });

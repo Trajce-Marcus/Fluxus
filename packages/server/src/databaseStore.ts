@@ -38,7 +38,7 @@ import type { RecordQuery } from '@fluxus/dsl';
 import type { Db, DbOrTx } from './db/client';
 import { records } from './db/schema';
 import { canFailOnRows, recordQuerySql } from './recordQuery';
-import { FileNotFoundError, fillStoredFiles, loadFiles, reduceFiles } from './files';
+import { FileNotFoundError, fillStoredFiles, fillSubmittedFiles, loadFiles, reduceFiles } from './files';
 
 /**
  * A run changed a record that another request deleted while it ran
@@ -311,6 +311,15 @@ export class DatabaseStore implements WaitingStore {
         .orderBy(asc(records.id)),
     );
     return this.holdAll(rows);
+  }
+
+  /**
+   * A started run's files (FILES_AND_AUTOMATION_ENTRIES 3.2, 4.2): the values a
+   * hook passes to `addActivity`, looked up in this operation and given their
+   * attachments' details, exactly as the router does for a person's run.
+   */
+  fillSubmittedFiles(activity: ActivityDef, captured: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.run(fillSubmittedFiles(this.handle, this.operationId, activity, captured));
   }
 
   /**

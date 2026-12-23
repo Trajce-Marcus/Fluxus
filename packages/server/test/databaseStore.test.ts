@@ -171,7 +171,7 @@ describe('writes go through as they happen (ruling 10)', () => {
     expect(await tagNames()).toEqual(['fresh', 'renamed']);
   });
 
-  it('a failing hook leaves none of its writes, and keeps the record map change and the entry', async () => {
+  it('a failing hook fails the whole run: none of its writes, no record map change, no entry (all or nothing)', async () => {
     await clearTags();
     const item = await create('act_create_items', { name: 'Before' });
     await create('act_create_tags', { name: 'old' });
@@ -181,8 +181,8 @@ describe('writes go through as they happen (ruling 10)', () => {
 
     expect(await tagNames()).toEqual(['doomed', 'old']);
     const saved = (await row(item))!;
-    expect(saved.customFields.name).toBe('After');
-    expect(saved.activityHistory.map((e) => e.activityId)).toEqual(['act_create_items', 'act_shuffle_failing_items']);
+    expect(saved.customFields.name).toBe('Before');
+    expect(saved.activityHistory.map((e) => e.activityId)).toEqual(['act_create_items']);
   });
 
   it('deleting a subtree in one hook works', async () => {
@@ -211,8 +211,9 @@ describe('writes go through as they happen (ruling 10)', () => {
     expect(await row(parent)).toBeDefined();
     expect(await row(part)).toBeDefined();
     expect(await tagNames()).toEqual([]);
-    // The run was recorded: the refusal is the hook's, not the activity's.
-    expect((await row(anchor))!.activityHistory.map((e) => e.activityId)).toContain('act_prune_parent_items');
+    // All or nothing (FILES_AND_AUTOMATION_ENTRIES 4.1): the hook's refusal
+    // fails the run, so it is not recorded either.
+    expect((await row(anchor))!.activityHistory.map((e) => e.activityId)).not.toContain('act_prune_parent_items');
   });
 });
 

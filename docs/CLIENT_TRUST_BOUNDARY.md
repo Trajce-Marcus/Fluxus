@@ -147,6 +147,13 @@ The audit cost this creates is paid in §5.
 
 ### Triggering a workflow from a workflow
 
+> **Revised 2026-12-21 (FILES_AND_AUTOMATION_ENTRIES 4.2, BUILT 2026-12-23).**
+> A hook may now run another activity directly — `r.addActivity(…)` — as a
+> person's run does, inside the same all-or-nothing activity run, its entry
+> marked as automation and linked to the causing entry. The rule below, that a
+> workflow triggers another only by creating a record, is **dropped**; creating
+> a record for a runner to pick up later remains one way to do it.
+
 An after hook that wants to start a separate process — "invoice this customer"
 — creates a record in the other type. That create is an ordinary activity, so
 it goes through the pipeline like everything else and leaves history. A runner

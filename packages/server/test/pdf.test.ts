@@ -173,14 +173,14 @@ describe('render in an after hook', () => {
     expect((await caller().records.get({ operationId: OP, recordId: id })).customFields.status).toBe('Reported');
   });
 
-  it('a failed render fails the run in the new words, and the entry stays', async () => {
+  it('a failed render fails the run in the new words, and leaves no entry', async () => {
     const id = await setUp(`let pdf = services.pdf.render('tpl_missing', {})
       context.record.update({ status: 'Reported' })`);
     await expect(caller().activities.run({ operationId: OP, activityId: 'act_finalise_jobs', recordId: id, attributes: {} }))
       .rejects.toThrow(/^Finalise Report could not be completed: No template 'tpl_missing'.*\. Nothing was changed\.$/);
     const stored = await caller().records.get({ operationId: OP, recordId: id });
     expect(stored.customFields.status ?? null).toBeNull();
-    expect(stored.activityHistory.map((e: { activityId: string }) => e.activityId)).toEqual(['act_create_jobs', 'act_finalise_jobs']);
+    expect(stored.activityHistory.map((e: { activityId: string }) => e.activityId)).toEqual(['act_create_jobs']);
   });
 
   it('a PDF cannot be written into a field', async () => {

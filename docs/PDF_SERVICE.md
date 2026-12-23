@@ -59,7 +59,8 @@ The user, 2026-12-13/14:
    is what the customer was sent). **A cleanup of stored files nothing points
    to is to be built later.**
 7. **A failed activity run says so plainly** — for every activity, not only
-   this one (*§6*). The history entry of the attempt stays.
+   this one (*§6*). ~~The history entry of the attempt stays.~~ *Reversed
+   2026-12-21*: nothing of a failed run is kept (FILES_AND_AUTOMATION_ENTRIES 4.1).
 8. **The PDF is protected inside scripts** (*§2.3*).
 9. **Templates load only when `render` runs**, not with the model.
 10. **The header and footer on every page use Prince's paged-media CSS**,
@@ -353,12 +354,11 @@ limit is 60 seconds (§5). The server's function time limit on Vercel (Hobby)
 is **to confirm** against the worst case — first sizes (≈10–25 s, §4.1) plus
 DocRaptor's time.
 
-**When `render` fails, the activity run does not disappear.** A failing after
-hook undoes only the hook's own changes; the activity's entry in the history
-stays (`engine/src/engine.ts:604-650`, `server/src/router.ts:1333-1342`). For
-Finalise Report: the job stays Inspected (its status is set by the hook), no
-PDF is saved, and the history shows the attempt. The person runs Finalise
-again.
+**When `render` fails, nothing of the activity run is kept** (*revised
+2026-12-21* — all-or-nothing runs, FILES_AND_AUTOMATION_ENTRIES 4.1; until then
+the run's entry stayed and only the hook's changes were undone). For Finalise
+Report: the job stays Inspected, no PDF is saved, no entry is written. The
+person runs Finalise again.
 
 **The message changes, for every activity** (the user, 2026-12-14). Today:
 "After hook failed — the activity was recorded but no changes were applied:

@@ -206,13 +206,15 @@ than offering an unchecked list.
 
 **After hook = effects.** Runs after the activity persists. Contains the data logic: loops, conditional mutations, service calls, invoice-style derivations.
 
-Failure semantics: a runtime error in a before hook blocks the activity exactly like `fail` (a broken gate must never wave submissions through). A failing after hook applies none of its mutations (§7) but does not un-record the activity — history stays truthful; the surface says "<Activity name> could not be completed: <reason>. Nothing was changed." (one wording for every activity, 2026-12-16 — PDF_SERVICE §6).
+Failure semantics: a runtime error in a before hook blocks the activity exactly like `fail` (a broken gate must never wave submissions through). A failing after hook **fails the activity run: nothing of it is kept** — no entry, no record-map change, none of the hook's mutations, nothing a run it started did (all or nothing, the user 2026-12-21 — FILES_AND_AUTOMATION_ENTRIES 4.1; *reversed*: until then a failing after hook did "not un-record the activity", and the entry and record-map change committed). The guarantee is the server's; on the in-memory store, which has no transaction, the record-map change stays. The surface says "<Activity name> could not be completed: <reason>. Nothing was changed." (one wording for every activity, 2026-12-16 — PDF_SERVICE §6).
 
 ## 7. Transactions and `queue`
 
 After-hook record mutations are **atomic**: if the hook fails midway, none of its mutations apply. Constraint checks (`required`, `unique`, `immutable`) run at the mutation's statement, so a violating mutation fails there — before anything of the hook persists.
 
 Within the running script, **reads see its own writes**: a query, `context.record`, or FK deref reflects the script's own mutations; snapshots taken earlier keep their values (D11). A record returned by `create` carries its final committed id, usable immediately for FKs.
+
+**`r.addActivity('<activity id>', { attribute: value, … })`** (FILES_AND_AUTOMATION_ENTRIES 4.2, 2026-12-21) — an after-hook mutation on one record (never a list): runs another activity on it as a person's run does — its conditions skipped, its before hook (a `warn()` continues and is kept on its entry), record map and after hook — and answers the record it ran on, read fresh (for a create, the new record). `context.record` reads it too when it is the hook's own record. Its entry is written after the causing run's, with author `"automation"` and `predecessorId` the causing entry's id. Refused: delete activities (use `r.delete()`), GETs (use `invoke`), an activity already running in the chain, an app's record, and any host that does not write through — it runs only on the server. Any failure in the started run fails the whole activity run. *Reverses* "hooks never start another activity" (CLIENT_TRUST_BOUNDARY §1).
 
 How a host gets there is one of two ways (SERVER_DATA_LOADING ruling 10):
 

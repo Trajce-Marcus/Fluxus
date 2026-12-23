@@ -1141,9 +1141,10 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
 
   /**
    * Run an activity server-side (hooks + persistence live there only), then
-   * refresh the snapshot. Refresh happens even when the run throws: a failing
-   * after hook persists the entry by doctrine ("recorded, but no changes
-   * applied"), so the snapshot must pick it up.
+   * refresh the snapshot. Refresh happens even when the run throws — harmless
+   * since a failed run keeps nothing (all or nothing,
+   * FILES_AND_AUTOMATION_ENTRIES 4.1); it once picked up the entry a failed
+   * after hook left.
    */
   async runActivity(input: RunInput): Promise<RunActivityResult> {
     try {

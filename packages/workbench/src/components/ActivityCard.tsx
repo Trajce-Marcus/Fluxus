@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { compositeSubs } from '@fluxus/engine';
+import { AUTOMATION_AUTHOR, compositeSubs } from '@fluxus/engine';
 import type { ActivityDef, ActivityHistoryEntry } from '@fluxus/engine';
 import { useWorkbench } from '../WorkbenchContext';
 import { FileChips, PhotoThumbs, isDescriptorValue } from '@fluxus/page-runtime';
@@ -96,8 +96,9 @@ export function ActivityCard({ entry }: Props) {
         </span>
         <span style={{ fontSize: 11, color: '#94a3b8' }} title={entry.author}>
           {/* author = user id (RBAC_COMPACT); display-name resolution arrives
-              with a user directory — until then the id, shortened. */}
-          {entry.author ? `${entry.author.slice(0, 8)} · ` : ''}{ts}
+              with a user directory — until then the id, shortened. A run a
+              hook started reads "Automation" (FILES_AND_AUTOMATION_ENTRIES 4.2). */}
+          {entry.author === AUTOMATION_AUTHOR ? 'Automation · ' : entry.author ? `${entry.author.slice(0, 8)} · ` : ''}{ts}
         </span>
       </div>
       {attrs.length > 0 ? (

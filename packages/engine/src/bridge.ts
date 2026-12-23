@@ -173,7 +173,7 @@ export function toDslRecord(record: RecordInstance): DslRecord {
  * MemoryAdapter every answer is plain, over the database store a promise the
  * waiting evaluator awaits (SERVER_DATA_LOADING §4).
  */
-export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionModel): RecordsHost {
+export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionModel, addActivity?: StartActivity): RecordsHost {
   const byShortName = new Map(config.recordTypes.map((rt) => [shortName(rt.id), rt]));
 
   return {
@@ -216,9 +216,17 @@ export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionMo
     query: adapter.queryRecords
       ? (query) => mapMaybe(adapter.queryRecords!(storeQuery(query)), (answer) => (typeof answer === 'number' ? answer : answer.map(toDslRecord)))
       : undefined,
-    mutate: adapter.savepoint ? writeThroughMutations(adapter, byShortName) : stagedMutations(adapter, byShortName),
+    mutate: adapter.savepoint ? writeThroughMutations(adapter, byShortName, addActivity) : stagedMutations(adapter, byShortName),
   };
 }
+
+/**
+ * The engine's half of `r.addActivity(activityId, values)`
+ * (FILES_AND_AUTOMATION_ENTRIES 4.2): run the activity on the record as a
+ * person's run does, started by the run whose hook called it. Answers the
+ * record it ran on, read fresh.
+ */
+export type StartActivity = (record: RecordInstance, activityId: string, values: Record<string, unknown>) => Promise<RecordInstance>;
 
 /** A record query in the store's ids: scripts name types short (`jobs`), the store knows them as `rt_jobs`. */
 function storeQuery(query: RecordQuery): RecordQuery {
@@ -343,9 +351,21 @@ function stagedMutations(adapter: WaitingStore, byShortName: RecordTypesByShortN
  * set (a subtree may go; a parent something still points at may not), and by
  * then the children deleted with it are already gone.
  */
-function writeThroughMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName): WriteThroughMutationHost {
+function writeThroughMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName, startActivity?: StartActivity): WriteThroughMutationHost {
   let savepoint: Savepoint | null = null;
   return {
+    // Only where the engine supplied a way to start a run — an activity run's
+    // hooks. Anywhere else the evaluator refuses the call.
+    ...(startActivity
+      ? {
+          addActivity: async (type: string, id: string, activityId: string, values: Record<string, unknown>) => {
+            refuseApp(type);
+            const record = await adapter.getRecord(String(id));
+            if (record.typeRef !== fullId(type)) throw new Error(`Record '${id}' is not a ${type}`);
+            return toDslRecord(await startActivity(record, activityId, values));
+          },
+        }
+      : {}),
     writesThrough: true,
     begin: async () => {
       savepoint = await adapter.savepoint!();
@@ -433,6 +453,12 @@ export interface ScriptContext {
    * evaluates leaves it absent and `invoke` fails loudly.
    */
   invoke?: (activityId: string, params: Record<string, unknown>) => unknown;
+  /**
+   * Backs `r.addActivity(…)` (FILES_AND_AUTOMATION_ENTRIES 4.2). Supplied by
+   * the engine for an activity run's hooks, carrying that run's entry id as
+   * the started run's predecessor; absent elsewhere, and the call is refused.
+   */
+  addActivity?: StartActivity;
   /**
    * Per-call interpreter limits, merged over DEFAULT_QUOTAS. Absent → the
    * defaults, which is what hooks and page evaluation use. The DSL editor's
@@ -598,6 +624,56 @@ export function coerceValue(type: string | undefined, raw: string): unknown {
   }
 }
 
+/**
+ * The values a hook passes to `addActivity`, as a form would have sent them
+ * (FILES_AND_AUTOMATION_ENTRIES 4.2): a record or a reference becomes its id —
+ * on its own, in a list or in a composite cell; a number or true/false the
+ * text a form sends; a date the attribute's form (`YYYY-MM-DD` for a date
+ * attribute, an ISO time for a datetime one); a file passes through, for the
+ * run's file check. A PDF is refused. A key the activity does not declare is
+ * passed on as given, for the submission check to report.
+ */
+export function toFormValues(defs: AttributeDef[], values: Record<string, unknown>): Record<string, unknown> {
+  const byKey = new Map(defs.map((d) => [d.key, d]));
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const def = byKey.get(key);
+    const subs = compositeSubs(def);
+    if (subs && value !== null && typeof value === 'object' && !Array.isArray(value) && !isScriptRecord(value)) {
+      const subTypes = new Map(subs.map((s) => [s.key, s.type]));
+      out[key] = Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([sub, cell]) => [sub, toFormValue(subTypes.get(sub), cell)]),
+      );
+    } else {
+      out[key] = toFormValue(def?.type, value);
+    }
+  }
+  return out;
+}
+
+function isScriptRecord(value: unknown): value is DslRecord {
+  return value !== null && typeof value === 'object' && 'id' in value && 'type' in value && 'fields' in value;
+}
+
+function toFormValue(type: string | undefined, value: unknown): unknown {
+  if (value === null || value === undefined) return '';
+  if (value instanceof PdfValue) throw new Error('A PDF cannot be an attribute value — save it as a file first');
+  if (value instanceof FkPointer) return String(value.id);
+  if (isScriptRecord(value)) return value.id;
+  if (Array.isArray(value)) return value.map((item) => toFormValue(type, item));
+  if (value instanceof Date) {
+    if (type === 'date') {
+      const mm = String(value.getMonth() + 1).padStart(2, '0');
+      const dd = String(value.getDate()).padStart(2, '0');
+      return `${value.getFullYear()}-${mm}-${dd}`;
+    }
+    if (type === 'datetime') return value.toISOString();
+    return serializeFieldValue(value);
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return value; // text, or a file's object
+}
+
 export function buildEvalHost(
   adapter: WaitingStore,
   config: ClientSolutionModel,
@@ -616,7 +692,7 @@ export function buildEvalHost(
     }
   }
 
-  let records = buildRecordsHost(adapter, config);
+  let records = buildRecordsHost(adapter, config, script.addActivity);
   if (script.readonlyRecords) delete records.mutate;
   if (script.modelTypes) {
     records = withModelTypes(records, config as SolutionModel, {

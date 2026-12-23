@@ -6,9 +6,10 @@
 // toasts, console channels) stay with the host.
 
 import { evaluateExpression, evaluateExpressionAsync, executeScriptAsync, FluxFailError, type ServiceModuleDef } from '@fluxus/dsl';
-import type { ActivityDef, ActivityOption, ClientSolutionModel, ContextUser, QueryActivityResult, RecordInstance, RunActivityResult } from './types';
+import type { ActivityDef, ActivityHistoryEntry, ActivityOption, ClientSolutionModel, ContextUser, QueryActivityResult, RecordInstance, RunActivityResult } from './types';
 import type { Store, WaitingStore } from './store';
-import { blockingReferences, buildEvalHost, coerceCaptured, compositeSubs, flattenCaptured, nestComposite, serializeFields, toComponentValue, type ScriptContext } from './bridge';
+import { blockingReferences, buildEvalHost, coerceCaptured, compositeSubs, flattenCaptured, nestComposite, serializeFields, toComponentValue, toFormValues, type ScriptContext } from './bridge';
+import { validateSubmission } from './validateSubmission';
 import { validateModel, reportModelFindings, type Finding, type ValidateModelOptions } from './validateModel';
 import { buildLoggerModule } from './services/logger';
 import { attributeFieldRef } from './attributeTypes';
@@ -48,11 +49,14 @@ export interface ActivityAvailability {
 }
 
 /**
- * The after hook failed: the activity's entry in the history stands, but none
- * of the hook's changes were applied. A caller that holds the writes in a
- * transaction commits them and then reports this. Said the same way for every
- * activity (the user, 2026-12-14 — PDF_SERVICE §6): "<Activity name> could not
- * be completed: … Nothing was changed."
+ * The after hook failed, so the run failed: no entry is made, and a caller
+ * that holds the writes in a transaction rolls all of them back — an activity
+ * run is all or nothing (the user, 2026-12-21; FILES_AND_AUTOMATION_ENTRIES
+ * 4.1). Said the same way for every activity (the user, 2026-12-14 —
+ * PDF_SERVICE §6): "<Activity name> could not be completed: … Nothing was
+ * changed." When a run the hook started failed, its reason is given once,
+ * naming it: "… could not be completed: Inspection Report: … Nothing was
+ * changed."
  */
 export class AfterHookFailedError extends Error {
   constructor(message: string, readonly reason: unknown, activityName = 'The activity') {
@@ -60,6 +64,12 @@ export class AfterHookFailedError extends Error {
     super(`${activityName} could not be completed: ${cause}. Nothing was changed.`);
   }
 }
+
+/**
+ * The author of an entry written by a run a hook started (`addActivity`) — and
+ * the `added_by` of a file the server saves (FILES_AND_AUTOMATION_ENTRIES).
+ */
+export const AUTOMATION_AUTHOR = 'automation';
 
 export interface RunActivityOptions {
   acknowledgedWarnings?: boolean;
@@ -294,10 +304,9 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
   }
 
   // `invoke(activityId, params)` — the hook-facing read door (DSL_SPEC §5a).
-  // Read-only by construction: it can only reach a GET, so it carries none of
-  // the cascade risk that keeps hooks from starting other workflows (a
-  // workflow triggers another by creating a record, never by calling an
-  // activity — CLIENT_TRUST_BOUNDARY §1).
+  // Read-only by construction: it can only reach a GET. Writes go through
+  // `addActivity` instead (FILES_AND_AUTOMATION_ENTRIES 4.2), which runs the
+  // activity as a person's run does, with its own loop guard.
   //
   // The in-flight set stops a GET whose gate invokes itself from hanging the
   // request. Recursion is the only way a read can run away, since nothing it
@@ -478,6 +487,35 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     }
   }
 
+  // ── Activity runs ────────────────────────────────────────────────────────────
+  //
+  // A person's run (`runActivity`) and the runs its hooks start with
+  // `addActivity` (FILES_AND_AUTOMATION_ENTRIES 4.2) share one pipeline,
+  // `executeRun`. What they share while the person's run lasts is its chain:
+  //
+  // - **entries**, one place per run, reserved when the run starts and filled
+  //   when it ends, all written once the person's run has finished — its own
+  //   first, then those of the runs its hooks started, in the order they
+  //   started (a chain too: A, B, C), each timestamped when written;
+  // - **running**, the activities in the chain that led to a run — a started
+  //   run of one already there is refused, so a chain cannot loop;
+  // - **warnings** from started runs' after hooks, joined to the person's result;
+  // - **failure**, a started run's failure, so it is reported once, naming the
+  //   started activity, however deep the chain.
+  interface Chain {
+    entries: ({ recordId: string; entry: Omit<ActivityHistoryEntry, 'timestamp'> } | null)[];
+    running: Set<string>;
+    warnings: string[];
+    failure: Error | null;
+  }
+  let chain: Chain | null = null;
+
+  /** How a run a hook started differs from a person's (4.2). */
+  interface Started {
+    /** The id of the causing run's entry. */
+    predecessorId: string;
+  }
+
   async function runActivity(
     activity: ActivityDef,
     captured: Record<string, unknown>,
@@ -487,149 +525,237 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     if (activity.record_map === 'GET') {
       throw new Error(`'${activity.name}' is a GET activity — read it through runQuery`);
     }
-    await enforceAvailability(activity, anchorRecord, options?.condition);
+    const own: Chain = { entries: [], running: new Set([activity.id]), warnings: [], failure: null };
+    chain = own;
+    try {
+      const result = await executeRun(activity, captured, anchorRecord, options ?? {}, null);
+      if (result.status !== 'done' || result.deleted) return result;
+      for (const place of own.entries) {
+        if (!place) continue; // never left empty by a run that ended well
+        await store.appendActivity(place.recordId, { ...place.entry, timestamp: new Date().toISOString() });
+      }
+      return own.warnings.length > 0 ? { ...result, warnings: [...result.warnings, ...own.warnings] } : result;
+    } finally {
+      chain = null;
+    }
+  }
+
+  /**
+   * `r.addActivity(activityId, values)` — a run a hook started (4.2): the
+   * activity must be on the record type's workflow (for a create, the one
+   * whose workflow lists it), may not delete or read, and may not already be
+   * running in the chain. The hook's values become what a form would send,
+   * their files are looked up (3.2), and the submission check runs — without
+   * read rules, since the hook has already read what it passes. Answers the
+   * record it ran on, read fresh.
+   */
+  async function startActivity(predecessorId: string, record: RecordInstance, activityId: string, values: Record<string, unknown>): Promise<RecordInstance> {
+    const current = chain;
+    if (!current) throw new Error('addActivity runs only inside an activity run');
+    const activity = findActivity(activityId);
+    if (!activity) throw new Error(`addActivity('${activityId}') — no such activity`);
+    if (activity.record_map === 'DELETE') {
+      throw new Error('Delete activities cannot be started from a hook — use r.delete()');
+    }
+    if (activity.record_map === 'GET') {
+      throw new Error(`addActivity('${activityId}') — a GET reads; use invoke('${activityId}', …)`);
+    }
+    if (current.running.has(activity.id)) throw new Error(`'${activity.name}' is already running`);
+    if (activity.record_map === 'CREATE') {
+      if (!createTypeByActivity.has(activity.id)) throw new Error(`No record type's workflow creates via activity '${activity.id}'`);
+    } else if (!store.getRecordTypeDef(record.typeRef).workflow.activities.some((a) => a.id === activity.id)) {
+      throw new Error(`'${activity.id}' is not in ${record.typeRef}'s workflow, so it cannot run on this record`);
+    }
+    const anchor = activity.record_map === 'CREATE' ? null : record;
+
+    const named = (cause: unknown): Error => {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      return new Error(`${activity.name}: ${message.trim().replace(/[.\s]+$/, '')}`);
+    };
+    current.running.add(activity.id);
+    try {
+      let captured: Record<string, unknown>;
+      try {
+        captured = toFormValues(activity.attributes, values);
+        if (store.fillSubmittedFiles) captured = await store.fillSubmittedFiles(activity, captured);
+        const issues = await validateSubmission(self, activity, captured, anchor);
+        if (issues.length > 0) throw new Error(issues.map((i) => i.message).join(' · '));
+        const result = await executeRun(activity, captured, anchor, {}, { predecessorId });
+        return await store.getRecord(result.recordId!);
+      } catch (err) {
+        // Reported once, naming the deepest started activity that failed.
+        current.failure ??= named(err);
+        throw current.failure;
+      }
+    } finally {
+      current.running.delete(activity.id);
+    }
+  }
+
+  async function executeRun(
+    activity: ActivityDef,
+    captured: Record<string, unknown>,
+    anchorRecord: RecordInstance | null,
+    options: RunActivityOptions,
+    started: Started | null,
+  ): Promise<RunActivityResult> {
+    // A run a hook started skips conditions (BLUEPRINT "Workflows — one
+    // kind"): the hook decided, and roles are written in conditions.
+    if (!started) await enforceAvailability(activity, anchorRecord, options.condition);
+    const current = chain!;
 
     const warnings: string[] = [];
     // Attributes declared unavailable: scripts see them as null, they never
     // write to record fields, and the waiver lands on the history entry.
-    const waived = options?.waived ?? {};
-    // Fresh system log per run (one engine per request — runs never interleave).
+    const waived = options.waived ?? {};
+    // Its place among the chain's entries, reserved now so it is written
+    // after the run that started it and before the runs it starts.
+    const place = current.entries.length;
+    current.entries.push(null);
+    // A fresh system log per run. A started run keeps the causing run's to put
+    // back, as a nested read does.
+    const outerLog = runLog;
     runLog = [];
-    // The entry's id is made now, not when the entry is written, so the run's
-    // hooks can pass it on (FILES_AND_AUTOMATION_ENTRIES Part 1).
-    const entryId = newEntryId();
+    try {
+      // The entry's id is made now, not when the entry is written, so the run's
+      // hooks can pass it on (FILES_AND_AUTOMATION_ENTRIES Part 1).
+      const entryId = newEntryId();
 
-    // Hooks see captured values coerced to their attribute's declared type (DSL_SPEC §5).
-    // The live bag is shared across both hooks WITHOUT copying: hooks may write
-    // attributes (`attributes.crew = …`) and the writes land on the history
-    // entry below. coerceCaptured already maps empty strings to null.
-    // Composite cells are normalised first: payloads may carry them nested or
-    // as dotted flat keys; scripts always see them nested under the attribute.
-    const stringValues = flattenCaptured(activity.attributes, captured);
-    const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues) };
-    const initialAttributes = { ...liveAttributes };
-    // Composite values are objects, so reference identity can't detect hook
-    // writes into their cells — snapshot their JSON instead.
-    const initialCompositeJson = new Map<string, string>();
-    for (const attr of activity.attributes) {
-      if (compositeSubs(attr)) initialCompositeJson.set(attr.key, JSON.stringify(liveAttributes[attr.key]));
-    }
-    const scriptContext: ScriptContext = {
-      liveAttributes,
-      anchorRecord,
-      activity: { id: activity.id, name: activity.name },
-      user,
-      entryId,
-      invoke: (id, params) => invoke(id, params, anchorRecord),
-    };
-
-    warnings.push(...(await runGate(activity, scriptContext)));
-    // Gate warnings are a soft stop: hand them back for the user to confirm.
-    // Nothing has persisted (the gate is read-only), so cancelling is free.
-    if (warnings.length > 0 && !options?.acknowledgedWarnings) {
-      return { status: 'needs-confirmation', warnings };
-    }
-    // Acknowledged gate warnings ride the entry; after-hook warnings are
-    // execution outcome and only travel in the result.
-    const gateWarnings = [...warnings];
-
-    let targetRecordId: string;
-
-    if (activity.record_map === 'CREATE') {
-      const typeId = createTypeByActivity.get(activity.id);
-      if (!typeId) throw new Error(`No record type's workflow creates via activity '${activity.id}'`);
-      // Exact-key matching: only attributes whose key matches a custom_field key are written.
-      // Unmatched attributes (e.g. 'raise_notes' on the sample Raise activity) are silently dropped.
-      // This is SDM §1.9.3 rule 2 — DO NOT treat it as a bug.
-      const cfKeys = new Set(
-        store.getRecordTypeDef(typeId).custom_fields.map(cf => cf.key)
-      );
-      const landing = landingFields(activity, typeId);
-      const mappedFields: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(captured)) {
-        const field = landing.get(k) ?? k;
-        if (cfKeys.has(field) && !(k in waived)) mappedFields[field] = v; // waived: field seeds from default
+      // Hooks see captured values coerced to their attribute's declared type (DSL_SPEC §5).
+      // The live bag is shared across both hooks WITHOUT copying: hooks may write
+      // attributes (`attributes.crew = …`) and the writes land on the history
+      // entry below. coerceCaptured already maps empty strings to null.
+      // Composite cells are normalised first: payloads may carry them nested or
+      // as dotted flat keys; scripts always see them nested under the attribute.
+      const stringValues = flattenCaptured(activity.attributes, captured);
+      const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues) };
+      const initialAttributes = { ...liveAttributes };
+      // Composite values are objects, so reference identity can't detect hook
+      // writes into their cells — snapshot their JSON instead.
+      const initialCompositeJson = new Map<string, string>();
+      for (const attr of activity.attributes) {
+        if (compositeSubs(attr)) initialCompositeJson.set(attr.key, JSON.stringify(liveAttributes[attr.key]));
       }
-      const newRecord = await store.createRecord(typeId, mappedFields);
-      targetRecordId = newRecord.id;
-    } else if (activity.record_map === 'UPDATE') {
-      // Exact-key matching against the anchor record's custom fields — SDM §1.9.5.
-      const cfKeys = new Set(
-        store.getRecordTypeDef(anchorRecord!.typeRef).custom_fields.map(cf => cf.key)
-      );
-      const landing = landingFields(activity, anchorRecord!.typeRef);
-      const mappedFields: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(captured)) {
-        const field = landing.get(k) ?? k;
-        // Waived = "can't provide it now" — it must never blank a value
-        // someone captured earlier
-        if (cfKeys.has(field) && !(k in waived)) mappedFields[field] = v;
-      }
-      await store.updateRecord(anchorRecord!.id, mappedFields);
-      targetRecordId = anchorRecord!.id;
-    } else if (activity.record_map === 'DELETE') {
-      // Four steps, the user's sequence (2026-09-21): initiate, confirm, the
-      // record and its history go, the caller is told what happened.
-      //
-      // **Confirm** is the platform's existing soft-stop, not a hidden
-      // attribute. Until this date the engine looked for a captured attribute
-      // literally named `confirm` holding the string 'DELETE' — a contract
-      // stated nowhere in the model, and worse, a run that did not satisfy it
-      // returned 'done' having deleted nothing. Now a delete always raises the
-      // stop, so the confirmation is guaranteed rather than left to whether an
-      // author remembered to ask; an author wanting their own wording adds a
-      // `warn()` in the before hook and it is shown alongside.
-      const recordId = anchorRecord!.id;
-      if (!options?.acknowledgedWarnings) {
-        return {
-          status: 'needs-confirmation',
-          warnings: [...warnings, `Deleting '${recordId}' also deletes its history. This cannot be undone.`],
-        };
-      }
-      // **Referential integrity**, the same rule a hook's delete() obeys: a
-      // record other records point at is refused, and the message names them.
-      const blocked = await blockingReferences(store, recordId);
-      if (blocked) throw new Error(blocked);
-      await store.deleteRecord(recordId);
-      // **The result.** `deleted` is what tells a caller the record is gone
-      // rather than merely changed — the id alone cannot say which.
-      return { status: 'done', warnings, recordId, deleted: true };
-    } else {
-      // ordinary capture — append against the anchor record
-      targetRecordId = anchorRecord!.id;
-    }
+      const scriptContext: ScriptContext = {
+        liveAttributes,
+        anchorRecord,
+        activity: { id: activity.id, name: activity.name },
+        user,
+        entryId,
+        invoke: (id, params) => invoke(id, params, anchorRecord),
+        addActivity: (record, id, values) => startActivity(entryId, record, id, values),
+      };
 
-    // after hook = effects (DSL_SPEC §6–§7): mutations stage during the run and
-    // commit atomically; queued service calls dispatch only after the commit.
-    // It runs before the entry is appended so hook-written attributes and the
-    // system log land in the same single write — but a failing after hook
-    // still gets the entry appended (the activity is recorded; no changes
-    // were applied).
-    //
-    // On a write-through store (the server's) the hook's writes land as they
-    // happen, inside a savepoint; a failing hook rolls back to it, so what
-    // stands is exactly what stands here — the record map's change and the
-    // entry. Its queued calls wait for the request's commit.
-    let afterHookError: { message: string; reason: unknown } | null = null;
-    if (activity.after_hook) {
-      try {
-        const result = await executeScriptAsync(
-          activity.after_hook,
-          evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId) }),
-          { mode: 'mutate' },
+      warnings.push(...(await runGate(activity, scriptContext)));
+      // Gate warnings are a soft stop: hand them back for the user to confirm.
+      // Nothing has persisted (the gate is read-only), so cancelling is free.
+      // A started run has no one to ask: it continues, and the warnings ride
+      // its entry as acknowledged (the user, 2026-12-21).
+      if (warnings.length > 0 && !options.acknowledgedWarnings && !started) {
+        return { status: 'needs-confirmation', warnings };
+      }
+      // Acknowledged gate warnings ride the entry; after-hook warnings are
+      // execution outcome and only travel in the result.
+      const gateWarnings = [...warnings];
+
+      let targetRecordId: string;
+
+      if (activity.record_map === 'CREATE') {
+        const typeId = createTypeByActivity.get(activity.id);
+        if (!typeId) throw new Error(`No record type's workflow creates via activity '${activity.id}'`);
+        // Exact-key matching: only attributes whose key matches a custom_field key are written.
+        // Unmatched attributes (e.g. 'raise_notes' on the sample Raise activity) are silently dropped.
+        // This is SDM §1.9.3 rule 2 — DO NOT treat it as a bug.
+        const cfKeys = new Set(
+          store.getRecordTypeDef(typeId).custom_fields.map(cf => cf.key)
         );
-        warnings.push(...result.warnings);
-      } catch (err) {
-        afterHookError = { message: err instanceof Error ? err.message : String(err), reason: err };
+        const landing = landingFields(activity, typeId);
+        const mappedFields: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(captured)) {
+          const field = landing.get(k) ?? k;
+          if (cfKeys.has(field) && !(k in waived)) mappedFields[field] = v; // waived: field seeds from default
+        }
+        const newRecord = await store.createRecord(typeId, mappedFields);
+        targetRecordId = newRecord.id;
+      } else if (activity.record_map === 'UPDATE') {
+        // Exact-key matching against the anchor record's custom fields — SDM §1.9.5.
+        const cfKeys = new Set(
+          store.getRecordTypeDef(anchorRecord!.typeRef).custom_fields.map(cf => cf.key)
+        );
+        const landing = landingFields(activity, anchorRecord!.typeRef);
+        const mappedFields: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(captured)) {
+          const field = landing.get(k) ?? k;
+          // Waived = "can't provide it now" — it must never blank a value
+          // someone captured earlier
+          if (cfKeys.has(field) && !(k in waived)) mappedFields[field] = v;
+        }
+        await store.updateRecord(anchorRecord!.id, mappedFields);
+        targetRecordId = anchorRecord!.id;
+      } else if (activity.record_map === 'DELETE') {
+        // Four steps, the user's sequence (2026-09-21): initiate, confirm, the
+        // record and its history go, the caller is told what happened.
+        //
+        // **Confirm** is the platform's existing soft-stop, not a hidden
+        // attribute. Until this date the engine looked for a captured attribute
+        // literally named `confirm` holding the string 'DELETE' — a contract
+        // stated nowhere in the model, and worse, a run that did not satisfy it
+        // returned 'done' having deleted nothing. Now a delete always raises the
+        // stop, so the confirmation is guaranteed rather than left to whether an
+        // author remembered to ask; an author wanting their own wording adds a
+        // `warn()` in the before hook and it is shown alongside.
+        //
+        // Never a started run: `addActivity` refuses a delete.
+        const recordId = anchorRecord!.id;
+        if (!options.acknowledgedWarnings) {
+          return {
+            status: 'needs-confirmation',
+            warnings: [...warnings, `Deleting '${recordId}' also deletes its history. This cannot be undone.`],
+          };
+        }
+        // **Referential integrity**, the same rule a hook's delete() obeys: a
+        // record other records point at is refused, and the message names them.
+        const blocked = await blockingReferences(store, recordId);
+        if (blocked) throw new Error(blocked);
+        await store.deleteRecord(recordId);
+        // **The result.** `deleted` is what tells a caller the record is gone
+        // rather than merely changed — the id alone cannot say which.
+        return { status: 'done', warnings, recordId, deleted: true };
+      } else {
+        // ordinary capture — append against the anchor record
+        targetRecordId = anchorRecord!.id;
       }
-    }
 
-    // Entry attributes: what the user entered, plus what hooks wrote into the
-    // live bag (new or changed keys; skipped when the after hook failed —
-    // "no changes applied" covers its attribute writes too), plus the run's
-    // system log under the reserved `system_log` key.
-    const hookWritten: Record<string, unknown> = {};
-    if (afterHookError === null) {
+      // after hook = effects (DSL_SPEC §6–§7). It runs before the entry is
+      // made so hook-written attributes and the system log land in it.
+      //
+      // **All or nothing** (the user, 2026-12-21): a failing after hook fails
+      // the run. No entry is made, and the caller holding the writes in a
+      // transaction (the server) rolls the whole run back — the record map's
+      // change, the hook's writes, the runs it started. On the in-memory store,
+      // which has no transaction, the record map's change stays (tests only).
+      // Its queued calls wait for the request's commit, and so never go.
+      if (activity.after_hook) {
+        try {
+          const result = await executeScriptAsync(
+            activity.after_hook,
+            evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId) }),
+            { mode: 'mutate' },
+          );
+          warnings.push(...result.warnings);
+        } catch (err) {
+          // A run this hook started failed: that failure is the reason, given
+          // once. Otherwise the hook's own error.
+          const reason = current.failure ?? err;
+          if (started) throw reason;
+          throw new AfterHookFailedError(reason instanceof Error ? reason.message : String(reason), reason, activity.name);
+        }
+      }
+
+      // Entry attributes: what the user entered, plus what hooks wrote into the
+      // live bag (new or changed keys), plus the run's system log under the
+      // reserved `system_log` key.
+      const hookWritten: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(liveAttributes)) {
         const compositeBefore = initialCompositeJson.get(k);
         if (compositeBefore !== undefined) {
@@ -639,32 +765,33 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
           hookWritten[k] = v;
         }
       }
+      const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, waived);
+      Object.assign(entryAttributes, serializeFields(hookWritten));
+      if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
+
+      current.entries[place] = {
+        recordId: targetRecordId,
+        entry: {
+          id: entryId,
+          activityId: activity.id,
+          activityName: activity.name,
+          ...(started ? { author: AUTOMATION_AUTHOR, predecessorId: started.predecessorId } : user ? { author: user.id } : {}),
+          capturedAttributes: entryAttributes,
+          ...(gateWarnings.length > 0 ? { warnings: gateWarnings } : {}),
+          ...(Object.keys(waived).length > 0 ? { waived: { ...waived } } : {}),
+        },
+      };
+
+      // After-hook warnings are informational; surfacing them is the host's
+      // job — the engine has no UI channel. A started run's join the person's.
+      if (started) current.warnings.push(...warnings.slice(gateWarnings.length));
+      return { status: 'done', warnings, recordId: targetRecordId };
+    } finally {
+      runLog = outerLog;
     }
-    const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, waived);
-    Object.assign(entryAttributes, serializeFields(hookWritten));
-    if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
-
-    await store.appendActivity(targetRecordId, {
-      id: entryId,
-      activityId: activity.id,
-      activityName: activity.name,
-      ...(user ? { author: user.id } : {}),
-      capturedAttributes: entryAttributes,
-      ...(gateWarnings.length > 0 ? { warnings: gateWarnings } : {}),
-      ...(Object.keys(waived).length > 0 ? { waived: { ...waived } } : {}),
-      timestamp: new Date().toISOString(),
-    });
-
-    if (afterHookError !== null) {
-      throw new AfterHookFailedError(afterHookError.message, afterHookError.reason, activity.name);
-    }
-
-    // After-hook warnings are informational (the commit already happened);
-    // surfacing them is the host's job — the engine has no UI channel.
-    return { status: 'done', warnings, recordId: targetRecordId };
   }
 
-  return {
+  const self: Engine<S> = {
     store,
     activityAvailabilityAsync,
     isActivityAvailableAsync: async (activity, anchorRecord) => (await activityAvailabilityAsync(activity, anchorRecord)).available,
@@ -677,4 +804,5 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     validateModel: (options) => validateModel(config, services, options),
     reportModelFindings: () => reportModelFindings(config, services),
   };
+  return self;
 }

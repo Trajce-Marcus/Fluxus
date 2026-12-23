@@ -733,6 +733,10 @@ class Validator {
         if (handled !== null) return handled;
         // not a records mutation — fall through (e.g. a service module's own method)
       }
+      if (method === 'addactivity') {
+        const handled = this.addActivityCall(object, expr, itemType);
+        if (handled !== null) return handled;
+      }
 
       if ((object.kind === 'recordList' || object.kind === 'rowList' || object.kind === 'scalarList') && CHAIN_METHODS.has(method)) {
         return this.chain(object, method, expr, itemType);
@@ -832,6 +836,37 @@ class Validator {
     this.checkFieldsArg(expr, type, itemType, 'update');
     if (object.kind === 'record') return object;
     if (object.kind === 'recordList') return SCALAR; // bulk update yields the affected count
+    return UNKNOWN;
+  }
+
+  /**
+   * `r.addActivity('<activity id>', { … })` (FILES_AND_AUTOMATION_ENTRIES 4.2):
+   * a mutation, so after hooks only; on one record, never a list; an activity
+   * id and an object. Whether the id names an activity that may be started is
+   * the model's to say (validateModel). Null when the call is not on a record.
+   */
+  private addActivityCall(object: Shape, expr: Expr & { kind: 'call' }, itemType: string | null): Shape | null {
+    const onRecord = object.kind === 'record' || (object.kind === 'unknown' && this.isCtxRecordChain(expr.callee));
+    const onList = object.kind === 'recordList' || object.kind === 'rowList';
+    if (!onRecord && !onList) return null;
+
+    if (this.mode === 'expression') {
+      this.error(expr, 'addActivity() is not allowed in expressions — it runs in after hooks');
+    } else if (this.mode === 'before') {
+      this.error(expr, 'Before hooks validate only — move addActivity() to the after hook');
+    } else if (this.mode === 'callback') {
+      this.error(expr, 'addActivity() is not allowed in callbacks — run activities through services.activities.run');
+    }
+    if (onList) this.error(expr, 'addActivity runs on one record, not a list');
+
+    const type = object.kind === 'record' ? object.type : this.options.anchorType ?? null;
+    if (type !== null && this.schema.types[type]?.readOnly) {
+      this.error(expr, `${type} records never change through a script — addActivity() is not allowed on them`);
+    }
+    if (expr.args.length !== 2) {
+      this.error(expr, "addActivity() takes an activity id and an object: addActivity('act_…', { attribute: value, … })");
+    }
+    expr.args.forEach((arg) => this.check(arg.value, itemType));
     return UNKNOWN;
   }
 

@@ -937,9 +937,10 @@ refuses until it is filled in.
 - **Finalise Report's PDF is made in the after hook, called and waited for —
   never `queue`d** (2026-11-23). Then a failed conversion or save fails the
   hook: the hook's changes are undone, so the job stays Inspected with no PDF.
-  The Finalise Report entry stays in the job's history, and the person sees
-  "Finalise Report could not be completed: … Nothing was changed." (corrected
-  2026-12-14 — the activity run is not undone whole; PDF_SERVICE §6).
+  Nothing of the run is kept — no Finalise Report entry either — and the
+  person sees "Finalise Report could not be completed: … Nothing was changed."
+  (revised 2026-12-21: an activity run is all or nothing,
+  FILES_AND_AUTOMATION_ENTRIES 4.1; the 2026-12-14 wording kept the entry).
   `queue`d, the job would reach Report Ready with no PDF. The cost:
   the activity run's transaction stays open while the converter works —
   passed to the PDF service's spec.

@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, inArray, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { AfterHookFailedError, APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles } from './files';
@@ -1369,15 +1369,10 @@ export const appRouter = t.router({
                 condition,
               }));
           } catch (err) {
-            // A failing after hook has already rolled back to its savepoint;
-            // the record map's change and the entry stand and commit
-            // ("recorded, but no changes applied"). Anything else — the gate,
-            // the before hook, a record deleted meanwhile, a database error —
-            // leaves nothing written.
-            if (err instanceof AfterHookFailedError && !host.store.fault) {
-              await withSpan('write_back', activity.id, () => host.store.commit(), (counts) => ({ ...counts }));
-              throw err;
-            }
+            // An activity run is all or nothing (FILES_AND_AUTOMATION_ENTRIES
+            // 4.1): whatever failed — the gate, either hook, a run a hook
+            // started, a record deleted meanwhile, a database error — nothing
+            // of the run is kept.
             await host.store.rollback();
             throw host.store.fault ?? err;
           }

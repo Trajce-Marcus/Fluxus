@@ -127,9 +127,14 @@ the store (`Engine<S>`), so `engine.store` keeps its type — a browser host's
   `acknowledgedWarnings`, `waived`. Refuses a GET. A failing after hook throws
   `AfterHookFailedError` ("<Activity name> could not be completed: … Nothing
   was changed." — one wording for every activity since 2026-12-16,
-  PDF_SERVICE §6; it was "recorded, but no changes were applied") after the
-  entry is appended, so a caller holding the writes in a transaction knows to
-  commit them (the server does).
+  PDF_SERVICE §6) and **appends no entry**: an activity run is all or nothing
+  (FILES_AND_AUTOMATION_ENTRIES 4.1, 2026-12-21), and a caller holding the
+  writes in a transaction rolls them all back (the server does). *Reversed:*
+  until 2026-12-21 the entry was appended first and the caller committed
+  ("recorded, but no changes applied"). On the in-memory store, which has no
+  transaction, the record map's change stays. The run's entry, and those of
+  the runs its hooks started, are written once the run has finished (below,
+  `addActivity`).
 - `engine.runQuery(activity, captured, anchorRecord, options?)` — the read
   pipeline; see "GET activities" below. Refuses anything that is not a GET.
   Records the run on the anchor, logged light. `options.condition` is the
@@ -265,9 +270,8 @@ it checks what a value *says* rather than that it is there at all.
 ### `invoke(activityId, params?)`
 
 The hook-facing read door: run a GET and take its answer. Read-only by
-construction — it can only reach a GET — so it carries none of the cascade
-risk that keeps hooks from starting other workflows, and it is legal in before
-hooks, which is what makes it usable as a guard (DATA_THROUGH_ACTIVITIES §3
+construction — it can only reach a GET — so, unlike `addActivity` (below), it is
+legal in before hooks, which is what makes it usable as a guard (DATA_THROUGH_ACTIVITIES §3
 tier 2). The DSL declares the built-in and stays scope-blind; the engine
 supplies the implementation through `ScriptContext.invoke`, resolves the id,
 refuses a non-GET, and blocks re-entry so a GET whose gate invokes itself
@@ -281,6 +285,44 @@ left to runtime — except on a datasource's path, where it is refused (below,
 filter over the answer — a GET returns what its author declared it to return.
 That is the same posture as an UPDATE that writes a record type the caller
 cannot read: the activity is the unit of access.
+
+### `r.addActivity(activityId, values)` (FILES_AND_AUTOMATION_ENTRIES 4.2, BUILT 2026-12-23)
+
+A hook runs another activity on a record as a person's run does. *Reverses*
+"hooks never start another activity" (CLIENT_TRUST_BOUNDARY §1).
+
+- **Where.** A method on one record, after hooks only (the DSL validator and
+  evaluator, like `update`); refused on an app's record and on a list. Only
+  where the mutation host writes through (the server's database store): the
+  engine passes the callback in `ScriptContext.addActivity` →
+  `buildRecordsHost` → `writeThroughMutations`; the staged host (in-memory
+  store) has none, and the evaluator answers "addActivity runs only on the
+  server". `validateModel` resolves a literal id: on some record type's
+  workflow, not a delete, not a GET.
+- **Which activities.** On the record's type's workflow; a create, on the one
+  workflow that creates it. A delete ("use r.delete()"), a GET ("use invoke")
+  and one already running in the chain that led here ("… is already running")
+  are refused.
+- **What runs** (`startActivity` → the shared `executeRun`): the values become
+  what a form sends (`toFormValues` in the bridge — a record or reference its
+  id, a number or boolean its text, a date by its attribute's type, a file as
+  it is, a PDF refused); files go through `store.fillSubmittedFiles` (3.2);
+  `validateSubmission` with no read rules; then the run with **conditions
+  skipped**, a before-hook `warn()` continuing and kept on the entry, a
+  create's before hook seeing `context.record` null. Scripts see the same
+  `context.user`.
+- **The entry** — author `AUTOMATION_AUTHOR` (`"automation"`), `predecessorId`
+  the causing run's entry id. A person's run holds a **chain**: each run
+  reserves its place among the chain's entries when it starts and fills it
+  when it ends; all are written when the person's run finishes, in start order
+  (A, B, C through a chain), each timestamped when written.
+- **Answers** the record it ran on, read fresh (for a create, the new one); if
+  it is the hook's own record, `context.record` is refreshed too.
+- **Failure.** Any failure in a started run fails the hook that started it and
+  so the whole run; the reason is given once, naming the started activity:
+  "Finalise could not be completed: Report: … Nothing was changed." Its
+  after-hook warnings join the person's result. A started run saves and
+  restores the causing run's system log.
 
 ## App-triggered runs (Extraction stage 2, ruled 2026-07-11)
 
@@ -304,8 +346,8 @@ An app-triggered run and a workbench run are then the same run.
   history entry alongside what the user typed. Enabled by the live-bag
   mechanism (`ScriptContext.liveAttributes`): the same object is shared with
   the evaluator un-copied, and the engine diffs it after the after hook. If
-  the after hook fails, its attribute writes are discarded with the rest of
-  its effects ("recorded, but no changes applied").
+  the after hook fails, the run fails and nothing of it is kept (all or
+  nothing, 2026-12-21).
 - **Entry ids** (FILES_AND_AUTOMATION_ENTRIES Part 1, 2026-12-21) — every
   `ActivityHistoryEntry` carries `id`, a UUIDv7 from `newEntryId()` (beside
   `newRecordId()`), made when the entry is made and never changed. An activity
@@ -360,9 +402,9 @@ An app-triggered run and a workbench run are then the same run.
   — weights that sum to zero, or an empty list, give back zeros.
 
 - **Entry append order** — the entry is appended *after* the after hook runs
-  (one write carrying user input + hook-written attributes + system log), but
-  a failing after hook still appends the entry before the error propagates —
-  the activity is recorded; no changes were applied. Gate warnings ride the
+  (one write carrying user input + hook-written attributes + system log). A
+  failing after hook appends no entry (*since 2026-12-21*, all or nothing; it
+  used to be appended before the error propagated). Gate warnings ride the
   entry; after-hook warnings only travel in the result (host's channel).
 
 ### Host-leak removals made during extraction

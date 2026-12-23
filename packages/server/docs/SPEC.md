@@ -77,8 +77,10 @@ the commit, never on a rollback. What commits (§4.2):
 
 - gate or before hook refuses, or the run needs confirmation (a DELETE awaiting
   its confirmation included): **rolled back**;
-- the after hook fails (`AfterHookFailedError`): its savepoint is already rolled
-  back; the record map change and the entry **commit**;
+- the after hook fails (`AfterHookFailedError`) — itself or a run it started
+  with `addActivity`: **rolled back**, whole — an activity run is all or nothing
+  (FILES_AND_AUTOMATION_ENTRIES 4.1, 2026-12-21; until then the record map
+  change and the entry committed);
 - anything else fails — a record deleted meanwhile (`RecordDeletedMeanwhileError`
   → `CONFLICT`, ruling 17), a database error: **rolled back**. The store keeps
   the first such failure as `store.fault`, even after a hook's savepoint rolled
@@ -510,6 +512,9 @@ takes `operationId?` (both default `demo/sdm`):
   per read; an `{ id }` naming nothing goes out as it is. Those are the only
   paths record data leaves by (app records, `apps.get`'s history, hold no
   files). Existing data is converted once by `scripts/files-by-id.ts`.
+  *A run a hook started* (`addActivity`, Part 4): the values the hook passes go
+  through the same lookup — `DatabaseStore.fillSubmittedFiles`, which the engine
+  calls (it has no `attachments`).
 - **`records.list`** `{ operationId?, typeId, fieldKey?, value? }` /
   **`records.get`** `{ operationId?, appId?, recordId }` (`appId` runs checks
   1 and 2 first, 2026-10-18) — the platform data channel (RecordInstance

@@ -82,6 +82,15 @@ export interface WaitingStore extends ModelStore {
    * without it has the evaluator filter in memory.
    */
   queryRecords?(query: RecordQuery): MaybePromise<RecordInstance[] | number>;
+  /**
+   * A run's files before anything runs (FILES_AND_AUTOMATION_ENTRIES 3.2):
+   * each file in the activity's declared photo and file attributes looked up
+   * in the store's operation and replaced with its attachment's details;
+   * "File not found" for one that names nothing. The server's store — the
+   * engine has no attachments. Used for the values a hook passes to
+   * `addActivity`; a person's run has the router do the same.
+   */
+  fillSubmittedFiles?(activity: ActivityDef, captured: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
 /** A hook's undo point on a write-through store. */

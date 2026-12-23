@@ -3,7 +3,7 @@
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
 second cold review's findings and the user's seven answers (2026-12-21).
-**Parts 1–3 BUILT 2026-12-21** (conversion run on dev, 0028 committed after it); Parts 4–5 not built. Direction: BLUEPRINT
+**Parts 1–3 BUILT 2026-12-21** (conversion run on dev, 0028 committed after it); **Part 4 BUILT 2026-12-23**; Part 5 not built. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -396,6 +396,26 @@ workbench addition, proposed separately.
   above; the store method that runs 3.2 for a started run's files (the engine
   has no `attachments`; `WaitingStore`, `store.ts:46-85`);
 - server — the store method for 3.2; rollback on a failed after hook.
+
+*As built (2026-12-23):*
+- The DSL's method name is case-insensitive like every name (`addactivity`
+  matches). It is an optional method on `WriteThroughMutationHost`; the staged
+  host has **no** counterpart and no `MutationOp` kind — the staged host is the
+  in-memory store's, where the call is refused anyway, so a prepare step would
+  never run. The evaluator answers "addActivity runs only on the server".
+- Engine: `runActivity` holds the run's chain (entry places, the activities
+  running, started runs' warnings, the first started failure); the person's
+  run and started runs share `executeRun`; `startActivity` does the checks,
+  `toFormValues` (bridge), `store.fillSubmittedFiles`, `validateSubmission`
+  without read rules. A failure inside a started run is reported as
+  "<started activity>: <reason>" and passed up unchanged however deep the
+  chain. `AUTOMATION_AUTHOR` is exported for the workbench and Part 5.
+- A date is turned into a form value by the attribute's type (`date` →
+  `YYYY-MM-DD`, `datetime` → ISO); with no type, the record write's rule
+  (local midnight → date only).
+- Tests: `server/test/addActivity.test.ts` (13); the four tests asserting a
+  kept entry changed (the three listed below and
+  `databaseStore.test.ts` "deleting a referenced parent alone fails").
 
 **Docs and tests that change with Part 4:**
 - *Hooks never start another activity* — reversed (BLUEPRINT): CLIENT_TRUST_BOUNDARY

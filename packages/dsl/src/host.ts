@@ -99,6 +99,17 @@ export interface WriteThroughMutationHost {
   /** Check the record is of the type named, and delete it. */
   delete(type: string, id: string): MaybePromise<void>;
   /**
+   * `r.addActivity(activityId, values)` (FILES_AND_AUTOMATION_ENTRIES 4.2):
+   * run an activity on the record as a person's run does, marked as
+   * automation. Answers the record it ran on, read fresh — for a create, the
+   * new record. Values arrive as the script holds them (records, dates,
+   * numbers); the host turns them into what a form would send. Absent on a
+   * host with nothing to undo a started run with — there the call is refused.
+   * A staged host has no counterpart: it is the in-memory store's, and
+   * `addActivity` runs only on the server.
+   */
+  addActivity?(type: string, id: string, activityId: string, values: Record<string, unknown>): MaybePromise<DslRecord>;
+  /**
    * The script succeeded: throw if anything still points at a record it
    * deleted (checked once, at the end, so deleting a subtree is allowed),
    * otherwise keep its writes. Only called when the script wrote something.

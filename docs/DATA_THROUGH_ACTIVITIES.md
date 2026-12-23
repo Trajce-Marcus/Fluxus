@@ -87,10 +87,11 @@ pipeline is the log"); `watch` escalates a particular read when you need to see
 what someone actually saw. Built at step 3, below.
 
 **Hooks may invoke a GET.** `invoke(name, params)` is read-only, so it does not
-carry the cascade risk that keeps hooks from starting other workflows
-([CLIENT_TRUST_BOUNDARY §1](CLIENT_TRUST_BOUNDARY.md) — a workflow triggers
-another by creating a record, never by calling an activity). This is what makes
-§3's fallback tier possible.
+carry the cascade risk that kept hooks from starting other workflows
+([CLIENT_TRUST_BOUNDARY §1](CLIENT_TRUST_BOUNDARY.md)). This is what makes
+§3's fallback tier possible. (*Since 2026-12-21* a hook may also run a write
+activity with `r.addActivity(…)` — FILES_AND_AUTOMATION_ENTRIES 4.2 — which
+reverses "never by calling an activity".)
 
 ### As built (step 1)
 
