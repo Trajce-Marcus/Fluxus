@@ -28,6 +28,19 @@ export type Db = PgliteDatabase<typeof schema>;
  */
 export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
+/** Databases with a single connection — PGlite's — marked as they are made. */
+const singleConnection = new WeakSet<object>();
+
+/**
+ * Whether the database has only one connection (PGlite). There, a call made
+ * beside an open transaction waits for it to end, so a caller that would use
+ * a connection of its own (the file save, FILES_AND_AUTOMATION_ENTRIES Part 5)
+ * uses the transaction instead.
+ */
+export function hasOneConnection(db: Db): boolean {
+  return singleConnection.has(db);
+}
+
 export interface CreateDbOptions {
   /** Postgres connection string; falls back to process.env.DATABASE_URL. */
   databaseUrl?: string;
@@ -70,6 +83,7 @@ export async function createDb(options: CreateDbOptions = {}): Promise<Db> {
     mkdirSync(options.dataDir, { recursive: true }); // PGlite won't create parents
   }
   const db = drizzlePglite(new PGlite(options.dataDir), { schema });
+  singleConnection.add(db);
   if (applyMigrations) {
     const { migrate } = await import('drizzle-orm/pglite/migrator');
     await migrate(db, { migrationsFolder });

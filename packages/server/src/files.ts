@@ -27,6 +27,21 @@ import { isUploadType, compositeSubs, type ActivityDef, type AttributeDef } from
 import type { DbOrTx } from './db/client';
 import { attachments } from './db/schema';
 
+/**
+ * Whether a file's mime/extension satisfies a `file` attribute's `accept` list —
+ * shared by the upload presign and the server's own save (Part 5).
+ */
+export function matchesAccept(accept: string[], mime: string, name: string): boolean {
+  const ext = name.includes('.') ? '.' + name.split('.').pop()!.toLowerCase() : '';
+  const m = mime.toLowerCase();
+  return accept.some((entry) => {
+    const t = entry.trim().toLowerCase();
+    if (t.startsWith('.')) return t === ext;
+    if (t.endsWith('/*')) return m.startsWith(t.slice(0, -1));
+    return t === m;
+  });
+}
+
 /** A file the request names that is not one of this operation's attachments. */
 export class FileNotFoundError extends Error {
   constructor(readonly ids: string[]) {

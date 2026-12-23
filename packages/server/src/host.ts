@@ -30,7 +30,7 @@ import {
   type TemplateDef,
   type WorkflowRawDef,
 } from '@fluxus/engine';
-import type { Db, DbOrTx } from './db/client';
+import { hasOneConnection, type Db, type DbOrTx } from './db/client';
 import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
 import { normaliseEmail } from './users';
 import { buildNotifyModule, consoleNotifySink, type NotifySink } from './services/notify';
@@ -38,6 +38,7 @@ import { withSpan } from './perf';
 import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
 import { buildPdfModule } from './services/pdf';
+import { buildFilesModule } from './services/files';
 import { docRaptorConverter, type PdfConverter } from './services/docraptor';
 import type { BlobStore } from './services/blob';
 
@@ -188,7 +189,16 @@ export async function loadOperationHost(
       blob: extras.blob,
       convert: extras.pdfConverter !== undefined ? extras.pdfConverter : docRaptorConverter(),
     });
-    const services = [buildNotifyModule(sink), buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf];
+    // services.files (FILES_AND_AUTOMATION_ENTRIES Part 5): the save's
+    // database calls go on a connection of their own, outside the run's
+    // transaction — or through the run's where there is only one (PGlite).
+    const files = buildFilesModule({
+      operationId,
+      model: config,
+      blob: extras.blob,
+      connection: () => (hasOneConnection(db) ? store.connection : db),
+    });
+    const services = [buildNotifyModule(sink), buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files];
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,
@@ -211,7 +221,7 @@ export function findActivity(host: OperationHost, activityId: string): ActivityD
 
 // ── Attachments ───────────────────────────────────────────────────────────────
 /** The attachments' live footprint — the quota fuse's SUM(size) (§7 #3). */
-export async function usedStorageBytes(db: Db): Promise<number> {
+export async function usedStorageBytes(db: DbOrTx): Promise<number> {
   const [row] = await db
     .select({ total: sql<number>`COALESCE(SUM(${attachments.size}), 0)` })
     .from(attachments);
@@ -721,8 +731,12 @@ async function validateModelGraph(
   const engine = createEngine({
     store: adapter,
     model: config,
-    // `pdf` for its manifest only — nothing runs at save.
-    services: [buildNotifyModule(sink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null })],
+    // `pdf` and `files` for their manifests only — nothing runs at save.
+    services: [
+      buildNotifyModule(sink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
+      buildPdfModule({ getTemplate: async () => null }),
+      buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('files.save does not run at model save'); } }),
+    ],
   });
   const errors = engine.validateModel({ appLists: new Set(lists.keys()) }).filter((f) => f.diagnostic.severity === 'error');
   if (errors.length > 0) {

@@ -1474,6 +1474,39 @@ DSL_SPEC §7a) that the script can only pass on to be saved.
   environment; tests pass a stub). The save check registers the module for
   its manifest only.
 
+### `files` — the server saves a file it made (FILES_AND_AUTOMATION_ENTRIES Part 5, built 2026-12-23)
+
+`services.files.save(file, attribute, name)`, server hosts only
+(`services/files.ts`). **`effect`, `neverQueued`, `takesPdf`** (its only
+holder). `file` is a file the script holds — today the PDF value from
+`services.pdf.render`; `attribute` the key of a pool attribute of type `file`,
+as text (a photo attribute is refused until the server makes thumbnails);
+`name` the name people see, the type's extension (`.pdf`) added if it lacks
+it, ignoring case.
+
+- **Checks**, in order, each failing the hook naming what was wrong: a file
+  value; a non-blank name; a `file` attribute in the pool; its `accept` list
+  (the matcher shared with the presign, `files.ts` `matchesAccept`); the 20 MB
+  platform limit and the attribute's `max_size_mb`; the 8 GB storage limit
+  ("Storage limit reached"); storage configured.
+- **Steps**: `makeStorageKey`; SHA-256; the attachment written `pending`
+  (`added_by` `"automation"`, the run's `operation_id`) **on a connection of
+  its own**, outside the run's transaction, so a failed run cannot take the row
+  and leave a stored file nothing records — on Postgres the run still sees the
+  row (read committed); the bytes written to storage; the file returned as
+  handed out (`handedOutFile`). Passed to `addActivity`, the started run's
+  entry holds it, which commits the row (3.5). On a field only, it stays
+  `pending`.
+- **PGlite** (one connection — `hasOneConnection(db)`, marked in `createDb`):
+  every database call of the save — the storage sum (`usedStorageBytes`, now
+  taking a transaction too) and the row — goes through the run's connection
+  (`store.connection`), and a failed run takes the row with it. Accepted:
+  neither tests nor local dev hold real files.
+- **Wiring**: `loadOperationHost` registers it with the operation, the model
+  and `extras.blob`; model save registers it for its manifest only, as do the
+  check scripts (`check-model.ts`, `check-query-filters.ts`, which also gained
+  the missing `pdf`).
+
 ## Blob storage (R2)
 
 `src/services/blob.ts` is the only module that touches the S3 client — the

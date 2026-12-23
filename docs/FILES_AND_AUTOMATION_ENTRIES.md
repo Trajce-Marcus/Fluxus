@@ -3,7 +3,7 @@
 **Status: DRAFT 2026-12-18, revised 2026-12-21** with the cold review's
 findings and the user's answers to them, then Part 4 revised again with its
 second cold review's findings and the user's seven answers (2026-12-21).
-**Parts 1–3 BUILT 2026-12-21** (conversion run on dev, 0028 committed after it); **Part 4 BUILT 2026-12-23**; Part 5 not built. Direction: BLUEPRINT
+**Parts 1–3 BUILT 2026-12-21** (conversion run on dev, 0028 committed after it); **Parts 4 and 5 BUILT 2026-12-23**. Direction: BLUEPRINT
 *Files and automation entries* (agreed 2026-12-18, revised 2026-12-21). It
 replaced the first file save spec (SERVER_FILE_SAVE, 083f402, deleted). First
 user: inspections Part 2, Finalise Report (`solutions/inspections/docs/SPEC.md`).
@@ -466,6 +466,18 @@ Accepted: neither holds real files.
 (`loadOperationHost`, `host.ts:191`) and the one model save validates with
 (`host.ts:711`). The check scripts (`scripts/check-model.ts:32`,
 `check-query-filters.ts:44`) gain `files` and the missing `pdf`.
+
+*As built (2026-12-23):* `server/src/services/files.ts`. The database calls go
+through a `connection()` given at registration: the base database on Postgres,
+the run's (`store.connection`) where `hasOneConnection(db)` — PGlite, marked
+in `createDb`. The accept matcher moved to `server/src/files.ts`
+(`matchesAccept`). The file kind decides the mime and extension
+(`application/pdf`, `.pdf`). Tests: `server/test/filesSave.test.ts` (16) —
+Finalise end to end, the extension, field-only stays `pending`, PGlite's
+failed run takes the row (the bytes stay), every check, model save. Noticed,
+not changed: a `files.save` in a before hook is refused at save with the
+validator's existing wording for effects there, "queue … in the after hook",
+which reads oddly for a never-queued service (`pdf.render` gets the same).
 
 ### Finalise Report with all five parts
 

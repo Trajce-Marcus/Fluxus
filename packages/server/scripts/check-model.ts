@@ -7,6 +7,8 @@ import { createDb, closeDb } from '../src/db/client';
 import { getSolutionModel, listOrgs, listSolutions } from '../src/host';
 import { createEngine, MemoryAdapter, buildGeoModule, buildTimeModule, buildMathModule } from '@fluxus/engine';
 import { buildNotifyModule, consoleNotifySink } from '../src/services/notify';
+import { buildPdfModule } from '../src/services/pdf';
+import { buildFilesModule } from '../src/services/files';
 
 if (!process.env.DATABASE_URL) {
   try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch { /* PGlite */ }
@@ -29,7 +31,7 @@ for (const org of orgs) {
     try {
       const adapter = new MemoryAdapter(config);
       for (const rt of config.recordTypes) adapter.getRecordTypeDef(rt.id);
-      const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule(consoleNotifySink), buildGeoModule(adapter), buildTimeModule(), buildMathModule()] });
+      const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule(consoleNotifySink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })] });
       const findings = engine.validateModel();
       const errors = findings.filter((f) => f.diagnostic.severity === 'error');
       const warnings = findings.filter((f) => f.diagnostic.severity !== 'error');

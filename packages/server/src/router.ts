@@ -12,7 +12,7 @@ import { FkPointer, PdfValue } from '@fluxus/dsl';
 import { APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, records } from './db/schema';
-import { fillStoredFiles, fillSubmittedFiles } from './files';
+import { fillStoredFiles, fillSubmittedFiles, matchesAccept } from './files';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -281,18 +281,6 @@ async function referenceLabels(
  *  reversing "denied reads as not found"): showing nothing misleads more than
  *  saying access is denied. A record that does not exist is still not found. */
 const accessDenied = () => new TRPCError({ code: 'FORBIDDEN', message: 'Record access denied' });
-
-/** Whether a file's mime/extension satisfies a `file` attribute's `accept` list. */
-function matchesAccept(accept: string[], mime: string, name: string): boolean {
-  const ext = name.includes('.') ? '.' + name.split('.').pop()!.toLowerCase() : '';
-  const m = mime.toLowerCase();
-  return accept.some((entry) => {
-    const t = entry.trim().toLowerCase();
-    if (t.startsWith('.')) return t === ext;
-    if (t.endsWith('/*')) return m.startsWith(t.slice(0, -1));
-    return t === m;
-  });
-}
 
 /** An operation as `operations.list` / `operations.get` answer it: without its
  *  menu (§2.3), which the Runtime gets from `apps.user`, built for each caller,

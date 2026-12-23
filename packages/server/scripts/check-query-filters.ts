@@ -13,6 +13,8 @@ import { createDb, closeDb } from '../src/db/client';
 import { getSolutionModel, listOrgs, listSolutions } from '../src/host';
 import { pages, pageVersions } from '../src/db/schema';
 import { buildNotifyModule, consoleNotifySink } from '../src/services/notify';
+import { buildPdfModule } from '../src/services/pdf';
+import { buildFilesModule } from '../src/services/files';
 
 if (!process.env.DATABASE_URL) {
   try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch { /* PGlite */ }
@@ -41,7 +43,7 @@ for (const org of await listOrgs(db)) {
     const engine = createEngine({
       store: adapter,
       model: config,
-      services: [buildNotifyModule(consoleNotifySink), buildGeoModule(adapter), buildTimeModule(), buildMathModule()],
+      services: [buildNotifyModule(consoleNotifySink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })],
     });
     const found = engine.validateModel().filter((f) => isRefusal(f.diagnostic));
     console.log(`── model ${sol.id}: ${found.length === 0 ? 'clean' : `${found.length} refused`}`);

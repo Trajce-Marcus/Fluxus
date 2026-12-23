@@ -427,7 +427,9 @@ Claude's calls, not discussed:
 
 ## Not in this spec
 
-- **Saving the PDF onto a record** — the server-side file save spec.
+- **Saving the PDF onto a record** — the server-side file save spec;
+  **built 2026-12-23** as `services.files.save` (FILES_AND_AUTOMATION_ENTRIES
+  Part 5). The gap below is closed there too (Part 3, 3.6).
 - **Emailing it** — the email spec.
 - **A cleanup of stored files nothing points to — to be built later.**
 - **Operation settings** — a maximum photo size among them; `max_size_mb` per

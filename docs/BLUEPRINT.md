@@ -928,16 +928,21 @@ helpers, DocRaptor behind one function (test documents outside production;
 a photo that does not download fails the document), the PDF value scripts can
 only pass on, and one failure message for every activity. DocRaptor's limits
 and retention were checked (PDF_SERVICE §5) — **its data retention must be
-set to "as short as possible" by hand** (DEPLOYMENT.md). Still to build here:
-the server-side file save (so the PDF can be kept on a record — redesigned
-2026-12-18, see *Files and automation entries*), real email, the file-open
-component.
+set to "as short as possible" by hand** (DEPLOYMENT.md). **Built 2026-12-23:**
+the server-side file save (`services.files.save`, so the PDF is kept on a
+record — see *Files and automation entries*). Still to build here: real email,
+the file-open component.
 
 **Later — a cleanup of stored files nothing points to** (the user,
 2026-12-14). `attachments` shows them (rows still `pending`); nothing
 deletes them yet.
 
-## Files and automation entries — *Direction* (agreed 2026-12-18)
+## Files and automation entries — *Built* (agreed 2026-12-18, built 2026-12-21 to 2026-12-23)
+
+**Built:** all five parts of the spec — entry ids, attachments' columns, files
+held by id (dev data converted), all-or-nothing runs with `addActivity`, and
+`services.files.save`. Not built, as below: the cleanup of `pending` rows, and
+errors in automation no person is watching.
 
 Reached while specifying the server-side file save. Spec:
 [FILES_AND_AUTOMATION_ENTRIES](FILES_AND_AUTOMATION_ENTRIES.md) (draft
