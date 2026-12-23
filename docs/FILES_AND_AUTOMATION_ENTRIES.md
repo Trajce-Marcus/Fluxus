@@ -346,6 +346,14 @@ sent for that attribute:
 | a file (handed-out form, or the save's result) | through 3.2 |
 | a PDF value | refused, as today (`bridge.ts:118`) |
 
+*Limits (noted after the cold test, 2026-12-23):* two existing platform limits
+mean a reference in a list or in a composite cell cannot reach a run today. A
+reference attribute set to multiple takes one id only — the submission check
+reads the value as a single id (`validateSubmission.ts` ~305–320), for a
+person's run as much as a hook's. Model save refuses reference sub-attributes
+in a composite ("not supported yet"). The conversion handles both, so they
+work once those limits are lifted; lifting them is not part of this spec.
+
 A **sourced attribute** (filled by the form from `context.page.record`) has no
 page here: the hook supplies it, or it is blank — a required one fails,
 naming it.
