@@ -13,14 +13,14 @@
 // here, a live shell feature there. The unified-log design (pipeline-as-log)
 // replaces both with a server-side log; neither is worth sharing until then.
 
-import { emailLogLine, type NotifySink } from '@fluxus/engine';
+import { emailLogLine, smsLogLine, type NotifySink } from '@fluxus/engine';
 
 export interface NotificationEntry {
   id: string;
-  /** 'user' (in-app) | 'email' — which notify function produced it. */
+  /** 'user' (in-app) | 'email' | 'sms' — which notify function produced it. */
   channel: string;
   message: string;
-  /** Only for channels with an address (email). */
+  /** Only for channels with an address (email, sms). */
   to?: string;
   subject?: string;
   timestamp: string;
@@ -83,8 +83,8 @@ export class NotificationLog {
 }
 
 /**
- * The shared notify service's sink for this log (EMAIL_SERVICE 1.5): both
- * functions write here; nothing is sent and no email row is written — that
+ * The shared notify service's sink for this log (EMAIL_SERVICE 1.5,
+ * SMS_SERVICE 2.4): every function writes here; nothing is sent and no message row is written — that
  * needs the database, which only the server has.
  */
 export function notifySink(log: NotificationLog): NotifySink {
@@ -94,6 +94,9 @@ export function notifySink(log: NotificationLog): NotifySink {
     },
     email: (email) => {
       log.append({ channel: 'email', to: email.to, subject: email.subject, message: emailLogLine(email) });
+    },
+    sms: (sms) => {
+      log.append({ channel: 'sms', to: sms.number ?? sms.to, message: smsLogLine(sms) });
     },
   };
 }

@@ -198,8 +198,10 @@ src/vercel.ts          — prod entry (hono/vercel; requires DATABASE_URL);
                          with vercel.json the only Vercel-specifics by ruling
 src/services/notify.ts — where `notify.user` messages go (UserMessageSink,
                          console default); the module itself is the engine's
-src/services/email.ts  — email: the SES sender, the send, the server's
-                         notify sink (EMAIL_SERVICE Part 1)
+src/services/email.ts  — the SES sender (EMAIL_SERVICE 1.4)
+src/services/sms.ts    — the AWS SMS sender (SMS_SERVICE 2.4)
+src/services/messages.ts — the send (by channel) and the server's notify sink,
+                         for emails and text messages alike
 scripts/bootstrap.ts   — the only script that writes: promotes the first org
                          admin into an existing org (lockout recovery)
 scripts/migrate.ts     — applies drizzle-kit migrations against DATABASE_URL
@@ -1471,7 +1473,7 @@ notifications are unchanged.
 `services.notify.email({ to, subject, body, replyTo?, attachments? })` in an
 after hook, without `queue` (refused, with its own reason). The engine checks
 the shape (engine SPEC); the server's sink (`serverNotifySink`,
-`services/email.ts`, built per request in `loadOperationHost`) then:
+`services/messages.ts`, built per request in `loadOperationHost`) then:
 
 - **refuses**, failing the hook, a call with no activity in progress, an
   attachment that is not a row of this operation (ids compared as text), or
@@ -1481,10 +1483,12 @@ the shape (engine SPEC); the server's sink (`serverNotifySink`,
   entry under `system_messages` — and, unless the address was blank, registers
   the send with `store.afterCommit`.
 
-**The send** (`sendReadyEmail`), after the commit, one email after another in
-the order sent, the promise handed to `ctx.waitUntil` when there is one (and
-tracked; `settleEmailSends()` waits for them — tests): a row not `ready` is
-left alone; no sender → `failed`, "Email is not configured", and the email to
+**The send** (`sendReadyMessage`), after the commit, one message after another
+in the order sent (emails and text messages of one activity in one chain), the
+promise handed to `ctx.waitUntil` when there is one (and tracked;
+`settleMessageSends()` waits for them — tests): a row not `ready` is left
+alone; **the row's `channel` picks the sender** (`email` → SES, `sms` → AWS
+SMS, anything else → `failed`). For an email: no sender → `failed`, "Email is not configured", and the email to
 the server log; each attachment read from storage (`BlobStore.read`, 25 MB
 cap) — missing, not `committed` ("<name> was not saved"), or storage not
 configured fails the email; the org's name from `orgs`; then the sender.
@@ -1531,7 +1535,37 @@ from Hono's execution context in `createApp` (the getter throws when there is
 none — then absent); `src/vercel.ts` passes `@vercel/functions`' `waitUntil`,
 which reads Vercel's per-request context (set by its Node runtime too; a
 no-op elsewhere). Model save and the check scripts register the module with a
-sink whose `email` throws — nothing runs at save.
+sink whose `email` and `sms` throw — nothing runs at save.
+
+### `notify.sms` — text messages (SMS_SERVICE Part 2, built 2026-12-24)
+
+`services.notify.sms({ to, body })` in an after hook, without `queue`. The
+engine checks the shape and the number (engine SPEC); the server's sink
+(`serverNotifySink`, `services/messages.ts`) then refuses a call with no
+activity in progress, and otherwise **writes the `messages` row** (`channel`
+`sms`) on the activity's transaction, exactly as for an email:
+`subject`/`reply_to` null, `attachment_ids` empty, **`body` the text as sent —
+`<org name>: <body>`** (the org's name read on the activity's connection; a
+blank name adds nothing), `to_address` the `+614…` number. **A blank or wrong
+number** is written `failed` — "No mobile number to send to", or "Not an
+Australian mobile number: <as given>" with `to_address` as given — and never
+sent; the activity goes on.
+
+**The send**: no sender → `failed`, "SMS is not configured", and the message
+to the server log; otherwise the sender with the row's number and body.
+Accepted → `sent`, `sent_at`, `provider_message_id`, `attempts`; not →
+`failed`, `error`, `attempts`.
+
+**The sender** (`awsSmsSender()`, `services/sms.ts`, the only code naming AWS
+SMS): `SendTextMessage`, `@aws-sdk/client-pinpoint-sms-voice-v2` (the SES
+client's version), `MessageType` `TRANSACTIONAL`, `OriginationIdentity`
+`FLUXUS_SMS_SENDER`, the configuration set when
+`FLUXUS_SMS_CONFIGURATION_SET` is set; `maxAttempts: 3`, standard retry, the
+attempts counted as for SES. Not configured (key id, secret, region or sender
+unset) → null.
+
+**Wiring**: `loadOperationHost`'s extras take `smsSender` (absent: AWS SMS
+from the environment; null: none); the router passes `ctx.smsSender`.
 
 ### `pdf` — document templates to PDF (PDF_SERVICE §2, built 2026-12-16)
 

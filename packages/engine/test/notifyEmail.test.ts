@@ -34,6 +34,7 @@ function setup(afterHook: string, recordMap: 'CREATE' | 'UPDATE' = 'UPDATE') {
       sent.push({ email, activity });
       activity?.addMessage(`email-${++next}`);
     },
+    sms: () => undefined,
   };
   const adapter = new MemoryAdapter(config);
   const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule(sink)] });

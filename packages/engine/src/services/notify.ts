@@ -15,6 +15,10 @@
 // for the save, by itself — and it takes the host's handle for the activity in
 // progress (`takesRun`), so the server can put the email's id on the
 // activity's history entry (`system_messages`). Scripts never see that handle.
+//
+// `sms` (SMS_SERVICE Part 2) is built the same way: one map, never queued,
+// `takesRun`. The engine also turns the number into its one stored form
+// (`+614…`), so every host agrees on what an Australian mobile is.
 
 import type { ServiceModuleDef } from '@fluxus/dsl';
 import { mapMaybe } from '../maybe';
@@ -32,6 +36,18 @@ export interface EmailRequest {
   replyTo: string | null;
   /** The attachments' ids, in order; a multi-file value is taken as its files. */
   attachmentIds: string[];
+}
+
+/** The longest body a script may give a text message (SMS_SERVICE 2.5), in characters as read. */
+export const MAX_SMS_BODY = 300;
+
+/** A text message as the script asked for it, its shape already checked (SMS_SERVICE 2.2). */
+export interface SmsRequest {
+  /** As given, trimmed; blank when the script gave none (or null). */
+  to: string;
+  /** The mobile as `+614` and 8 digits, or null when `to` is blank or not an Australian mobile — the host records it as failed, never sent. */
+  number: string | null;
+  body: string;
 }
 
 /**
@@ -57,6 +73,8 @@ export interface NotifySink {
    * May answer a promise; the waiting evaluator (the server's) waits for it.
    */
   email(email: EmailRequest, activity: RunHandle | undefined): unknown;
+  /** As `email`. */
+  sms(sms: SmsRequest, activity: RunHandle | undefined): unknown;
 }
 
 /** The message written for an email by a host that does not send it. */
@@ -65,7 +83,24 @@ export function emailLogLine(email: EmailRequest): string {
   return `${email.body}${files}`;
 }
 
+/** The message written for a text message by a host that does not send it. */
+export function smsLogLine(sms: SmsRequest): string {
+  return sms.body;
+}
+
+/**
+ * An Australian mobile as `+614` and 8 digits, or null (SMS_SERVICE 2.2).
+ * Spaces, dashes, dots and brackets are removed first; then `04…`, `614…`,
+ * `+614…` and `00614…` are accepted, each with 8 digits after the 4.
+ */
+export function toAustralianMobile(text: string): string | null {
+  const s = text.replace(/[\s\-.()]/g, '');
+  const m = /^(?:0|\+61|0061|61)(4\d{8})$/.exec(s);
+  return m ? `+61${m[1]}` : null;
+}
+
 const LABEL = 'services.notify.email';
+const SMS_LABEL = 'services.notify.sms';
 
 const isMap = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
@@ -129,10 +164,34 @@ export function checkEmail(arg: unknown): EmailRequest {
   };
 }
 
+/**
+ * The shape check for a text message (SMS_SERVICE 2.1): a script's mistake
+ * throws, failing the hook. A blank or wrong number is not a mistake in the
+ * script — the record's problem — and passes with `number` null for the host
+ * to record. A `to` that is not text is a mistake in the model (a number field
+ * has lost the leading 0) and fails the hook, as for email.
+ */
+export function checkSms(arg: unknown): SmsRequest {
+  if (!isMap(arg)) throw new Error(`${SMS_LABEL} takes a map — { to: …, body: … }`);
+
+  const to = read(arg, 'to');
+  if (to !== null && to !== undefined && typeof to !== 'string') throw new Error(`${SMS_LABEL}: 'to' must be a mobile number, as text`);
+
+  const body = read(arg, 'body');
+  if (typeof body !== 'string') throw new Error(`${SMS_LABEL}: 'body' must be text`);
+  if (body.trim() === '') throw new Error(`${SMS_LABEL}: 'body' is blank`);
+  // Characters as the person reads them: an emoji is one, not two.
+  const length = [...body].length;
+  if (length > MAX_SMS_BODY) throw new Error(`${SMS_LABEL}: 'body' is ${length} characters — at most ${MAX_SMS_BODY}`);
+
+  const given = typeof to === 'string' ? to.trim() : '';
+  return { to: given, number: given === '' ? null : toAustralianMobile(given), body };
+}
+
 export function buildNotifyModule(sink: NotifySink): ServiceModuleDef {
   return {
     name: 'notify',
-    description: 'Notifications: in-app messages and email.',
+    description: 'Notifications: in-app messages, email and text messages.',
     functions: {
       user: {
         params: ['message'],
@@ -151,6 +210,16 @@ export function buildNotifyModule(sink: NotifySink): ServiceModuleDef {
         mapKeys: { required: ['to', 'subject', 'body'], optional: ['replyTo', 'attachments'] },
         takesRun: true,
         fn: (email, activity) => mapMaybe(sink.email(checkEmail(email), activity as RunHandle | undefined), () => null),
+      },
+      sms: {
+        params: ['sms'],
+        description:
+          'Send a text message once the activity is saved: { to, body } — to an Australian mobile, the body at most 300 characters; the org\'s name is put in front. Call it in the after hook, without queue.',
+        kind: 'effect',
+        neverQueued: `${SMS_LABEL} is sent once the activity is saved, by itself — call it without queue`,
+        mapKeys: { required: ['to', 'body'], optional: [] },
+        takesRun: true,
+        fn: (sms, activity) => mapMaybe(sink.sms(checkSms(sms), activity as RunHandle | undefined), () => null),
       },
     },
   };

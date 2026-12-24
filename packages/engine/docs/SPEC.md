@@ -75,7 +75,8 @@ src/services/geo.ts — shared geo module (Store-backed, host-agnostic)
 src/services/time.ts — duration arithmetic over 'HH:MM' clock times; pure,
                      no store, no host state
 src/services/notify.ts — the one notify definition (EMAIL_SERVICE 1.5):
-                     manifest + email shape check; hosts supply the sink
+                     manifest + email and sms shape checks; hosts supply
+                     the sink
 src/services/logger.ts — the engine-owned logger manifest (one builder:
                      createEngine binds the live sink; validateModel
                      registers it with a no-op so configs using
@@ -383,6 +384,17 @@ An app-triggered run and a workbench run are then the same run.
   gets an `EmailRequest` (`to`, `subject`, `body`, `replyTo`,
   `attachmentIds`) and the handle, or no handle where no activity is in
   progress.
+  `sms(sms)` (SMS_SERVICE Part 2, 2026-12-24) is built the same way — one map,
+  `to` and `body` (`mapKeys`), `neverQueued` with its own reason, `takesRun`.
+  **Its shape check** (`checkSms`): a map; `to` text or empty (a number — a
+  number field that lost its leading 0 — fails the hook); `body` text, not
+  blank, at most **300 characters as read** (`MAX_SMS_BODY`; an emoji is
+  one). **The engine turns the number into its one form**
+  (`toAustralianMobile`): spaces, dashes, dots and brackets removed, then
+  `04…`, `614…`, `+614…`, `00614…` with 8 digits after the 4 → `+614xxxxxxxx`;
+  anything else is not an Australian mobile. The host gets an `SmsRequest`
+  (`to` as given, trimmed; `number` or null; `body`) — a blank or wrong number
+  passes with `number` null for the host to record as failed.
 - **`services.logger`** — engine-owned module, name reserved: `note(message)`
   appends to the run's system log, which lands on the entry as the reserved
   `system_log` attribute. The pipeline is the log — there is no separate log

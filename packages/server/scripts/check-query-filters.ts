@@ -43,7 +43,7 @@ for (const org of await listOrgs(db)) {
     const engine = createEngine({
       store: adapter,
       model: config,
-      services: [buildNotifyModule({ ...consoleNotifySink, email: () => { throw new Error('not at check time'); } }), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })],
+      services: [buildNotifyModule({ ...consoleNotifySink, email: () => { throw new Error('not at check time'); }, sms: () => { throw new Error('not at check time'); } }), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })],
     });
     const found = engine.validateModel().filter((f) => isRefusal(f.diagnostic));
     console.log(`── model ${sol.id}: ${found.length === 0 ? 'clean' : `${found.length} refused`}`);

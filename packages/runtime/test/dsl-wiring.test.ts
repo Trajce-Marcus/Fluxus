@@ -326,10 +326,11 @@ describe('DSL Phase 3 — services through the SDM wiring', () => {
     const { config, validateModel, services } = await setup();
     const broken = structuredClone(config);
     const complete = broken.activities.find(a => a.id === 'act_complete_work_orders')!;
-    complete.after_hook = "queue services.notify.sms('0400', 'done')";
+    complete.after_hook = "queue services.notify.fax('0400', 'done')\nqueue services.notify.user('a', 'b')";
     const findings = validateModel(broken, services);
     expect(findings.map(f => f.diagnostic.message)).toEqual([
-      "Service 'notify' has no function 'sms'",
+      "Service 'notify' has no function 'fax'",
+      expect.stringMatching(/takes 1 argument/),
     ]);
   });
 

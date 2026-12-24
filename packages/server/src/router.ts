@@ -849,7 +849,7 @@ export const appRouter = t.router({
       .query(async ({ ctx, input }): Promise<ActivityOption[][]> => {
         try {
           const user = await resolveUser(ctx, input.operationId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
           // Failing check 1 or 2 answers empty, not an error (§2.3): the
           // question is what this caller may do here. Naming no app is the
           // no-app rule's, and refused for anyone but an operation admin.
@@ -1360,7 +1360,7 @@ export const appRouter = t.router({
           // Roles resolve per operation before the engine exists — the
           // availability gate may read context.user.roles.
           const user = await resolveUser(ctx, input.operationId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
           const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
           if (app) host.useApp(app);
 
@@ -1518,7 +1518,7 @@ export const appRouter = t.router({
       .query(async ({ ctx, input }): Promise<QueryActivityResult> => {
         try {
           const user = await resolveUser(ctx, input.operationId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
           const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
           if (app) host.useApp(app);
 
@@ -1622,7 +1622,7 @@ export const appRouter = t.router({
           // type is theirs to run. Until 2026-10-18 the entry gate alone let any
           // user of the operation do it (DSL_EDITOR_SPEC §10, reversed).
           const user = await resolveUser(ctx, input.operationId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
           await requireNoAppCaller(ctx, { id: input.operationId, orgId: host.orgId });
 
           const started = Date.now();

@@ -35,7 +35,9 @@ import { hasOneConnection, type Db, type DbOrTx } from './db/client';
 import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
 import { normaliseEmail } from './users';
 import { consoleNotifySink, type UserMessageSink } from './services/notify';
-import { serverNotifySink, sesSender, type EmailSender } from './services/email';
+import { sesSender, type EmailSender } from './services/email';
+import { serverNotifySink } from './services/messages';
+import { awsSmsSender, type SmsSender } from './services/sms';
 import { withSpan } from './perf';
 import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
@@ -179,11 +181,13 @@ export async function loadOperationHost(
   /** What `services.pdf` needs (PDF_SERVICE §2.1): the file store, for photo
    *  links, and the converter — DocRaptor from the environment unless given.
    *  What `services.notify.email` needs (EMAIL_SERVICE 1.4): the sender — SES
-   *  from the environment unless given — and the request's `waitUntil`. */
+   *  from the environment unless given — and the request's `waitUntil`; and
+   *  for `services.notify.sms` (SMS_SERVICE 2.4), AWS SMS likewise. */
   extras: {
     blob?: BlobStore;
     pdfConverter?: PdfConverter | null;
     emailSender?: EmailSender | null;
+    smsSender?: SmsSender | null;
     waitUntil?: (promise: Promise<unknown>) => void;
   } = {},
 ): Promise<OperationHost> {
@@ -208,14 +212,15 @@ export async function loadOperationHost(
       connection: () => (hasOneConnection(db) ? store.connection : db),
     });
     // services.notify (EMAIL_SERVICE 1.5): the engine's one definition over
-    // this request's sink — an email is a row on the activity's transaction,
-    // sent once it commits.
+    // this request's sink — an email or a text message is a row on the
+    // activity's transaction, sent once it commits.
     const notify = buildNotifyModule(serverNotifySink({
       operationId,
       store,
       db,
       blob: extras.blob,
-      sender: extras.emailSender !== undefined ? extras.emailSender : sesSender(),
+      emailSender: extras.emailSender !== undefined ? extras.emailSender : sesSender(),
+      smsSender: extras.smsSender !== undefined ? extras.smsSender : awsSmsSender(),
       user: (message) => sink.user(message),
       waitUntil: extras.waitUntil,
     }));
@@ -754,7 +759,7 @@ async function validateModelGraph(
     model: config,
     // `pdf` and `files` for their manifests only — nothing runs at save.
     services: [
-      buildNotifyModule({ user: (message) => sink.user(message), email: () => { throw new Error('notify.email does not run at model save'); } }),
+      buildNotifyModule({ user: (message) => sink.user(message), email: () => { throw new Error('notify.email does not run at model save'); }, sms: () => { throw new Error('notify.sms does not run at model save'); } }),
       buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
       buildPdfModule({ getTemplate: async () => null }),
       buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('files.save does not run at model save'); } }),

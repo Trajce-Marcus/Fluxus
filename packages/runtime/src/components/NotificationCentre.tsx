@@ -98,8 +98,8 @@ export function NotificationCentre() {
             entries.map(e => (
               <div key={e.id} style={{ padding: '10px 12px', borderBottom: '1px solid #f1f5f9', fontSize: 13 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 2 }}>
-                  <span style={{ fontWeight: 600, color: e.channel === 'email' ? '#7c3aed' : '#0369a1' }}>
-                    {e.channel === 'email' ? `✉ ${e.to}` : 'In-app'}
+                  <span style={{ fontWeight: 600, color: e.channel === 'user' ? '#0369a1' : '#7c3aed' }}>
+                    {e.channel === 'email' ? `✉ ${e.to}` : e.channel === 'sms' ? `Text ${e.to}` : 'In-app'}
                   </span>
                   <span style={{ color: '#94a3b8', fontSize: 11, whiteSpace: 'nowrap' }}>
                     {new Date(e.timestamp).toLocaleString()}

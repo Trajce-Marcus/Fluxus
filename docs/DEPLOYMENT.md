@@ -347,3 +347,40 @@ The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
 - **Sent after the answer**: `src/vercel.ts` passes Vercel's `waitUntil`
   (`@vercel/functions`) to the app, so a send that outlasts the response is
   not cut short. `src/lambda.ts` (not deployed) passes none — its sends may be.
+
+## AWS End User Messaging SMS (text messages)
+
+`services.notify.sms` sends through AWS End User Messaging SMS in Sydney
+(docs/SMS_SERVICE.md). `services/sms.ts` is the only file that names it.
+
+- **Region `ap-southeast-2`.** For now **the sandbox**, with the user's own
+  mobile verified as a destination. **Before customers**: production access,
+  and the spending limit raised to fit. To confirm at setup: the price per
+  Australian message; that delivery reports are given for Australian numbers.
+- **The sender**: for testing, **a number** — it needs no registration
+  (whether the sandbox lets a number send to a verified mobile is to confirm
+  at setup). Before customers a **sender ID** ("Fluxus") may replace it: it
+  needs an Australian registration with AWS (weeks, per region) and ACMA's
+  SMS Sender ID Register — an unregistered name shows on the phone as
+  "Unverified" (ACMA's current position on blocking to confirm). The code
+  works with either.
+- **An IAM user allowed only `sms-voice:SendTextMessage`**, separate from the
+  SES one.
+- **Per environment** (dev, prod): a **configuration set** with an SNS event
+  destination; the SNS topic and its HTTPS subscription to `/sms/events` come
+  with SMS_SERVICE Part 3.
+- **Server variables** — in `packages/server/.env` for dev; on Vercel per
+  environment (none set as of 2026-12-24):
+
+| Variable | Holds |
+| --- | --- |
+| `FLUXUS_SMS_ACCESS_KEY_ID` | the IAM user's access key id |
+| `FLUXUS_SMS_SECRET_ACCESS_KEY` | its secret |
+| `FLUXUS_SMS_REGION` | `ap-southeast-2` |
+| `FLUXUS_SMS_SENDER` | the number (or registered sender ID) messages are sent from |
+| `FLUXUS_SMS_CONFIGURATION_SET` | this environment's configuration set (optional) |
+| `FLUXUS_SMS_TOPIC_ARN` | this environment's SNS topic (Part 3) |
+
+- **Not configured** (any of the key id, secret, region or sender unset): a
+  text message's row turns `failed`, "SMS is not configured", and the message
+  goes to the server log.

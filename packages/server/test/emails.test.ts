@@ -14,7 +14,8 @@ import { appRouter } from '../src/router';
 import { messages, records } from '../src/db/schema';
 import type { BlobStore } from '../src/services/blob';
 import type { PdfConverter } from '../src/services/docraptor';
-import { EmailSendError, formatFrom, settleEmailSends, type EmailSender, type OutgoingEmail } from '../src/services/email';
+import { EmailSendError, formatFrom, type EmailSender, type OutgoingEmail } from '../src/services/email';
+import { settleMessageSends } from '../src/services/messages';
 
 const SOL = 'test/emails';
 const OP = 'test/emails';
@@ -99,7 +100,7 @@ describe('an email sent by an activity', () => {
   it('is written, held on the entry, made ready by the save, and sent after the commit', async () => {
     const id = await setUp(SEND);
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
 
     const [email] = await allEmails();
     const entry = (await job(id)).activityHistory.at(-1)!;
@@ -124,7 +125,7 @@ describe('an email sent by an activity', () => {
     expect((await allEmails())[0].status).toBe('ready');
     await new Promise((r) => setTimeout(r, 0));
     release();
-    await settleEmailSends();
+    await settleMessageSends();
     expect((await allEmails())[0].status).toBe('sent');
   });
 
@@ -134,7 +135,7 @@ let file = services.files.save(pdf, 'report', 'Report')
 context.record.addActivity('act_report_jobs', { report: file })
 services.notify.email({ to: context.record.customer_email, subject: 'Your report', body: 'Attached.', attachments: [file] })`);
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
     const [email] = await allEmails();
     expect(email.status).toBe('sent');
     expect(email.attachmentIds).toHaveLength(1);
@@ -145,7 +146,7 @@ services.notify.email({ to: context.record.customer_email, subject: 'Your report
     const id = await setUp(`services.notify.email({ to: 'a@example.com', subject: 'First', body: '1' })
 services.notify.email({ to: 'b@example.com', subject: 'Second', body: '2' })`);
     await send(id);
-    await settleEmailSends();
+    await settleMessageSends();
     expect(sent.map((e) => e.subject)).toEqual(['First', 'Second']);
     const entry = (await job(id)).activityHistory.at(-1)!;
     expect((entry.capturedAttributes.system_messages as string[])).toHaveLength(2);
@@ -160,7 +161,7 @@ describe('what only fails the email', () => {
   it('a blank address: written failed, never sent, and the activity is saved', async () => {
     const id = await setUp(SEND, '');
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
     const [email] = await allEmails();
     expect(email).toMatchObject({ status: 'failed', error: 'No address to send to', attempts: 0 });
     expect(sent).toEqual([]);
@@ -171,7 +172,7 @@ describe('what only fails the email', () => {
     sender = { send: async () => { throw new EmailSendError('MessageRejected: Email address is not verified.', 3); } };
     const id = await setUp(SEND);
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
     expect((await allEmails())[0]).toMatchObject({ status: 'failed', attempts: 3, error: 'MessageRejected: Email address is not verified.' });
   });
 
@@ -179,7 +180,7 @@ describe('what only fails the email', () => {
     sender = null;
     const id = await setUp(SEND);
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
     expect((await allEmails())[0]).toMatchObject({ status: 'failed', error: 'Email is not configured' });
   });
 
@@ -187,7 +188,7 @@ describe('what only fails the email', () => {
     const fileId = await insertPendingAttachment(db, { storageKey: 'k/notes.pdf', name: 'notes.pdf', addedBy: 'u', operationId: OP, size: 4, mime: 'application/pdf' });
     const id = await setUp(`services.notify.email({ to: 'a@example.com', subject: 's', body: 'b', attachments: [{ id: '${fileId}' }] })`);
     expect((await send(id)).status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
     expect((await allEmails())[0]).toMatchObject({ status: 'failed', error: 'notes.pdf was not saved' });
     expect(sent).toEqual([]);
   });
@@ -197,7 +198,7 @@ describe('what fails the hook — and so the activity', () => {
   it('an activity that fails after the call leaves no email and sends nothing', async () => {
     const id = await setUp(`${SEND}\nfail('stop')`);
     await expect(send(id)).rejects.toThrow(/stop/);
-    await settleEmailSends();
+    await settleMessageSends();
     expect(await allEmails()).toEqual([]);
     expect(sent).toEqual([]);
   });
@@ -252,9 +253,9 @@ let file = services.files.save(pdf, 'report', 'Report')
 context.record.addActivity('act_report_jobs', { report: file })
 services.notify.email({ to: context.record.customer_email, subject: 'Your report', body: 'Attached.', attachments: [file] })`);
     await send(id);
-    await settleEmailSends();
+    await settleMessageSends();
     await send(id);
-    await settleEmailSends();
+    await settleMessageSends();
 
     const rows = await caller().messages.forRecord({ operationId: OP, recordId: id });
     expect(rows).toHaveLength(2);
@@ -290,7 +291,7 @@ describe('messages.list (EMAIL_SERVICE Part 4)', () => {
   it('problems first, then newest; with the record’s type and the activity that sent it', async () => {
     const id = await setUp(SEND);
     await send(id);
-    await settleEmailSends();
+    await settleMessageSends();
     const blank = await setUp(SEND, '');
     await send(blank);
     // The server stopped before sending: `ready` for 20 minutes.
@@ -345,7 +346,7 @@ describe('an app\u2019s own activity', () => {
     const appId = await appFor(db, { solutionId: SOL, operationId: OP, roleIds: [], activities: ['act_app_mail'] });
     const result = await caller().activities.run({ operationId: OP, appId, activityId: 'act_app_mail', attributes: {} });
     expect(result.status).toBe('done');
-    await settleEmailSends();
+    await settleMessageSends();
 
     const [row] = await caller().messages.list({ operationId: OP });
     expect(row).toMatchObject({ subject: 'From the app', status: 'sent', recordId: appId, recordType: 'rt_sys_apps', appName: 'Test app', sentBy: 'Mail From App' });

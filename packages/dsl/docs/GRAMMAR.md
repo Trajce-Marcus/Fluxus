@@ -314,7 +314,7 @@ for each r in attributes.wo_resources {
     resource_id: r.id,
     qty: 1
   })
-  queue services.notify.sms(r.contact, 'Assigned to ' + context.record.code)
+  services.notify.sms({ to: r.contact, body: 'Assigned to ' + context.record.code })
 }
 if context.record.contract_id is not null {
   services.notify.email({

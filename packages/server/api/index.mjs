@@ -40392,6 +40392,6832 @@ var require_dist_cjs16 = __commonJS({
   }
 });
 
+// ../../node_modules/@aws-sdk/client-pinpoint-sms-voice-v2/dist-cjs/index.js
+var require_dist_cjs17 = __commonJS({
+  "../../node_modules/@aws-sdk/client-pinpoint-sms-voice-v2/dist-cjs/index.js"(exports) {
+    var { awsEndpointFunctions: awsEndpointFunctions2, emitWarningIfUnsupportedVersion: emitWarningIfUnsupportedVersion$1, createDefaultUserAgentProvider: createDefaultUserAgentProvider2, NODE_APP_ID_CONFIG_OPTIONS: NODE_APP_ID_CONFIG_OPTIONS2, getAwsRegionExtensionConfiguration: getAwsRegionExtensionConfiguration2, resolveAwsRegionExtensionConfiguration: resolveAwsRegionExtensionConfiguration2, resolveUserAgentConfig: resolveUserAgentConfig2, resolveHostHeaderConfig: resolveHostHeaderConfig2, getUserAgentPlugin: getUserAgentPlugin2, getHostHeaderPlugin: getHostHeaderPlugin2, getLoggerPlugin: getLoggerPlugin2, getRecursionDetectionPlugin: getRecursionDetectionPlugin2 } = (init_client3(), __toCommonJS(client_exports2));
+    var { getHttpAuthSchemeEndpointRuleSetPlugin: getHttpAuthSchemeEndpointRuleSetPlugin2, DefaultIdentityProviderConfig: DefaultIdentityProviderConfig2, getHttpSigningPlugin: getHttpSigningPlugin2, createPaginator: createPaginator2 } = (init_dist_es(), __toCommonJS(dist_es_exports));
+    var { normalizeProvider: normalizeProvider3, getSmithyContext: getSmithyContext2, ServiceException: ServiceException2, NoOpLogger: NoOpLogger2, emitWarningIfUnsupportedVersion: emitWarningIfUnsupportedVersion3, loadConfigsForDefaultMode: loadConfigsForDefaultMode2, getDefaultExtensionConfiguration: getDefaultExtensionConfiguration2, resolveDefaultRuntimeConfig: resolveDefaultRuntimeConfig2, Client: Client2, makeBuilder: makeBuilder2, createAggregatedClient: createAggregatedClient2 } = (init_client2(), __toCommonJS(client_exports));
+    var { Command: $Command } = (init_client2(), __toCommonJS(client_exports));
+    exports.$Command = $Command;
+    exports.__Client = Client2;
+    var { resolveDefaultsModeConfig: resolveDefaultsModeConfig2, loadConfig: loadConfig2, NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS: NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS2, NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS: NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS2, NODE_REGION_CONFIG_OPTIONS: NODE_REGION_CONFIG_OPTIONS2, NODE_REGION_CONFIG_FILE_OPTIONS: NODE_REGION_CONFIG_FILE_OPTIONS2, resolveRegionConfig: resolveRegionConfig2 } = (init_config2(), __toCommonJS(config_exports));
+    var { BinaryDecisionDiagram: BinaryDecisionDiagram2, EndpointCache: EndpointCache2, decideEndpoint: decideEndpoint2, customEndpointFunctions: customEndpointFunctions2, resolveEndpointConfig: resolveEndpointConfig2, getEndpointPlugin: getEndpointPlugin2 } = (init_endpoints(), __toCommonJS(endpoints_exports));
+    var { parseUrl: parseUrl2, getHttpHandlerExtensionConfiguration: getHttpHandlerExtensionConfiguration2, resolveHttpHandlerRuntimeConfig: resolveHttpHandlerRuntimeConfig2, getContentLengthPlugin: getContentLengthPlugin2 } = (init_protocols(), __toCommonJS(protocols_exports));
+    var { DEFAULT_RETRY_MODE: DEFAULT_RETRY_MODE2, NODE_RETRY_MODE_CONFIG_OPTIONS: NODE_RETRY_MODE_CONFIG_OPTIONS2, NODE_MAX_ATTEMPT_CONFIG_OPTIONS: NODE_MAX_ATTEMPT_CONFIG_OPTIONS2, resolveRetryConfig: resolveRetryConfig2, getRetryPlugin: getRetryPlugin2 } = (init_retry2(), __toCommonJS(retry_exports));
+    var { TypeRegistry: TypeRegistry2, getSchemaSerdePlugin: getSchemaSerdePlugin2 } = (init_schema(), __toCommonJS(schema_exports2));
+    var { resolveAwsSdkSigV4Config: resolveAwsSdkSigV4Config2, AwsSdkSigV4Signer: AwsSdkSigV4Signer2, NODE_AUTH_SCHEME_PREFERENCE_OPTIONS: NODE_AUTH_SCHEME_PREFERENCE_OPTIONS2 } = (init_httpAuthSchemes2(), __toCommonJS(httpAuthSchemes_exports));
+    var { defaultProvider } = require_dist_cjs15();
+    var { toUtf8: toUtf83, fromUtf8: fromUtf83, toBase64: toBase643, fromBase64: fromBase642, calculateBodyLength: calculateBodyLength2 } = (init_serde(), __toCommonJS(serde_exports));
+    var { streamCollector: streamCollector7, NodeHttpHandler } = require_dist_cjs6();
+    var { AwsJson1_0Protocol: AwsJson1_0Protocol2 } = (init_protocols2(), __toCommonJS(protocols_exports2));
+    var { Sha256 } = (init_checksum2(), __toCommonJS(checksum_exports));
+    var defaultPinpointSMSVoiceV2HttpAuthSchemeParametersProvider = async (config, context, input) => {
+      return {
+        operation: getSmithyContext2(context).operation,
+        region: await normalizeProvider3(config.region)() || (() => {
+          throw new Error("expected `region` to be configured for `aws.auth#sigv4`");
+        })()
+      };
+    };
+    function createAwsAuthSigv4HttpAuthOption5(authParameters) {
+      return {
+        schemeId: "aws.auth#sigv4",
+        signingProperties: {
+          name: "sms-voice",
+          region: authParameters.region
+        },
+        propertiesExtractor: (config, context) => ({
+          signingProperties: {
+            config,
+            context
+          }
+        })
+      };
+    }
+    var defaultPinpointSMSVoiceV2HttpAuthSchemeProvider = (authParameters) => {
+      const options = [];
+      switch (authParameters.operation) {
+        default: {
+          options.push(createAwsAuthSigv4HttpAuthOption5(authParameters));
+        }
+      }
+      return options;
+    };
+    var resolveHttpAuthSchemeConfig5 = (config) => {
+      const config_0 = resolveAwsSdkSigV4Config2(config);
+      return Object.assign(config_0, {
+        authSchemePreference: normalizeProvider3(config.authSchemePreference ?? [])
+      });
+    };
+    var resolveClientEndpointParameters5 = (options) => {
+      return Object.assign(options, {
+        useDualstackEndpoint: options.useDualstackEndpoint ?? false,
+        useFipsEndpoint: options.useFipsEndpoint ?? false,
+        defaultSigningName: "sms-voice"
+      });
+    };
+    var commonParams5 = {
+      UseFIPS: { type: "builtInParams", name: "useFipsEndpoint" },
+      Endpoint: { type: "builtInParams", name: "endpoint" },
+      Region: { type: "builtInParams", name: "region" },
+      UseDualStack: { type: "builtInParams", name: "useDualstackEndpoint" }
+    };
+    var version2 = "3.1089.0";
+    var packageInfo = {
+      version: version2
+    };
+    var k5 = "ref";
+    var a5 = -1;
+    var b5 = true;
+    var c5 = "isSet";
+    var d5 = "PartitionResult";
+    var e5 = "booleanEquals";
+    var f5 = "getAttr";
+    var g5 = { [k5]: "Endpoint" };
+    var h5 = { [k5]: d5 };
+    var i5 = {};
+    var j5 = [{ [k5]: "Region" }];
+    var _data5 = {
+      conditions: [
+        [c5, [g5]],
+        [c5, j5],
+        ["aws.partition", j5, d5],
+        [e5, [{ [k5]: "UseFIPS" }, b5]],
+        [e5, [{ [k5]: "UseDualStack" }, b5]],
+        [e5, [{ fn: f5, argv: [h5, "supportsDualStack"] }, b5]],
+        [e5, [{ fn: f5, argv: [h5, "supportsFIPS"] }, b5]]
+      ],
+      results: [
+        [a5],
+        [a5, "Invalid Configuration: FIPS and custom endpoint are not supported"],
+        [a5, "Invalid Configuration: Dualstack and custom endpoint are not supported"],
+        [g5, i5],
+        ["https://sms-voice-fips.{Region}.{PartitionResult#dualStackDnsSuffix}", i5],
+        [a5, "FIPS and DualStack are enabled, but this partition does not support one or both"],
+        ["https://sms-voice-fips.{Region}.{PartitionResult#dnsSuffix}", i5],
+        [a5, "FIPS is enabled but this partition does not support FIPS"],
+        ["https://sms-voice.{Region}.{PartitionResult#dualStackDnsSuffix}", i5],
+        [a5, "DualStack is enabled but this partition does not support DualStack"],
+        ["https://sms-voice.{Region}.{PartitionResult#dnsSuffix}", i5],
+        [a5, "Invalid Configuration: Missing Region"]
+      ]
+    };
+    var root5 = 2;
+    var r5 = 1e8;
+    var nodes5 = new Int32Array([
+      -1,
+      1,
+      -1,
+      0,
+      12,
+      3,
+      1,
+      4,
+      r5 + 11,
+      2,
+      5,
+      r5 + 11,
+      3,
+      8,
+      6,
+      4,
+      7,
+      r5 + 10,
+      5,
+      r5 + 8,
+      r5 + 9,
+      4,
+      10,
+      9,
+      6,
+      r5 + 6,
+      r5 + 7,
+      5,
+      11,
+      r5 + 5,
+      6,
+      r5 + 4,
+      r5 + 5,
+      3,
+      r5 + 1,
+      13,
+      4,
+      r5 + 2,
+      r5 + 3
+    ]);
+    var bdd5 = BinaryDecisionDiagram2.from(nodes5, root5, _data5.conditions, _data5.results);
+    var cache7 = new EndpointCache2({
+      size: 50,
+      params: ["Endpoint", "Region", "UseDualStack", "UseFIPS"]
+    });
+    var defaultEndpointResolver5 = (endpointParams, context = {}) => {
+      return cache7.get(endpointParams, () => decideEndpoint2(bdd5, {
+        endpointParams,
+        logger: context.logger
+      }));
+    };
+    customEndpointFunctions2.aws = awsEndpointFunctions2;
+    var PinpointSMSVoiceV2ServiceException = class _PinpointSMSVoiceV2ServiceException extends ServiceException2 {
+      constructor(options) {
+        super(options);
+        Object.setPrototypeOf(this, _PinpointSMSVoiceV2ServiceException.prototype);
+      }
+    };
+    var AccessDeniedException3 = class _AccessDeniedException extends PinpointSMSVoiceV2ServiceException {
+      name = "AccessDeniedException";
+      $fault = "client";
+      Message;
+      Reason;
+      constructor(opts) {
+        super({
+          name: "AccessDeniedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _AccessDeniedException.prototype);
+        this.Message = opts.Message;
+        this.Reason = opts.Reason;
+      }
+    };
+    var ConflictException = class _ConflictException extends PinpointSMSVoiceV2ServiceException {
+      name = "ConflictException";
+      $fault = "client";
+      Message;
+      Reason;
+      ResourceType;
+      ResourceId;
+      constructor(opts) {
+        super({
+          name: "ConflictException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ConflictException.prototype);
+        this.Message = opts.Message;
+        this.Reason = opts.Reason;
+        this.ResourceType = opts.ResourceType;
+        this.ResourceId = opts.ResourceId;
+      }
+    };
+    var InternalServerException3 = class _InternalServerException extends PinpointSMSVoiceV2ServiceException {
+      name = "InternalServerException";
+      $fault = "server";
+      $retryable = {};
+      Message;
+      RequestId;
+      constructor(opts) {
+        super({
+          name: "InternalServerException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InternalServerException.prototype);
+        this.Message = opts.Message;
+        this.RequestId = opts.RequestId;
+      }
+    };
+    var ResourceNotFoundException2 = class _ResourceNotFoundException extends PinpointSMSVoiceV2ServiceException {
+      name = "ResourceNotFoundException";
+      $fault = "client";
+      Message;
+      ResourceType;
+      ResourceId;
+      constructor(opts) {
+        super({
+          name: "ResourceNotFoundException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ResourceNotFoundException.prototype);
+        this.Message = opts.Message;
+        this.ResourceType = opts.ResourceType;
+        this.ResourceId = opts.ResourceId;
+      }
+    };
+    var ServiceQuotaExceededException = class _ServiceQuotaExceededException extends PinpointSMSVoiceV2ServiceException {
+      name = "ServiceQuotaExceededException";
+      $fault = "client";
+      Message;
+      Reason;
+      constructor(opts) {
+        super({
+          name: "ServiceQuotaExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ServiceQuotaExceededException.prototype);
+        this.Message = opts.Message;
+        this.Reason = opts.Reason;
+      }
+    };
+    var ThrottlingException = class _ThrottlingException extends PinpointSMSVoiceV2ServiceException {
+      name = "ThrottlingException";
+      $fault = "client";
+      $retryable = {
+        throttling: true
+      };
+      Message;
+      constructor(opts) {
+        super({
+          name: "ThrottlingException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ThrottlingException.prototype);
+        this.Message = opts.Message;
+      }
+    };
+    var ValidationException2 = class _ValidationException extends PinpointSMSVoiceV2ServiceException {
+      name = "ValidationException";
+      $fault = "client";
+      Message;
+      Reason;
+      Fields;
+      constructor(opts) {
+        super({
+          name: "ValidationException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ValidationException.prototype);
+        this.Message = opts.Message;
+        this.Reason = opts.Reason;
+        this.Fields = opts.Fields;
+      }
+    };
+    var _A2 = "Action";
+    var _AA = "AccountAttribute";
+    var _AAL = "AccountAttributeList";
+    var _AAc = "AccountAttributes";
+    var _AAd = "AdditionalAttributes";
+    var _AB = "AttachmentBody";
+    var _ABs = "AssociationBehavior";
+    var _AD = "AccountDefault";
+    var _ADE3 = "AccessDeniedException";
+    var _AL = "AccountLimit";
+    var _ALL = "AccountLimitList";
+    var _ALc = "AccountLimits";
+    var _AOI = "AssociateOriginationIdentity";
+    var _AOIR = "AssociateOriginationIdentityRequest";
+    var _AOIRs = "AssociateOriginationIdentityResult";
+    var _APC = "AssociateProtectConfiguration";
+    var _APCR = "AssociateProtectConfigurationRequest";
+    var _APCRs = "AssociateProtectConfigurationResult";
+    var _AR2 = "AwsReview";
+    var _ART = "AwsReviewingTimestamp";
+    var _AS = "AttachmentStatus";
+    var _AT3 = "ApprovedTimestamp";
+    var _ATr = "ArchivedTimestamp";
+    var _AU = "AttachmentUrl";
+    var _AUER = "AttachmentUploadErrorReason";
+    var _AVN = "ApprovedVersionNumber";
+    var _Ap = "Application";
+    var _B = "Body";
+    var _C2 = "Country";
+    var _CC = "CardContents";
+    var _CCE = "CreateCalendarEvent";
+    var _CCS = "CreateConfigurationSet";
+    var _CCSR = "CreateConfigurationSetRequest";
+    var _CCSRr = "CreateConfigurationSetResult";
+    var _CCa = "CardContent";
+    var _CE = "ConflictException";
+    var _CED = "CreateEventDestination";
+    var _CEDR = "CreateEventDestinationRequest";
+    var _CEDRr = "CreateEventDestinationResult";
+    var _CL = "CarrierLookup";
+    var _CLR = "CarrierLookupRequest";
+    var _CLRa = "CarrierLookupResult";
+    var _CLS = "CountryLaunchStatus";
+    var _CLSF = "CountryLaunchStatusFilter";
+    var _CLSFL = "CountryLaunchStatusFilterList";
+    var _CLSI = "CountryLaunchStatusInformation";
+    var _CLSIL = "CountryLaunchStatusInformationList";
+    var _CN = "CarrierName";
+    var _CNC = "CreateNotifyConfiguration";
+    var _CNCR = "CreateNotifyConfigurationRequest";
+    var _CNCRr = "CreateNotifyConfigurationResult";
+    var _CNo = "CountryName";
+    var _CO = "CardOrientation";
+    var _COIR = "CustomerOwnedIdentityRequired";
+    var _COOL = "CreateOptOutList";
+    var _COOLR = "CreateOptOutListRequest";
+    var _COOLRr = "CreateOptOutListResult";
+    var _CP = "CreatePool";
+    var _CPC = "CreateProtectConfiguration";
+    var _CPCR = "CreateProtectConfigurationRequest";
+    var _CPCRr = "CreateProtectConfigurationResult";
+    var _CPR = "CreatePoolRequest";
+    var _CPRr = "CreatePoolResult";
+    var _CR = "CreateRegistration";
+    var _CRA = "CreateRcsAgent";
+    var _CRAR = "CreateRcsAgentRequest";
+    var _CRARr = "CreateRcsAgentResult";
+    var _CRARre = "CreateRegistrationAssociationRequest";
+    var _CRARrea = "CreateRegistrationAssociationResult";
+    var _CRARreat = "CreateRegistrationAttachmentRequest";
+    var _CRARreate = "CreateRegistrationAttachmentResult";
+    var _CRAr = "CreateRegistrationAssociation";
+    var _CRAre = "CreateRegistrationAttachment";
+    var _CRR = "CreateRegistrationRequest";
+    var _CRRr = "CreateRegistrationResult";
+    var _CRS = "CountryRuleSet";
+    var _CRSU = "CountryRuleSetUpdates";
+    var _CRV = "CreateRegistrationVersion";
+    var _CRVR = "CreateRegistrationVersionRequest";
+    var _CRVRr = "CreateRegistrationVersionResult";
+    var _CS2 = "CarrierStatus";
+    var _CSA = "ConfigurationSetArn";
+    var _CSF = "ConfigurationSetFilter";
+    var _CSFL = "ConfigurationSetFilterList";
+    var _CSI = "CarrierStatusInformation";
+    var _CSIL = "CarrierStatusInformationList";
+    var _CSILo = "ConfigurationSetInformationList";
+    var _CSIo = "ConfigurationSetInformation";
+    var _CSN = "ConfigurationSetName";
+    var _CSNo = "ConfigurationSetNames";
+    var _CSo = "ConfigurationSets";
+    var _CT2 = "ClientToken";
+    var _CTr = "CreatedTimestamp";
+    var _CVDN = "CreateVerifiedDestinationNumber";
+    var _CVDNR = "CreateVerifiedDestinationNumberRequest";
+    var _CVDNRr = "CreateVerifiedDestinationNumberResult";
+    var _CVN = "CurrentVersionNumber";
+    var _CW = "CardWidth";
+    var _CWLD = "CloudWatchLogsDestination";
+    var _Ca = "Carrier";
+    var _Car = "Carousel";
+    var _Ch = "Channels";
+    var _Cha = "Channel";
+    var _Co = "Content";
+    var _Con = "Context";
+    var _D = "Description";
+    var _DAA = "DescribeAccountAttributes";
+    var _DAAR = "DescribeAccountAttributesRequest";
+    var _DAARe = "DescribeAccountAttributesResult";
+    var _DADPC = "DeleteAccountDefaultProtectConfiguration";
+    var _DADPCR = "DeleteAccountDefaultProtectConfigurationRequest";
+    var _DADPCRe = "DeleteAccountDefaultProtectConfigurationResult";
+    var _DAL = "DescribeAccountLimits";
+    var _DALR = "DescribeAccountLimitsRequest";
+    var _DALRe = "DescribeAccountLimitsResult";
+    var _DB = "DisassociationBehavior";
+    var _DCC = "DialingCountryCode";
+    var _DCP = "DestinationCountryParameters";
+    var _DCS = "DeleteConfigurationSet";
+    var _DCSR = "DeleteConfigurationSetRequest";
+    var _DCSRe = "DeleteConfigurationSetResult";
+    var _DCSRes = "DescribeConfigurationSetsRequest";
+    var _DCSResc = "DescribeConfigurationSetsResult";
+    var _DCSe = "DescribeConfigurationSets";
+    var _DDMT = "DeleteDefaultMessageType";
+    var _DDMTR = "DeleteDefaultMessageTypeRequest";
+    var _DDMTRe = "DeleteDefaultMessageTypeResult";
+    var _DDSI = "DeleteDefaultSenderId";
+    var _DDSIR = "DeleteDefaultSenderIdRequest";
+    var _DDSIRe = "DeleteDefaultSenderIdResult";
+    var _DED = "DeleteEventDestination";
+    var _DEDR = "DeleteEventDestinationRequest";
+    var _DEDRe = "DeleteEventDestinationResult";
+    var _DH = "DisplayHints";
+    var _DK = "DeleteKeyword";
+    var _DKR = "DeleteKeywordRequest";
+    var _DKRe = "DeleteKeywordResult";
+    var _DKRes = "DescribeKeywordsRequest";
+    var _DKResc = "DescribeKeywordsResult";
+    var _DKe = "DescribeKeywords";
+    var _DL = "DocumentationLink";
+    var _DMFE = "DefaultMessageFeedbackEnabled";
+    var _DMMSLO = "DeleteMediaMessageSpendLimitOverride";
+    var _DMMSLOR = "DeleteMediaMessageSpendLimitOverrideRequest";
+    var _DMMSLORe = "DeleteMediaMessageSpendLimitOverrideResult";
+    var _DMT = "DefaultMessageType";
+    var _DN = "DisplayName";
+    var _DNC = "DeleteNotifyConfiguration";
+    var _DNCR = "DeleteNotifyConfigurationRequest";
+    var _DNCRe = "DeleteNotifyConfigurationResult";
+    var _DNCRes = "DescribeNotifyConfigurationsRequest";
+    var _DNCResc = "DescribeNotifyConfigurationsResult";
+    var _DNCe = "DescribeNotifyConfigurations";
+    var _DNMSLO = "DeleteNotifyMessageSpendLimitOverride";
+    var _DNMSLOR = "DeleteNotifyMessageSpendLimitOverrideRequest";
+    var _DNMSLORe = "DeleteNotifyMessageSpendLimitOverrideResult";
+    var _DNT = "DescribeNotifyTemplates";
+    var _DNTR = "DescribeNotifyTemplatesRequest";
+    var _DNTRe = "DescribeNotifyTemplatesResult";
+    var _DOI = "DisassociateOriginationIdentity";
+    var _DOIR = "DisassociateOriginationIdentityRequest";
+    var _DOIRi = "DisassociateOriginationIdentityResult";
+    var _DOOL = "DeleteOptOutList";
+    var _DOOLR = "DeleteOptOutListRequest";
+    var _DOOLRe = "DeleteOptOutListResult";
+    var _DOOLRes = "DescribeOptOutListsRequest";
+    var _DOOLResc = "DescribeOptOutListsResult";
+    var _DOOLe = "DescribeOptOutLists";
+    var _DOON = "DeleteOptedOutNumber";
+    var _DOONR = "DeleteOptedOutNumberRequest";
+    var _DOONRe = "DeleteOptedOutNumberResult";
+    var _DOONRes = "DescribeOptedOutNumbersRequest";
+    var _DOONResc = "DescribeOptedOutNumbersResult";
+    var _DOONe = "DescribeOptedOutNumbers";
+    var _DP = "DialPhone";
+    var _DPC = "DeleteProtectConfiguration";
+    var _DPCA = "DefaultProtectConfigurationArn";
+    var _DPCI = "DefaultProtectConfigurationId";
+    var _DPCR = "DeleteProtectConfigurationRequest";
+    var _DPCRSNO = "DeleteProtectConfigurationRuleSetNumberOverride";
+    var _DPCRSNOR = "DeleteProtectConfigurationRuleSetNumberOverrideRequest";
+    var _DPCRSNORe = "DeleteProtectConfigurationRuleSetNumberOverrideResult";
+    var _DPCRe = "DeleteProtectConfigurationResult";
+    var _DPCRes = "DescribeProtectConfigurationsRequest";
+    var _DPCResc = "DescribeProtectConfigurationsResult";
+    var _DPCRi = "DisassociateProtectConfigurationRequest";
+    var _DPCRis = "DisassociateProtectConfigurationResult";
+    var _DPCe = "DescribeProtectConfigurations";
+    var _DPCi = "DisassociateProtectConfiguration";
+    var _DPE = "DeletionProtectionEnabled";
+    var _DPN = "DestinationPhoneNumber";
+    var _DPNR = "DescribePhoneNumbersRequest";
+    var _DPNRe = "DescribePhoneNumbersResult";
+    var _DPNe = "DestinationPhoneNumbers";
+    var _DPNes = "DescribePhoneNumbers";
+    var _DPR = "DeletePoolRequest";
+    var _DPRe = "DeletePoolResult";
+    var _DPRes = "DescribePoolsRequest";
+    var _DPResc = "DescribePoolsResult";
+    var _DPe = "DeletePool";
+    var _DPes = "DescribePools";
+    var _DR = "DeniedReason";
+    var _DRA = "DeleteRcsAgent";
+    var _DRACLS = "DescribeRcsAgentCountryLaunchStatus";
+    var _DRACLSR = "DescribeRcsAgentCountryLaunchStatusRequest";
+    var _DRACLSRe = "DescribeRcsAgentCountryLaunchStatusResult";
+    var _DRAR = "DeleteRcsAgentRequest";
+    var _DRARe = "DeleteRcsAgentResult";
+    var _DRARel = "DeleteRegistrationAttachmentRequest";
+    var _DRARele = "DeleteRegistrationAttachmentResult";
+    var _DRARes = "DescribeRcsAgentsRequest";
+    var _DRAResc = "DescribeRcsAgentsResult";
+    var _DRARescr = "DescribeRegistrationAttachmentsRequest";
+    var _DRARescri = "DescribeRegistrationAttachmentsResult";
+    var _DRAe = "DeleteRegistrationAttachment";
+    var _DRAes = "DescribeRcsAgents";
+    var _DRAesc = "DescribeRegistrationAttachments";
+    var _DRFD = "DescribeRegistrationFieldDefinitions";
+    var _DRFDR = "DescribeRegistrationFieldDefinitionsRequest";
+    var _DRFDRe = "DescribeRegistrationFieldDefinitionsResult";
+    var _DRFV = "DeleteRegistrationFieldValue";
+    var _DRFVR = "DeleteRegistrationFieldValueRequest";
+    var _DRFVRe = "DeleteRegistrationFieldValueResult";
+    var _DRFVRes = "DescribeRegistrationFieldValuesRequest";
+    var _DRFVResc = "DescribeRegistrationFieldValuesResult";
+    var _DRFVe = "DescribeRegistrationFieldValues";
+    var _DRMSLO = "DeleteRcsMessageSpendLimitOverride";
+    var _DRMSLOR = "DeleteRcsMessageSpendLimitOverrideRequest";
+    var _DRMSLORe = "DeleteRcsMessageSpendLimitOverrideResult";
+    var _DRP = "DeleteResourcePolicy";
+    var _DRPR = "DeleteResourcePolicyRequest";
+    var _DRPRe = "DeleteResourcePolicyResult";
+    var _DRR = "DeleteRegistrationRequest";
+    var _DRRe = "DeleteRegistrationResult";
+    var _DRRes = "DescribeRegistrationsRequest";
+    var _DRResc = "DescribeRegistrationsResult";
+    var _DRSD = "DescribeRegistrationSectionDefinitions";
+    var _DRSDR = "DescribeRegistrationSectionDefinitionsRequest";
+    var _DRSDRe = "DescribeRegistrationSectionDefinitionsResult";
+    var _DRTD = "DescribeRegistrationTypeDefinitions";
+    var _DRTDR = "DescribeRegistrationTypeDefinitionsRequest";
+    var _DRTDRe = "DescribeRegistrationTypeDefinitionsResult";
+    var _DRV = "DescribeRegistrationVersions";
+    var _DRVR = "DescribeRegistrationVersionsRequest";
+    var _DRVRe = "DescribeRegistrationVersionsResult";
+    var _DRVRi = "DiscardRegistrationVersionRequest";
+    var _DRVRis = "DiscardRegistrationVersionResult";
+    var _DRVi = "DiscardRegistrationVersion";
+    var _DRe = "DeniedReasons";
+    var _DRel = "DeleteRegistration";
+    var _DRes = "DescribeRegistrations";
+    var _DRr = "DryRun";
+    var _DSA = "DeliveryStreamArn";
+    var _DSI = "DefaultSenderId";
+    var _DSIR = "DescribeSenderIdsRequest";
+    var _DSIRe = "DescribeSenderIdsResult";
+    var _DSIe = "DescribeSenderIds";
+    var _DSL = "DescribeSpendLimits";
+    var _DSLR = "DescribeSpendLimitsRequest";
+    var _DSLRe = "DescribeSpendLimitsResult";
+    var _DT = "DocumentationTitle";
+    var _DTI = "DefaultTemplateId";
+    var _DTMSLO = "DeleteTextMessageSpendLimitOverride";
+    var _DTMSLOR = "DeleteTextMessageSpendLimitOverrideRequest";
+    var _DTMSLORe = "DeleteTextMessageSpendLimitOverrideResult";
+    var _DTe = "DeniedTimestamp";
+    var _DTi = "DiscardedTimestamp";
+    var _DTr = "DraftTimestamp";
+    var _DV = "DefaultValue";
+    var _DVDN = "DeleteVerifiedDestinationNumber";
+    var _DVDNR = "DeleteVerifiedDestinationNumberRequest";
+    var _DVDNRe = "DeleteVerifiedDestinationNumberResult";
+    var _DVDNRes = "DescribeVerifiedDestinationNumbersRequest";
+    var _DVDNResc = "DescribeVerifiedDestinationNumbersResult";
+    var _DVDNe = "DescribeVerifiedDestinationNumbers";
+    var _DVMSLO = "DeleteVoiceMessageSpendLimitOverride";
+    var _DVMSLOR = "DeleteVoiceMessageSpendLimitOverrideRequest";
+    var _DVMSLORe = "DeleteVoiceMessageSpendLimitOverrideResult";
+    var _E2 = "Enabled";
+    var _EC = "EnabledChannels";
+    var _ECn = "EnabledCountries";
+    var _ED = "EventDestinations";
+    var _EDL = "EventDestinationList";
+    var _EDN = "EventDestinationName";
+    var _EDv = "EventDestination";
+    var _EL = "EnforcedLimit";
+    var _EPN = "E164PhoneNumber";
+    var _ET = "ExpirationTimestamp";
+    var _ETV = "ExampleTextValue";
+    var _ETn = "EndTime";
+    var _EUOO = "EndUserOptedOut";
+    var _F = "Fields";
+    var _FC = "FallbackConfiguration";
+    var _FM = "FileMessage";
+    var _FP = "FieldPath";
+    var _FPi = "FieldPaths";
+    var _FR = "FieldRequirement";
+    var _FT = "FieldType";
+    var _FU = "FileUrl";
+    var _Fe = "Feedback";
+    var _Fi = "Filters";
+    var _GPCCRS = "GetProtectConfigurationCountryRuleSet";
+    var _GPCCRSR = "GetProtectConfigurationCountryRuleSetRequest";
+    var _GPCCRSRe = "GetProtectConfigurationCountryRuleSetResult";
+    var _GRP = "GetResourcePolicy";
+    var _GRPR = "GetResourcePolicyRequest";
+    var _GRPRe = "GetResourcePolicyResult";
+    var _H = "Height";
+    var _ICC = "IsoCountryCode";
+    var _ICCs = "IsoCountryCodes";
+    var _IRA = "IamRoleArn";
+    var _ISE3 = "InternalServerException";
+    var _ISEn2 = "InternationalSendingEnabled";
+    var _K2 = "Keyword";
+    var _KA = "KeywordAction";
+    var _KF = "KeywordFilter";
+    var _KFD = "KinesisFirehoseDestination";
+    var _KFL = "KeywordFilterList";
+    var _KI = "KeywordInformation";
+    var _KIL = "KeywordInformationList";
+    var _KM = "KeywordMessage";
+    var _Ke = "Keywords";
+    var _Key = "Key";
+    var _L = "Latitude";
+    var _LC = "LanguageCode";
+    var _LD = "LongDescription";
+    var _LDVN = "LatestDeniedVersionNumber";
+    var _LGA = "LogGroupArn";
+    var _LNC = "ListNotifyCountries";
+    var _LNCR = "ListNotifyCountriesRequest";
+    var _LNCRi = "ListNotifyCountriesResult";
+    var _LPCRSNO = "ListProtectConfigurationRuleSetNumberOverrides";
+    var _LPCRSNOF = "ListProtectConfigurationRuleSetNumberOverrideFilter";
+    var _LPCRSNOR = "ListProtectConfigurationRuleSetNumberOverridesRequest";
+    var _LPCRSNORi = "ListProtectConfigurationRuleSetNumberOverridesResult";
+    var _LPOI = "ListPoolOriginationIdentities";
+    var _LPOIR = "ListPoolOriginationIdentitiesRequest";
+    var _LPOIRi = "ListPoolOriginationIdentitiesResult";
+    var _LRA = "ListRegistrationAssociations";
+    var _LRAR = "ListRegistrationAssociationsRequest";
+    var _LRARi = "ListRegistrationAssociationsResult";
+    var _LTFR = "ListTagsForResource";
+    var _LTFRR = "ListTagsForResourceRequest";
+    var _LTFRRi = "ListTagsForResourceResult";
+    var _La = "Label";
+    var _Lo = "Longitude";
+    var _M = "Message";
+    var _MB = "MessageBody";
+    var _MBTT = "MessageBodyTextType";
+    var _MC = "MinChoices";
+    var _MCC = "MCC";
+    var _MCa = "MaxChoices";
+    var _MET = "MatchingEventTypes";
+    var _MFE = "MessageFeedbackEnabled";
+    var _MFS = "MessageFeedbackStatus";
+    var _MI = "MessageId";
+    var _ML = "MonthlyLimit";
+    var _MLP = "MonthlyLeasingPrice";
+    var _MLa = "MaxLimit";
+    var _MLax = "MaxLength";
+    var _MLi = "MinLength";
+    var _MNC = "MNC";
+    var _MP = "MaxPrice";
+    var _MPPM = "MaxPricePerMinute";
+    var _MR = "MaxResults";
+    var _MT = "MessageType";
+    var _MTT = "MessageTrafficType";
+    var _MTe = "MessageTypes";
+    var _MU = "MediaUrls";
+    var _MV = "MinValue";
+    var _MVa = "MaxValue";
+    var _Ma = "Max";
+    var _Me = "Media";
+    var _N = "Name";
+    var _NC = "NotifyConfigurations";
+    var _NCA = "NotifyConfigurationArn";
+    var _NCF = "NotifyConfigurationFilter";
+    var _NCFL = "NotifyConfigurationFilterList";
+    var _NCI = "NotifyConfigurationId";
+    var _NCIL = "NotifyConfigurationInformationList";
+    var _NCILo = "NotifyCountryInformationList";
+    var _NCIo = "NotifyConfigurationIds";
+    var _NCIot = "NotifyConfigurationInformation";
+    var _NCIoti = "NotifyCountryInformation";
+    var _NCo = "NotifyCountries";
+    var _NCu = "NumberCapability";
+    var _NCum = "NumberCapabilities";
+    var _NETL = "NonEmptyTagList";
+    var _NT = "NextToken";
+    var _NTF = "NotifyTemplateFilter";
+    var _NTFL = "NotifyTemplateFilterList";
+    var _NTI = "NotifyTemplateInformation";
+    var _NTIL = "NotifyTemplateInformationList";
+    var _NTo = "NotifyTemplates";
+    var _NTu = "NumberType";
+    var _O = "Owner";
+    var _OI = "OriginationIdentity";
+    var _OIA = "OriginationIdentityArn";
+    var _OIM = "OriginationIdentityMetadata";
+    var _OIML = "OriginationIdentityMetadataList";
+    var _OIr = "OriginationIdentities";
+    var _OOF = "OptedOutFilter";
+    var _OOFL = "OptedOutFilterList";
+    var _OOL = "OptOutLists";
+    var _OOLA = "OptOutListArn";
+    var _OOLI = "OptOutListInformation";
+    var _OOLIL = "OptOutListInformationList";
+    var _OOLN = "OptOutListName";
+    var _OOLNp = "OptOutListNames";
+    var _OON = "OptedOutNumber";
+    var _OONI = "OptedOutNumberInformation";
+    var _OONIL = "OptedOutNumberInformationList";
+    var _OONp = "OptedOutNumbers";
+    var _OOT = "OptedOutTimestamp";
+    var _OU = "OpenUrl";
+    var _Op = "Option";
+    var _Opt = "Options";
+    var _Ov = "Overridden";
+    var _P2 = "Policy";
+    var _PA2 = "PoolArn";
+    var _PC2 = "ProtectConfigurations";
+    var _PCA = "ProtectConfigurationArn";
+    var _PCCRS = "ProtectConfigurationCountryRuleSet";
+    var _PCCRSI = "ProtectConfigurationCountryRuleSetInformation";
+    var _PCF = "ProtectConfigurationFilter";
+    var _PCFL = "ProtectConfigurationFilterList";
+    var _PCI = "ProtectConfigurationId";
+    var _PCIL = "ProtectConfigurationInformationList";
+    var _PCIr = "ProtectConfigurationIds";
+    var _PCIro = "ProtectConfigurationInformation";
+    var _PCRSNO = "ProtectConfigurationRuleSetNumberOverride";
+    var _PCRSNOFI = "ProtectConfigurationRuleSetNumberOverrideFilterItem";
+    var _PCRSNOL = "ProtectConfigurationRuleSetNumberOverrideList";
+    var _PD = "PostbackData";
+    var _PF = "PoolFilter";
+    var _PFL = "PoolFilterList";
+    var _PI2 = "PoolId";
+    var _PIL = "PoolInformationList";
+    var _PIo = "PoolIds";
+    var _PIoo = "PoolInformation";
+    var _PK = "PutKeyword";
+    var _PKR = "PutKeywordRequest";
+    var _PKRu = "PutKeywordResult";
+    var _PMF = "PutMessageFeedback";
+    var _PMFR = "PutMessageFeedbackRequest";
+    var _PMFRu = "PutMessageFeedbackResult";
+    var _PN = "PhoneNumber";
+    var _PNA = "PhoneNumberArn";
+    var _PNF = "PhoneNumberFilter";
+    var _PNFL = "PhoneNumberFilterList";
+    var _PNI = "PhoneNumberIds";
+    var _PNIL = "PhoneNumberInformationList";
+    var _PNIh = "PhoneNumberInformation";
+    var _PNIho = "PhoneNumberId";
+    var _PNT = "PhoneNumberType";
+    var _PNh = "PhoneNumbers";
+    var _POIF = "PoolOriginationIdentitiesFilter";
+    var _POIFL = "PoolOriginationIdentitiesFilterList";
+    var _POON = "PutOptedOutNumber";
+    var _POONR = "PutOptedOutNumberRequest";
+    var _POONRu = "PutOptedOutNumberResult";
+    var _PPCRSNO = "PutProtectConfigurationRuleSetNumberOverride";
+    var _PPCRSNOR = "PutProtectConfigurationRuleSetNumberOverrideRequest";
+    var _PPCRSNORu = "PutProtectConfigurationRuleSetNumberOverrideResult";
+    var _PRFV = "PutRegistrationFieldValue";
+    var _PRFVR = "PutRegistrationFieldValueRequest";
+    var _PRFVRu = "PutRegistrationFieldValueResult";
+    var _PRP = "PutResourcePolicy";
+    var _PRPR = "PutResourcePolicyRequest";
+    var _PRPRu = "PutResourcePolicyResult";
+    var _PS = "ProtectStatus";
+    var _Pa = "Pattern";
+    var _Po = "Pools";
+    var _R = "Reason";
+    var _RA2 = "RegistrationArn";
+    var _RAA = "RcsAgentArn";
+    var _RAAe = "RegistrationAttachmentArn";
+    var _RAF = "RcsAgentFilter";
+    var _RAFL = "RcsAgentFilterList";
+    var _RAFLe = "RegistrationAssociationFilterList";
+    var _RAFLeg = "RegistrationAttachmentFilterList";
+    var _RAFe = "RegistrationAssociationFilter";
+    var _RAFeg = "RegistrationAttachmentFilter";
+    var _RAI = "RcsAgentId";
+    var _RAIL = "RcsAgentInformationList";
+    var _RAILe = "RegistrationAttachmentsInformationList";
+    var _RAIc = "RcsAgentIds";
+    var _RAIcs = "RcsAgentInformation";
+    var _RAIe = "RegistrationAttachmentId";
+    var _RAIeg = "RegistrationAttachmentIds";
+    var _RAIegi = "RegistrationAttachmentsInformation";
+    var _RAM = "RegistrationAssociationMetadata";
+    var _RAML = "RegistrationAssociationMetadataList";
+    var _RAT = "RequiresAuthenticationTimestamp";
+    var _RAc = "RcsAgents";
+    var _RAe = "ResourceArn";
+    var _RAeg = "RegistrationAttachments";
+    var _RAegi = "RegistrationAssociations";
+    var _RC2 = "RcsCarousel";
+    var _RCC = "RcsCardContent";
+    var _RCCC = "RcsCarouselCardContent";
+    var _RCCCL = "RcsCarouselCardContentList";
+    var _RCCEA = "RcsCreateCalendarEventAction";
+    var _RCCM = "RcsCarouselCardMedia";
+    var _RCM = "RcsCardMedia";
+    var _RCSAL = "RcsCardSuggestedActionList";
+    var _RCc = "RcsContent";
+    var _RCi = "RichCard";
+    var _RDPA = "RcsDialPhoneAction";
+    var _RDRI = "RegistrationDeniedReasonInformation";
+    var _RDRIL = "RegistrationDeniedReasonInformationList";
+    var _RF = "RegistrationFilter";
+    var _RFC = "RcsFallbackConfiguration";
+    var _RFD = "RegistrationFieldDefinitions";
+    var _RFDH = "RegistrationFieldDisplayHints";
+    var _RFDL = "RegistrationFieldDefinitionList";
+    var _RFDe = "RegistrationFieldDefinition";
+    var _RFL = "RegistrationFilterList";
+    var _RFM = "RcsFileMessage";
+    var _RFV = "RegistrationFieldValues";
+    var _RFVI = "RegistrationFieldValueInformation";
+    var _RFVIL = "RegistrationFieldValueInformationList";
+    var _RI = "ResourceId";
+    var _RIL = "RegistrationInformationList";
+    var _RIe = "RequestId";
+    var _RIeg = "RegistrationId";
+    var _RIegi = "RegistrationIds";
+    var _RIegis = "RegistrationInformation";
+    var _RL = "RequestLocation";
+    var _RMB = "ResolvedMessageBody";
+    var _RMC = "RcsMessageContent";
+    var _RNFE2 = "ResourceNotFoundException";
+    var _ROUA = "RcsOpenUrlAction";
+    var _RPI = "RcsPlatformId";
+    var _RPN = "ReleasePhoneNumber";
+    var _RPNR = "ReleasePhoneNumberRequest";
+    var _RPNRe = "ReleasePhoneNumberResult";
+    var _RPNReq = "RequestPhoneNumberRequest";
+    var _RPNRequ = "RequestPhoneNumberResult";
+    var _RPNe = "RequestPhoneNumber";
+    var _RR = "RejectionReason";
+    var _RRA = "RcsReplyAction";
+    var _RRLA = "RcsRequestLocationAction";
+    var _RS = "RegistrationStatus";
+    var _RSA = "RcsSuggestedAction";
+    var _RSAL = "RcsSuggestedActionList";
+    var _RSC = "RcsStandaloneCard";
+    var _RSD = "RegistrationSectionDefinitions";
+    var _RSDH = "RegistrationSectionDisplayHints";
+    var _RSDL = "RegistrationSectionDefinitionList";
+    var _RSDe = "RegistrationSectionDefinition";
+    var _RSI = "ReleaseSenderId";
+    var _RSIR = "ReleaseSenderIdRequest";
+    var _RSIRe = "ReleaseSenderIdResult";
+    var _RSIReq = "RequestSenderIdRequest";
+    var _RSIRequ = "RequestSenderIdResult";
+    var _RSIe = "RequestSenderId";
+    var _RSLA = "RcsShowLocationAction";
+    var _RSNO = "RuleSetNumberOverrides";
+    var _RT3 = "ResourceType";
+    var _RTD = "RegistrationTypeDefinitions";
+    var _RTDH = "RegistrationTypeDisplayHints";
+    var _RTDL = "RegistrationTypeDefinitionList";
+    var _RTDe = "RegistrationTypeDefinition";
+    var _RTF = "RegistrationTypeFilter";
+    var _RTFL = "RegistrationTypeFilterList";
+    var _RTM = "RcsTextMessage";
+    var _RTe = "RegistrationType";
+    var _RTeg = "RegistrationTypes";
+    var _RTev = "ReviewingTimestamp";
+    var _RTevo = "RevokedTimestamp";
+    var _RV = "RegistrationVersions";
+    var _RVF = "RegistrationVersionFilter";
+    var _RVFL = "RegistrationVersionFilterList";
+    var _RVI = "RegistrationVersionInformation";
+    var _RVIL = "RegistrationVersionInformationList";
+    var _RVS = "RegistrationVersionStatus";
+    var _RVSH = "RegistrationVersionStatusHistory";
+    var _Re = "Registrations";
+    var _Reg = "Registered";
+    var _Rep = "Reply";
+    var _Req = "Required";
+    var _S = "Status";
+    var _SA = "SupportedAssociations";
+    var _SADPC = "SetAccountDefaultProtectConfiguration";
+    var _SADPCR = "SetAccountDefaultProtectConfigurationRequest";
+    var _SADPCRe = "SetAccountDefaultProtectConfigurationResult";
+    var _SAL = "SupportedAssociationList";
+    var _SAu = "SupportedAssociation";
+    var _SC = "SelectChoices";
+    var _SCu = "SupportedChannels";
+    var _SCup = "SupportedCountries";
+    var _SD = "SnsDestination";
+    var _SDMFE = "SetDefaultMessageFeedbackEnabled";
+    var _SDMFER = "SetDefaultMessageFeedbackEnabledRequest";
+    var _SDMFERe = "SetDefaultMessageFeedbackEnabledResult";
+    var _SDMT = "SetDefaultMessageType";
+    var _SDMTR = "SetDefaultMessageTypeRequest";
+    var _SDMTRe = "SetDefaultMessageTypeResult";
+    var _SDNVC = "SendDestinationNumberVerificationCode";
+    var _SDNVCR = "SendDestinationNumberVerificationCodeRequest";
+    var _SDNVCRe = "SendDestinationNumberVerificationCodeResult";
+    var _SDSI = "SetDefaultSenderId";
+    var _SDSIR = "SetDefaultSenderIdRequest";
+    var _SDSIRe = "SetDefaultSenderIdResult";
+    var _SDh = "ShortDescription";
+    var _SI2 = "SenderId";
+    var _SIA = "SenderIdArn";
+    var _SIAC = "SenderIdAndCountry";
+    var _SIF = "SenderIdFilter";
+    var _SIFL = "SenderIdFilterList";
+    var _SII = "SenderIdInformation";
+    var _SIIL = "SenderIdInformationList";
+    var _SIL = "SenderIdList";
+    var _SIe = "SenderIds";
+    var _SL = "SpendLimits";
+    var _SLL = "SpendLimitList";
+    var _SLh = "ShowLocation";
+    var _SLp = "SpendLimit";
+    var _SMM = "SendMediaMessage";
+    var _SMMR = "SendMediaMessageRequest";
+    var _SMMRe = "SendMediaMessageResult";
+    var _SMMSLO = "SetMediaMessageSpendLimitOverride";
+    var _SMMSLOR = "SetMediaMessageSpendLimitOverrideRequest";
+    var _SMMSLORe = "SetMediaMessageSpendLimitOverrideResult";
+    var _SMOOE = "SelfManagedOptOutsEnabled";
+    var _SNMSLO = "SetNotifyMessageSpendLimitOverride";
+    var _SNMSLOR = "SetNotifyMessageSpendLimitOverrideRequest";
+    var _SNMSLORe = "SetNotifyMessageSpendLimitOverrideResult";
+    var _SNTM = "SendNotifyTextMessage";
+    var _SNTMR = "SendNotifyTextMessageRequest";
+    var _SNTMRe = "SendNotifyTextMessageResult";
+    var _SNVM = "SendNotifyVoiceMessage";
+    var _SNVMR = "SendNotifyVoiceMessageRequest";
+    var _SNVMRe = "SendNotifyVoiceMessageResult";
+    var _SOD = "SelectOptionDescriptions";
+    var _SODL = "SelectOptionDescriptionsList";
+    var _SODe = "SelectOptionDescription";
+    var _SP = "SectionPath";
+    var _SPe = "SectionPaths";
+    var _SQEE = "ServiceQuotaExceededException";
+    var _SRE = "SharedRoutesEnabled";
+    var _SRM = "SendRcsMessage";
+    var _SRMR = "SendRcsMessageRequest";
+    var _SRMRe = "SendRcsMessageResult";
+    var _SRMSLO = "SetRcsMessageSpendLimitOverride";
+    var _SRMSLOR = "SetRcsMessageSpendLimitOverrideRequest";
+    var _SRMSLORe = "SetRcsMessageSpendLimitOverrideResult";
+    var _SRV = "SubmitRegistrationVersion";
+    var _SRVR = "SubmitRegistrationVersionRequest";
+    var _SRVRu = "SubmitRegistrationVersionResult";
+    var _ST2 = "SupportedTiers";
+    var _STM = "SendTextMessage";
+    var _STMR = "SendTextMessageRequest";
+    var _STMRe = "SendTextMessageResult";
+    var _STMSLO = "SetTextMessageSpendLimitOverride";
+    var _STMSLOR = "SetTextMessageSpendLimitOverrideRequest";
+    var _STMSLORe = "SetTextMessageSpendLimitOverrideResult";
+    var _STt = "StartTime";
+    var _STu = "SubmittedTimestamp";
+    var _SUC = "SupportedUseCases";
+    var _SV = "SelectValidation";
+    var _SVI = "SupportedVoiceIds";
+    var _SVM = "SendVoiceMessage";
+    var _SVMR = "SendVoiceMessageRequest";
+    var _SVMRe = "SendVoiceMessageResult";
+    var _SVMSLO = "SetVoiceMessageSpendLimitOverride";
+    var _SVMSLOR = "SetVoiceMessageSpendLimitOverrideRequest";
+    var _SVMSLORe = "SetVoiceMessageSpendLimitOverrideResult";
+    var _Sa = "Sample";
+    var _So = "Source";
+    var _Su = "Suggestions";
+    var _T2 = "Tags";
+    var _TA = "TierAccess";
+    var _TAI = "TestingAgentInformation";
+    var _TAIe = "TestingAgentId";
+    var _TAe = "TestingAgent";
+    var _TAo = "TopicArn";
+    var _TE = "ThrottlingException";
+    var _TI = "TemplateIds";
+    var _TIA = "ThumbnailImageAlignment";
+    var _TIe = "TemplateId";
+    var _TK = "TagKeys";
+    var _TL = "TagList";
+    var _TM = "TextMessage";
+    var _TR = "TagResource";
+    var _TRR = "TagResourceRequest";
+    var _TRRa = "TagResourceResult";
+    var _TT = "TemplateType";
+    var _TTL = "TimeToLive";
+    var _TU = "ThumbnailUrl";
+    var _TUS = "TierUpgradeStatus";
+    var _TV = "TextValue";
+    var _TVD = "TextValidationDescription";
+    var _TVM = "TemplateVariableMetadata";
+    var _TVMe = "TemplateVariablesMap";
+    var _TVe = "TextValidation";
+    var _TVem = "TemplateVariables";
+    var _TWCA = "TwoWayChannelArn";
+    var _TWCR = "TwoWayChannelRole";
+    var _TWE = "TwoWayEnabled";
+    var _TWMSBN = "TwoWayMediaS3BucketName";
+    var _TWMSKP = "TwoWayMediaS3KeyPrefix";
+    var _TWMSR = "TwoWayMediaS3Role";
+    var _TWREE = "TwoWayRcsEventsEnabled";
+    var _Ta2 = "Tag";
+    var _Te = "Text";
+    var _Ti = "Tier";
+    var _Tit = "Title";
+    var _Ty = "Type";
+    var _U = "Used";
+    var _UC = "UseCase";
+    var _UCs = "UseCases";
+    var _UED = "UpdateEventDestination";
+    var _UEDR = "UpdateEventDestinationRequest";
+    var _UEDRp = "UpdateEventDestinationResult";
+    var _UNC = "UpdateNotifyConfiguration";
+    var _UNCR = "UpdateNotifyConfigurationRequest";
+    var _UNCRp = "UpdateNotifyConfigurationResult";
+    var _UP = "UpdatePool";
+    var _UPC = "UpdateProtectConfiguration";
+    var _UPCCRS = "UpdateProtectConfigurationCountryRuleSet";
+    var _UPCCRSR = "UpdateProtectConfigurationCountryRuleSetRequest";
+    var _UPCCRSRp = "UpdateProtectConfigurationCountryRuleSetResult";
+    var _UPCR = "UpdateProtectConfigurationRequest";
+    var _UPCRp = "UpdateProtectConfigurationResult";
+    var _UPN = "UpdatePhoneNumber";
+    var _UPNR = "UpdatePhoneNumberRequest";
+    var _UPNRp = "UpdatePhoneNumberResult";
+    var _UPR = "UpdatePoolRequest";
+    var _UPRp = "UpdatePoolResult";
+    var _UR = "UntagResource";
+    var _URA = "UpdateRcsAgent";
+    var _URAR = "UpdateRcsAgentRequest";
+    var _URARp = "UpdateRcsAgentResult";
+    var _URR = "UntagResourceRequest";
+    var _URRn = "UntagResourceResult";
+    var _USI = "UpdateSenderId";
+    var _USIR = "UpdateSenderIdRequest";
+    var _USIRp = "UpdateSenderIdResult";
+    var _Ur = "Url";
+    var _V2 = "Value";
+    var _VC = "VerificationChannel";
+    var _VCe = "VerificationCode";
+    var _VDN = "VerifiedDestinationNumbers";
+    var _VDNA = "VerifiedDestinationNumberArn";
+    var _VDNF = "VerifiedDestinationNumberFilter";
+    var _VDNFL = "VerifiedDestinationNumberFilterList";
+    var _VDNI = "VerifiedDestinationNumberId";
+    var _VDNIL = "VerifiedDestinationNumberInformationList";
+    var _VDNIe = "VerifiedDestinationNumberIds";
+    var _VDNIer = "VerifiedDestinationNumberInformation";
+    var _VDNR = "VerifyDestinationNumberRequest";
+    var _VDNRe = "VerifyDestinationNumberResult";
+    var _VDNe = "VerifyDestinationNumber";
+    var _VE2 = "ValidationException";
+    var _VEF = "ValidationExceptionField";
+    var _VEFL = "ValidationExceptionFieldList";
+    var _VI = "VoiceId";
+    var _VN = "VersionNumber";
+    var _VNe = "VersionNumbers";
+    var _Va = "Values";
+    var _Var = "Variables";
+    var _Ve = "Version";
+    var _WVM = "WebviewViewMode";
+    var _c5 = "client";
+    var _e5 = "error";
+    var _s5 = "smithy.ts.sdk.synthetic.com.amazonaws.pinpointsmsvoicev2";
+    var _se3 = "server";
+    var n05 = "com.amazonaws.pinpointsmsvoicev2";
+    var _s_registry5 = TypeRegistry2.for(_s5);
+    var PinpointSMSVoiceV2ServiceException$ = [-3, _s5, "PinpointSMSVoiceV2ServiceException", 0, [], []];
+    _s_registry5.registerError(PinpointSMSVoiceV2ServiceException$, PinpointSMSVoiceV2ServiceException);
+    var n0_registry5 = TypeRegistry2.for(n05);
+    var AccessDeniedException$3 = [
+      -3,
+      n05,
+      _ADE3,
+      { [_e5]: _c5 },
+      [_M, _R],
+      [0, 0]
+    ];
+    n0_registry5.registerError(AccessDeniedException$3, AccessDeniedException3);
+    var ConflictException$ = [
+      -3,
+      n05,
+      _CE,
+      { [_e5]: _c5 },
+      [_M, _R, _RT3, _RI],
+      [0, 0, 0, 0]
+    ];
+    n0_registry5.registerError(ConflictException$, ConflictException);
+    var InternalServerException$3 = [
+      -3,
+      n05,
+      _ISE3,
+      { [_e5]: _se3 },
+      [_M, _RIe],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InternalServerException$3, InternalServerException3);
+    var ResourceNotFoundException$2 = [
+      -3,
+      n05,
+      _RNFE2,
+      { [_e5]: _c5 },
+      [_M, _RT3, _RI],
+      [0, 0, 0]
+    ];
+    n0_registry5.registerError(ResourceNotFoundException$2, ResourceNotFoundException2);
+    var ServiceQuotaExceededException$ = [
+      -3,
+      n05,
+      _SQEE,
+      { [_e5]: _c5 },
+      [_M, _R],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ServiceQuotaExceededException$, ServiceQuotaExceededException);
+    var ThrottlingException$ = [
+      -3,
+      n05,
+      _TE,
+      { [_e5]: _c5 },
+      [_M],
+      [0]
+    ];
+    n0_registry5.registerError(ThrottlingException$, ThrottlingException);
+    var ValidationException$2 = [
+      -3,
+      n05,
+      _VE2,
+      { [_e5]: _c5 },
+      [_M, _R, _F],
+      [0, 0, () => ValidationExceptionFieldList]
+    ];
+    n0_registry5.registerError(ValidationException$2, ValidationException2);
+    var errorTypeRegistries5 = [
+      _s_registry5,
+      n0_registry5
+    ];
+    var AccountAttribute$ = [
+      3,
+      n05,
+      _AA,
+      0,
+      [_N, _V2],
+      [0, 0],
+      2
+    ];
+    var AccountLimit$ = [
+      3,
+      n05,
+      _AL,
+      0,
+      [_N, _U, _Ma],
+      [0, 1, 1],
+      3
+    ];
+    var AssociateOriginationIdentityRequest$ = [
+      3,
+      n05,
+      _AOIR,
+      0,
+      [_PI2, _OI, _ICC, _CT2],
+      [0, 0, 0, [0, 4]],
+      2
+    ];
+    var AssociateOriginationIdentityResult$ = [
+      3,
+      n05,
+      _AOIRs,
+      0,
+      [_PA2, _PI2, _OIA, _OI, _ICC],
+      [0, 0, 0, 0, 0]
+    ];
+    var AssociateProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _APCR,
+      0,
+      [_PCI, _CSN],
+      [0, 0],
+      2
+    ];
+    var AssociateProtectConfigurationResult$ = [
+      3,
+      n05,
+      _APCRs,
+      0,
+      [_CSA, _CSN, _PCA, _PCI],
+      [0, 0, 0, 0],
+      4
+    ];
+    var CarrierLookupRequest$ = [
+      3,
+      n05,
+      _CLR,
+      0,
+      [_PN],
+      [0],
+      1
+    ];
+    var CarrierLookupResult$ = [
+      3,
+      n05,
+      _CLRa,
+      0,
+      [_EPN, _PNT, _DCC, _ICC, _C2, _MCC, _MNC, _Ca],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      2
+    ];
+    var CarrierStatusInformation$ = [
+      3,
+      n05,
+      _CSI,
+      0,
+      [_CN, _S],
+      [0, 0],
+      2
+    ];
+    var CloudWatchLogsDestination$ = [
+      3,
+      n05,
+      _CWLD,
+      0,
+      [_IRA, _LGA],
+      [0, 0],
+      2
+    ];
+    var ConfigurationSetFilter$ = [
+      3,
+      n05,
+      _CSF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var ConfigurationSetInformation$ = [
+      3,
+      n05,
+      _CSIo,
+      0,
+      [_CSA, _CSN, _ED, _CTr, _DMT, _DSI, _DMFE, _PCI],
+      [0, 0, () => EventDestinationList, 4, 0, 0, 2, 0],
+      4
+    ];
+    var CountryLaunchStatusFilter$ = [
+      3,
+      n05,
+      _CLSF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var CountryLaunchStatusInformation$ = [
+      3,
+      n05,
+      _CLSI,
+      0,
+      [_ICC, _S, _RIeg, _CS2, _RPI],
+      [0, 0, 0, () => CarrierStatusInformationList, 0],
+      4
+    ];
+    var CreateConfigurationSetRequest$ = [
+      3,
+      n05,
+      _CCSR,
+      0,
+      [_CSN, _T2, _CT2],
+      [0, () => TagList, [0, 4]],
+      1
+    ];
+    var CreateConfigurationSetResult$ = [
+      3,
+      n05,
+      _CCSRr,
+      0,
+      [_CSA, _CSN, _T2, _CTr],
+      [0, 0, () => TagList, 4]
+    ];
+    var CreateEventDestinationRequest$ = [
+      3,
+      n05,
+      _CEDR,
+      0,
+      [_CSN, _EDN, _MET, _CWLD, _KFD, _SD, _CT2],
+      [0, 0, 64 | 0, () => CloudWatchLogsDestination$, () => KinesisFirehoseDestination$, () => SnsDestination$, [0, 4]],
+      3
+    ];
+    var CreateEventDestinationResult$ = [
+      3,
+      n05,
+      _CEDRr,
+      0,
+      [_CSA, _CSN, _EDv],
+      [0, 0, () => EventDestination$]
+    ];
+    var CreateNotifyConfigurationRequest$ = [
+      3,
+      n05,
+      _CNCR,
+      0,
+      [_DN, _UC, _EC, _DTI, _PI2, _ECn, _DPE, _CT2, _T2],
+      [0, 0, 64 | 0, 0, 0, 64 | 0, 2, [0, 4], () => TagList],
+      3
+    ];
+    var CreateNotifyConfigurationResult$ = [
+      3,
+      n05,
+      _CNCRr,
+      0,
+      [_NCA, _NCI, _DN, _UC, _EC, _Ti, _TUS, _S, _DPE, _CTr, _DTI, _PI2, _ECn, _RR, _T2],
+      [0, 0, 0, 0, 64 | 0, 0, 0, 0, 2, 4, 0, 0, 64 | 0, 0, () => TagList],
+      10
+    ];
+    var CreateOptOutListRequest$ = [
+      3,
+      n05,
+      _COOLR,
+      0,
+      [_OOLN, _T2, _CT2],
+      [0, () => TagList, [0, 4]],
+      1
+    ];
+    var CreateOptOutListResult$ = [
+      3,
+      n05,
+      _COOLRr,
+      0,
+      [_OOLA, _OOLN, _T2, _CTr],
+      [0, 0, () => TagList, 4]
+    ];
+    var CreatePoolRequest$ = [
+      3,
+      n05,
+      _CPR,
+      0,
+      [_OI, _MT, _ICC, _DPE, _T2, _CT2],
+      [0, 0, 0, 2, () => TagList, [0, 4]],
+      2
+    ];
+    var CreatePoolResult$ = [
+      3,
+      n05,
+      _CPRr,
+      0,
+      [_PA2, _PI2, _S, _MT, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _SRE, _DPE, _T2, _CTr],
+      [0, 0, 0, 0, 2, 0, 0, 2, 0, 2, 2, () => TagList, 4]
+    ];
+    var CreateProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _CPCR,
+      0,
+      [_CT2, _DPE, _T2],
+      [[0, 4], 2, () => TagList]
+    ];
+    var CreateProtectConfigurationResult$ = [
+      3,
+      n05,
+      _CPCRr,
+      0,
+      [_PCA, _PCI, _CTr, _AD, _DPE, _T2],
+      [0, 0, 4, 2, 2, () => TagList],
+      5
+    ];
+    var CreateRcsAgentRequest$ = [
+      3,
+      n05,
+      _CRAR,
+      0,
+      [_DPE, _OOLN, _T2, _CT2],
+      [2, 0, () => TagList, [0, 4]]
+    ];
+    var CreateRcsAgentResult$ = [
+      3,
+      n05,
+      _CRARr,
+      0,
+      [_RAA, _RAI, _S, _DPE, _CTr, _SMOOE, _TWE, _OOLN, _TWCA, _TWCR, _TWMSBN, _TWMSKP, _TWMSR, _TWREE, _T2],
+      [0, 0, 0, 2, 4, 2, 2, 0, 0, 0, 0, 0, 0, 64 | 0, () => TagList],
+      7
+    ];
+    var CreateRegistrationAssociationRequest$ = [
+      3,
+      n05,
+      _CRARre,
+      0,
+      [_RIeg, _RI],
+      [0, 0],
+      2
+    ];
+    var CreateRegistrationAssociationResult$ = [
+      3,
+      n05,
+      _CRARrea,
+      0,
+      [_RA2, _RIeg, _RTe, _RAe, _RI, _RT3, _ICC, _PN],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      6
+    ];
+    var CreateRegistrationAttachmentRequest$ = [
+      3,
+      n05,
+      _CRARreat,
+      0,
+      [_AB, _AU, _T2, _CT2],
+      [21, 0, () => TagList, [0, 4]]
+    ];
+    var CreateRegistrationAttachmentResult$ = [
+      3,
+      n05,
+      _CRARreate,
+      0,
+      [_RAAe, _RAIe, _AS, _CTr, _T2],
+      [0, 0, 0, 4, () => TagList],
+      4
+    ];
+    var CreateRegistrationRequest$ = [
+      3,
+      n05,
+      _CRR,
+      0,
+      [_RTe, _T2, _CT2],
+      [0, () => TagList, [0, 4]],
+      1
+    ];
+    var CreateRegistrationResult$ = [
+      3,
+      n05,
+      _CRRr,
+      0,
+      [_RA2, _RIeg, _RTe, _RS, _CVN, _CTr, _AAd, _T2],
+      [0, 0, 0, 0, 1, 4, 128 | 0, () => TagList],
+      6
+    ];
+    var CreateRegistrationVersionRequest$ = [
+      3,
+      n05,
+      _CRVR,
+      0,
+      [_RIeg],
+      [0],
+      1
+    ];
+    var CreateRegistrationVersionResult$ = [
+      3,
+      n05,
+      _CRVRr,
+      0,
+      [_RA2, _RIeg, _VN, _RVS, _RVSH],
+      [0, 0, 1, 0, () => RegistrationVersionStatusHistory$],
+      5
+    ];
+    var CreateVerifiedDestinationNumberRequest$ = [
+      3,
+      n05,
+      _CVDNR,
+      0,
+      [_DPN, _RAI, _T2, _CT2],
+      [0, 0, () => TagList, [0, 4]],
+      1
+    ];
+    var CreateVerifiedDestinationNumberResult$ = [
+      3,
+      n05,
+      _CVDNRr,
+      0,
+      [_VDNA, _VDNI, _DPN, _S, _CTr, _RAI, _T2],
+      [0, 0, 0, 0, 4, 0, () => TagList],
+      5
+    ];
+    var DeleteAccountDefaultProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _DADPCR,
+      0,
+      [],
+      []
+    ];
+    var DeleteAccountDefaultProtectConfigurationResult$ = [
+      3,
+      n05,
+      _DADPCRe,
+      0,
+      [_DPCA, _DPCI],
+      [0, 0],
+      2
+    ];
+    var DeleteConfigurationSetRequest$ = [
+      3,
+      n05,
+      _DCSR,
+      0,
+      [_CSN],
+      [0],
+      1
+    ];
+    var DeleteConfigurationSetResult$ = [
+      3,
+      n05,
+      _DCSRe,
+      0,
+      [_CSA, _CSN, _ED, _DMT, _DSI, _DMFE, _CTr],
+      [0, 0, () => EventDestinationList, 0, 0, 2, 4]
+    ];
+    var DeleteDefaultMessageTypeRequest$ = [
+      3,
+      n05,
+      _DDMTR,
+      0,
+      [_CSN],
+      [0],
+      1
+    ];
+    var DeleteDefaultMessageTypeResult$ = [
+      3,
+      n05,
+      _DDMTRe,
+      0,
+      [_CSA, _CSN, _MT],
+      [0, 0, 0]
+    ];
+    var DeleteDefaultSenderIdRequest$ = [
+      3,
+      n05,
+      _DDSIR,
+      0,
+      [_CSN],
+      [0],
+      1
+    ];
+    var DeleteDefaultSenderIdResult$ = [
+      3,
+      n05,
+      _DDSIRe,
+      0,
+      [_CSA, _CSN, _SI2],
+      [0, 0, 0]
+    ];
+    var DeleteEventDestinationRequest$ = [
+      3,
+      n05,
+      _DEDR,
+      0,
+      [_CSN, _EDN],
+      [0, 0],
+      2
+    ];
+    var DeleteEventDestinationResult$ = [
+      3,
+      n05,
+      _DEDRe,
+      0,
+      [_CSA, _CSN, _EDv],
+      [0, 0, () => EventDestination$]
+    ];
+    var DeleteKeywordRequest$ = [
+      3,
+      n05,
+      _DKR,
+      0,
+      [_OI, _K2],
+      [0, 0],
+      2
+    ];
+    var DeleteKeywordResult$ = [
+      3,
+      n05,
+      _DKRe,
+      0,
+      [_OIA, _OI, _K2, _KM, _KA],
+      [0, 0, 0, 0, 0]
+    ];
+    var DeleteMediaMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _DMMSLOR,
+      0,
+      [],
+      []
+    ];
+    var DeleteMediaMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _DMMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var DeleteNotifyConfigurationRequest$ = [
+      3,
+      n05,
+      _DNCR,
+      0,
+      [_NCI],
+      [0],
+      1
+    ];
+    var DeleteNotifyConfigurationResult$ = [
+      3,
+      n05,
+      _DNCRe,
+      0,
+      [_NCA, _NCI, _DN, _UC, _EC, _Ti, _TUS, _S, _DPE, _CTr, _DTI, _PI2, _ECn, _RR],
+      [0, 0, 0, 0, 64 | 0, 0, 0, 0, 2, 4, 0, 0, 64 | 0, 0],
+      10
+    ];
+    var DeleteNotifyMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _DNMSLOR,
+      0,
+      [],
+      []
+    ];
+    var DeleteNotifyMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _DNMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var DeleteOptedOutNumberRequest$ = [
+      3,
+      n05,
+      _DOONR,
+      0,
+      [_OOLN, _OON],
+      [0, 0],
+      2
+    ];
+    var DeleteOptedOutNumberResult$ = [
+      3,
+      n05,
+      _DOONRe,
+      0,
+      [_OOLA, _OOLN, _OON, _OOT, _EUOO],
+      [0, 0, 0, 4, 2]
+    ];
+    var DeleteOptOutListRequest$ = [
+      3,
+      n05,
+      _DOOLR,
+      0,
+      [_OOLN],
+      [0],
+      1
+    ];
+    var DeleteOptOutListResult$ = [
+      3,
+      n05,
+      _DOOLRe,
+      0,
+      [_OOLA, _OOLN, _CTr],
+      [0, 0, 4]
+    ];
+    var DeletePoolRequest$ = [
+      3,
+      n05,
+      _DPR,
+      0,
+      [_PI2],
+      [0],
+      1
+    ];
+    var DeletePoolResult$ = [
+      3,
+      n05,
+      _DPRe,
+      0,
+      [_PA2, _PI2, _S, _MT, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _SRE, _CTr],
+      [0, 0, 0, 0, 2, 0, 0, 2, 0, 2, 4]
+    ];
+    var DeleteProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _DPCR,
+      0,
+      [_PCI],
+      [0],
+      1
+    ];
+    var DeleteProtectConfigurationResult$ = [
+      3,
+      n05,
+      _DPCRe,
+      0,
+      [_PCA, _PCI, _CTr, _AD, _DPE],
+      [0, 0, 4, 2, 2],
+      5
+    ];
+    var DeleteProtectConfigurationRuleSetNumberOverrideRequest$ = [
+      3,
+      n05,
+      _DPCRSNOR,
+      0,
+      [_PCI, _DPN],
+      [0, 0],
+      2
+    ];
+    var DeleteProtectConfigurationRuleSetNumberOverrideResult$ = [
+      3,
+      n05,
+      _DPCRSNORe,
+      0,
+      [_PCA, _PCI, _DPN, _CTr, _A2, _ICC, _ET],
+      [0, 0, 0, 4, 0, 0, 4],
+      5
+    ];
+    var DeleteRcsAgentRequest$ = [
+      3,
+      n05,
+      _DRAR,
+      0,
+      [_RAI],
+      [0],
+      1
+    ];
+    var DeleteRcsAgentResult$ = [
+      3,
+      n05,
+      _DRARe,
+      0,
+      [_RAA, _RAI, _S, _CTr, _DPE, _SMOOE, _TWE, _OOLN, _TWCA, _TWCR, _TWREE],
+      [0, 0, 0, 4, 2, 2, 2, 0, 0, 0, 64 | 0],
+      7
+    ];
+    var DeleteRcsMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _DRMSLOR,
+      0,
+      [],
+      []
+    ];
+    var DeleteRcsMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _DRMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var DeleteRegistrationAttachmentRequest$ = [
+      3,
+      n05,
+      _DRARel,
+      0,
+      [_RAIe],
+      [0],
+      1
+    ];
+    var DeleteRegistrationAttachmentResult$ = [
+      3,
+      n05,
+      _DRARele,
+      0,
+      [_RAAe, _RAIe, _AS, _CTr, _AUER],
+      [0, 0, 0, 4, 0],
+      4
+    ];
+    var DeleteRegistrationFieldValueRequest$ = [
+      3,
+      n05,
+      _DRFVR,
+      0,
+      [_RIeg, _FP],
+      [0, 0],
+      2
+    ];
+    var DeleteRegistrationFieldValueResult$ = [
+      3,
+      n05,
+      _DRFVRe,
+      0,
+      [_RA2, _RIeg, _VN, _FP, _SC, _TV, _RAIe],
+      [0, 0, 1, 0, 64 | 0, 0, 0],
+      4
+    ];
+    var DeleteRegistrationRequest$ = [
+      3,
+      n05,
+      _DRR,
+      0,
+      [_RIeg],
+      [0],
+      1
+    ];
+    var DeleteRegistrationResult$ = [
+      3,
+      n05,
+      _DRRe,
+      0,
+      [_RA2, _RIeg, _RTe, _RS, _CVN, _CTr, _AVN, _LDVN, _AAd],
+      [0, 0, 0, 0, 1, 4, 1, 1, 128 | 0],
+      6
+    ];
+    var DeleteResourcePolicyRequest$ = [
+      3,
+      n05,
+      _DRPR,
+      0,
+      [_RAe],
+      [0],
+      1
+    ];
+    var DeleteResourcePolicyResult$ = [
+      3,
+      n05,
+      _DRPRe,
+      0,
+      [_RAe, _P2, _CTr],
+      [0, 0, 4]
+    ];
+    var DeleteTextMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _DTMSLOR,
+      0,
+      [],
+      []
+    ];
+    var DeleteTextMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _DTMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var DeleteVerifiedDestinationNumberRequest$ = [
+      3,
+      n05,
+      _DVDNR,
+      0,
+      [_VDNI],
+      [0],
+      1
+    ];
+    var DeleteVerifiedDestinationNumberResult$ = [
+      3,
+      n05,
+      _DVDNRe,
+      0,
+      [_VDNA, _VDNI, _DPN, _CTr],
+      [0, 0, 0, 4],
+      4
+    ];
+    var DeleteVoiceMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _DVMSLOR,
+      0,
+      [],
+      []
+    ];
+    var DeleteVoiceMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _DVMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var DescribeAccountAttributesRequest$ = [
+      3,
+      n05,
+      _DAAR,
+      0,
+      [_NT, _MR],
+      [0, 1]
+    ];
+    var DescribeAccountAttributesResult$ = [
+      3,
+      n05,
+      _DAARe,
+      0,
+      [_AAc, _NT],
+      [() => AccountAttributeList, 0]
+    ];
+    var DescribeAccountLimitsRequest$ = [
+      3,
+      n05,
+      _DALR,
+      0,
+      [_NT, _MR],
+      [0, 1]
+    ];
+    var DescribeAccountLimitsResult$ = [
+      3,
+      n05,
+      _DALRe,
+      0,
+      [_ALc, _NT],
+      [() => AccountLimitList, 0]
+    ];
+    var DescribeConfigurationSetsRequest$ = [
+      3,
+      n05,
+      _DCSRes,
+      0,
+      [_CSNo, _Fi, _NT, _MR],
+      [64 | 0, () => ConfigurationSetFilterList, 0, 1]
+    ];
+    var DescribeConfigurationSetsResult$ = [
+      3,
+      n05,
+      _DCSResc,
+      0,
+      [_CSo, _NT],
+      [() => ConfigurationSetInformationList, 0]
+    ];
+    var DescribeKeywordsRequest$ = [
+      3,
+      n05,
+      _DKRes,
+      0,
+      [_OI, _Ke, _Fi, _NT, _MR],
+      [0, 64 | 0, () => KeywordFilterList, 0, 1],
+      1
+    ];
+    var DescribeKeywordsResult$ = [
+      3,
+      n05,
+      _DKResc,
+      0,
+      [_OIA, _OI, _Ke, _NT],
+      [0, 0, () => KeywordInformationList, 0]
+    ];
+    var DescribeNotifyConfigurationsRequest$ = [
+      3,
+      n05,
+      _DNCRes,
+      0,
+      [_NCIo, _Fi, _NT, _MR],
+      [64 | 0, () => NotifyConfigurationFilterList, 0, 1]
+    ];
+    var DescribeNotifyConfigurationsResult$ = [
+      3,
+      n05,
+      _DNCResc,
+      0,
+      [_NC, _NT],
+      [() => NotifyConfigurationInformationList, 0]
+    ];
+    var DescribeNotifyTemplatesRequest$ = [
+      3,
+      n05,
+      _DNTR,
+      0,
+      [_TI, _Fi, _NT, _MR],
+      [64 | 0, () => NotifyTemplateFilterList, 0, 1]
+    ];
+    var DescribeNotifyTemplatesResult$ = [
+      3,
+      n05,
+      _DNTRe,
+      0,
+      [_NTo, _NT],
+      [() => NotifyTemplateInformationList, 0]
+    ];
+    var DescribeOptedOutNumbersRequest$ = [
+      3,
+      n05,
+      _DOONRes,
+      0,
+      [_OOLN, _OONp, _Fi, _NT, _MR],
+      [0, 64 | 0, () => OptedOutFilterList, 0, 1],
+      1
+    ];
+    var DescribeOptedOutNumbersResult$ = [
+      3,
+      n05,
+      _DOONResc,
+      0,
+      [_OOLA, _OOLN, _OONp, _NT],
+      [0, 0, () => OptedOutNumberInformationList, 0]
+    ];
+    var DescribeOptOutListsRequest$ = [
+      3,
+      n05,
+      _DOOLRes,
+      0,
+      [_OOLNp, _NT, _MR, _O],
+      [64 | 0, 0, 1, 0]
+    ];
+    var DescribeOptOutListsResult$ = [
+      3,
+      n05,
+      _DOOLResc,
+      0,
+      [_OOL, _NT],
+      [() => OptOutListInformationList, 0]
+    ];
+    var DescribePhoneNumbersRequest$ = [
+      3,
+      n05,
+      _DPNR,
+      0,
+      [_PNI, _Fi, _NT, _MR, _O],
+      [64 | 0, () => PhoneNumberFilterList, 0, 1, 0]
+    ];
+    var DescribePhoneNumbersResult$ = [
+      3,
+      n05,
+      _DPNRe,
+      0,
+      [_PNh, _NT],
+      [() => PhoneNumberInformationList, 0]
+    ];
+    var DescribePoolsRequest$ = [
+      3,
+      n05,
+      _DPRes,
+      0,
+      [_PIo, _Fi, _NT, _MR, _O],
+      [64 | 0, () => PoolFilterList, 0, 1, 0]
+    ];
+    var DescribePoolsResult$ = [
+      3,
+      n05,
+      _DPResc,
+      0,
+      [_Po, _NT],
+      [() => PoolInformationList, 0]
+    ];
+    var DescribeProtectConfigurationsRequest$ = [
+      3,
+      n05,
+      _DPCRes,
+      0,
+      [_PCIr, _Fi, _NT, _MR],
+      [64 | 0, () => ProtectConfigurationFilterList, 0, 1]
+    ];
+    var DescribeProtectConfigurationsResult$ = [
+      3,
+      n05,
+      _DPCResc,
+      0,
+      [_PC2, _NT],
+      [() => ProtectConfigurationInformationList, 0]
+    ];
+    var DescribeRcsAgentCountryLaunchStatusRequest$ = [
+      3,
+      n05,
+      _DRACLSR,
+      0,
+      [_RAI, _ICCs, _Fi, _MR, _NT],
+      [0, 64 | 0, () => CountryLaunchStatusFilterList, 1, 0],
+      1
+    ];
+    var DescribeRcsAgentCountryLaunchStatusResult$ = [
+      3,
+      n05,
+      _DRACLSRe,
+      0,
+      [_RAI, _RAA, _CLS, _NT],
+      [0, 0, () => CountryLaunchStatusInformationList, 0],
+      2
+    ];
+    var DescribeRcsAgentsRequest$ = [
+      3,
+      n05,
+      _DRARes,
+      0,
+      [_RAIc, _O, _Fi, _NT, _MR],
+      [64 | 0, 0, () => RcsAgentFilterList, 0, 1]
+    ];
+    var DescribeRcsAgentsResult$ = [
+      3,
+      n05,
+      _DRAResc,
+      0,
+      [_RAc, _NT],
+      [() => RcsAgentInformationList, 0]
+    ];
+    var DescribeRegistrationAttachmentsRequest$ = [
+      3,
+      n05,
+      _DRARescr,
+      0,
+      [_RAIeg, _Fi, _NT, _MR],
+      [64 | 0, () => RegistrationAttachmentFilterList, 0, 1]
+    ];
+    var DescribeRegistrationAttachmentsResult$ = [
+      3,
+      n05,
+      _DRARescri,
+      0,
+      [_RAeg, _NT],
+      [() => RegistrationAttachmentsInformationList, 0],
+      1
+    ];
+    var DescribeRegistrationFieldDefinitionsRequest$ = [
+      3,
+      n05,
+      _DRFDR,
+      0,
+      [_RTe, _SP, _FPi, _NT, _MR],
+      [0, 0, 64 | 0, 0, 1],
+      1
+    ];
+    var DescribeRegistrationFieldDefinitionsResult$ = [
+      3,
+      n05,
+      _DRFDRe,
+      0,
+      [_RTe, _RFD, _NT],
+      [0, () => RegistrationFieldDefinitionList, 0],
+      2
+    ];
+    var DescribeRegistrationFieldValuesRequest$ = [
+      3,
+      n05,
+      _DRFVRes,
+      0,
+      [_RIeg, _VN, _SP, _FPi, _NT, _MR],
+      [0, 1, 0, 64 | 0, 0, 1],
+      1
+    ];
+    var DescribeRegistrationFieldValuesResult$ = [
+      3,
+      n05,
+      _DRFVResc,
+      0,
+      [_RA2, _RIeg, _VN, _RFV, _NT],
+      [0, 0, 1, () => RegistrationFieldValueInformationList, 0],
+      4
+    ];
+    var DescribeRegistrationSectionDefinitionsRequest$ = [
+      3,
+      n05,
+      _DRSDR,
+      0,
+      [_RTe, _SPe, _NT, _MR],
+      [0, 64 | 0, 0, 1],
+      1
+    ];
+    var DescribeRegistrationSectionDefinitionsResult$ = [
+      3,
+      n05,
+      _DRSDRe,
+      0,
+      [_RTe, _RSD, _NT],
+      [0, () => RegistrationSectionDefinitionList, 0],
+      2
+    ];
+    var DescribeRegistrationsRequest$ = [
+      3,
+      n05,
+      _DRRes,
+      0,
+      [_RIegi, _Fi, _NT, _MR],
+      [64 | 0, () => RegistrationFilterList, 0, 1]
+    ];
+    var DescribeRegistrationsResult$ = [
+      3,
+      n05,
+      _DRResc,
+      0,
+      [_Re, _NT],
+      [() => RegistrationInformationList, 0],
+      1
+    ];
+    var DescribeRegistrationTypeDefinitionsRequest$ = [
+      3,
+      n05,
+      _DRTDR,
+      0,
+      [_RTeg, _Fi, _NT, _MR],
+      [64 | 0, () => RegistrationTypeFilterList, 0, 1]
+    ];
+    var DescribeRegistrationTypeDefinitionsResult$ = [
+      3,
+      n05,
+      _DRTDRe,
+      0,
+      [_RTD, _NT],
+      [() => RegistrationTypeDefinitionList, 0],
+      1
+    ];
+    var DescribeRegistrationVersionsRequest$ = [
+      3,
+      n05,
+      _DRVR,
+      0,
+      [_RIeg, _VNe, _Fi, _NT, _MR],
+      [0, 64 | 1, () => RegistrationVersionFilterList, 0, 1],
+      1
+    ];
+    var DescribeRegistrationVersionsResult$ = [
+      3,
+      n05,
+      _DRVRe,
+      0,
+      [_RA2, _RIeg, _RV, _NT],
+      [0, 0, () => RegistrationVersionInformationList, 0],
+      3
+    ];
+    var DescribeSenderIdsRequest$ = [
+      3,
+      n05,
+      _DSIR,
+      0,
+      [_SIe, _Fi, _NT, _MR, _O],
+      [() => SenderIdList, () => SenderIdFilterList, 0, 1, 0]
+    ];
+    var DescribeSenderIdsResult$ = [
+      3,
+      n05,
+      _DSIRe,
+      0,
+      [_SIe, _NT],
+      [() => SenderIdInformationList, 0]
+    ];
+    var DescribeSpendLimitsRequest$ = [
+      3,
+      n05,
+      _DSLR,
+      0,
+      [_NT, _MR],
+      [0, 1]
+    ];
+    var DescribeSpendLimitsResult$ = [
+      3,
+      n05,
+      _DSLRe,
+      0,
+      [_SL, _NT],
+      [() => SpendLimitList, 0]
+    ];
+    var DescribeVerifiedDestinationNumbersRequest$ = [
+      3,
+      n05,
+      _DVDNRes,
+      0,
+      [_VDNIe, _DPNe, _Fi, _NT, _MR],
+      [64 | 0, 64 | 0, () => VerifiedDestinationNumberFilterList, 0, 1]
+    ];
+    var DescribeVerifiedDestinationNumbersResult$ = [
+      3,
+      n05,
+      _DVDNResc,
+      0,
+      [_VDN, _NT],
+      [() => VerifiedDestinationNumberInformationList, 0],
+      1
+    ];
+    var DisassociateOriginationIdentityRequest$ = [
+      3,
+      n05,
+      _DOIR,
+      0,
+      [_PI2, _OI, _ICC, _CT2],
+      [0, 0, 0, [0, 4]],
+      2
+    ];
+    var DisassociateOriginationIdentityResult$ = [
+      3,
+      n05,
+      _DOIRi,
+      0,
+      [_PA2, _PI2, _OIA, _OI, _ICC],
+      [0, 0, 0, 0, 0]
+    ];
+    var DisassociateProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _DPCRi,
+      0,
+      [_PCI, _CSN],
+      [0, 0],
+      2
+    ];
+    var DisassociateProtectConfigurationResult$ = [
+      3,
+      n05,
+      _DPCRis,
+      0,
+      [_CSA, _CSN, _PCA, _PCI],
+      [0, 0, 0, 0],
+      4
+    ];
+    var DiscardRegistrationVersionRequest$ = [
+      3,
+      n05,
+      _DRVRi,
+      0,
+      [_RIeg],
+      [0],
+      1
+    ];
+    var DiscardRegistrationVersionResult$ = [
+      3,
+      n05,
+      _DRVRis,
+      0,
+      [_RA2, _RIeg, _VN, _RVS, _RVSH],
+      [0, 0, 1, 0, () => RegistrationVersionStatusHistory$],
+      5
+    ];
+    var EventDestination$ = [
+      3,
+      n05,
+      _EDv,
+      0,
+      [_EDN, _E2, _MET, _CWLD, _KFD, _SD],
+      [0, 2, 64 | 0, () => CloudWatchLogsDestination$, () => KinesisFirehoseDestination$, () => SnsDestination$],
+      3
+    ];
+    var GetProtectConfigurationCountryRuleSetRequest$ = [
+      3,
+      n05,
+      _GPCCRSR,
+      0,
+      [_PCI, _NCu],
+      [0, 0],
+      2
+    ];
+    var GetProtectConfigurationCountryRuleSetResult$ = [
+      3,
+      n05,
+      _GPCCRSRe,
+      0,
+      [_PCA, _PCI, _NCu, _CRS],
+      [0, 0, 0, () => ProtectConfigurationCountryRuleSet],
+      4
+    ];
+    var GetResourcePolicyRequest$ = [
+      3,
+      n05,
+      _GRPR,
+      0,
+      [_RAe],
+      [0],
+      1
+    ];
+    var GetResourcePolicyResult$ = [
+      3,
+      n05,
+      _GRPRe,
+      0,
+      [_RAe, _P2, _CTr],
+      [0, 0, 4]
+    ];
+    var KeywordFilter$ = [
+      3,
+      n05,
+      _KF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var KeywordInformation$ = [
+      3,
+      n05,
+      _KI,
+      0,
+      [_K2, _KM, _KA],
+      [0, 0, 0],
+      3
+    ];
+    var KinesisFirehoseDestination$ = [
+      3,
+      n05,
+      _KFD,
+      0,
+      [_IRA, _DSA],
+      [0, 0],
+      2
+    ];
+    var ListNotifyCountriesRequest$ = [
+      3,
+      n05,
+      _LNCR,
+      0,
+      [_Ch, _UCs, _Ti, _NT, _MR],
+      [64 | 0, 64 | 0, 0, 0, 1]
+    ];
+    var ListNotifyCountriesResult$ = [
+      3,
+      n05,
+      _LNCRi,
+      0,
+      [_NCo, _NT],
+      [() => NotifyCountryInformationList, 0]
+    ];
+    var ListPoolOriginationIdentitiesRequest$ = [
+      3,
+      n05,
+      _LPOIR,
+      0,
+      [_PI2, _Fi, _NT, _MR],
+      [0, () => PoolOriginationIdentitiesFilterList, 0, 1],
+      1
+    ];
+    var ListPoolOriginationIdentitiesResult$ = [
+      3,
+      n05,
+      _LPOIRi,
+      0,
+      [_PA2, _PI2, _OIr, _NT],
+      [0, 0, () => OriginationIdentityMetadataList, 0]
+    ];
+    var ListProtectConfigurationRuleSetNumberOverridesRequest$ = [
+      3,
+      n05,
+      _LPCRSNOR,
+      0,
+      [_PCI, _Fi, _NT, _MR],
+      [0, () => ListProtectConfigurationRuleSetNumberOverrideFilter, 0, 1],
+      1
+    ];
+    var ListProtectConfigurationRuleSetNumberOverridesResult$ = [
+      3,
+      n05,
+      _LPCRSNORi,
+      0,
+      [_PCA, _PCI, _RSNO, _NT],
+      [0, 0, () => ProtectConfigurationRuleSetNumberOverrideList, 0],
+      2
+    ];
+    var ListRegistrationAssociationsRequest$ = [
+      3,
+      n05,
+      _LRAR,
+      0,
+      [_RIeg, _Fi, _NT, _MR],
+      [0, () => RegistrationAssociationFilterList, 0, 1],
+      1
+    ];
+    var ListRegistrationAssociationsResult$ = [
+      3,
+      n05,
+      _LRARi,
+      0,
+      [_RA2, _RIeg, _RTe, _RAegi, _NT],
+      [0, 0, 0, () => RegistrationAssociationMetadataList, 0],
+      4
+    ];
+    var ListTagsForResourceRequest$ = [
+      3,
+      n05,
+      _LTFRR,
+      0,
+      [_RAe],
+      [0],
+      1
+    ];
+    var ListTagsForResourceResult$ = [
+      3,
+      n05,
+      _LTFRRi,
+      0,
+      [_RAe, _T2],
+      [0, () => TagList]
+    ];
+    var NotifyConfigurationFilter$ = [
+      3,
+      n05,
+      _NCF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var NotifyConfigurationInformation$ = [
+      3,
+      n05,
+      _NCIot,
+      0,
+      [_NCA, _NCI, _DN, _UC, _EC, _Ti, _TUS, _S, _DPE, _CTr, _DTI, _PI2, _ECn, _RR],
+      [0, 0, 0, 0, 64 | 0, 0, 0, 0, 2, 4, 0, 0, 64 | 0, 0],
+      10
+    ];
+    var NotifyCountryInformation$ = [
+      3,
+      n05,
+      _NCIoti,
+      0,
+      [_ICC, _CNo, _SCu, _SUC, _ST2, _COIR],
+      [0, 0, 64 | 0, 64 | 0, 64 | 0, 2],
+      6
+    ];
+    var NotifyTemplateFilter$ = [
+      3,
+      n05,
+      _NTF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var NotifyTemplateInformation$ = [
+      3,
+      n05,
+      _NTI,
+      0,
+      [_TIe, _Ve, _TT, _Ch, _CTr, _TA, _S, _SCup, _LC, _Co, _Var, _SVI],
+      [0, 1, 0, 64 | 0, 4, 64 | 0, 0, 64 | 0, 0, 0, () => TemplateVariablesMap, 64 | 0],
+      5
+    ];
+    var OptedOutFilter$ = [
+      3,
+      n05,
+      _OOF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var OptedOutNumberInformation$ = [
+      3,
+      n05,
+      _OONI,
+      0,
+      [_OON, _OOT, _EUOO],
+      [0, 4, 2],
+      3
+    ];
+    var OptOutListInformation$ = [
+      3,
+      n05,
+      _OOLI,
+      0,
+      [_OOLA, _OOLN, _CTr],
+      [0, 0, 4],
+      3
+    ];
+    var OriginationIdentityMetadata$ = [
+      3,
+      n05,
+      _OIM,
+      0,
+      [_OIA, _OI, _ICC, _NCum, _PN],
+      [0, 0, 0, 64 | 0, 0],
+      4
+    ];
+    var PhoneNumberFilter$ = [
+      3,
+      n05,
+      _PNF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var PhoneNumberInformation$ = [
+      3,
+      n05,
+      _PNIh,
+      0,
+      [_PNA, _PN, _S, _ICC, _MT, _NCum, _NTu, _MLP, _TWE, _SMOOE, _OOLN, _DPE, _CTr, _PNIho, _TWCA, _TWCR, _ISEn2, _PI2, _RIeg],
+      [0, 0, 0, 0, 0, 64 | 0, 0, 0, 2, 2, 0, 2, 4, 0, 0, 0, 2, 0, 0],
+      13
+    ];
+    var PoolFilter$ = [
+      3,
+      n05,
+      _PF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var PoolInformation$ = [
+      3,
+      n05,
+      _PIoo,
+      0,
+      [_PA2, _PI2, _S, _MT, _TWE, _SMOOE, _OOLN, _SRE, _DPE, _CTr, _TWCA, _TWCR],
+      [0, 0, 0, 0, 2, 2, 0, 2, 2, 4, 0, 0],
+      10
+    ];
+    var PoolOriginationIdentitiesFilter$ = [
+      3,
+      n05,
+      _POIF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var ProtectConfigurationCountryRuleSetInformation$ = [
+      3,
+      n05,
+      _PCCRSI,
+      0,
+      [_PS],
+      [0],
+      1
+    ];
+    var ProtectConfigurationFilter$ = [
+      3,
+      n05,
+      _PCF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var ProtectConfigurationInformation$ = [
+      3,
+      n05,
+      _PCIro,
+      0,
+      [_PCA, _PCI, _CTr, _AD, _DPE],
+      [0, 0, 4, 2, 2],
+      5
+    ];
+    var ProtectConfigurationRuleSetNumberOverride$ = [
+      3,
+      n05,
+      _PCRSNO,
+      0,
+      [_DPN, _CTr, _A2, _ICC, _ET],
+      [0, 4, 0, 0, 4],
+      3
+    ];
+    var ProtectConfigurationRuleSetNumberOverrideFilterItem$ = [
+      3,
+      n05,
+      _PCRSNOFI,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var PutKeywordRequest$ = [
+      3,
+      n05,
+      _PKR,
+      0,
+      [_OI, _K2, _KM, _KA],
+      [0, 0, 0, 0],
+      3
+    ];
+    var PutKeywordResult$ = [
+      3,
+      n05,
+      _PKRu,
+      0,
+      [_OIA, _OI, _K2, _KM, _KA],
+      [0, 0, 0, 0, 0]
+    ];
+    var PutMessageFeedbackRequest$ = [
+      3,
+      n05,
+      _PMFR,
+      0,
+      [_MI, _MFS],
+      [0, 0],
+      2
+    ];
+    var PutMessageFeedbackResult$ = [
+      3,
+      n05,
+      _PMFRu,
+      0,
+      [_MI, _MFS],
+      [0, 0],
+      2
+    ];
+    var PutOptedOutNumberRequest$ = [
+      3,
+      n05,
+      _POONR,
+      0,
+      [_OOLN, _OON],
+      [0, 0],
+      2
+    ];
+    var PutOptedOutNumberResult$ = [
+      3,
+      n05,
+      _POONRu,
+      0,
+      [_OOLA, _OOLN, _OON, _OOT, _EUOO],
+      [0, 0, 0, 4, 2]
+    ];
+    var PutProtectConfigurationRuleSetNumberOverrideRequest$ = [
+      3,
+      n05,
+      _PPCRSNOR,
+      0,
+      [_PCI, _DPN, _A2, _CT2, _ET],
+      [0, 0, 0, [0, 4], 4],
+      3
+    ];
+    var PutProtectConfigurationRuleSetNumberOverrideResult$ = [
+      3,
+      n05,
+      _PPCRSNORu,
+      0,
+      [_PCA, _PCI, _DPN, _CTr, _A2, _ICC, _ET],
+      [0, 0, 0, 4, 0, 0, 4],
+      5
+    ];
+    var PutRegistrationFieldValueRequest$ = [
+      3,
+      n05,
+      _PRFVR,
+      0,
+      [_RIeg, _FP, _SC, _TV, _RAIe],
+      [0, 0, 64 | 0, 0, 0],
+      2
+    ];
+    var PutRegistrationFieldValueResult$ = [
+      3,
+      n05,
+      _PRFVRu,
+      0,
+      [_RA2, _RIeg, _VN, _FP, _SC, _TV, _RAIe],
+      [0, 0, 1, 0, 64 | 0, 0, 0],
+      4
+    ];
+    var PutResourcePolicyRequest$ = [
+      3,
+      n05,
+      _PRPR,
+      0,
+      [_RAe, _P2],
+      [0, 0],
+      2
+    ];
+    var PutResourcePolicyResult$ = [
+      3,
+      n05,
+      _PRPRu,
+      0,
+      [_RAe, _P2, _CTr],
+      [0, 0, 4]
+    ];
+    var RcsAgentFilter$ = [
+      3,
+      n05,
+      _RAF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RcsAgentInformation$ = [
+      3,
+      n05,
+      _RAIcs,
+      0,
+      [_RAA, _RAI, _S, _CTr, _DPE, _SMOOE, _TWE, _OOLN, _TWCA, _TWCR, _PI2, _TWMSBN, _TWMSKP, _TWMSR, _TWREE, _TAe],
+      [0, 0, 0, 4, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 64 | 0, () => TestingAgentInformation$],
+      7
+    ];
+    var RcsCardContent$ = [
+      3,
+      n05,
+      _RCC,
+      0,
+      [_Tit, _D, _Me, _Su],
+      [0, 0, () => RcsCardMedia$, () => RcsCardSuggestedActionList]
+    ];
+    var RcsCardMedia$ = [
+      3,
+      n05,
+      _RCM,
+      0,
+      [_FU, _TU, _H],
+      [0, 0, 0],
+      1
+    ];
+    var RcsCarousel$ = [
+      3,
+      n05,
+      _RC2,
+      0,
+      [_CW, _CC],
+      [0, () => RcsCarouselCardContentList],
+      2
+    ];
+    var RcsCarouselCardContent$ = [
+      3,
+      n05,
+      _RCCC,
+      0,
+      [_Tit, _D, _Me, _Su],
+      [0, 0, () => RcsCarouselCardMedia$, () => RcsCardSuggestedActionList]
+    ];
+    var RcsCarouselCardMedia$ = [
+      3,
+      n05,
+      _RCCM,
+      0,
+      [_FU, _TU, _H],
+      [0, 0, 0],
+      1
+    ];
+    var RcsCreateCalendarEventAction$ = [
+      3,
+      n05,
+      _RCCEA,
+      0,
+      [_Te, _PD, _Tit, _STt, _ETn, _D],
+      [0, 0, 0, 4, 4, 0],
+      5
+    ];
+    var RcsDialPhoneAction$ = [
+      3,
+      n05,
+      _RDPA,
+      0,
+      [_Te, _PD, _PN],
+      [0, 0, 0],
+      3
+    ];
+    var RcsFallbackConfiguration$ = [
+      3,
+      n05,
+      _RFC,
+      0,
+      [_Cha, _MB, _MU, _OI],
+      [0, 0, 64 | 0, 0],
+      1
+    ];
+    var RcsFileMessage$ = [
+      3,
+      n05,
+      _RFM,
+      0,
+      [_FU, _TU],
+      [0, 0],
+      1
+    ];
+    var RcsMessageContent$ = [
+      3,
+      n05,
+      _RMC,
+      0,
+      [_Co, _Su],
+      [() => RcsContent$, () => RcsSuggestedActionList],
+      1
+    ];
+    var RcsOpenUrlAction$ = [
+      3,
+      n05,
+      _ROUA,
+      0,
+      [_Te, _PD, _Ur, _Ap, _WVM],
+      [0, 0, 0, 0, 0],
+      3
+    ];
+    var RcsReplyAction$ = [
+      3,
+      n05,
+      _RRA,
+      0,
+      [_Te, _PD],
+      [0, 0],
+      2
+    ];
+    var RcsRequestLocationAction$ = [
+      3,
+      n05,
+      _RRLA,
+      0,
+      [_Te, _PD],
+      [0, 0],
+      2
+    ];
+    var RcsShowLocationAction$ = [
+      3,
+      n05,
+      _RSLA,
+      0,
+      [_Te, _PD, _L, _Lo, _La],
+      [0, 0, 1, 1, 0],
+      4
+    ];
+    var RcsStandaloneCard$ = [
+      3,
+      n05,
+      _RSC,
+      0,
+      [_CO, _CCa, _TIA],
+      [0, () => RcsCardContent$, 0],
+      2
+    ];
+    var RcsTextMessage$ = [
+      3,
+      n05,
+      _RTM,
+      0,
+      [_B],
+      [0],
+      1
+    ];
+    var RegistrationAssociationFilter$ = [
+      3,
+      n05,
+      _RAFe,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RegistrationAssociationMetadata$ = [
+      3,
+      n05,
+      _RAM,
+      0,
+      [_RAe, _RI, _RT3, _ICC, _PN],
+      [0, 0, 0, 0, 0],
+      3
+    ];
+    var RegistrationAttachmentFilter$ = [
+      3,
+      n05,
+      _RAFeg,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RegistrationAttachmentsInformation$ = [
+      3,
+      n05,
+      _RAIegi,
+      0,
+      [_RAAe, _RAIe, _AS, _CTr, _AUER, _AU],
+      [0, 0, 0, 4, 0, 0],
+      4
+    ];
+    var RegistrationDeniedReasonInformation$ = [
+      3,
+      n05,
+      _RDRI,
+      0,
+      [_R, _SDh, _LD, _DT, _DL],
+      [0, 0, 0, 0, 0],
+      2
+    ];
+    var RegistrationFieldDefinition$ = [
+      3,
+      n05,
+      _RFDe,
+      0,
+      [_SP, _FP, _FT, _FR, _DH, _SV, _TVe],
+      [0, 0, 0, 0, () => RegistrationFieldDisplayHints$, () => SelectValidation$, () => TextValidation$],
+      5
+    ];
+    var RegistrationFieldDisplayHints$ = [
+      3,
+      n05,
+      _RFDH,
+      0,
+      [_Tit, _SDh, _LD, _DT, _DL, _SOD, _TVD, _ETV],
+      [0, 0, 0, 0, 0, () => SelectOptionDescriptionsList, 0, 0],
+      2
+    ];
+    var RegistrationFieldValueInformation$ = [
+      3,
+      n05,
+      _RFVI,
+      0,
+      [_FP, _SC, _TV, _RAIe, _DR, _Fe],
+      [0, 64 | 0, 0, 0, 0, 0],
+      1
+    ];
+    var RegistrationFilter$ = [
+      3,
+      n05,
+      _RF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RegistrationInformation$ = [
+      3,
+      n05,
+      _RIegis,
+      0,
+      [_RA2, _RIeg, _RTe, _RS, _CVN, _CTr, _AVN, _LDVN, _AAd],
+      [0, 0, 0, 0, 1, 4, 1, 1, 128 | 0],
+      6
+    ];
+    var RegistrationSectionDefinition$ = [
+      3,
+      n05,
+      _RSDe,
+      0,
+      [_SP, _DH],
+      [0, () => RegistrationSectionDisplayHints$],
+      2
+    ];
+    var RegistrationSectionDisplayHints$ = [
+      3,
+      n05,
+      _RSDH,
+      0,
+      [_Tit, _SDh, _LD, _DT, _DL],
+      [0, 0, 0, 0, 0],
+      2
+    ];
+    var RegistrationTypeDefinition$ = [
+      3,
+      n05,
+      _RTDe,
+      0,
+      [_RTe, _DH, _SA],
+      [0, () => RegistrationTypeDisplayHints$, () => SupportedAssociationList],
+      2
+    ];
+    var RegistrationTypeDisplayHints$ = [
+      3,
+      n05,
+      _RTDH,
+      0,
+      [_Tit, _SDh, _LD, _DT, _DL],
+      [0, 0, 0, 0, 0],
+      1
+    ];
+    var RegistrationTypeFilter$ = [
+      3,
+      n05,
+      _RTF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RegistrationVersionFilter$ = [
+      3,
+      n05,
+      _RVF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var RegistrationVersionInformation$ = [
+      3,
+      n05,
+      _RVI,
+      0,
+      [_VN, _RVS, _RVSH, _DRe, _Fe],
+      [1, 0, () => RegistrationVersionStatusHistory$, () => RegistrationDeniedReasonInformationList, 0],
+      3
+    ];
+    var RegistrationVersionStatusHistory$ = [
+      3,
+      n05,
+      _RVSH,
+      0,
+      [_DTr, _STu, _ART, _RTev, _RAT, _AT3, _DTi, _DTe, _RTevo, _ATr],
+      [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      1
+    ];
+    var ReleasePhoneNumberRequest$ = [
+      3,
+      n05,
+      _RPNR,
+      0,
+      [_PNIho],
+      [0],
+      1
+    ];
+    var ReleasePhoneNumberResult$ = [
+      3,
+      n05,
+      _RPNRe,
+      0,
+      [_PNA, _PNIho, _PN, _S, _ICC, _MT, _NCum, _NTu, _MLP, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _RIeg, _CTr],
+      [0, 0, 0, 0, 0, 0, 64 | 0, 0, 0, 2, 0, 0, 2, 0, 0, 4]
+    ];
+    var ReleaseSenderIdRequest$ = [
+      3,
+      n05,
+      _RSIR,
+      0,
+      [_SI2, _ICC],
+      [0, 0],
+      2
+    ];
+    var ReleaseSenderIdResult$ = [
+      3,
+      n05,
+      _RSIRe,
+      0,
+      [_SIA, _SI2, _ICC, _MTe, _MLP, _Reg, _RIeg],
+      [0, 0, 0, 64 | 0, 0, 2, 0],
+      6
+    ];
+    var RequestPhoneNumberRequest$ = [
+      3,
+      n05,
+      _RPNReq,
+      0,
+      [_ICC, _MT, _NCum, _NTu, _OOLN, _PI2, _RIeg, _ISEn2, _DPE, _T2, _CT2],
+      [0, 0, 64 | 0, 0, 0, 0, 0, 2, 2, () => TagList, [0, 4]],
+      4
+    ];
+    var RequestPhoneNumberResult$ = [
+      3,
+      n05,
+      _RPNRequ,
+      0,
+      [_PNA, _PNIho, _PN, _S, _ICC, _MT, _NCum, _NTu, _MLP, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _ISEn2, _DPE, _PI2, _RIeg, _T2, _CTr],
+      [0, 0, 0, 0, 0, 0, 64 | 0, 0, 0, 2, 0, 0, 2, 0, 2, 2, 0, 0, () => TagList, 4]
+    ];
+    var RequestSenderIdRequest$ = [
+      3,
+      n05,
+      _RSIReq,
+      0,
+      [_SI2, _ICC, _MTe, _DPE, _T2, _CT2],
+      [0, 0, 64 | 0, 2, () => TagList, [0, 4]],
+      2
+    ];
+    var RequestSenderIdResult$ = [
+      3,
+      n05,
+      _RSIRequ,
+      0,
+      [_SIA, _SI2, _ICC, _MTe, _MLP, _DPE, _Reg, _T2],
+      [0, 0, 0, 64 | 0, 0, 2, 2, () => TagList],
+      7
+    ];
+    var SelectOptionDescription$ = [
+      3,
+      n05,
+      _SODe,
+      0,
+      [_Op, _Tit, _D],
+      [0, 0, 0],
+      1
+    ];
+    var SelectValidation$ = [
+      3,
+      n05,
+      _SV,
+      0,
+      [_MC, _MCa, _Opt],
+      [1, 1, 64 | 0],
+      3
+    ];
+    var SendDestinationNumberVerificationCodeRequest$ = [
+      3,
+      n05,
+      _SDNVCR,
+      0,
+      [_VDNI, _VC, _LC, _OI, _CSN, _Con, _DCP],
+      [0, 0, 0, 0, 0, 128 | 0, 128 | 0],
+      2
+    ];
+    var SendDestinationNumberVerificationCodeResult$ = [
+      3,
+      n05,
+      _SDNVCRe,
+      0,
+      [_MI],
+      [0],
+      1
+    ];
+    var SenderIdAndCountry$ = [
+      3,
+      n05,
+      _SIAC,
+      0,
+      [_SI2, _ICC],
+      [0, 0],
+      2
+    ];
+    var SenderIdFilter$ = [
+      3,
+      n05,
+      _SIF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var SenderIdInformation$ = [
+      3,
+      n05,
+      _SII,
+      0,
+      [_SIA, _SI2, _ICC, _MTe, _MLP, _DPE, _Reg, _RIeg],
+      [0, 0, 0, 64 | 0, 0, 2, 2, 0],
+      7
+    ];
+    var SendMediaMessageRequest$ = [
+      3,
+      n05,
+      _SMMR,
+      0,
+      [_DPN, _OI, _MB, _MU, _CSN, _MP, _TTL, _Con, _DRr, _PCI, _MFE],
+      [0, 0, 0, 64 | 0, 0, 0, 1, 128 | 0, 2, 0, 2],
+      2
+    ];
+    var SendMediaMessageResult$ = [
+      3,
+      n05,
+      _SMMRe,
+      0,
+      [_MI],
+      [0]
+    ];
+    var SendNotifyTextMessageRequest$ = [
+      3,
+      n05,
+      _SNTMR,
+      0,
+      [_NCI, _DPN, _TVem, _TIe, _TTL, _Con, _CSN, _DRr, _MFE],
+      [0, 0, 128 | 0, 0, 1, 128 | 0, 0, 2, 2],
+      3
+    ];
+    var SendNotifyTextMessageResult$ = [
+      3,
+      n05,
+      _SNTMRe,
+      0,
+      [_MI, _TIe, _RMB],
+      [0, 0, 0]
+    ];
+    var SendNotifyVoiceMessageRequest$ = [
+      3,
+      n05,
+      _SNVMR,
+      0,
+      [_NCI, _DPN, _TVem, _TIe, _VI, _TTL, _Con, _CSN, _DRr, _MFE],
+      [0, 0, 128 | 0, 0, 0, 1, 128 | 0, 0, 2, 2],
+      3
+    ];
+    var SendNotifyVoiceMessageResult$ = [
+      3,
+      n05,
+      _SNVMRe,
+      0,
+      [_MI, _TIe, _RMB],
+      [0, 0, 0]
+    ];
+    var SendRcsMessageRequest$ = [
+      3,
+      n05,
+      _SRMR,
+      0,
+      [_DPN, _OI, _RMC, _TTL, _MTT, _FC, _PCI, _CSN, _MP, _DRr, _Con, _MFE],
+      [0, 0, () => RcsMessageContent$, 1, 0, () => RcsFallbackConfiguration$, 0, 0, 0, 2, 128 | 0, 2],
+      2
+    ];
+    var SendRcsMessageResult$ = [
+      3,
+      n05,
+      _SRMRe,
+      0,
+      [_MI],
+      [0]
+    ];
+    var SendTextMessageRequest$ = [
+      3,
+      n05,
+      _STMR,
+      0,
+      [_DPN, _OI, _MB, _MT, _K2, _CSN, _MP, _TTL, _Con, _DCP, _DRr, _PCI, _MFE],
+      [0, 0, 0, 0, 0, 0, 0, 1, 128 | 0, 128 | 0, 2, 0, 2],
+      1
+    ];
+    var SendTextMessageResult$ = [
+      3,
+      n05,
+      _STMRe,
+      0,
+      [_MI],
+      [0]
+    ];
+    var SendVoiceMessageRequest$ = [
+      3,
+      n05,
+      _SVMR,
+      0,
+      [_DPN, _OI, _MB, _MBTT, _VI, _CSN, _MPPM, _TTL, _Con, _DRr, _PCI, _MFE],
+      [0, 0, 0, 0, 0, 0, 0, 1, 128 | 0, 2, 0, 2],
+      2
+    ];
+    var SendVoiceMessageResult$ = [
+      3,
+      n05,
+      _SVMRe,
+      0,
+      [_MI],
+      [0]
+    ];
+    var SetAccountDefaultProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _SADPCR,
+      0,
+      [_PCI],
+      [0],
+      1
+    ];
+    var SetAccountDefaultProtectConfigurationResult$ = [
+      3,
+      n05,
+      _SADPCRe,
+      0,
+      [_DPCA, _DPCI],
+      [0, 0],
+      2
+    ];
+    var SetDefaultMessageFeedbackEnabledRequest$ = [
+      3,
+      n05,
+      _SDMFER,
+      0,
+      [_CSN, _MFE],
+      [0, 2],
+      2
+    ];
+    var SetDefaultMessageFeedbackEnabledResult$ = [
+      3,
+      n05,
+      _SDMFERe,
+      0,
+      [_CSA, _CSN, _MFE],
+      [0, 0, 2]
+    ];
+    var SetDefaultMessageTypeRequest$ = [
+      3,
+      n05,
+      _SDMTR,
+      0,
+      [_CSN, _MT],
+      [0, 0],
+      2
+    ];
+    var SetDefaultMessageTypeResult$ = [
+      3,
+      n05,
+      _SDMTRe,
+      0,
+      [_CSA, _CSN, _MT],
+      [0, 0, 0]
+    ];
+    var SetDefaultSenderIdRequest$ = [
+      3,
+      n05,
+      _SDSIR,
+      0,
+      [_CSN, _SI2],
+      [0, 0],
+      2
+    ];
+    var SetDefaultSenderIdResult$ = [
+      3,
+      n05,
+      _SDSIRe,
+      0,
+      [_CSA, _CSN, _SI2],
+      [0, 0, 0]
+    ];
+    var SetMediaMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _SMMSLOR,
+      0,
+      [_ML],
+      [1],
+      1
+    ];
+    var SetMediaMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _SMMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var SetNotifyMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _SNMSLOR,
+      0,
+      [_ML],
+      [1],
+      1
+    ];
+    var SetNotifyMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _SNMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var SetRcsMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _SRMSLOR,
+      0,
+      [_ML],
+      [1],
+      1
+    ];
+    var SetRcsMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _SRMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var SetTextMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _STMSLOR,
+      0,
+      [_ML],
+      [1],
+      1
+    ];
+    var SetTextMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _STMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var SetVoiceMessageSpendLimitOverrideRequest$ = [
+      3,
+      n05,
+      _SVMSLOR,
+      0,
+      [_ML],
+      [1],
+      1
+    ];
+    var SetVoiceMessageSpendLimitOverrideResult$ = [
+      3,
+      n05,
+      _SVMSLORe,
+      0,
+      [_ML],
+      [1]
+    ];
+    var SnsDestination$ = [
+      3,
+      n05,
+      _SD,
+      0,
+      [_TAo],
+      [0],
+      1
+    ];
+    var SpendLimit$ = [
+      3,
+      n05,
+      _SLp,
+      0,
+      [_N, _EL, _MLa, _Ov],
+      [0, 1, 1, 2],
+      4
+    ];
+    var SubmitRegistrationVersionRequest$ = [
+      3,
+      n05,
+      _SRVR,
+      0,
+      [_RIeg, _AR2],
+      [0, 2],
+      1
+    ];
+    var SubmitRegistrationVersionResult$ = [
+      3,
+      n05,
+      _SRVRu,
+      0,
+      [_RA2, _RIeg, _VN, _RVS, _RVSH, _AR2],
+      [0, 0, 1, 0, () => RegistrationVersionStatusHistory$, 2],
+      6
+    ];
+    var SupportedAssociation$ = [
+      3,
+      n05,
+      _SAu,
+      0,
+      [_RT3, _ABs, _DB, _ICC],
+      [0, 0, 0, 0],
+      3
+    ];
+    var Tag$2 = [
+      3,
+      n05,
+      _Ta2,
+      0,
+      [_Key, _V2],
+      [0, 0],
+      2
+    ];
+    var TagResourceRequest$ = [
+      3,
+      n05,
+      _TRR,
+      0,
+      [_RAe, _T2],
+      [0, () => NonEmptyTagList],
+      2
+    ];
+    var TagResourceResult$ = [
+      3,
+      n05,
+      _TRRa,
+      0,
+      [],
+      []
+    ];
+    var TemplateVariableMetadata$ = [
+      3,
+      n05,
+      _TVM,
+      0,
+      [_Ty, _Req, _D, _MLax, _MV, _MVa, _DV, _Pa, _Sa, _So],
+      [0, 2, 0, 1, 1, 1, 0, 0, 0, 0],
+      2
+    ];
+    var TestingAgentInformation$ = [
+      3,
+      n05,
+      _TAI,
+      0,
+      [_S, _RIeg, _TAIe],
+      [0, 0, 0],
+      2
+    ];
+    var TextValidation$ = [
+      3,
+      n05,
+      _TVe,
+      0,
+      [_MLi, _MLax, _Pa],
+      [1, 1, 0],
+      3
+    ];
+    var UntagResourceRequest$ = [
+      3,
+      n05,
+      _URR,
+      0,
+      [_RAe, _TK],
+      [0, 64 | 0],
+      2
+    ];
+    var UntagResourceResult$ = [
+      3,
+      n05,
+      _URRn,
+      0,
+      [],
+      []
+    ];
+    var UpdateEventDestinationRequest$ = [
+      3,
+      n05,
+      _UEDR,
+      0,
+      [_CSN, _EDN, _E2, _MET, _CWLD, _KFD, _SD],
+      [0, 0, 2, 64 | 0, () => CloudWatchLogsDestination$, () => KinesisFirehoseDestination$, () => SnsDestination$],
+      2
+    ];
+    var UpdateEventDestinationResult$ = [
+      3,
+      n05,
+      _UEDRp,
+      0,
+      [_CSA, _CSN, _EDv],
+      [0, 0, () => EventDestination$]
+    ];
+    var UpdateNotifyConfigurationRequest$ = [
+      3,
+      n05,
+      _UNCR,
+      0,
+      [_NCI, _DTI, _PI2, _ECn, _EC, _DPE],
+      [0, 0, 0, 64 | 0, 64 | 0, 2],
+      1
+    ];
+    var UpdateNotifyConfigurationResult$ = [
+      3,
+      n05,
+      _UNCRp,
+      0,
+      [_NCA, _NCI, _DN, _UC, _EC, _Ti, _TUS, _S, _DPE, _CTr, _DTI, _PI2, _ECn, _RR],
+      [0, 0, 0, 0, 64 | 0, 0, 0, 0, 2, 4, 0, 0, 64 | 0, 0],
+      10
+    ];
+    var UpdatePhoneNumberRequest$ = [
+      3,
+      n05,
+      _UPNR,
+      0,
+      [_PNIho, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _ISEn2, _DPE],
+      [0, 2, 0, 0, 2, 0, 2, 2],
+      1
+    ];
+    var UpdatePhoneNumberResult$ = [
+      3,
+      n05,
+      _UPNRp,
+      0,
+      [_PNA, _PNIho, _PN, _S, _ICC, _MT, _NCum, _NTu, _MLP, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _ISEn2, _DPE, _RIeg, _CTr],
+      [0, 0, 0, 0, 0, 0, 64 | 0, 0, 0, 2, 0, 0, 2, 0, 2, 2, 0, 4]
+    ];
+    var UpdatePoolRequest$ = [
+      3,
+      n05,
+      _UPR,
+      0,
+      [_PI2, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _SRE, _DPE],
+      [0, 2, 0, 0, 2, 0, 2, 2],
+      1
+    ];
+    var UpdatePoolResult$ = [
+      3,
+      n05,
+      _UPRp,
+      0,
+      [_PA2, _PI2, _S, _MT, _TWE, _TWCA, _TWCR, _SMOOE, _OOLN, _SRE, _DPE, _CTr],
+      [0, 0, 0, 0, 2, 0, 0, 2, 0, 2, 2, 4]
+    ];
+    var UpdateProtectConfigurationCountryRuleSetRequest$ = [
+      3,
+      n05,
+      _UPCCRSR,
+      0,
+      [_PCI, _NCu, _CRSU],
+      [0, 0, () => ProtectConfigurationCountryRuleSet],
+      3
+    ];
+    var UpdateProtectConfigurationCountryRuleSetResult$ = [
+      3,
+      n05,
+      _UPCCRSRp,
+      0,
+      [_PCA, _PCI, _NCu, _CRS],
+      [0, 0, 0, () => ProtectConfigurationCountryRuleSet],
+      4
+    ];
+    var UpdateProtectConfigurationRequest$ = [
+      3,
+      n05,
+      _UPCR,
+      0,
+      [_PCI, _DPE],
+      [0, 2],
+      1
+    ];
+    var UpdateProtectConfigurationResult$ = [
+      3,
+      n05,
+      _UPCRp,
+      0,
+      [_PCA, _PCI, _CTr, _AD, _DPE],
+      [0, 0, 4, 2, 2],
+      5
+    ];
+    var UpdateRcsAgentRequest$ = [
+      3,
+      n05,
+      _URAR,
+      0,
+      [_RAI, _DPE, _OOLN, _SMOOE, _TWCA, _TWCR, _TWE, _TWMSBN, _TWMSKP, _TWMSR, _TWREE],
+      [0, 2, 0, 2, 0, 0, 2, 0, 0, 0, 64 | 0],
+      1
+    ];
+    var UpdateRcsAgentResult$ = [
+      3,
+      n05,
+      _URARp,
+      0,
+      [_RAA, _RAI, _S, _CTr, _DPE, _SMOOE, _TWE, _OOLN, _TWCA, _TWCR, _TWMSBN, _TWMSKP, _TWMSR, _TWREE],
+      [0, 0, 0, 4, 2, 2, 2, 0, 0, 0, 0, 0, 0, 64 | 0],
+      7
+    ];
+    var UpdateSenderIdRequest$ = [
+      3,
+      n05,
+      _USIR,
+      0,
+      [_SI2, _ICC, _DPE],
+      [0, 0, 2],
+      2
+    ];
+    var UpdateSenderIdResult$ = [
+      3,
+      n05,
+      _USIRp,
+      0,
+      [_SIA, _SI2, _ICC, _MTe, _MLP, _DPE, _Reg, _RIeg],
+      [0, 0, 0, 64 | 0, 0, 2, 2, 0],
+      7
+    ];
+    var ValidationExceptionField$ = [
+      3,
+      n05,
+      _VEF,
+      0,
+      [_N, _M],
+      [0, 0],
+      2
+    ];
+    var VerifiedDestinationNumberFilter$ = [
+      3,
+      n05,
+      _VDNF,
+      0,
+      [_N, _Va],
+      [0, 64 | 0],
+      2
+    ];
+    var VerifiedDestinationNumberInformation$ = [
+      3,
+      n05,
+      _VDNIer,
+      0,
+      [_VDNA, _VDNI, _DPN, _S, _CTr, _RAI],
+      [0, 0, 0, 0, 4, 0],
+      5
+    ];
+    var VerifyDestinationNumberRequest$ = [
+      3,
+      n05,
+      _VDNR,
+      0,
+      [_VDNI, _VCe],
+      [0, 0],
+      2
+    ];
+    var VerifyDestinationNumberResult$ = [
+      3,
+      n05,
+      _VDNRe,
+      0,
+      [_VDNA, _VDNI, _DPN, _S, _CTr],
+      [0, 0, 0, 0, 4],
+      5
+    ];
+    var AccountAttributeList = [
+      1,
+      n05,
+      _AAL,
+      0,
+      () => AccountAttribute$
+    ];
+    var AccountLimitList = [
+      1,
+      n05,
+      _ALL,
+      0,
+      () => AccountLimit$
+    ];
+    var CarrierStatusInformationList = [
+      1,
+      n05,
+      _CSIL,
+      0,
+      () => CarrierStatusInformation$
+    ];
+    var ConfigurationSetFilterList = [
+      1,
+      n05,
+      _CSFL,
+      0,
+      () => ConfigurationSetFilter$
+    ];
+    var ConfigurationSetInformationList = [
+      1,
+      n05,
+      _CSILo,
+      0,
+      () => ConfigurationSetInformation$
+    ];
+    var CountryLaunchStatusFilterList = [
+      1,
+      n05,
+      _CLSFL,
+      0,
+      () => CountryLaunchStatusFilter$
+    ];
+    var CountryLaunchStatusInformationList = [
+      1,
+      n05,
+      _CLSIL,
+      0,
+      () => CountryLaunchStatusInformation$
+    ];
+    var EventDestinationList = [
+      1,
+      n05,
+      _EDL,
+      0,
+      () => EventDestination$
+    ];
+    var KeywordFilterList = [
+      1,
+      n05,
+      _KFL,
+      0,
+      () => KeywordFilter$
+    ];
+    var KeywordInformationList = [
+      1,
+      n05,
+      _KIL,
+      0,
+      () => KeywordInformation$
+    ];
+    var ListProtectConfigurationRuleSetNumberOverrideFilter = [
+      1,
+      n05,
+      _LPCRSNOF,
+      0,
+      () => ProtectConfigurationRuleSetNumberOverrideFilterItem$
+    ];
+    var NonEmptyTagList = [
+      1,
+      n05,
+      _NETL,
+      0,
+      () => Tag$2
+    ];
+    var NotifyConfigurationFilterList = [
+      1,
+      n05,
+      _NCFL,
+      0,
+      () => NotifyConfigurationFilter$
+    ];
+    var NotifyConfigurationInformationList = [
+      1,
+      n05,
+      _NCIL,
+      0,
+      () => NotifyConfigurationInformation$
+    ];
+    var NotifyCountryInformationList = [
+      1,
+      n05,
+      _NCILo,
+      0,
+      () => NotifyCountryInformation$
+    ];
+    var NotifyTemplateFilterList = [
+      1,
+      n05,
+      _NTFL,
+      0,
+      () => NotifyTemplateFilter$
+    ];
+    var NotifyTemplateInformationList = [
+      1,
+      n05,
+      _NTIL,
+      0,
+      () => NotifyTemplateInformation$
+    ];
+    var OptedOutFilterList = [
+      1,
+      n05,
+      _OOFL,
+      0,
+      () => OptedOutFilter$
+    ];
+    var OptedOutNumberInformationList = [
+      1,
+      n05,
+      _OONIL,
+      0,
+      () => OptedOutNumberInformation$
+    ];
+    var OptOutListInformationList = [
+      1,
+      n05,
+      _OOLIL,
+      0,
+      () => OptOutListInformation$
+    ];
+    var OriginationIdentityMetadataList = [
+      1,
+      n05,
+      _OIML,
+      0,
+      () => OriginationIdentityMetadata$
+    ];
+    var PhoneNumberFilterList = [
+      1,
+      n05,
+      _PNFL,
+      0,
+      () => PhoneNumberFilter$
+    ];
+    var PhoneNumberInformationList = [
+      1,
+      n05,
+      _PNIL,
+      0,
+      () => PhoneNumberInformation$
+    ];
+    var PoolFilterList = [
+      1,
+      n05,
+      _PFL,
+      0,
+      () => PoolFilter$
+    ];
+    var PoolInformationList = [
+      1,
+      n05,
+      _PIL,
+      0,
+      () => PoolInformation$
+    ];
+    var PoolOriginationIdentitiesFilterList = [
+      1,
+      n05,
+      _POIFL,
+      0,
+      () => PoolOriginationIdentitiesFilter$
+    ];
+    var ProtectConfigurationFilterList = [
+      1,
+      n05,
+      _PCFL,
+      0,
+      () => ProtectConfigurationFilter$
+    ];
+    var ProtectConfigurationInformationList = [
+      1,
+      n05,
+      _PCIL,
+      0,
+      () => ProtectConfigurationInformation$
+    ];
+    var ProtectConfigurationRuleSetNumberOverrideList = [
+      1,
+      n05,
+      _PCRSNOL,
+      0,
+      () => ProtectConfigurationRuleSetNumberOverride$
+    ];
+    var RcsAgentFilterList = [
+      1,
+      n05,
+      _RAFL,
+      0,
+      () => RcsAgentFilter$
+    ];
+    var RcsAgentInformationList = [
+      1,
+      n05,
+      _RAIL,
+      0,
+      () => RcsAgentInformation$
+    ];
+    var RcsCardSuggestedActionList = [
+      1,
+      n05,
+      _RCSAL,
+      0,
+      () => RcsSuggestedAction$
+    ];
+    var RcsCarouselCardContentList = [
+      1,
+      n05,
+      _RCCCL,
+      0,
+      () => RcsCarouselCardContent$
+    ];
+    var RcsSuggestedActionList = [
+      1,
+      n05,
+      _RSAL,
+      0,
+      () => RcsSuggestedAction$
+    ];
+    var RegistrationAssociationFilterList = [
+      1,
+      n05,
+      _RAFLe,
+      0,
+      () => RegistrationAssociationFilter$
+    ];
+    var RegistrationAssociationMetadataList = [
+      1,
+      n05,
+      _RAML,
+      0,
+      () => RegistrationAssociationMetadata$
+    ];
+    var RegistrationAttachmentFilterList = [
+      1,
+      n05,
+      _RAFLeg,
+      0,
+      () => RegistrationAttachmentFilter$
+    ];
+    var RegistrationAttachmentsInformationList = [
+      1,
+      n05,
+      _RAILe,
+      0,
+      () => RegistrationAttachmentsInformation$
+    ];
+    var RegistrationDeniedReasonInformationList = [
+      1,
+      n05,
+      _RDRIL,
+      0,
+      () => RegistrationDeniedReasonInformation$
+    ];
+    var RegistrationFieldDefinitionList = [
+      1,
+      n05,
+      _RFDL,
+      0,
+      () => RegistrationFieldDefinition$
+    ];
+    var RegistrationFieldValueInformationList = [
+      1,
+      n05,
+      _RFVIL,
+      0,
+      () => RegistrationFieldValueInformation$
+    ];
+    var RegistrationFilterList = [
+      1,
+      n05,
+      _RFL,
+      0,
+      () => RegistrationFilter$
+    ];
+    var RegistrationInformationList = [
+      1,
+      n05,
+      _RIL,
+      0,
+      () => RegistrationInformation$
+    ];
+    var RegistrationSectionDefinitionList = [
+      1,
+      n05,
+      _RSDL,
+      0,
+      () => RegistrationSectionDefinition$
+    ];
+    var RegistrationTypeDefinitionList = [
+      1,
+      n05,
+      _RTDL,
+      0,
+      () => RegistrationTypeDefinition$
+    ];
+    var RegistrationTypeFilterList = [
+      1,
+      n05,
+      _RTFL,
+      0,
+      () => RegistrationTypeFilter$
+    ];
+    var RegistrationVersionFilterList = [
+      1,
+      n05,
+      _RVFL,
+      0,
+      () => RegistrationVersionFilter$
+    ];
+    var RegistrationVersionInformationList = [
+      1,
+      n05,
+      _RVIL,
+      0,
+      () => RegistrationVersionInformation$
+    ];
+    var SelectOptionDescriptionsList = [
+      1,
+      n05,
+      _SODL,
+      0,
+      () => SelectOptionDescription$
+    ];
+    var SenderIdFilterList = [
+      1,
+      n05,
+      _SIFL,
+      0,
+      () => SenderIdFilter$
+    ];
+    var SenderIdInformationList = [
+      1,
+      n05,
+      _SIIL,
+      0,
+      () => SenderIdInformation$
+    ];
+    var SenderIdList = [
+      1,
+      n05,
+      _SIL,
+      0,
+      () => SenderIdAndCountry$
+    ];
+    var SpendLimitList = [
+      1,
+      n05,
+      _SLL,
+      0,
+      () => SpendLimit$
+    ];
+    var SupportedAssociationList = [
+      1,
+      n05,
+      _SAL,
+      0,
+      () => SupportedAssociation$
+    ];
+    var TagList = [
+      1,
+      n05,
+      _TL,
+      0,
+      () => Tag$2
+    ];
+    var ValidationExceptionFieldList = [
+      1,
+      n05,
+      _VEFL,
+      0,
+      () => ValidationExceptionField$
+    ];
+    var VerifiedDestinationNumberFilterList = [
+      1,
+      n05,
+      _VDNFL,
+      0,
+      () => VerifiedDestinationNumberFilter$
+    ];
+    var VerifiedDestinationNumberInformationList = [
+      1,
+      n05,
+      _VDNIL,
+      0,
+      () => VerifiedDestinationNumberInformation$
+    ];
+    var ProtectConfigurationCountryRuleSet = [
+      2,
+      n05,
+      _PCCRS,
+      0,
+      0,
+      () => ProtectConfigurationCountryRuleSetInformation$
+    ];
+    var TemplateVariablesMap = [
+      2,
+      n05,
+      _TVMe,
+      0,
+      0,
+      () => TemplateVariableMetadata$
+    ];
+    var RcsContent$ = [
+      4,
+      n05,
+      _RCc,
+      0,
+      [_TM, _FM, _RCi, _Car],
+      [() => RcsTextMessage$, () => RcsFileMessage$, () => RcsStandaloneCard$, () => RcsCarousel$]
+    ];
+    var RcsSuggestedAction$ = [
+      4,
+      n05,
+      _RSA,
+      0,
+      [_Rep, _OU, _DP, _SLh, _RL, _CCE],
+      [() => RcsReplyAction$, () => RcsOpenUrlAction$, () => RcsDialPhoneAction$, () => RcsShowLocationAction$, () => RcsRequestLocationAction$, () => RcsCreateCalendarEventAction$]
+    ];
+    var AssociateOriginationIdentity$ = [
+      9,
+      n05,
+      _AOI,
+      0,
+      () => AssociateOriginationIdentityRequest$,
+      () => AssociateOriginationIdentityResult$
+    ];
+    var AssociateProtectConfiguration$ = [
+      9,
+      n05,
+      _APC,
+      0,
+      () => AssociateProtectConfigurationRequest$,
+      () => AssociateProtectConfigurationResult$
+    ];
+    var CarrierLookup$ = [
+      9,
+      n05,
+      _CL,
+      0,
+      () => CarrierLookupRequest$,
+      () => CarrierLookupResult$
+    ];
+    var CreateConfigurationSet$ = [
+      9,
+      n05,
+      _CCS,
+      0,
+      () => CreateConfigurationSetRequest$,
+      () => CreateConfigurationSetResult$
+    ];
+    var CreateEventDestination$ = [
+      9,
+      n05,
+      _CED,
+      0,
+      () => CreateEventDestinationRequest$,
+      () => CreateEventDestinationResult$
+    ];
+    var CreateNotifyConfiguration$ = [
+      9,
+      n05,
+      _CNC,
+      0,
+      () => CreateNotifyConfigurationRequest$,
+      () => CreateNotifyConfigurationResult$
+    ];
+    var CreateOptOutList$ = [
+      9,
+      n05,
+      _COOL,
+      0,
+      () => CreateOptOutListRequest$,
+      () => CreateOptOutListResult$
+    ];
+    var CreatePool$ = [
+      9,
+      n05,
+      _CP,
+      0,
+      () => CreatePoolRequest$,
+      () => CreatePoolResult$
+    ];
+    var CreateProtectConfiguration$ = [
+      9,
+      n05,
+      _CPC,
+      0,
+      () => CreateProtectConfigurationRequest$,
+      () => CreateProtectConfigurationResult$
+    ];
+    var CreateRcsAgent$ = [
+      9,
+      n05,
+      _CRA,
+      0,
+      () => CreateRcsAgentRequest$,
+      () => CreateRcsAgentResult$
+    ];
+    var CreateRegistration$ = [
+      9,
+      n05,
+      _CR,
+      0,
+      () => CreateRegistrationRequest$,
+      () => CreateRegistrationResult$
+    ];
+    var CreateRegistrationAssociation$ = [
+      9,
+      n05,
+      _CRAr,
+      0,
+      () => CreateRegistrationAssociationRequest$,
+      () => CreateRegistrationAssociationResult$
+    ];
+    var CreateRegistrationAttachment$ = [
+      9,
+      n05,
+      _CRAre,
+      0,
+      () => CreateRegistrationAttachmentRequest$,
+      () => CreateRegistrationAttachmentResult$
+    ];
+    var CreateRegistrationVersion$ = [
+      9,
+      n05,
+      _CRV,
+      0,
+      () => CreateRegistrationVersionRequest$,
+      () => CreateRegistrationVersionResult$
+    ];
+    var CreateVerifiedDestinationNumber$ = [
+      9,
+      n05,
+      _CVDN,
+      0,
+      () => CreateVerifiedDestinationNumberRequest$,
+      () => CreateVerifiedDestinationNumberResult$
+    ];
+    var DeleteAccountDefaultProtectConfiguration$ = [
+      9,
+      n05,
+      _DADPC,
+      0,
+      () => DeleteAccountDefaultProtectConfigurationRequest$,
+      () => DeleteAccountDefaultProtectConfigurationResult$
+    ];
+    var DeleteConfigurationSet$ = [
+      9,
+      n05,
+      _DCS,
+      0,
+      () => DeleteConfigurationSetRequest$,
+      () => DeleteConfigurationSetResult$
+    ];
+    var DeleteDefaultMessageType$ = [
+      9,
+      n05,
+      _DDMT,
+      0,
+      () => DeleteDefaultMessageTypeRequest$,
+      () => DeleteDefaultMessageTypeResult$
+    ];
+    var DeleteDefaultSenderId$ = [
+      9,
+      n05,
+      _DDSI,
+      0,
+      () => DeleteDefaultSenderIdRequest$,
+      () => DeleteDefaultSenderIdResult$
+    ];
+    var DeleteEventDestination$ = [
+      9,
+      n05,
+      _DED,
+      0,
+      () => DeleteEventDestinationRequest$,
+      () => DeleteEventDestinationResult$
+    ];
+    var DeleteKeyword$ = [
+      9,
+      n05,
+      _DK,
+      0,
+      () => DeleteKeywordRequest$,
+      () => DeleteKeywordResult$
+    ];
+    var DeleteMediaMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _DMMSLO,
+      0,
+      () => DeleteMediaMessageSpendLimitOverrideRequest$,
+      () => DeleteMediaMessageSpendLimitOverrideResult$
+    ];
+    var DeleteNotifyConfiguration$ = [
+      9,
+      n05,
+      _DNC,
+      0,
+      () => DeleteNotifyConfigurationRequest$,
+      () => DeleteNotifyConfigurationResult$
+    ];
+    var DeleteNotifyMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _DNMSLO,
+      0,
+      () => DeleteNotifyMessageSpendLimitOverrideRequest$,
+      () => DeleteNotifyMessageSpendLimitOverrideResult$
+    ];
+    var DeleteOptedOutNumber$ = [
+      9,
+      n05,
+      _DOON,
+      0,
+      () => DeleteOptedOutNumberRequest$,
+      () => DeleteOptedOutNumberResult$
+    ];
+    var DeleteOptOutList$ = [
+      9,
+      n05,
+      _DOOL,
+      0,
+      () => DeleteOptOutListRequest$,
+      () => DeleteOptOutListResult$
+    ];
+    var DeletePool$ = [
+      9,
+      n05,
+      _DPe,
+      0,
+      () => DeletePoolRequest$,
+      () => DeletePoolResult$
+    ];
+    var DeleteProtectConfiguration$ = [
+      9,
+      n05,
+      _DPC,
+      0,
+      () => DeleteProtectConfigurationRequest$,
+      () => DeleteProtectConfigurationResult$
+    ];
+    var DeleteProtectConfigurationRuleSetNumberOverride$ = [
+      9,
+      n05,
+      _DPCRSNO,
+      0,
+      () => DeleteProtectConfigurationRuleSetNumberOverrideRequest$,
+      () => DeleteProtectConfigurationRuleSetNumberOverrideResult$
+    ];
+    var DeleteRcsAgent$ = [
+      9,
+      n05,
+      _DRA,
+      0,
+      () => DeleteRcsAgentRequest$,
+      () => DeleteRcsAgentResult$
+    ];
+    var DeleteRcsMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _DRMSLO,
+      0,
+      () => DeleteRcsMessageSpendLimitOverrideRequest$,
+      () => DeleteRcsMessageSpendLimitOverrideResult$
+    ];
+    var DeleteRegistration$ = [
+      9,
+      n05,
+      _DRel,
+      0,
+      () => DeleteRegistrationRequest$,
+      () => DeleteRegistrationResult$
+    ];
+    var DeleteRegistrationAttachment$ = [
+      9,
+      n05,
+      _DRAe,
+      0,
+      () => DeleteRegistrationAttachmentRequest$,
+      () => DeleteRegistrationAttachmentResult$
+    ];
+    var DeleteRegistrationFieldValue$ = [
+      9,
+      n05,
+      _DRFV,
+      0,
+      () => DeleteRegistrationFieldValueRequest$,
+      () => DeleteRegistrationFieldValueResult$
+    ];
+    var DeleteResourcePolicy$ = [
+      9,
+      n05,
+      _DRP,
+      0,
+      () => DeleteResourcePolicyRequest$,
+      () => DeleteResourcePolicyResult$
+    ];
+    var DeleteTextMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _DTMSLO,
+      0,
+      () => DeleteTextMessageSpendLimitOverrideRequest$,
+      () => DeleteTextMessageSpendLimitOverrideResult$
+    ];
+    var DeleteVerifiedDestinationNumber$ = [
+      9,
+      n05,
+      _DVDN,
+      0,
+      () => DeleteVerifiedDestinationNumberRequest$,
+      () => DeleteVerifiedDestinationNumberResult$
+    ];
+    var DeleteVoiceMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _DVMSLO,
+      0,
+      () => DeleteVoiceMessageSpendLimitOverrideRequest$,
+      () => DeleteVoiceMessageSpendLimitOverrideResult$
+    ];
+    var DescribeAccountAttributes$ = [
+      9,
+      n05,
+      _DAA,
+      0,
+      () => DescribeAccountAttributesRequest$,
+      () => DescribeAccountAttributesResult$
+    ];
+    var DescribeAccountLimits$ = [
+      9,
+      n05,
+      _DAL,
+      0,
+      () => DescribeAccountLimitsRequest$,
+      () => DescribeAccountLimitsResult$
+    ];
+    var DescribeConfigurationSets$ = [
+      9,
+      n05,
+      _DCSe,
+      0,
+      () => DescribeConfigurationSetsRequest$,
+      () => DescribeConfigurationSetsResult$
+    ];
+    var DescribeKeywords$ = [
+      9,
+      n05,
+      _DKe,
+      0,
+      () => DescribeKeywordsRequest$,
+      () => DescribeKeywordsResult$
+    ];
+    var DescribeNotifyConfigurations$ = [
+      9,
+      n05,
+      _DNCe,
+      0,
+      () => DescribeNotifyConfigurationsRequest$,
+      () => DescribeNotifyConfigurationsResult$
+    ];
+    var DescribeNotifyTemplates$ = [
+      9,
+      n05,
+      _DNT,
+      0,
+      () => DescribeNotifyTemplatesRequest$,
+      () => DescribeNotifyTemplatesResult$
+    ];
+    var DescribeOptedOutNumbers$ = [
+      9,
+      n05,
+      _DOONe,
+      0,
+      () => DescribeOptedOutNumbersRequest$,
+      () => DescribeOptedOutNumbersResult$
+    ];
+    var DescribeOptOutLists$ = [
+      9,
+      n05,
+      _DOOLe,
+      0,
+      () => DescribeOptOutListsRequest$,
+      () => DescribeOptOutListsResult$
+    ];
+    var DescribePhoneNumbers$ = [
+      9,
+      n05,
+      _DPNes,
+      0,
+      () => DescribePhoneNumbersRequest$,
+      () => DescribePhoneNumbersResult$
+    ];
+    var DescribePools$ = [
+      9,
+      n05,
+      _DPes,
+      0,
+      () => DescribePoolsRequest$,
+      () => DescribePoolsResult$
+    ];
+    var DescribeProtectConfigurations$ = [
+      9,
+      n05,
+      _DPCe,
+      0,
+      () => DescribeProtectConfigurationsRequest$,
+      () => DescribeProtectConfigurationsResult$
+    ];
+    var DescribeRcsAgentCountryLaunchStatus$ = [
+      9,
+      n05,
+      _DRACLS,
+      0,
+      () => DescribeRcsAgentCountryLaunchStatusRequest$,
+      () => DescribeRcsAgentCountryLaunchStatusResult$
+    ];
+    var DescribeRcsAgents$ = [
+      9,
+      n05,
+      _DRAes,
+      0,
+      () => DescribeRcsAgentsRequest$,
+      () => DescribeRcsAgentsResult$
+    ];
+    var DescribeRegistrationAttachments$ = [
+      9,
+      n05,
+      _DRAesc,
+      0,
+      () => DescribeRegistrationAttachmentsRequest$,
+      () => DescribeRegistrationAttachmentsResult$
+    ];
+    var DescribeRegistrationFieldDefinitions$ = [
+      9,
+      n05,
+      _DRFD,
+      0,
+      () => DescribeRegistrationFieldDefinitionsRequest$,
+      () => DescribeRegistrationFieldDefinitionsResult$
+    ];
+    var DescribeRegistrationFieldValues$ = [
+      9,
+      n05,
+      _DRFVe,
+      0,
+      () => DescribeRegistrationFieldValuesRequest$,
+      () => DescribeRegistrationFieldValuesResult$
+    ];
+    var DescribeRegistrations$ = [
+      9,
+      n05,
+      _DRes,
+      0,
+      () => DescribeRegistrationsRequest$,
+      () => DescribeRegistrationsResult$
+    ];
+    var DescribeRegistrationSectionDefinitions$ = [
+      9,
+      n05,
+      _DRSD,
+      0,
+      () => DescribeRegistrationSectionDefinitionsRequest$,
+      () => DescribeRegistrationSectionDefinitionsResult$
+    ];
+    var DescribeRegistrationTypeDefinitions$ = [
+      9,
+      n05,
+      _DRTD,
+      0,
+      () => DescribeRegistrationTypeDefinitionsRequest$,
+      () => DescribeRegistrationTypeDefinitionsResult$
+    ];
+    var DescribeRegistrationVersions$ = [
+      9,
+      n05,
+      _DRV,
+      0,
+      () => DescribeRegistrationVersionsRequest$,
+      () => DescribeRegistrationVersionsResult$
+    ];
+    var DescribeSenderIds$ = [
+      9,
+      n05,
+      _DSIe,
+      0,
+      () => DescribeSenderIdsRequest$,
+      () => DescribeSenderIdsResult$
+    ];
+    var DescribeSpendLimits$ = [
+      9,
+      n05,
+      _DSL,
+      0,
+      () => DescribeSpendLimitsRequest$,
+      () => DescribeSpendLimitsResult$
+    ];
+    var DescribeVerifiedDestinationNumbers$ = [
+      9,
+      n05,
+      _DVDNe,
+      0,
+      () => DescribeVerifiedDestinationNumbersRequest$,
+      () => DescribeVerifiedDestinationNumbersResult$
+    ];
+    var DisassociateOriginationIdentity$ = [
+      9,
+      n05,
+      _DOI,
+      0,
+      () => DisassociateOriginationIdentityRequest$,
+      () => DisassociateOriginationIdentityResult$
+    ];
+    var DisassociateProtectConfiguration$ = [
+      9,
+      n05,
+      _DPCi,
+      0,
+      () => DisassociateProtectConfigurationRequest$,
+      () => DisassociateProtectConfigurationResult$
+    ];
+    var DiscardRegistrationVersion$ = [
+      9,
+      n05,
+      _DRVi,
+      0,
+      () => DiscardRegistrationVersionRequest$,
+      () => DiscardRegistrationVersionResult$
+    ];
+    var GetProtectConfigurationCountryRuleSet$ = [
+      9,
+      n05,
+      _GPCCRS,
+      0,
+      () => GetProtectConfigurationCountryRuleSetRequest$,
+      () => GetProtectConfigurationCountryRuleSetResult$
+    ];
+    var GetResourcePolicy$ = [
+      9,
+      n05,
+      _GRP,
+      0,
+      () => GetResourcePolicyRequest$,
+      () => GetResourcePolicyResult$
+    ];
+    var ListNotifyCountries$ = [
+      9,
+      n05,
+      _LNC,
+      0,
+      () => ListNotifyCountriesRequest$,
+      () => ListNotifyCountriesResult$
+    ];
+    var ListPoolOriginationIdentities$ = [
+      9,
+      n05,
+      _LPOI,
+      0,
+      () => ListPoolOriginationIdentitiesRequest$,
+      () => ListPoolOriginationIdentitiesResult$
+    ];
+    var ListProtectConfigurationRuleSetNumberOverrides$ = [
+      9,
+      n05,
+      _LPCRSNO,
+      0,
+      () => ListProtectConfigurationRuleSetNumberOverridesRequest$,
+      () => ListProtectConfigurationRuleSetNumberOverridesResult$
+    ];
+    var ListRegistrationAssociations$ = [
+      9,
+      n05,
+      _LRA,
+      0,
+      () => ListRegistrationAssociationsRequest$,
+      () => ListRegistrationAssociationsResult$
+    ];
+    var ListTagsForResource$ = [
+      9,
+      n05,
+      _LTFR,
+      0,
+      () => ListTagsForResourceRequest$,
+      () => ListTagsForResourceResult$
+    ];
+    var PutKeyword$ = [
+      9,
+      n05,
+      _PK,
+      0,
+      () => PutKeywordRequest$,
+      () => PutKeywordResult$
+    ];
+    var PutMessageFeedback$ = [
+      9,
+      n05,
+      _PMF,
+      0,
+      () => PutMessageFeedbackRequest$,
+      () => PutMessageFeedbackResult$
+    ];
+    var PutOptedOutNumber$ = [
+      9,
+      n05,
+      _POON,
+      0,
+      () => PutOptedOutNumberRequest$,
+      () => PutOptedOutNumberResult$
+    ];
+    var PutProtectConfigurationRuleSetNumberOverride$ = [
+      9,
+      n05,
+      _PPCRSNO,
+      0,
+      () => PutProtectConfigurationRuleSetNumberOverrideRequest$,
+      () => PutProtectConfigurationRuleSetNumberOverrideResult$
+    ];
+    var PutRegistrationFieldValue$ = [
+      9,
+      n05,
+      _PRFV,
+      0,
+      () => PutRegistrationFieldValueRequest$,
+      () => PutRegistrationFieldValueResult$
+    ];
+    var PutResourcePolicy$ = [
+      9,
+      n05,
+      _PRP,
+      0,
+      () => PutResourcePolicyRequest$,
+      () => PutResourcePolicyResult$
+    ];
+    var ReleasePhoneNumber$ = [
+      9,
+      n05,
+      _RPN,
+      0,
+      () => ReleasePhoneNumberRequest$,
+      () => ReleasePhoneNumberResult$
+    ];
+    var ReleaseSenderId$ = [
+      9,
+      n05,
+      _RSI,
+      0,
+      () => ReleaseSenderIdRequest$,
+      () => ReleaseSenderIdResult$
+    ];
+    var RequestPhoneNumber$ = [
+      9,
+      n05,
+      _RPNe,
+      0,
+      () => RequestPhoneNumberRequest$,
+      () => RequestPhoneNumberResult$
+    ];
+    var RequestSenderId$ = [
+      9,
+      n05,
+      _RSIe,
+      0,
+      () => RequestSenderIdRequest$,
+      () => RequestSenderIdResult$
+    ];
+    var SendDestinationNumberVerificationCode$ = [
+      9,
+      n05,
+      _SDNVC,
+      0,
+      () => SendDestinationNumberVerificationCodeRequest$,
+      () => SendDestinationNumberVerificationCodeResult$
+    ];
+    var SendMediaMessage$ = [
+      9,
+      n05,
+      _SMM,
+      0,
+      () => SendMediaMessageRequest$,
+      () => SendMediaMessageResult$
+    ];
+    var SendNotifyTextMessage$ = [
+      9,
+      n05,
+      _SNTM,
+      0,
+      () => SendNotifyTextMessageRequest$,
+      () => SendNotifyTextMessageResult$
+    ];
+    var SendNotifyVoiceMessage$ = [
+      9,
+      n05,
+      _SNVM,
+      0,
+      () => SendNotifyVoiceMessageRequest$,
+      () => SendNotifyVoiceMessageResult$
+    ];
+    var SendRcsMessage$ = [
+      9,
+      n05,
+      _SRM,
+      0,
+      () => SendRcsMessageRequest$,
+      () => SendRcsMessageResult$
+    ];
+    var SendTextMessage$ = [
+      9,
+      n05,
+      _STM,
+      0,
+      () => SendTextMessageRequest$,
+      () => SendTextMessageResult$
+    ];
+    var SendVoiceMessage$ = [
+      9,
+      n05,
+      _SVM,
+      0,
+      () => SendVoiceMessageRequest$,
+      () => SendVoiceMessageResult$
+    ];
+    var SetAccountDefaultProtectConfiguration$ = [
+      9,
+      n05,
+      _SADPC,
+      0,
+      () => SetAccountDefaultProtectConfigurationRequest$,
+      () => SetAccountDefaultProtectConfigurationResult$
+    ];
+    var SetDefaultMessageFeedbackEnabled$ = [
+      9,
+      n05,
+      _SDMFE,
+      0,
+      () => SetDefaultMessageFeedbackEnabledRequest$,
+      () => SetDefaultMessageFeedbackEnabledResult$
+    ];
+    var SetDefaultMessageType$ = [
+      9,
+      n05,
+      _SDMT,
+      0,
+      () => SetDefaultMessageTypeRequest$,
+      () => SetDefaultMessageTypeResult$
+    ];
+    var SetDefaultSenderId$ = [
+      9,
+      n05,
+      _SDSI,
+      0,
+      () => SetDefaultSenderIdRequest$,
+      () => SetDefaultSenderIdResult$
+    ];
+    var SetMediaMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _SMMSLO,
+      0,
+      () => SetMediaMessageSpendLimitOverrideRequest$,
+      () => SetMediaMessageSpendLimitOverrideResult$
+    ];
+    var SetNotifyMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _SNMSLO,
+      0,
+      () => SetNotifyMessageSpendLimitOverrideRequest$,
+      () => SetNotifyMessageSpendLimitOverrideResult$
+    ];
+    var SetRcsMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _SRMSLO,
+      0,
+      () => SetRcsMessageSpendLimitOverrideRequest$,
+      () => SetRcsMessageSpendLimitOverrideResult$
+    ];
+    var SetTextMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _STMSLO,
+      0,
+      () => SetTextMessageSpendLimitOverrideRequest$,
+      () => SetTextMessageSpendLimitOverrideResult$
+    ];
+    var SetVoiceMessageSpendLimitOverride$ = [
+      9,
+      n05,
+      _SVMSLO,
+      0,
+      () => SetVoiceMessageSpendLimitOverrideRequest$,
+      () => SetVoiceMessageSpendLimitOverrideResult$
+    ];
+    var SubmitRegistrationVersion$ = [
+      9,
+      n05,
+      _SRV,
+      0,
+      () => SubmitRegistrationVersionRequest$,
+      () => SubmitRegistrationVersionResult$
+    ];
+    var TagResource$ = [
+      9,
+      n05,
+      _TR,
+      0,
+      () => TagResourceRequest$,
+      () => TagResourceResult$
+    ];
+    var UntagResource$ = [
+      9,
+      n05,
+      _UR,
+      0,
+      () => UntagResourceRequest$,
+      () => UntagResourceResult$
+    ];
+    var UpdateEventDestination$ = [
+      9,
+      n05,
+      _UED,
+      0,
+      () => UpdateEventDestinationRequest$,
+      () => UpdateEventDestinationResult$
+    ];
+    var UpdateNotifyConfiguration$ = [
+      9,
+      n05,
+      _UNC,
+      0,
+      () => UpdateNotifyConfigurationRequest$,
+      () => UpdateNotifyConfigurationResult$
+    ];
+    var UpdatePhoneNumber$ = [
+      9,
+      n05,
+      _UPN,
+      0,
+      () => UpdatePhoneNumberRequest$,
+      () => UpdatePhoneNumberResult$
+    ];
+    var UpdatePool$ = [
+      9,
+      n05,
+      _UP,
+      0,
+      () => UpdatePoolRequest$,
+      () => UpdatePoolResult$
+    ];
+    var UpdateProtectConfiguration$ = [
+      9,
+      n05,
+      _UPC,
+      0,
+      () => UpdateProtectConfigurationRequest$,
+      () => UpdateProtectConfigurationResult$
+    ];
+    var UpdateProtectConfigurationCountryRuleSet$ = [
+      9,
+      n05,
+      _UPCCRS,
+      0,
+      () => UpdateProtectConfigurationCountryRuleSetRequest$,
+      () => UpdateProtectConfigurationCountryRuleSetResult$
+    ];
+    var UpdateRcsAgent$ = [
+      9,
+      n05,
+      _URA,
+      0,
+      () => UpdateRcsAgentRequest$,
+      () => UpdateRcsAgentResult$
+    ];
+    var UpdateSenderId$ = [
+      9,
+      n05,
+      _USI,
+      0,
+      () => UpdateSenderIdRequest$,
+      () => UpdateSenderIdResult$
+    ];
+    var VerifyDestinationNumber$ = [
+      9,
+      n05,
+      _VDNe,
+      0,
+      () => VerifyDestinationNumberRequest$,
+      () => VerifyDestinationNumberResult$
+    ];
+    var getRuntimeConfig$1 = (config) => {
+      return {
+        apiVersion: "2022-03-31",
+        base64Decoder: config?.base64Decoder ?? fromBase642,
+        base64Encoder: config?.base64Encoder ?? toBase643,
+        disableHostPrefix: config?.disableHostPrefix ?? false,
+        endpointProvider: config?.endpointProvider ?? defaultEndpointResolver5,
+        extensions: config?.extensions ?? [],
+        httpAuthSchemeProvider: config?.httpAuthSchemeProvider ?? defaultPinpointSMSVoiceV2HttpAuthSchemeProvider,
+        httpAuthSchemes: config?.httpAuthSchemes ?? [
+          {
+            schemeId: "aws.auth#sigv4",
+            identityProvider: (ipc) => ipc.getIdentityProvider("aws.auth#sigv4"),
+            signer: new AwsSdkSigV4Signer2()
+          }
+        ],
+        logger: config?.logger ?? new NoOpLogger2(),
+        protocol: config?.protocol ?? AwsJson1_0Protocol2,
+        protocolSettings: config?.protocolSettings ?? {
+          defaultNamespace: "com.amazonaws.pinpointsmsvoicev2",
+          errorTypeRegistries: errorTypeRegistries5,
+          version: "2022-03-31",
+          serviceTarget: "PinpointSMSVoiceV2"
+        },
+        serviceId: config?.serviceId ?? "Pinpoint SMS Voice V2",
+        sha256: config?.sha256 ?? Sha256,
+        urlParser: config?.urlParser ?? parseUrl2,
+        utf8Decoder: config?.utf8Decoder ?? fromUtf83,
+        utf8Encoder: config?.utf8Encoder ?? toUtf83
+      };
+    };
+    var getRuntimeConfig9 = (config) => {
+      emitWarningIfUnsupportedVersion3(process.version);
+      const defaultsMode = resolveDefaultsModeConfig2(config);
+      const defaultConfigProvider = () => defaultsMode().then(loadConfigsForDefaultMode2);
+      const clientSharedValues = getRuntimeConfig$1(config);
+      emitWarningIfUnsupportedVersion$1(process.version);
+      const loaderConfig = {
+        profile: config?.profile,
+        logger: clientSharedValues.logger
+      };
+      return {
+        ...clientSharedValues,
+        ...config,
+        runtime: "node",
+        defaultsMode,
+        authSchemePreference: config?.authSchemePreference ?? loadConfig2(NODE_AUTH_SCHEME_PREFERENCE_OPTIONS2, loaderConfig),
+        bodyLengthChecker: config?.bodyLengthChecker ?? calculateBodyLength2,
+        credentialDefaultProvider: config?.credentialDefaultProvider ?? defaultProvider,
+        defaultUserAgentProvider: config?.defaultUserAgentProvider ?? createDefaultUserAgentProvider2({ serviceId: clientSharedValues.serviceId, clientVersion: packageInfo.version }),
+        maxAttempts: config?.maxAttempts ?? loadConfig2(NODE_MAX_ATTEMPT_CONFIG_OPTIONS2, config),
+        region: config?.region ?? loadConfig2(NODE_REGION_CONFIG_OPTIONS2, { ...NODE_REGION_CONFIG_FILE_OPTIONS2, ...loaderConfig }),
+        requestHandler: NodeHttpHandler.create(config?.requestHandler ?? defaultConfigProvider),
+        retryMode: config?.retryMode ?? loadConfig2({
+          ...NODE_RETRY_MODE_CONFIG_OPTIONS2,
+          default: async () => (await defaultConfigProvider()).retryMode || DEFAULT_RETRY_MODE2
+        }, config),
+        streamCollector: config?.streamCollector ?? streamCollector7,
+        useDualstackEndpoint: config?.useDualstackEndpoint ?? loadConfig2(NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS2, loaderConfig),
+        useFipsEndpoint: config?.useFipsEndpoint ?? loadConfig2(NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS2, loaderConfig),
+        userAgentAppId: config?.userAgentAppId ?? loadConfig2(NODE_APP_ID_CONFIG_OPTIONS2, loaderConfig)
+      };
+    };
+    var getHttpAuthExtensionConfiguration5 = (runtimeConfig) => {
+      const _httpAuthSchemes = runtimeConfig.httpAuthSchemes;
+      let _httpAuthSchemeProvider = runtimeConfig.httpAuthSchemeProvider;
+      let _credentials = runtimeConfig.credentials;
+      return {
+        setHttpAuthScheme(httpAuthScheme) {
+          const index2 = _httpAuthSchemes.findIndex((scheme) => scheme.schemeId === httpAuthScheme.schemeId);
+          if (index2 === -1) {
+            _httpAuthSchemes.push(httpAuthScheme);
+          } else {
+            _httpAuthSchemes.splice(index2, 1, httpAuthScheme);
+          }
+        },
+        httpAuthSchemes() {
+          return _httpAuthSchemes;
+        },
+        setHttpAuthSchemeProvider(httpAuthSchemeProvider) {
+          _httpAuthSchemeProvider = httpAuthSchemeProvider;
+        },
+        httpAuthSchemeProvider() {
+          return _httpAuthSchemeProvider;
+        },
+        setCredentials(credentials) {
+          _credentials = credentials;
+        },
+        credentials() {
+          return _credentials;
+        }
+      };
+    };
+    var resolveHttpAuthRuntimeConfig5 = (config) => {
+      return {
+        httpAuthSchemes: config.httpAuthSchemes(),
+        httpAuthSchemeProvider: config.httpAuthSchemeProvider(),
+        credentials: config.credentials()
+      };
+    };
+    var resolveRuntimeExtensions5 = (runtimeConfig, extensions) => {
+      const extensionConfiguration = Object.assign(getAwsRegionExtensionConfiguration2(runtimeConfig), getDefaultExtensionConfiguration2(runtimeConfig), getHttpHandlerExtensionConfiguration2(runtimeConfig), getHttpAuthExtensionConfiguration5(runtimeConfig));
+      extensions.forEach((extension) => extension.configure(extensionConfiguration));
+      return Object.assign(runtimeConfig, resolveAwsRegionExtensionConfiguration2(extensionConfiguration), resolveDefaultRuntimeConfig2(extensionConfiguration), resolveHttpHandlerRuntimeConfig2(extensionConfiguration), resolveHttpAuthRuntimeConfig5(extensionConfiguration));
+    };
+    var PinpointSMSVoiceV2Client2 = class extends Client2 {
+      config;
+      constructor(...[configuration]) {
+        const _config_0 = getRuntimeConfig9(configuration || {});
+        super(_config_0);
+        this.initConfig = _config_0;
+        const _config_1 = resolveClientEndpointParameters5(_config_0);
+        const _config_2 = resolveUserAgentConfig2(_config_1);
+        const _config_3 = resolveRetryConfig2(_config_2);
+        const _config_4 = resolveRegionConfig2(_config_3);
+        const _config_5 = resolveHostHeaderConfig2(_config_4);
+        const _config_6 = resolveEndpointConfig2(_config_5);
+        const _config_7 = resolveHttpAuthSchemeConfig5(_config_6);
+        const _config_8 = resolveRuntimeExtensions5(_config_7, configuration?.extensions || []);
+        this.config = _config_8;
+        this.middlewareStack.use(getSchemaSerdePlugin2(this.config));
+        this.middlewareStack.use(getUserAgentPlugin2(this.config));
+        this.middlewareStack.use(getRetryPlugin2(this.config));
+        this.middlewareStack.use(getContentLengthPlugin2(this.config));
+        this.middlewareStack.use(getHostHeaderPlugin2(this.config));
+        this.middlewareStack.use(getLoggerPlugin2(this.config));
+        this.middlewareStack.use(getRecursionDetectionPlugin2(this.config));
+        this.middlewareStack.use(getHttpAuthSchemeEndpointRuleSetPlugin2(this.config, {
+          httpAuthSchemeParametersProvider: defaultPinpointSMSVoiceV2HttpAuthSchemeParametersProvider,
+          identityProviderConfigProvider: async (config) => new DefaultIdentityProviderConfig2({
+            "aws.auth#sigv4": config.credentials
+          })
+        }));
+        this.middlewareStack.use(getHttpSigningPlugin2(this.config));
+      }
+      destroy() {
+        super.destroy();
+      }
+    };
+    var command5 = makeBuilder2(commonParams5, "PinpointSMSVoiceV2", "PinpointSMSVoiceV2Client", getEndpointPlugin2);
+    var _ep05 = {};
+    var _mw05 = (Command2, cs, config, o3) => [];
+    var AssociateOriginationIdentityCommand = class extends command5(_ep05, _mw05, "AssociateOriginationIdentity", AssociateOriginationIdentity$) {
+    };
+    var AssociateProtectConfigurationCommand = class extends command5(_ep05, _mw05, "AssociateProtectConfiguration", AssociateProtectConfiguration$) {
+    };
+    var CarrierLookupCommand = class extends command5(_ep05, _mw05, "CarrierLookup", CarrierLookup$) {
+    };
+    var CreateConfigurationSetCommand = class extends command5(_ep05, _mw05, "CreateConfigurationSet", CreateConfigurationSet$) {
+    };
+    var CreateEventDestinationCommand = class extends command5(_ep05, _mw05, "CreateEventDestination", CreateEventDestination$) {
+    };
+    var CreateNotifyConfigurationCommand = class extends command5(_ep05, _mw05, "CreateNotifyConfiguration", CreateNotifyConfiguration$) {
+    };
+    var CreateOptOutListCommand = class extends command5(_ep05, _mw05, "CreateOptOutList", CreateOptOutList$) {
+    };
+    var CreatePoolCommand = class extends command5(_ep05, _mw05, "CreatePool", CreatePool$) {
+    };
+    var CreateProtectConfigurationCommand = class extends command5(_ep05, _mw05, "CreateProtectConfiguration", CreateProtectConfiguration$) {
+    };
+    var CreateRcsAgentCommand = class extends command5(_ep05, _mw05, "CreateRcsAgent", CreateRcsAgent$) {
+    };
+    var CreateRegistrationAssociationCommand = class extends command5(_ep05, _mw05, "CreateRegistrationAssociation", CreateRegistrationAssociation$) {
+    };
+    var CreateRegistrationAttachmentCommand = class extends command5(_ep05, _mw05, "CreateRegistrationAttachment", CreateRegistrationAttachment$) {
+    };
+    var CreateRegistrationCommand = class extends command5(_ep05, _mw05, "CreateRegistration", CreateRegistration$) {
+    };
+    var CreateRegistrationVersionCommand = class extends command5(_ep05, _mw05, "CreateRegistrationVersion", CreateRegistrationVersion$) {
+    };
+    var CreateVerifiedDestinationNumberCommand = class extends command5(_ep05, _mw05, "CreateVerifiedDestinationNumber", CreateVerifiedDestinationNumber$) {
+    };
+    var DeleteAccountDefaultProtectConfigurationCommand = class extends command5(_ep05, _mw05, "DeleteAccountDefaultProtectConfiguration", DeleteAccountDefaultProtectConfiguration$) {
+    };
+    var DeleteConfigurationSetCommand = class extends command5(_ep05, _mw05, "DeleteConfigurationSet", DeleteConfigurationSet$) {
+    };
+    var DeleteDefaultMessageTypeCommand = class extends command5(_ep05, _mw05, "DeleteDefaultMessageType", DeleteDefaultMessageType$) {
+    };
+    var DeleteDefaultSenderIdCommand = class extends command5(_ep05, _mw05, "DeleteDefaultSenderId", DeleteDefaultSenderId$) {
+    };
+    var DeleteEventDestinationCommand = class extends command5(_ep05, _mw05, "DeleteEventDestination", DeleteEventDestination$) {
+    };
+    var DeleteKeywordCommand = class extends command5(_ep05, _mw05, "DeleteKeyword", DeleteKeyword$) {
+    };
+    var DeleteMediaMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "DeleteMediaMessageSpendLimitOverride", DeleteMediaMessageSpendLimitOverride$) {
+    };
+    var DeleteNotifyConfigurationCommand = class extends command5(_ep05, _mw05, "DeleteNotifyConfiguration", DeleteNotifyConfiguration$) {
+    };
+    var DeleteNotifyMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "DeleteNotifyMessageSpendLimitOverride", DeleteNotifyMessageSpendLimitOverride$) {
+    };
+    var DeleteOptedOutNumberCommand = class extends command5(_ep05, _mw05, "DeleteOptedOutNumber", DeleteOptedOutNumber$) {
+    };
+    var DeleteOptOutListCommand = class extends command5(_ep05, _mw05, "DeleteOptOutList", DeleteOptOutList$) {
+    };
+    var DeletePoolCommand = class extends command5(_ep05, _mw05, "DeletePool", DeletePool$) {
+    };
+    var DeleteProtectConfigurationCommand = class extends command5(_ep05, _mw05, "DeleteProtectConfiguration", DeleteProtectConfiguration$) {
+    };
+    var DeleteProtectConfigurationRuleSetNumberOverrideCommand = class extends command5(_ep05, _mw05, "DeleteProtectConfigurationRuleSetNumberOverride", DeleteProtectConfigurationRuleSetNumberOverride$) {
+    };
+    var DeleteRcsAgentCommand = class extends command5(_ep05, _mw05, "DeleteRcsAgent", DeleteRcsAgent$) {
+    };
+    var DeleteRcsMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "DeleteRcsMessageSpendLimitOverride", DeleteRcsMessageSpendLimitOverride$) {
+    };
+    var DeleteRegistrationAttachmentCommand = class extends command5(_ep05, _mw05, "DeleteRegistrationAttachment", DeleteRegistrationAttachment$) {
+    };
+    var DeleteRegistrationCommand = class extends command5(_ep05, _mw05, "DeleteRegistration", DeleteRegistration$) {
+    };
+    var DeleteRegistrationFieldValueCommand = class extends command5(_ep05, _mw05, "DeleteRegistrationFieldValue", DeleteRegistrationFieldValue$) {
+    };
+    var DeleteResourcePolicyCommand = class extends command5(_ep05, _mw05, "DeleteResourcePolicy", DeleteResourcePolicy$) {
+    };
+    var DeleteTextMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "DeleteTextMessageSpendLimitOverride", DeleteTextMessageSpendLimitOverride$) {
+    };
+    var DeleteVerifiedDestinationNumberCommand = class extends command5(_ep05, _mw05, "DeleteVerifiedDestinationNumber", DeleteVerifiedDestinationNumber$) {
+    };
+    var DeleteVoiceMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "DeleteVoiceMessageSpendLimitOverride", DeleteVoiceMessageSpendLimitOverride$) {
+    };
+    var DescribeAccountAttributesCommand = class extends command5(_ep05, _mw05, "DescribeAccountAttributes", DescribeAccountAttributes$) {
+    };
+    var DescribeAccountLimitsCommand = class extends command5(_ep05, _mw05, "DescribeAccountLimits", DescribeAccountLimits$) {
+    };
+    var DescribeConfigurationSetsCommand = class extends command5(_ep05, _mw05, "DescribeConfigurationSets", DescribeConfigurationSets$) {
+    };
+    var DescribeKeywordsCommand = class extends command5(_ep05, _mw05, "DescribeKeywords", DescribeKeywords$) {
+    };
+    var DescribeNotifyConfigurationsCommand = class extends command5(_ep05, _mw05, "DescribeNotifyConfigurations", DescribeNotifyConfigurations$) {
+    };
+    var DescribeNotifyTemplatesCommand = class extends command5(_ep05, _mw05, "DescribeNotifyTemplates", DescribeNotifyTemplates$) {
+    };
+    var DescribeOptedOutNumbersCommand = class extends command5(_ep05, _mw05, "DescribeOptedOutNumbers", DescribeOptedOutNumbers$) {
+    };
+    var DescribeOptOutListsCommand = class extends command5(_ep05, _mw05, "DescribeOptOutLists", DescribeOptOutLists$) {
+    };
+    var DescribePhoneNumbersCommand = class extends command5(_ep05, _mw05, "DescribePhoneNumbers", DescribePhoneNumbers$) {
+    };
+    var DescribePoolsCommand = class extends command5(_ep05, _mw05, "DescribePools", DescribePools$) {
+    };
+    var DescribeProtectConfigurationsCommand = class extends command5(_ep05, _mw05, "DescribeProtectConfigurations", DescribeProtectConfigurations$) {
+    };
+    var DescribeRcsAgentCountryLaunchStatusCommand = class extends command5(_ep05, _mw05, "DescribeRcsAgentCountryLaunchStatus", DescribeRcsAgentCountryLaunchStatus$) {
+    };
+    var DescribeRcsAgentsCommand = class extends command5(_ep05, _mw05, "DescribeRcsAgents", DescribeRcsAgents$) {
+    };
+    var DescribeRegistrationAttachmentsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationAttachments", DescribeRegistrationAttachments$) {
+    };
+    var DescribeRegistrationFieldDefinitionsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationFieldDefinitions", DescribeRegistrationFieldDefinitions$) {
+    };
+    var DescribeRegistrationFieldValuesCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationFieldValues", DescribeRegistrationFieldValues$) {
+    };
+    var DescribeRegistrationsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrations", DescribeRegistrations$) {
+    };
+    var DescribeRegistrationSectionDefinitionsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationSectionDefinitions", DescribeRegistrationSectionDefinitions$) {
+    };
+    var DescribeRegistrationTypeDefinitionsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationTypeDefinitions", DescribeRegistrationTypeDefinitions$) {
+    };
+    var DescribeRegistrationVersionsCommand = class extends command5(_ep05, _mw05, "DescribeRegistrationVersions", DescribeRegistrationVersions$) {
+    };
+    var DescribeSenderIdsCommand = class extends command5(_ep05, _mw05, "DescribeSenderIds", DescribeSenderIds$) {
+    };
+    var DescribeSpendLimitsCommand = class extends command5(_ep05, _mw05, "DescribeSpendLimits", DescribeSpendLimits$) {
+    };
+    var DescribeVerifiedDestinationNumbersCommand = class extends command5(_ep05, _mw05, "DescribeVerifiedDestinationNumbers", DescribeVerifiedDestinationNumbers$) {
+    };
+    var DisassociateOriginationIdentityCommand = class extends command5(_ep05, _mw05, "DisassociateOriginationIdentity", DisassociateOriginationIdentity$) {
+    };
+    var DisassociateProtectConfigurationCommand = class extends command5(_ep05, _mw05, "DisassociateProtectConfiguration", DisassociateProtectConfiguration$) {
+    };
+    var DiscardRegistrationVersionCommand = class extends command5(_ep05, _mw05, "DiscardRegistrationVersion", DiscardRegistrationVersion$) {
+    };
+    var GetProtectConfigurationCountryRuleSetCommand = class extends command5(_ep05, _mw05, "GetProtectConfigurationCountryRuleSet", GetProtectConfigurationCountryRuleSet$) {
+    };
+    var GetResourcePolicyCommand = class extends command5(_ep05, _mw05, "GetResourcePolicy", GetResourcePolicy$) {
+    };
+    var ListNotifyCountriesCommand = class extends command5(_ep05, _mw05, "ListNotifyCountries", ListNotifyCountries$) {
+    };
+    var ListPoolOriginationIdentitiesCommand = class extends command5(_ep05, _mw05, "ListPoolOriginationIdentities", ListPoolOriginationIdentities$) {
+    };
+    var ListProtectConfigurationRuleSetNumberOverridesCommand = class extends command5(_ep05, _mw05, "ListProtectConfigurationRuleSetNumberOverrides", ListProtectConfigurationRuleSetNumberOverrides$) {
+    };
+    var ListRegistrationAssociationsCommand = class extends command5(_ep05, _mw05, "ListRegistrationAssociations", ListRegistrationAssociations$) {
+    };
+    var ListTagsForResourceCommand = class extends command5(_ep05, _mw05, "ListTagsForResource", ListTagsForResource$) {
+    };
+    var PutKeywordCommand = class extends command5(_ep05, _mw05, "PutKeyword", PutKeyword$) {
+    };
+    var PutMessageFeedbackCommand = class extends command5(_ep05, _mw05, "PutMessageFeedback", PutMessageFeedback$) {
+    };
+    var PutOptedOutNumberCommand = class extends command5(_ep05, _mw05, "PutOptedOutNumber", PutOptedOutNumber$) {
+    };
+    var PutProtectConfigurationRuleSetNumberOverrideCommand = class extends command5(_ep05, _mw05, "PutProtectConfigurationRuleSetNumberOverride", PutProtectConfigurationRuleSetNumberOverride$) {
+    };
+    var PutRegistrationFieldValueCommand = class extends command5(_ep05, _mw05, "PutRegistrationFieldValue", PutRegistrationFieldValue$) {
+    };
+    var PutResourcePolicyCommand = class extends command5(_ep05, _mw05, "PutResourcePolicy", PutResourcePolicy$) {
+    };
+    var ReleasePhoneNumberCommand = class extends command5(_ep05, _mw05, "ReleasePhoneNumber", ReleasePhoneNumber$) {
+    };
+    var ReleaseSenderIdCommand = class extends command5(_ep05, _mw05, "ReleaseSenderId", ReleaseSenderId$) {
+    };
+    var RequestPhoneNumberCommand = class extends command5(_ep05, _mw05, "RequestPhoneNumber", RequestPhoneNumber$) {
+    };
+    var RequestSenderIdCommand = class extends command5(_ep05, _mw05, "RequestSenderId", RequestSenderId$) {
+    };
+    var SendDestinationNumberVerificationCodeCommand = class extends command5(_ep05, _mw05, "SendDestinationNumberVerificationCode", SendDestinationNumberVerificationCode$) {
+    };
+    var SendMediaMessageCommand = class extends command5(_ep05, _mw05, "SendMediaMessage", SendMediaMessage$) {
+    };
+    var SendNotifyTextMessageCommand = class extends command5(_ep05, _mw05, "SendNotifyTextMessage", SendNotifyTextMessage$) {
+    };
+    var SendNotifyVoiceMessageCommand = class extends command5(_ep05, _mw05, "SendNotifyVoiceMessage", SendNotifyVoiceMessage$) {
+    };
+    var SendRcsMessageCommand = class extends command5(_ep05, _mw05, "SendRcsMessage", SendRcsMessage$) {
+    };
+    var SendTextMessageCommand2 = class extends command5(_ep05, _mw05, "SendTextMessage", SendTextMessage$) {
+    };
+    var SendVoiceMessageCommand = class extends command5(_ep05, _mw05, "SendVoiceMessage", SendVoiceMessage$) {
+    };
+    var SetAccountDefaultProtectConfigurationCommand = class extends command5(_ep05, _mw05, "SetAccountDefaultProtectConfiguration", SetAccountDefaultProtectConfiguration$) {
+    };
+    var SetDefaultMessageFeedbackEnabledCommand = class extends command5(_ep05, _mw05, "SetDefaultMessageFeedbackEnabled", SetDefaultMessageFeedbackEnabled$) {
+    };
+    var SetDefaultMessageTypeCommand = class extends command5(_ep05, _mw05, "SetDefaultMessageType", SetDefaultMessageType$) {
+    };
+    var SetDefaultSenderIdCommand = class extends command5(_ep05, _mw05, "SetDefaultSenderId", SetDefaultSenderId$) {
+    };
+    var SetMediaMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "SetMediaMessageSpendLimitOverride", SetMediaMessageSpendLimitOverride$) {
+    };
+    var SetNotifyMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "SetNotifyMessageSpendLimitOverride", SetNotifyMessageSpendLimitOverride$) {
+    };
+    var SetRcsMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "SetRcsMessageSpendLimitOverride", SetRcsMessageSpendLimitOverride$) {
+    };
+    var SetTextMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "SetTextMessageSpendLimitOverride", SetTextMessageSpendLimitOverride$) {
+    };
+    var SetVoiceMessageSpendLimitOverrideCommand = class extends command5(_ep05, _mw05, "SetVoiceMessageSpendLimitOverride", SetVoiceMessageSpendLimitOverride$) {
+    };
+    var SubmitRegistrationVersionCommand = class extends command5(_ep05, _mw05, "SubmitRegistrationVersion", SubmitRegistrationVersion$) {
+    };
+    var TagResourceCommand = class extends command5(_ep05, _mw05, "TagResource", TagResource$) {
+    };
+    var UntagResourceCommand = class extends command5(_ep05, _mw05, "UntagResource", UntagResource$) {
+    };
+    var UpdateEventDestinationCommand = class extends command5(_ep05, _mw05, "UpdateEventDestination", UpdateEventDestination$) {
+    };
+    var UpdateNotifyConfigurationCommand = class extends command5(_ep05, _mw05, "UpdateNotifyConfiguration", UpdateNotifyConfiguration$) {
+    };
+    var UpdatePhoneNumberCommand = class extends command5(_ep05, _mw05, "UpdatePhoneNumber", UpdatePhoneNumber$) {
+    };
+    var UpdatePoolCommand = class extends command5(_ep05, _mw05, "UpdatePool", UpdatePool$) {
+    };
+    var UpdateProtectConfigurationCommand = class extends command5(_ep05, _mw05, "UpdateProtectConfiguration", UpdateProtectConfiguration$) {
+    };
+    var UpdateProtectConfigurationCountryRuleSetCommand = class extends command5(_ep05, _mw05, "UpdateProtectConfigurationCountryRuleSet", UpdateProtectConfigurationCountryRuleSet$) {
+    };
+    var UpdateRcsAgentCommand = class extends command5(_ep05, _mw05, "UpdateRcsAgent", UpdateRcsAgent$) {
+    };
+    var UpdateSenderIdCommand = class extends command5(_ep05, _mw05, "UpdateSenderId", UpdateSenderId$) {
+    };
+    var VerifyDestinationNumberCommand = class extends command5(_ep05, _mw05, "VerifyDestinationNumber", VerifyDestinationNumber$) {
+    };
+    var paginateDescribeAccountAttributes = createPaginator2(PinpointSMSVoiceV2Client2, DescribeAccountAttributesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeAccountLimits = createPaginator2(PinpointSMSVoiceV2Client2, DescribeAccountLimitsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeConfigurationSets = createPaginator2(PinpointSMSVoiceV2Client2, DescribeConfigurationSetsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeKeywords = createPaginator2(PinpointSMSVoiceV2Client2, DescribeKeywordsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeNotifyConfigurations = createPaginator2(PinpointSMSVoiceV2Client2, DescribeNotifyConfigurationsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeNotifyTemplates = createPaginator2(PinpointSMSVoiceV2Client2, DescribeNotifyTemplatesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeOptedOutNumbers = createPaginator2(PinpointSMSVoiceV2Client2, DescribeOptedOutNumbersCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeOptOutLists = createPaginator2(PinpointSMSVoiceV2Client2, DescribeOptOutListsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribePhoneNumbers = createPaginator2(PinpointSMSVoiceV2Client2, DescribePhoneNumbersCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribePools = createPaginator2(PinpointSMSVoiceV2Client2, DescribePoolsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeProtectConfigurations = createPaginator2(PinpointSMSVoiceV2Client2, DescribeProtectConfigurationsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRcsAgentCountryLaunchStatus = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRcsAgentCountryLaunchStatusCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRcsAgents = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRcsAgentsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationAttachments = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationAttachmentsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationFieldDefinitions = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationFieldDefinitionsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationFieldValues = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationFieldValuesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationSectionDefinitions = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationSectionDefinitionsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrations = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationTypeDefinitions = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationTypeDefinitionsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeRegistrationVersions = createPaginator2(PinpointSMSVoiceV2Client2, DescribeRegistrationVersionsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeSenderIds = createPaginator2(PinpointSMSVoiceV2Client2, DescribeSenderIdsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeSpendLimits = createPaginator2(PinpointSMSVoiceV2Client2, DescribeSpendLimitsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateDescribeVerifiedDestinationNumbers = createPaginator2(PinpointSMSVoiceV2Client2, DescribeVerifiedDestinationNumbersCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListNotifyCountries = createPaginator2(PinpointSMSVoiceV2Client2, ListNotifyCountriesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListPoolOriginationIdentities = createPaginator2(PinpointSMSVoiceV2Client2, ListPoolOriginationIdentitiesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListProtectConfigurationRuleSetNumberOverrides = createPaginator2(PinpointSMSVoiceV2Client2, ListProtectConfigurationRuleSetNumberOverridesCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListRegistrationAssociations = createPaginator2(PinpointSMSVoiceV2Client2, ListRegistrationAssociationsCommand, "NextToken", "NextToken", "MaxResults");
+    var commands5 = {
+      AssociateOriginationIdentityCommand,
+      AssociateProtectConfigurationCommand,
+      CarrierLookupCommand,
+      CreateConfigurationSetCommand,
+      CreateEventDestinationCommand,
+      CreateNotifyConfigurationCommand,
+      CreateOptOutListCommand,
+      CreatePoolCommand,
+      CreateProtectConfigurationCommand,
+      CreateRcsAgentCommand,
+      CreateRegistrationCommand,
+      CreateRegistrationAssociationCommand,
+      CreateRegistrationAttachmentCommand,
+      CreateRegistrationVersionCommand,
+      CreateVerifiedDestinationNumberCommand,
+      DeleteAccountDefaultProtectConfigurationCommand,
+      DeleteConfigurationSetCommand,
+      DeleteDefaultMessageTypeCommand,
+      DeleteDefaultSenderIdCommand,
+      DeleteEventDestinationCommand,
+      DeleteKeywordCommand,
+      DeleteMediaMessageSpendLimitOverrideCommand,
+      DeleteNotifyConfigurationCommand,
+      DeleteNotifyMessageSpendLimitOverrideCommand,
+      DeleteOptedOutNumberCommand,
+      DeleteOptOutListCommand,
+      DeletePoolCommand,
+      DeleteProtectConfigurationCommand,
+      DeleteProtectConfigurationRuleSetNumberOverrideCommand,
+      DeleteRcsAgentCommand,
+      DeleteRcsMessageSpendLimitOverrideCommand,
+      DeleteRegistrationCommand,
+      DeleteRegistrationAttachmentCommand,
+      DeleteRegistrationFieldValueCommand,
+      DeleteResourcePolicyCommand,
+      DeleteTextMessageSpendLimitOverrideCommand,
+      DeleteVerifiedDestinationNumberCommand,
+      DeleteVoiceMessageSpendLimitOverrideCommand,
+      DescribeAccountAttributesCommand,
+      DescribeAccountLimitsCommand,
+      DescribeConfigurationSetsCommand,
+      DescribeKeywordsCommand,
+      DescribeNotifyConfigurationsCommand,
+      DescribeNotifyTemplatesCommand,
+      DescribeOptedOutNumbersCommand,
+      DescribeOptOutListsCommand,
+      DescribePhoneNumbersCommand,
+      DescribePoolsCommand,
+      DescribeProtectConfigurationsCommand,
+      DescribeRcsAgentCountryLaunchStatusCommand,
+      DescribeRcsAgentsCommand,
+      DescribeRegistrationAttachmentsCommand,
+      DescribeRegistrationFieldDefinitionsCommand,
+      DescribeRegistrationFieldValuesCommand,
+      DescribeRegistrationsCommand,
+      DescribeRegistrationSectionDefinitionsCommand,
+      DescribeRegistrationTypeDefinitionsCommand,
+      DescribeRegistrationVersionsCommand,
+      DescribeSenderIdsCommand,
+      DescribeSpendLimitsCommand,
+      DescribeVerifiedDestinationNumbersCommand,
+      DisassociateOriginationIdentityCommand,
+      DisassociateProtectConfigurationCommand,
+      DiscardRegistrationVersionCommand,
+      GetProtectConfigurationCountryRuleSetCommand,
+      GetResourcePolicyCommand,
+      ListNotifyCountriesCommand,
+      ListPoolOriginationIdentitiesCommand,
+      ListProtectConfigurationRuleSetNumberOverridesCommand,
+      ListRegistrationAssociationsCommand,
+      ListTagsForResourceCommand,
+      PutKeywordCommand,
+      PutMessageFeedbackCommand,
+      PutOptedOutNumberCommand,
+      PutProtectConfigurationRuleSetNumberOverrideCommand,
+      PutRegistrationFieldValueCommand,
+      PutResourcePolicyCommand,
+      ReleasePhoneNumberCommand,
+      ReleaseSenderIdCommand,
+      RequestPhoneNumberCommand,
+      RequestSenderIdCommand,
+      SendDestinationNumberVerificationCodeCommand,
+      SendMediaMessageCommand,
+      SendNotifyTextMessageCommand,
+      SendNotifyVoiceMessageCommand,
+      SendRcsMessageCommand,
+      SendTextMessageCommand: SendTextMessageCommand2,
+      SendVoiceMessageCommand,
+      SetAccountDefaultProtectConfigurationCommand,
+      SetDefaultMessageFeedbackEnabledCommand,
+      SetDefaultMessageTypeCommand,
+      SetDefaultSenderIdCommand,
+      SetMediaMessageSpendLimitOverrideCommand,
+      SetNotifyMessageSpendLimitOverrideCommand,
+      SetRcsMessageSpendLimitOverrideCommand,
+      SetTextMessageSpendLimitOverrideCommand,
+      SetVoiceMessageSpendLimitOverrideCommand,
+      SubmitRegistrationVersionCommand,
+      TagResourceCommand,
+      UntagResourceCommand,
+      UpdateEventDestinationCommand,
+      UpdateNotifyConfigurationCommand,
+      UpdatePhoneNumberCommand,
+      UpdatePoolCommand,
+      UpdateProtectConfigurationCommand,
+      UpdateProtectConfigurationCountryRuleSetCommand,
+      UpdateRcsAgentCommand,
+      UpdateSenderIdCommand,
+      VerifyDestinationNumberCommand
+    };
+    var paginators = {
+      paginateDescribeAccountAttributes,
+      paginateDescribeAccountLimits,
+      paginateDescribeConfigurationSets,
+      paginateDescribeKeywords,
+      paginateDescribeNotifyConfigurations,
+      paginateDescribeNotifyTemplates,
+      paginateDescribeOptedOutNumbers,
+      paginateDescribeOptOutLists,
+      paginateDescribePhoneNumbers,
+      paginateDescribePools,
+      paginateDescribeProtectConfigurations,
+      paginateDescribeRcsAgentCountryLaunchStatus,
+      paginateDescribeRcsAgents,
+      paginateDescribeRegistrationAttachments,
+      paginateDescribeRegistrationFieldDefinitions,
+      paginateDescribeRegistrationFieldValues,
+      paginateDescribeRegistrations,
+      paginateDescribeRegistrationSectionDefinitions,
+      paginateDescribeRegistrationTypeDefinitions,
+      paginateDescribeRegistrationVersions,
+      paginateDescribeSenderIds,
+      paginateDescribeSpendLimits,
+      paginateDescribeVerifiedDestinationNumbers,
+      paginateListNotifyCountries,
+      paginateListPoolOriginationIdentities,
+      paginateListProtectConfigurationRuleSetNumberOverrides,
+      paginateListRegistrationAssociations
+    };
+    var PinpointSMSVoiceV2 = class extends PinpointSMSVoiceV2Client2 {
+    };
+    createAggregatedClient2(commands5, PinpointSMSVoiceV2, { paginators });
+    var AccessDeniedExceptionReason2 = {
+      ACCOUNT_DISABLED: "ACCOUNT_DISABLED",
+      INSUFFICIENT_ACCOUNT_REPUTATION: "INSUFFICIENT_ACCOUNT_REPUTATION"
+    };
+    var AccountAttributeName = {
+      ACCOUNT_TIER: "ACCOUNT_TIER",
+      DEFAULT_PROTECT_CONFIGURATION_ID: "DEFAULT_PROTECT_CONFIGURATION_ID"
+    };
+    var AccountLimitName = {
+      CONFIGURATION_SETS: "CONFIGURATION_SETS",
+      OPT_OUT_LISTS: "OPT_OUT_LISTS",
+      PHONE_NUMBERS: "PHONE_NUMBERS",
+      POOLS: "POOLS",
+      REGISTRATIONS: "REGISTRATIONS",
+      REGISTRATION_ATTACHMENTS: "REGISTRATION_ATTACHMENTS",
+      SENDER_IDS: "SENDER_IDS",
+      VERIFIED_DESTINATION_NUMBERS: "VERIFIED_DESTINATION_NUMBERS"
+    };
+    var ConflictExceptionReason = {
+      CREATE_REGISTRATION_VERSION_NOT_ALLOWED: "CREATE_REGISTRATION_VERSION_NOT_ALLOWED",
+      DELETION_PROTECTION_ENABLED: "DELETION_PROTECTION_ENABLED",
+      DESTINATION_COUNTRY_BLOCKED_BY_PROTECT_CONFIGURATION: "DESTINATION_COUNTRY_BLOCKED_BY_PROTECT_CONFIGURATION",
+      DESTINATION_PHONE_NUMBER_BLOCKED_BY_PROTECT_NUMBER_OVERRIDE: "DESTINATION_PHONE_NUMBER_BLOCKED_BY_PROTECT_NUMBER_OVERRIDE",
+      DESTINATION_PHONE_NUMBER_NOT_VERIFIED: "DESTINATION_PHONE_NUMBER_NOT_VERIFIED",
+      DESTINATION_PHONE_NUMBER_OPTED_OUT: "DESTINATION_PHONE_NUMBER_OPTED_OUT",
+      DISASSOCIATE_REGISTRATION_NOT_ALLOWED: "DISASSOCIATE_REGISTRATION_NOT_ALLOWED",
+      DISCARD_REGISTRATION_VERSION_NOT_ALLOWED: "DISCARD_REGISTRATION_VERSION_NOT_ALLOWED",
+      EDIT_REGISTRATION_FIELD_VALUES_NOT_ALLOWED: "EDIT_REGISTRATION_FIELD_VALUES_NOT_ALLOWED",
+      EVENT_DESTINATION_MISMATCH: "EVENT_DESTINATION_MISMATCH",
+      KEYWORD_MISMATCH: "KEYWORD_MISMATCH",
+      LAST_PHONE_NUMBER: "LAST_PHONE_NUMBER",
+      MESSAGE_TYPE_MISMATCH: "MESSAGE_TYPE_MISMATCH",
+      NOTIFY_CONFIGURATION_NOT_ACTIVE: "NOTIFY_CONFIGURATION_NOT_ACTIVE",
+      NO_ORIGINATION_IDENTITIES_FOUND: "NO_ORIGINATION_IDENTITIES_FOUND",
+      NUMBER_CAPABILITIES_MISMATCH: "NUMBER_CAPABILITIES_MISMATCH",
+      OPT_OUT_LIST_MISMATCH: "OPT_OUT_LIST_MISMATCH",
+      PHONE_NUMBER_ASSOCIATED_TO_POOL: "PHONE_NUMBER_ASSOCIATED_TO_POOL",
+      PHONE_NUMBER_ASSOCIATED_TO_REGISTRATION: "PHONE_NUMBER_ASSOCIATED_TO_REGISTRATION",
+      PHONE_NUMBER_NOT_ASSOCIATED_TO_POOL: "PHONE_NUMBER_NOT_ASSOCIATED_TO_POOL",
+      PHONE_NUMBER_NOT_IN_REGISTRATION_REGION: "PHONE_NUMBER_NOT_IN_REGISTRATION_REGION",
+      POOL_ASSOCIATED_TO_NOTIFY_CONFIGURATION: "POOL_ASSOCIATED_TO_NOTIFY_CONFIGURATION",
+      PROTECT_CONFIGURATION_ASSOCIATED_WITH_CONFIGURATION_SET: "PROTECT_CONFIGURATION_ASSOCIATED_WITH_CONFIGURATION_SET",
+      PROTECT_CONFIGURATION_IS_ACCOUNT_DEFAULT: "PROTECT_CONFIGURATION_IS_ACCOUNT_DEFAULT",
+      PROTECT_CONFIGURATION_NOT_ASSOCIATED_WITH_CONFIGURATION_SET: "PROTECT_CONFIGURATION_NOT_ASSOCIATED_WITH_CONFIGURATION_SET",
+      RCS_AGENT_ALREADY_ASSOCIATED_TO_REGISTRATION_TYPE: "RCS_AGENT_ALREADY_ASSOCIATED_TO_REGISTRATION_TYPE",
+      RCS_AGENT_ASSOCIATED_TO_POOL: "RCS_AGENT_ASSOCIATED_TO_POOL",
+      REGISTRATION_ALREADY_SUBMITTED: "REGISTRATION_ALREADY_SUBMITTED",
+      REGISTRATION_NOT_COMPLETE: "REGISTRATION_NOT_COMPLETE",
+      RESOURCE_ALREADY_ASSOCIATED: "RESOURCE_ALREADY_ASSOCIATED",
+      RESOURCE_ALREADY_EXISTS: "RESOURCE_ALREADY_EXISTS",
+      RESOURCE_DELETION_NOT_ALLOWED: "RESOURCE_DELETION_NOT_ALLOWED",
+      RESOURCE_MODIFICATION_NOT_ALLOWED: "RESOURCE_MODIFICATION_NOT_ALLOWED",
+      RESOURCE_NOT_ACTIVE: "RESOURCE_NOT_ACTIVE",
+      RESOURCE_NOT_EMPTY: "RESOURCE_NOT_EMPTY",
+      SELF_MANAGED_OPT_OUTS_MISMATCH: "SELF_MANAGED_OPT_OUTS_MISMATCH",
+      SENDER_ID_ASSOCIATED_TO_POOL: "SENDER_ID_ASSOCIATED_TO_POOL",
+      SUBMIT_REGISTRATION_VERSION_NOT_ALLOWED: "SUBMIT_REGISTRATION_VERSION_NOT_ALLOWED",
+      TWO_WAY_CONFIG_MISMATCH: "TWO_WAY_CONFIG_MISMATCH",
+      VERIFICATION_ALREADY_COMPLETE: "VERIFICATION_ALREADY_COMPLETE",
+      VERIFICATION_CODE_EXPIRED: "VERIFICATION_CODE_EXPIRED"
+    };
+    var ResourceType = {
+      ACCOUNT: "account",
+      CONFIGURATION_SET: "configuration-set",
+      EVENT_DESTINATION: "event-destination",
+      KEYWORD: "keyword",
+      MESSAGE: "message",
+      MESSAGE_TEMPLATE: "message-template",
+      NOTIFY_CONFIGURATION: "notify-configuration",
+      NOTIFY_TEMPLATE: "notify-template",
+      OPTED_OUT_NUMBER: "opted-out-number",
+      OPT_OUT_LIST: "opt-out-list",
+      PHONE_NUMBER: "phone-number",
+      POLICY: "policy",
+      POOL: "pool",
+      PROTECT_CONFIGURATION: "protect-configuration",
+      RCS_AGENT: "rcs-agent",
+      REGISTRATION: "registration",
+      REGISTRATION_ATTACHMENT: "registration-attachment",
+      SENDER_ID: "sender-id",
+      VERIFIED_DESTINATION_NUMBER: "verified-destination-number"
+    };
+    var ServiceQuotaExceededExceptionReason = {
+      ASSOCIATIONS_PER_REGISTRATION: "ASSOCIATIONS_PER_REGISTRATION",
+      CONFIGURATION_SETS_PER_ACCOUNT: "CONFIGURATION_SETS_PER_ACCOUNT",
+      DAILY_DESTINATION_CALL_LIMIT: "DAILY_DESTINATION_CALL_LIMIT",
+      DAILY_NOTIFY_TIER_MESSAGE_LIMIT: "DAILY_NOTIFY_TIER_MESSAGE_LIMIT",
+      EVENT_DESTINATIONS_PER_CONFIGURATION_SET: "EVENT_DESTINATIONS_PER_CONFIGURATION_SET",
+      KEYWORDS_PER_PHONE_NUMBER: "KEYWORDS_PER_PHONE_NUMBER",
+      KEYWORDS_PER_POOL: "KEYWORDS_PER_POOL",
+      MONTHLY_SPEND_LIMIT_REACHED_FOR_MEDIA: "MONTHLY_SPEND_LIMIT_REACHED_FOR_MEDIA",
+      MONTHLY_SPEND_LIMIT_REACHED_FOR_NOTIFY: "MONTHLY_SPEND_LIMIT_REACHED_FOR_NOTIFY",
+      MONTHLY_SPEND_LIMIT_REACHED_FOR_RCS: "MONTHLY_SPEND_LIMIT_REACHED_FOR_RCS",
+      MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT: "MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT",
+      MONTHLY_SPEND_LIMIT_REACHED_FOR_VOICE: "MONTHLY_SPEND_LIMIT_REACHED_FOR_VOICE",
+      NOTIFY_CONFIGURATIONS_PER_ACCOUNT: "NOTIFY_CONFIGURATIONS_PER_ACCOUNT",
+      OPT_OUT_LISTS_PER_ACCOUNT: "OPT_OUT_LISTS_PER_ACCOUNT",
+      ORIGINATION_IDENTITIES_PER_POOL: "ORIGINATION_IDENTITIES_PER_POOL",
+      PHONE_NUMBERS_PER_ACCOUNT: "PHONE_NUMBERS_PER_ACCOUNT",
+      PHONE_NUMBERS_PER_REGISTRATION: "PHONE_NUMBERS_PER_REGISTRATION",
+      POOLS_PER_ACCOUNT: "POOLS_PER_ACCOUNT",
+      PROTECT_CONFIGURATIONS_PER_ACCOUNT: "PROTECT_CONFIGURATIONS_PER_ACCOUNT",
+      RCS_AGENTS_PER_ACCOUNT: "RCS_AGENTS_PER_ACCOUNT",
+      REGISTRATIONS_PER_ACCOUNT: "REGISTRATIONS_PER_ACCOUNT",
+      REGISTRATION_ATTACHMENTS_CREATED_PER_DAY: "REGISTRATION_ATTACHMENTS_CREATED_PER_DAY",
+      REGISTRATION_ATTACHMENTS_PER_ACCOUNT: "REGISTRATION_ATTACHMENTS_PER_ACCOUNT",
+      REGISTRATION_VERSIONS_CREATED_PER_DAY: "REGISTRATION_VERSIONS_CREATED_PER_DAY",
+      SENDER_IDS_PER_ACCOUNT: "SENDER_IDS_PER_ACCOUNT",
+      TAGS_PER_RESOURCE: "TAGS_PER_RESOURCE",
+      VERIFICATION_ATTEMPTS_PER_DAY: "VERIFICATION_ATTEMPTS_PER_DAY",
+      VERIFIED_DESTINATION_NUMBERS_PER_ACCOUNT: "VERIFIED_DESTINATION_NUMBERS_PER_ACCOUNT"
+    };
+    var ValidationExceptionReason = {
+      ATTACHMENT_TYPE_NOT_SUPPORTED: "ATTACHMENT_TYPE_NOT_SUPPORTED",
+      CANNOT_ADD_OPTED_OUT_NUMBER: "CANNOT_ADD_OPTED_OUT_NUMBER",
+      CANNOT_PARSE: "CANNOT_PARSE",
+      CHANNEL_NOT_ENABLED: "CHANNEL_NOT_ENABLED",
+      COUNTRY_CODE_MISMATCH: "COUNTRY_CODE_MISMATCH",
+      COUNTRY_NOT_ENABLED: "COUNTRY_NOT_ENABLED",
+      DESTINATION_COUNTRY_BLOCKED: "DESTINATION_COUNTRY_BLOCKED",
+      FIELD_VALIDATION_FAILED: "FIELD_VALIDATION_FAILED",
+      INTERNATIONAL_SENDING_NOT_SUPPORTED: "INTERNATIONAL_SENDING_NOT_SUPPORTED",
+      INVALID_ARN: "INVALID_ARN",
+      INVALID_FILTER_VALUES: "INVALID_FILTER_VALUES",
+      INVALID_IDENTITY_FOR_DESTINATION_COUNTRY: "INVALID_IDENTITY_FOR_DESTINATION_COUNTRY",
+      INVALID_NEXT_TOKEN: "INVALID_NEXT_TOKEN",
+      INVALID_PARAMETER: "INVALID_PARAMETER",
+      INVALID_REGISTRATION_ASSOCIATION: "INVALID_REGISTRATION_ASSOCIATION",
+      INVALID_REQUEST: "INVALID_REQUEST",
+      MAXIMUM_SIZE_EXCEEDED: "MAXIMUM_SIZE_EXCEEDED",
+      MEDIA_TYPE_NOT_SUPPORTED: "MEDIA_TYPE_NOT_SUPPORTED",
+      MISSING_PARAMETER: "MISSING_PARAMETER",
+      OTHER: "OTHER",
+      PARAMETERS_CANNOT_BE_USED_TOGETHER: "PARAMETERS_CANNOT_BE_USED_TOGETHER",
+      PHONE_NUMBER_CANNOT_BE_OPTED_IN: "PHONE_NUMBER_CANNOT_BE_OPTED_IN",
+      PHONE_NUMBER_CANNOT_BE_RELEASED: "PHONE_NUMBER_CANNOT_BE_RELEASED",
+      PRICE_OVER_THRESHOLD: "PRICE_OVER_THRESHOLD",
+      REGISTRATION_FIELD_CANNOT_BE_DELETED: "REGISTRATION_FIELD_CANNOT_BE_DELETED",
+      REQUESTED_SPEND_LIMIT_HIGHER_THAN_SERVICE_LIMIT: "REQUESTED_SPEND_LIMIT_HIGHER_THAN_SERVICE_LIMIT",
+      RESOURCE_NOT_ACCESSIBLE: "RESOURCE_NOT_ACCESSIBLE",
+      SENDER_ID_NOT_REGISTERED: "SENDER_ID_NOT_REGISTERED",
+      SENDER_ID_NOT_SUPPORTED: "SENDER_ID_NOT_SUPPORTED",
+      SENDER_ID_REQUIRES_REGISTRATION: "SENDER_ID_REQUIRES_REGISTRATION",
+      TWO_WAY_CHANNEL_NOT_PRESENT: "TWO_WAY_CHANNEL_NOT_PRESENT",
+      TWO_WAY_NOT_ENABLED: "TWO_WAY_NOT_ENABLED",
+      TWO_WAY_NOT_SUPPORTED_IN_COUNTRY: "TWO_WAY_NOT_SUPPORTED_IN_COUNTRY",
+      TWO_WAY_NOT_SUPPORTED_IN_REGION: "TWO_WAY_NOT_SUPPORTED_IN_REGION",
+      TWO_WAY_TOPIC_NOT_PRESENT: "TWO_WAY_TOPIC_NOT_PRESENT",
+      UNKNOWN_OPERATION: "UNKNOWN_OPERATION",
+      UNKNOWN_REGISTRATION_FIELD: "UNKNOWN_REGISTRATION_FIELD",
+      UNKNOWN_REGISTRATION_SECTION: "UNKNOWN_REGISTRATION_SECTION",
+      UNKNOWN_REGISTRATION_TYPE: "UNKNOWN_REGISTRATION_TYPE",
+      UNKNOWN_REGISTRATION_VERSION: "UNKNOWN_REGISTRATION_VERSION",
+      UNSPECIFIED_PARAMETER_NOT_SUPPORTED: "UNSPECIFIED_PARAMETER_NOT_SUPPORTED",
+      VERIFICATION_CODE_MISMATCH: "VERIFICATION_CODE_MISMATCH",
+      VOICE_CAPABILITY_NOT_AVAILABLE: "VOICE_CAPABILITY_NOT_AVAILABLE"
+    };
+    var AttachmentStatus = {
+      DELETED: "DELETED",
+      UPLOAD_COMPLETE: "UPLOAD_COMPLETE",
+      UPLOAD_FAILED: "UPLOAD_FAILED",
+      UPLOAD_IN_PROGRESS: "UPLOAD_IN_PROGRESS"
+    };
+    var AttachmentUploadErrorReason = {
+      INTERNAL_ERROR: "INTERNAL_ERROR"
+    };
+    var PhoneNumberType = {
+      INVALID: "INVALID",
+      LANDLINE: "LANDLINE",
+      MOBILE: "MOBILE",
+      OTHER: "OTHER"
+    };
+    var CarrierStatus = {
+      ACTIVE: "ACTIVE",
+      PENDING: "PENDING",
+      REJECTED: "REJECTED"
+    };
+    var ConfigurationSetFilterName = {
+      DEFAULT_MESSAGE_FEEDBACK_ENABLED: "default-message-feedback-enabled",
+      DEFAULT_MESSAGE_TYPE: "default-message-type",
+      DEFAULT_SENDER_ID: "default-sender-id",
+      EVENT_DESTINATION_NAME: "event-destination-name",
+      MATCHING_EVENT_TYPES: "matching-event-types",
+      PROTECT_CONFIGURATION_ID: "protect-configuration-id"
+    };
+    var MessageType = {
+      PROMOTIONAL: "PROMOTIONAL",
+      TRANSACTIONAL: "TRANSACTIONAL"
+    };
+    var EventType = {
+      ALL: "ALL",
+      MEDIA_ALL: "MEDIA_ALL",
+      MEDIA_BLOCKED: "MEDIA_BLOCKED",
+      MEDIA_CARRIER_BLOCKED: "MEDIA_CARRIER_BLOCKED",
+      MEDIA_CARRIER_UNREACHABLE: "MEDIA_CARRIER_UNREACHABLE",
+      MEDIA_DELIVERED: "MEDIA_DELIVERED",
+      MEDIA_FILE_INACCESSIBLE: "MEDIA_FILE_INACCESSIBLE",
+      MEDIA_FILE_SIZE_EXCEEDED: "MEDIA_FILE_SIZE_EXCEEDED",
+      MEDIA_FILE_TYPE_UNSUPPORTED: "MEDIA_FILE_TYPE_UNSUPPORTED",
+      MEDIA_INVALID: "MEDIA_INVALID",
+      MEDIA_INVALID_MESSAGE: "MEDIA_INVALID_MESSAGE",
+      MEDIA_PENDING: "MEDIA_PENDING",
+      MEDIA_QUEUED: "MEDIA_QUEUED",
+      MEDIA_SPAM: "MEDIA_SPAM",
+      MEDIA_SUCCESSFUL: "MEDIA_SUCCESSFUL",
+      MEDIA_TTL_EXPIRED: "MEDIA_TTL_EXPIRED",
+      MEDIA_UNKNOWN: "MEDIA_UNKNOWN",
+      MEDIA_UNREACHABLE: "MEDIA_UNREACHABLE",
+      RCS_ALL: "RCS_ALL",
+      RCS_DELIVERED: "RCS_DELIVERED",
+      RCS_FAILED: "RCS_FAILED",
+      RCS_FALLEN_BACK_TO_SMS: "RCS_FALLEN_BACK_TO_SMS",
+      RCS_PROTECT_BLOCKED: "RCS_PROTECT_BLOCKED",
+      RCS_QUEUED: "RCS_QUEUED",
+      RCS_READ: "RCS_READ",
+      RCS_SENT: "RCS_SENT",
+      RCS_TTL_EXPIRED: "RCS_TTL_EXPIRED",
+      TEXT_ALL: "TEXT_ALL",
+      TEXT_BLOCKED: "TEXT_BLOCKED",
+      TEXT_CARRIER_BLOCKED: "TEXT_CARRIER_BLOCKED",
+      TEXT_CARRIER_UNREACHABLE: "TEXT_CARRIER_UNREACHABLE",
+      TEXT_DELIVERED: "TEXT_DELIVERED",
+      TEXT_INVALID: "TEXT_INVALID",
+      TEXT_INVALID_MESSAGE: "TEXT_INVALID_MESSAGE",
+      TEXT_PENDING: "TEXT_PENDING",
+      TEXT_PROTECT_BLOCKED: "TEXT_PROTECT_BLOCKED",
+      TEXT_QUEUED: "TEXT_QUEUED",
+      TEXT_SENT: "TEXT_SENT",
+      TEXT_SPAM: "TEXT_SPAM",
+      TEXT_SUCCESSFUL: "TEXT_SUCCESSFUL",
+      TEXT_TTL_EXPIRED: "TEXT_TTL_EXPIRED",
+      TEXT_UNKNOWN: "TEXT_UNKNOWN",
+      TEXT_UNREACHABLE: "TEXT_UNREACHABLE",
+      VOICE_ALL: "VOICE_ALL",
+      VOICE_ANSWERED: "VOICE_ANSWERED",
+      VOICE_BUSY: "VOICE_BUSY",
+      VOICE_COMPLETED: "VOICE_COMPLETED",
+      VOICE_FAILED: "VOICE_FAILED",
+      VOICE_INITIATED: "VOICE_INITIATED",
+      VOICE_NO_ANSWER: "VOICE_NO_ANSWER",
+      VOICE_RINGING: "VOICE_RINGING",
+      VOICE_TTL_EXPIRED: "VOICE_TTL_EXPIRED"
+    };
+    var CountryLaunchStatus = {
+      ACTIVE: "ACTIVE",
+      CREATED: "CREATED",
+      PARTIAL: "PARTIAL",
+      PENDING: "PENDING",
+      REJECTED: "REJECTED"
+    };
+    var CountryLaunchStatusFilterName = {
+      COUNTRY_LAUNCH_STATUS: "country-launch-status"
+    };
+    var NumberCapability = {
+      MMS: "MMS",
+      RCS: "RCS",
+      SMS: "SMS",
+      VOICE: "VOICE"
+    };
+    var NotifyConfigurationUseCase = {
+      CODE_VERIFICATION: "CODE_VERIFICATION"
+    };
+    var NotifyConfigurationStatus = {
+      ACTIVE: "ACTIVE",
+      PENDING: "PENDING",
+      REJECTED: "REJECTED",
+      REQUIRES_VERIFICATION: "REQUIRES_VERIFICATION"
+    };
+    var NotifyConfigurationTier = {
+      ADVANCED: "ADVANCED",
+      BASIC: "BASIC"
+    };
+    var TierUpgradeStatus = {
+      ADVANCED: "ADVANCED",
+      BASIC: "BASIC",
+      PENDING_UPGRADE: "PENDING_UPGRADE",
+      REJECTED: "REJECTED"
+    };
+    var PoolStatus = {
+      ACTIVE: "ACTIVE",
+      CREATING: "CREATING",
+      DELETING: "DELETING"
+    };
+    var RcsAgentStatus = {
+      ACTIVE: "ACTIVE",
+      CREATED: "CREATED",
+      DELETED: "DELETED",
+      PARTIAL: "PARTIAL",
+      PENDING: "PENDING",
+      TESTING: "TESTING"
+    };
+    var RegistrationStatus = {
+      AWS_REVIEWING: "AWS_REVIEWING",
+      CLOSED: "CLOSED",
+      COMPLETE: "COMPLETE",
+      CREATED: "CREATED",
+      DELETED: "DELETED",
+      PROVISIONING: "PROVISIONING",
+      REQUIRES_AUTHENTICATION: "REQUIRES_AUTHENTICATION",
+      REQUIRES_UPDATES: "REQUIRES_UPDATES",
+      REVIEWING: "REVIEWING",
+      SUBMITTED: "SUBMITTED"
+    };
+    var RegistrationVersionStatus = {
+      APPROVED: "APPROVED",
+      ARCHIVED: "ARCHIVED",
+      AWS_REVIEWING: "AWS_REVIEWING",
+      DENIED: "DENIED",
+      DISCARDED: "DISCARDED",
+      DRAFT: "DRAFT",
+      REQUIRES_AUTHENTICATION: "REQUIRES_AUTHENTICATION",
+      REQUIRES_OFFLINE_REVIEW: "REQUIRES_OFFLINE_REVIEW",
+      REVIEWING: "REVIEWING",
+      REVOKED: "REVOKED",
+      SUBMITTED: "SUBMITTED"
+    };
+    var VerificationStatus = {
+      PENDING: "PENDING",
+      UNSUPPORTED: "UNSUPPORTED",
+      VERIFIED: "VERIFIED"
+    };
+    var KeywordAction = {
+      AUTOMATIC_RESPONSE: "AUTOMATIC_RESPONSE",
+      OPT_IN: "OPT_IN",
+      OPT_OUT: "OPT_OUT"
+    };
+    var ProtectConfigurationRuleOverrideAction = {
+      ALLOW: "ALLOW",
+      BLOCK: "BLOCK"
+    };
+    var KeywordFilterName = {
+      KEYWORD_ACTION: "keyword-action"
+    };
+    var NotifyConfigurationFilterName = {
+      DEFAULT_POOL: "default-pool",
+      DEFAULT_TEMPLATE: "default-template",
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled",
+      DISPLAY_NAME: "display-name",
+      ENABLED_CHANNELS: "enabled-channels",
+      ENABLED_COUNTRIES: "enabled-countries",
+      STATUS: "status",
+      TIER_UPGRADE_STATUS: "tier-upgrade-status",
+      USE_CASE: "use-case"
+    };
+    var NotifyTemplateFilterName = {
+      CHANNELS: "channels",
+      LANGUAGE_CODE: "language-code",
+      SUPPORTED_COUNTRIES: "supported-countries",
+      SUPPORTED_VOICE_IDS: "supported-voice-ids",
+      TEMPLATE_TYPE: "template-type",
+      TIER_ACCESS: "tier-access"
+    };
+    var NotifyTemplateStatus = {
+      ACTIVE: "ACTIVE",
+      INACTIVE: "INACTIVE"
+    };
+    var VoiceId = {
+      AMY: "AMY",
+      ASTRID: "ASTRID",
+      BIANCA: "BIANCA",
+      BRIAN: "BRIAN",
+      CAMILA: "CAMILA",
+      CARLA: "CARLA",
+      CARMEN: "CARMEN",
+      CELINE: "CELINE",
+      CHANTAL: "CHANTAL",
+      CONCHITA: "CONCHITA",
+      CRISTIANO: "CRISTIANO",
+      DORA: "DORA",
+      EMMA: "EMMA",
+      ENRIQUE: "ENRIQUE",
+      EWA: "EWA",
+      FILIZ: "FILIZ",
+      GERAINT: "GERAINT",
+      GIORGIO: "GIORGIO",
+      GWYNETH: "GWYNETH",
+      HANS: "HANS",
+      INES: "INES",
+      IVY: "IVY",
+      JACEK: "JACEK",
+      JAN: "JAN",
+      JOANNA: "JOANNA",
+      JOEY: "JOEY",
+      JUSTIN: "JUSTIN",
+      KARL: "KARL",
+      KENDRA: "KENDRA",
+      KIMBERLY: "KIMBERLY",
+      LEA: "LEA",
+      LIV: "LIV",
+      LOTTE: "LOTTE",
+      LUCIA: "LUCIA",
+      LUPE: "LUPE",
+      MADS: "MADS",
+      MAJA: "MAJA",
+      MARLENE: "MARLENE",
+      MATHIEU: "MATHIEU",
+      MATTHEW: "MATTHEW",
+      MAXIM: "MAXIM",
+      MIA: "MIA",
+      MIGUEL: "MIGUEL",
+      MIZUKI: "MIZUKI",
+      NAJA: "NAJA",
+      NICOLE: "NICOLE",
+      PENELOPE: "PENELOPE",
+      RAVEENA: "RAVEENA",
+      RICARDO: "RICARDO",
+      RUBEN: "RUBEN",
+      RUSSELL: "RUSSELL",
+      SALLI: "SALLI",
+      SEOYEON: "SEOYEON",
+      TAKUMI: "TAKUMI",
+      TATYANA: "TATYANA",
+      VICKI: "VICKI",
+      VITORIA: "VITORIA",
+      ZEINA: "ZEINA",
+      ZHIYU: "ZHIYU"
+    };
+    var NotifyTemplateType = {
+      OTP_VERIFICATION: "OTP_VERIFICATION"
+    };
+    var TemplateVariableSource = {
+      CUSTOMER: "CUSTOMER",
+      SYSTEM: "SYSTEM"
+    };
+    var TemplateVariableType = {
+      BOOLEAN: "BOOLEAN",
+      INTEGER: "INTEGER",
+      STRING: "STRING"
+    };
+    var OptedOutFilterName = {
+      END_USER_OPTED_OUT: "end-user-opted-out"
+    };
+    var Owner = {
+      SELF: "SELF",
+      SHARED: "SHARED"
+    };
+    var PhoneNumberFilterName = {
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled",
+      ISO_COUNTRY_CODE: "iso-country-code",
+      MESSAGE_TYPE: "message-type",
+      NUMBER_CAPABILITY: "number-capability",
+      NUMBER_TYPE: "number-type",
+      OPT_OUT_LIST_NAME: "opt-out-list-name",
+      SELF_MANAGED_OPT_OUTS_ENABLED: "self-managed-opt-outs-enabled",
+      STATUS: "status",
+      TWO_WAY_CHANNEL_ARN: "two-way-channel-arn",
+      TWO_WAY_ENABLED: "two-way-enabled"
+    };
+    var NumberType = {
+      LONG_CODE: "LONG_CODE",
+      SHORT_CODE: "SHORT_CODE",
+      SIMULATOR: "SIMULATOR",
+      TEN_DLC: "TEN_DLC",
+      TOLL_FREE: "TOLL_FREE"
+    };
+    var NumberStatus = {
+      ACTIVE: "ACTIVE",
+      ASSOCIATING: "ASSOCIATING",
+      DELETED: "DELETED",
+      DISASSOCIATING: "DISASSOCIATING",
+      PENDING: "PENDING"
+    };
+    var PoolFilterName = {
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled",
+      MESSAGE_TYPE: "message-type",
+      OPT_OUT_LIST_NAME: "opt-out-list-name",
+      SELF_MANAGED_OPT_OUTS_ENABLED: "self-managed-opt-outs-enabled",
+      SHARED_ROUTES_ENABLED: "shared-routes-enabled",
+      STATUS: "status",
+      TWO_WAY_CHANNEL_ARN: "two-way-channel-arn",
+      TWO_WAY_ENABLED: "two-way-enabled"
+    };
+    var ProtectConfigurationFilterName = {
+      ACCOUNT_DEFAULT: "account-default",
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled"
+    };
+    var RcsAgentFilterName = {
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled",
+      OPT_OUT_LIST_NAME: "opt-out-list-name",
+      SELF_MANAGED_OPT_OUTS_ENABLED: "self-managed-opt-outs-enabled",
+      STATUS: "status",
+      TWO_WAY_CHANNEL_ARN: "two-way-channel-arn",
+      TWO_WAY_ENABLED: "two-way-enabled"
+    };
+    var TestingAgentStatus = {
+      ACTIVE: "ACTIVE",
+      CREATED: "CREATED",
+      PENDING: "PENDING"
+    };
+    var RegistrationAttachmentFilterName = {
+      ATTACHMENT_STATUS: "attachment-status"
+    };
+    var FieldRequirement = {
+      CONDITIONAL: "CONDITIONAL",
+      OPTIONAL: "OPTIONAL",
+      REQUIRED: "REQUIRED"
+    };
+    var FieldType = {
+      ATTACHMENT: "ATTACHMENT",
+      SELECT: "SELECT",
+      TEXT: "TEXT"
+    };
+    var RegistrationFilterName = {
+      REGISTRATION_STATUS: "registration-status",
+      REGISTRATION_TYPE: "registration-type"
+    };
+    var RegistrationTypeFilterName = {
+      SUPPORTED_ASSOCIATION_ISO_COUNTRY_CODE: "supported-association-iso-country-code",
+      SUPPORTED_ASSOCIATION_RESOURCE_TYPE: "supported-association-resource-type"
+    };
+    var RegistrationAssociationBehavior = {
+      ASSOCIATE_AFTER_COMPLETE: "ASSOCIATE_AFTER_COMPLETE",
+      ASSOCIATE_BEFORE_SUBMIT: "ASSOCIATE_BEFORE_SUBMIT",
+      ASSOCIATE_ON_APPROVAL: "ASSOCIATE_ON_APPROVAL"
+    };
+    var RegistrationDisassociationBehavior = {
+      DELETE_REGISTRATION_DISASSOCIATES: "DELETE_REGISTRATION_DISASSOCIATES",
+      DISASSOCIATE_ALL_ALLOWS_DELETE_REGISTRATION: "DISASSOCIATE_ALL_ALLOWS_DELETE_REGISTRATION",
+      DISASSOCIATE_ALL_CLOSES_REGISTRATION: "DISASSOCIATE_ALL_CLOSES_REGISTRATION"
+    };
+    var RegistrationVersionFilterName = {
+      REGISTRATION_VERSION_STATUS: "registration-version-status"
+    };
+    var SenderIdFilterName = {
+      DELETION_PROTECTION_ENABLED: "deletion-protection-enabled",
+      ISO_COUNTRY_CODE: "iso-country-code",
+      MESSAGE_TYPE: "message-type",
+      REGISTERED: "registered",
+      SENDER_ID: "sender-id"
+    };
+    var SpendLimitName = {
+      MEDIA_MESSAGE_MONTHLY_SPEND_LIMIT: "MEDIA_MESSAGE_MONTHLY_SPEND_LIMIT",
+      NOTIFY_MESSAGE_MONTHLY_SPEND_LIMIT: "NOTIFY_MESSAGE_MONTHLY_SPEND_LIMIT",
+      RCS_MESSAGE_MONTHLY_SPEND_LIMIT: "RCS_MESSAGE_MONTHLY_SPEND_LIMIT",
+      TEXT_MESSAGE_MONTHLY_SPEND_LIMIT: "TEXT_MESSAGE_MONTHLY_SPEND_LIMIT",
+      VOICE_MESSAGE_MONTHLY_SPEND_LIMIT: "VOICE_MESSAGE_MONTHLY_SPEND_LIMIT"
+    };
+    var VerifiedDestinationNumberFilterName = {
+      RCS_AGENT_ID: "rcs-agent-id",
+      STATUS: "status"
+    };
+    var DestinationCountryParameterKey = {
+      IN_ENTITY_ID: "IN_ENTITY_ID",
+      IN_TEMPLATE_ID: "IN_TEMPLATE_ID"
+    };
+    var ProtectStatus = {
+      ALLOW: "ALLOW",
+      BLOCK: "BLOCK",
+      FILTER: "FILTER",
+      MONITOR: "MONITOR"
+    };
+    var LanguageCode = {
+      DE_DE: "DE_DE",
+      EN_GB: "EN_GB",
+      EN_US: "EN_US",
+      ES_419: "ES_419",
+      ES_ES: "ES_ES",
+      FR_CA: "FR_CA",
+      FR_FR: "FR_FR",
+      IT_IT: "IT_IT",
+      JA_JP: "JA_JP",
+      KO_KR: "KO_KR",
+      PT_BR: "PT_BR",
+      ZH_CN: "ZH_CN",
+      ZH_TW: "ZH_TW"
+    };
+    var PoolOriginationIdentitiesFilterName = {
+      ISO_COUNTRY_CODE: "iso-country-code",
+      NUMBER_CAPABILITY: "number-capability"
+    };
+    var ProtectConfigurationRuleSetNumberOverrideFilterName = {
+      ACTION: "action",
+      CREATED_AFTER: "created-after",
+      CREATED_BEFORE: "created-before",
+      DESTINATION_PHONE_NUMBER_BEGINS_WITH: "destination-phone-number-begins-with",
+      EXPIRES_AFTER: "expires-after",
+      EXPIRES_BEFORE: "expires-before",
+      ISO_COUNTRY_CODE: "iso-country-code"
+    };
+    var RegistrationAssociationFilterName = {
+      ISO_COUNTRY_CODE: "iso-country-code",
+      RESOURCE_TYPE: "resource-type"
+    };
+    var MessageFeedbackStatus = {
+      FAILED: "FAILED",
+      RECEIVED: "RECEIVED"
+    };
+    var RequestableNumberType = {
+      LONG_CODE: "LONG_CODE",
+      SIMULATOR: "SIMULATOR",
+      TEN_DLC: "TEN_DLC",
+      TOLL_FREE: "TOLL_FREE"
+    };
+    var VerificationChannel = {
+      TEXT: "TEXT",
+      VOICE: "VOICE"
+    };
+    var RcsFallbackChannel = {
+      MMS: "MMS",
+      SMS: "SMS"
+    };
+    var VoiceMessageBodyTextType = {
+      SSML: "SSML",
+      TEXT: "TEXT"
+    };
+    exports.AccessDeniedException = AccessDeniedException3;
+    exports.AccessDeniedException$ = AccessDeniedException$3;
+    exports.AccessDeniedExceptionReason = AccessDeniedExceptionReason2;
+    exports.AccountAttribute$ = AccountAttribute$;
+    exports.AccountAttributeName = AccountAttributeName;
+    exports.AccountLimit$ = AccountLimit$;
+    exports.AccountLimitName = AccountLimitName;
+    exports.AssociateOriginationIdentity$ = AssociateOriginationIdentity$;
+    exports.AssociateOriginationIdentityCommand = AssociateOriginationIdentityCommand;
+    exports.AssociateOriginationIdentityRequest$ = AssociateOriginationIdentityRequest$;
+    exports.AssociateOriginationIdentityResult$ = AssociateOriginationIdentityResult$;
+    exports.AssociateProtectConfiguration$ = AssociateProtectConfiguration$;
+    exports.AssociateProtectConfigurationCommand = AssociateProtectConfigurationCommand;
+    exports.AssociateProtectConfigurationRequest$ = AssociateProtectConfigurationRequest$;
+    exports.AssociateProtectConfigurationResult$ = AssociateProtectConfigurationResult$;
+    exports.AttachmentStatus = AttachmentStatus;
+    exports.AttachmentUploadErrorReason = AttachmentUploadErrorReason;
+    exports.CarrierLookup$ = CarrierLookup$;
+    exports.CarrierLookupCommand = CarrierLookupCommand;
+    exports.CarrierLookupRequest$ = CarrierLookupRequest$;
+    exports.CarrierLookupResult$ = CarrierLookupResult$;
+    exports.CarrierStatus = CarrierStatus;
+    exports.CarrierStatusInformation$ = CarrierStatusInformation$;
+    exports.CloudWatchLogsDestination$ = CloudWatchLogsDestination$;
+    exports.ConfigurationSetFilter$ = ConfigurationSetFilter$;
+    exports.ConfigurationSetFilterName = ConfigurationSetFilterName;
+    exports.ConfigurationSetInformation$ = ConfigurationSetInformation$;
+    exports.ConflictException = ConflictException;
+    exports.ConflictException$ = ConflictException$;
+    exports.ConflictExceptionReason = ConflictExceptionReason;
+    exports.CountryLaunchStatus = CountryLaunchStatus;
+    exports.CountryLaunchStatusFilter$ = CountryLaunchStatusFilter$;
+    exports.CountryLaunchStatusFilterName = CountryLaunchStatusFilterName;
+    exports.CountryLaunchStatusInformation$ = CountryLaunchStatusInformation$;
+    exports.CreateConfigurationSet$ = CreateConfigurationSet$;
+    exports.CreateConfigurationSetCommand = CreateConfigurationSetCommand;
+    exports.CreateConfigurationSetRequest$ = CreateConfigurationSetRequest$;
+    exports.CreateConfigurationSetResult$ = CreateConfigurationSetResult$;
+    exports.CreateEventDestination$ = CreateEventDestination$;
+    exports.CreateEventDestinationCommand = CreateEventDestinationCommand;
+    exports.CreateEventDestinationRequest$ = CreateEventDestinationRequest$;
+    exports.CreateEventDestinationResult$ = CreateEventDestinationResult$;
+    exports.CreateNotifyConfiguration$ = CreateNotifyConfiguration$;
+    exports.CreateNotifyConfigurationCommand = CreateNotifyConfigurationCommand;
+    exports.CreateNotifyConfigurationRequest$ = CreateNotifyConfigurationRequest$;
+    exports.CreateNotifyConfigurationResult$ = CreateNotifyConfigurationResult$;
+    exports.CreateOptOutList$ = CreateOptOutList$;
+    exports.CreateOptOutListCommand = CreateOptOutListCommand;
+    exports.CreateOptOutListRequest$ = CreateOptOutListRequest$;
+    exports.CreateOptOutListResult$ = CreateOptOutListResult$;
+    exports.CreatePool$ = CreatePool$;
+    exports.CreatePoolCommand = CreatePoolCommand;
+    exports.CreatePoolRequest$ = CreatePoolRequest$;
+    exports.CreatePoolResult$ = CreatePoolResult$;
+    exports.CreateProtectConfiguration$ = CreateProtectConfiguration$;
+    exports.CreateProtectConfigurationCommand = CreateProtectConfigurationCommand;
+    exports.CreateProtectConfigurationRequest$ = CreateProtectConfigurationRequest$;
+    exports.CreateProtectConfigurationResult$ = CreateProtectConfigurationResult$;
+    exports.CreateRcsAgent$ = CreateRcsAgent$;
+    exports.CreateRcsAgentCommand = CreateRcsAgentCommand;
+    exports.CreateRcsAgentRequest$ = CreateRcsAgentRequest$;
+    exports.CreateRcsAgentResult$ = CreateRcsAgentResult$;
+    exports.CreateRegistration$ = CreateRegistration$;
+    exports.CreateRegistrationAssociation$ = CreateRegistrationAssociation$;
+    exports.CreateRegistrationAssociationCommand = CreateRegistrationAssociationCommand;
+    exports.CreateRegistrationAssociationRequest$ = CreateRegistrationAssociationRequest$;
+    exports.CreateRegistrationAssociationResult$ = CreateRegistrationAssociationResult$;
+    exports.CreateRegistrationAttachment$ = CreateRegistrationAttachment$;
+    exports.CreateRegistrationAttachmentCommand = CreateRegistrationAttachmentCommand;
+    exports.CreateRegistrationAttachmentRequest$ = CreateRegistrationAttachmentRequest$;
+    exports.CreateRegistrationAttachmentResult$ = CreateRegistrationAttachmentResult$;
+    exports.CreateRegistrationCommand = CreateRegistrationCommand;
+    exports.CreateRegistrationRequest$ = CreateRegistrationRequest$;
+    exports.CreateRegistrationResult$ = CreateRegistrationResult$;
+    exports.CreateRegistrationVersion$ = CreateRegistrationVersion$;
+    exports.CreateRegistrationVersionCommand = CreateRegistrationVersionCommand;
+    exports.CreateRegistrationVersionRequest$ = CreateRegistrationVersionRequest$;
+    exports.CreateRegistrationVersionResult$ = CreateRegistrationVersionResult$;
+    exports.CreateVerifiedDestinationNumber$ = CreateVerifiedDestinationNumber$;
+    exports.CreateVerifiedDestinationNumberCommand = CreateVerifiedDestinationNumberCommand;
+    exports.CreateVerifiedDestinationNumberRequest$ = CreateVerifiedDestinationNumberRequest$;
+    exports.CreateVerifiedDestinationNumberResult$ = CreateVerifiedDestinationNumberResult$;
+    exports.DeleteAccountDefaultProtectConfiguration$ = DeleteAccountDefaultProtectConfiguration$;
+    exports.DeleteAccountDefaultProtectConfigurationCommand = DeleteAccountDefaultProtectConfigurationCommand;
+    exports.DeleteAccountDefaultProtectConfigurationRequest$ = DeleteAccountDefaultProtectConfigurationRequest$;
+    exports.DeleteAccountDefaultProtectConfigurationResult$ = DeleteAccountDefaultProtectConfigurationResult$;
+    exports.DeleteConfigurationSet$ = DeleteConfigurationSet$;
+    exports.DeleteConfigurationSetCommand = DeleteConfigurationSetCommand;
+    exports.DeleteConfigurationSetRequest$ = DeleteConfigurationSetRequest$;
+    exports.DeleteConfigurationSetResult$ = DeleteConfigurationSetResult$;
+    exports.DeleteDefaultMessageType$ = DeleteDefaultMessageType$;
+    exports.DeleteDefaultMessageTypeCommand = DeleteDefaultMessageTypeCommand;
+    exports.DeleteDefaultMessageTypeRequest$ = DeleteDefaultMessageTypeRequest$;
+    exports.DeleteDefaultMessageTypeResult$ = DeleteDefaultMessageTypeResult$;
+    exports.DeleteDefaultSenderId$ = DeleteDefaultSenderId$;
+    exports.DeleteDefaultSenderIdCommand = DeleteDefaultSenderIdCommand;
+    exports.DeleteDefaultSenderIdRequest$ = DeleteDefaultSenderIdRequest$;
+    exports.DeleteDefaultSenderIdResult$ = DeleteDefaultSenderIdResult$;
+    exports.DeleteEventDestination$ = DeleteEventDestination$;
+    exports.DeleteEventDestinationCommand = DeleteEventDestinationCommand;
+    exports.DeleteEventDestinationRequest$ = DeleteEventDestinationRequest$;
+    exports.DeleteEventDestinationResult$ = DeleteEventDestinationResult$;
+    exports.DeleteKeyword$ = DeleteKeyword$;
+    exports.DeleteKeywordCommand = DeleteKeywordCommand;
+    exports.DeleteKeywordRequest$ = DeleteKeywordRequest$;
+    exports.DeleteKeywordResult$ = DeleteKeywordResult$;
+    exports.DeleteMediaMessageSpendLimitOverride$ = DeleteMediaMessageSpendLimitOverride$;
+    exports.DeleteMediaMessageSpendLimitOverrideCommand = DeleteMediaMessageSpendLimitOverrideCommand;
+    exports.DeleteMediaMessageSpendLimitOverrideRequest$ = DeleteMediaMessageSpendLimitOverrideRequest$;
+    exports.DeleteMediaMessageSpendLimitOverrideResult$ = DeleteMediaMessageSpendLimitOverrideResult$;
+    exports.DeleteNotifyConfiguration$ = DeleteNotifyConfiguration$;
+    exports.DeleteNotifyConfigurationCommand = DeleteNotifyConfigurationCommand;
+    exports.DeleteNotifyConfigurationRequest$ = DeleteNotifyConfigurationRequest$;
+    exports.DeleteNotifyConfigurationResult$ = DeleteNotifyConfigurationResult$;
+    exports.DeleteNotifyMessageSpendLimitOverride$ = DeleteNotifyMessageSpendLimitOverride$;
+    exports.DeleteNotifyMessageSpendLimitOverrideCommand = DeleteNotifyMessageSpendLimitOverrideCommand;
+    exports.DeleteNotifyMessageSpendLimitOverrideRequest$ = DeleteNotifyMessageSpendLimitOverrideRequest$;
+    exports.DeleteNotifyMessageSpendLimitOverrideResult$ = DeleteNotifyMessageSpendLimitOverrideResult$;
+    exports.DeleteOptOutList$ = DeleteOptOutList$;
+    exports.DeleteOptOutListCommand = DeleteOptOutListCommand;
+    exports.DeleteOptOutListRequest$ = DeleteOptOutListRequest$;
+    exports.DeleteOptOutListResult$ = DeleteOptOutListResult$;
+    exports.DeleteOptedOutNumber$ = DeleteOptedOutNumber$;
+    exports.DeleteOptedOutNumberCommand = DeleteOptedOutNumberCommand;
+    exports.DeleteOptedOutNumberRequest$ = DeleteOptedOutNumberRequest$;
+    exports.DeleteOptedOutNumberResult$ = DeleteOptedOutNumberResult$;
+    exports.DeletePool$ = DeletePool$;
+    exports.DeletePoolCommand = DeletePoolCommand;
+    exports.DeletePoolRequest$ = DeletePoolRequest$;
+    exports.DeletePoolResult$ = DeletePoolResult$;
+    exports.DeleteProtectConfiguration$ = DeleteProtectConfiguration$;
+    exports.DeleteProtectConfigurationCommand = DeleteProtectConfigurationCommand;
+    exports.DeleteProtectConfigurationRequest$ = DeleteProtectConfigurationRequest$;
+    exports.DeleteProtectConfigurationResult$ = DeleteProtectConfigurationResult$;
+    exports.DeleteProtectConfigurationRuleSetNumberOverride$ = DeleteProtectConfigurationRuleSetNumberOverride$;
+    exports.DeleteProtectConfigurationRuleSetNumberOverrideCommand = DeleteProtectConfigurationRuleSetNumberOverrideCommand;
+    exports.DeleteProtectConfigurationRuleSetNumberOverrideRequest$ = DeleteProtectConfigurationRuleSetNumberOverrideRequest$;
+    exports.DeleteProtectConfigurationRuleSetNumberOverrideResult$ = DeleteProtectConfigurationRuleSetNumberOverrideResult$;
+    exports.DeleteRcsAgent$ = DeleteRcsAgent$;
+    exports.DeleteRcsAgentCommand = DeleteRcsAgentCommand;
+    exports.DeleteRcsAgentRequest$ = DeleteRcsAgentRequest$;
+    exports.DeleteRcsAgentResult$ = DeleteRcsAgentResult$;
+    exports.DeleteRcsMessageSpendLimitOverride$ = DeleteRcsMessageSpendLimitOverride$;
+    exports.DeleteRcsMessageSpendLimitOverrideCommand = DeleteRcsMessageSpendLimitOverrideCommand;
+    exports.DeleteRcsMessageSpendLimitOverrideRequest$ = DeleteRcsMessageSpendLimitOverrideRequest$;
+    exports.DeleteRcsMessageSpendLimitOverrideResult$ = DeleteRcsMessageSpendLimitOverrideResult$;
+    exports.DeleteRegistration$ = DeleteRegistration$;
+    exports.DeleteRegistrationAttachment$ = DeleteRegistrationAttachment$;
+    exports.DeleteRegistrationAttachmentCommand = DeleteRegistrationAttachmentCommand;
+    exports.DeleteRegistrationAttachmentRequest$ = DeleteRegistrationAttachmentRequest$;
+    exports.DeleteRegistrationAttachmentResult$ = DeleteRegistrationAttachmentResult$;
+    exports.DeleteRegistrationCommand = DeleteRegistrationCommand;
+    exports.DeleteRegistrationFieldValue$ = DeleteRegistrationFieldValue$;
+    exports.DeleteRegistrationFieldValueCommand = DeleteRegistrationFieldValueCommand;
+    exports.DeleteRegistrationFieldValueRequest$ = DeleteRegistrationFieldValueRequest$;
+    exports.DeleteRegistrationFieldValueResult$ = DeleteRegistrationFieldValueResult$;
+    exports.DeleteRegistrationRequest$ = DeleteRegistrationRequest$;
+    exports.DeleteRegistrationResult$ = DeleteRegistrationResult$;
+    exports.DeleteResourcePolicy$ = DeleteResourcePolicy$;
+    exports.DeleteResourcePolicyCommand = DeleteResourcePolicyCommand;
+    exports.DeleteResourcePolicyRequest$ = DeleteResourcePolicyRequest$;
+    exports.DeleteResourcePolicyResult$ = DeleteResourcePolicyResult$;
+    exports.DeleteTextMessageSpendLimitOverride$ = DeleteTextMessageSpendLimitOverride$;
+    exports.DeleteTextMessageSpendLimitOverrideCommand = DeleteTextMessageSpendLimitOverrideCommand;
+    exports.DeleteTextMessageSpendLimitOverrideRequest$ = DeleteTextMessageSpendLimitOverrideRequest$;
+    exports.DeleteTextMessageSpendLimitOverrideResult$ = DeleteTextMessageSpendLimitOverrideResult$;
+    exports.DeleteVerifiedDestinationNumber$ = DeleteVerifiedDestinationNumber$;
+    exports.DeleteVerifiedDestinationNumberCommand = DeleteVerifiedDestinationNumberCommand;
+    exports.DeleteVerifiedDestinationNumberRequest$ = DeleteVerifiedDestinationNumberRequest$;
+    exports.DeleteVerifiedDestinationNumberResult$ = DeleteVerifiedDestinationNumberResult$;
+    exports.DeleteVoiceMessageSpendLimitOverride$ = DeleteVoiceMessageSpendLimitOverride$;
+    exports.DeleteVoiceMessageSpendLimitOverrideCommand = DeleteVoiceMessageSpendLimitOverrideCommand;
+    exports.DeleteVoiceMessageSpendLimitOverrideRequest$ = DeleteVoiceMessageSpendLimitOverrideRequest$;
+    exports.DeleteVoiceMessageSpendLimitOverrideResult$ = DeleteVoiceMessageSpendLimitOverrideResult$;
+    exports.DescribeAccountAttributes$ = DescribeAccountAttributes$;
+    exports.DescribeAccountAttributesCommand = DescribeAccountAttributesCommand;
+    exports.DescribeAccountAttributesRequest$ = DescribeAccountAttributesRequest$;
+    exports.DescribeAccountAttributesResult$ = DescribeAccountAttributesResult$;
+    exports.DescribeAccountLimits$ = DescribeAccountLimits$;
+    exports.DescribeAccountLimitsCommand = DescribeAccountLimitsCommand;
+    exports.DescribeAccountLimitsRequest$ = DescribeAccountLimitsRequest$;
+    exports.DescribeAccountLimitsResult$ = DescribeAccountLimitsResult$;
+    exports.DescribeConfigurationSets$ = DescribeConfigurationSets$;
+    exports.DescribeConfigurationSetsCommand = DescribeConfigurationSetsCommand;
+    exports.DescribeConfigurationSetsRequest$ = DescribeConfigurationSetsRequest$;
+    exports.DescribeConfigurationSetsResult$ = DescribeConfigurationSetsResult$;
+    exports.DescribeKeywords$ = DescribeKeywords$;
+    exports.DescribeKeywordsCommand = DescribeKeywordsCommand;
+    exports.DescribeKeywordsRequest$ = DescribeKeywordsRequest$;
+    exports.DescribeKeywordsResult$ = DescribeKeywordsResult$;
+    exports.DescribeNotifyConfigurations$ = DescribeNotifyConfigurations$;
+    exports.DescribeNotifyConfigurationsCommand = DescribeNotifyConfigurationsCommand;
+    exports.DescribeNotifyConfigurationsRequest$ = DescribeNotifyConfigurationsRequest$;
+    exports.DescribeNotifyConfigurationsResult$ = DescribeNotifyConfigurationsResult$;
+    exports.DescribeNotifyTemplates$ = DescribeNotifyTemplates$;
+    exports.DescribeNotifyTemplatesCommand = DescribeNotifyTemplatesCommand;
+    exports.DescribeNotifyTemplatesRequest$ = DescribeNotifyTemplatesRequest$;
+    exports.DescribeNotifyTemplatesResult$ = DescribeNotifyTemplatesResult$;
+    exports.DescribeOptOutLists$ = DescribeOptOutLists$;
+    exports.DescribeOptOutListsCommand = DescribeOptOutListsCommand;
+    exports.DescribeOptOutListsRequest$ = DescribeOptOutListsRequest$;
+    exports.DescribeOptOutListsResult$ = DescribeOptOutListsResult$;
+    exports.DescribeOptedOutNumbers$ = DescribeOptedOutNumbers$;
+    exports.DescribeOptedOutNumbersCommand = DescribeOptedOutNumbersCommand;
+    exports.DescribeOptedOutNumbersRequest$ = DescribeOptedOutNumbersRequest$;
+    exports.DescribeOptedOutNumbersResult$ = DescribeOptedOutNumbersResult$;
+    exports.DescribePhoneNumbers$ = DescribePhoneNumbers$;
+    exports.DescribePhoneNumbersCommand = DescribePhoneNumbersCommand;
+    exports.DescribePhoneNumbersRequest$ = DescribePhoneNumbersRequest$;
+    exports.DescribePhoneNumbersResult$ = DescribePhoneNumbersResult$;
+    exports.DescribePools$ = DescribePools$;
+    exports.DescribePoolsCommand = DescribePoolsCommand;
+    exports.DescribePoolsRequest$ = DescribePoolsRequest$;
+    exports.DescribePoolsResult$ = DescribePoolsResult$;
+    exports.DescribeProtectConfigurations$ = DescribeProtectConfigurations$;
+    exports.DescribeProtectConfigurationsCommand = DescribeProtectConfigurationsCommand;
+    exports.DescribeProtectConfigurationsRequest$ = DescribeProtectConfigurationsRequest$;
+    exports.DescribeProtectConfigurationsResult$ = DescribeProtectConfigurationsResult$;
+    exports.DescribeRcsAgentCountryLaunchStatus$ = DescribeRcsAgentCountryLaunchStatus$;
+    exports.DescribeRcsAgentCountryLaunchStatusCommand = DescribeRcsAgentCountryLaunchStatusCommand;
+    exports.DescribeRcsAgentCountryLaunchStatusRequest$ = DescribeRcsAgentCountryLaunchStatusRequest$;
+    exports.DescribeRcsAgentCountryLaunchStatusResult$ = DescribeRcsAgentCountryLaunchStatusResult$;
+    exports.DescribeRcsAgents$ = DescribeRcsAgents$;
+    exports.DescribeRcsAgentsCommand = DescribeRcsAgentsCommand;
+    exports.DescribeRcsAgentsRequest$ = DescribeRcsAgentsRequest$;
+    exports.DescribeRcsAgentsResult$ = DescribeRcsAgentsResult$;
+    exports.DescribeRegistrationAttachments$ = DescribeRegistrationAttachments$;
+    exports.DescribeRegistrationAttachmentsCommand = DescribeRegistrationAttachmentsCommand;
+    exports.DescribeRegistrationAttachmentsRequest$ = DescribeRegistrationAttachmentsRequest$;
+    exports.DescribeRegistrationAttachmentsResult$ = DescribeRegistrationAttachmentsResult$;
+    exports.DescribeRegistrationFieldDefinitions$ = DescribeRegistrationFieldDefinitions$;
+    exports.DescribeRegistrationFieldDefinitionsCommand = DescribeRegistrationFieldDefinitionsCommand;
+    exports.DescribeRegistrationFieldDefinitionsRequest$ = DescribeRegistrationFieldDefinitionsRequest$;
+    exports.DescribeRegistrationFieldDefinitionsResult$ = DescribeRegistrationFieldDefinitionsResult$;
+    exports.DescribeRegistrationFieldValues$ = DescribeRegistrationFieldValues$;
+    exports.DescribeRegistrationFieldValuesCommand = DescribeRegistrationFieldValuesCommand;
+    exports.DescribeRegistrationFieldValuesRequest$ = DescribeRegistrationFieldValuesRequest$;
+    exports.DescribeRegistrationFieldValuesResult$ = DescribeRegistrationFieldValuesResult$;
+    exports.DescribeRegistrationSectionDefinitions$ = DescribeRegistrationSectionDefinitions$;
+    exports.DescribeRegistrationSectionDefinitionsCommand = DescribeRegistrationSectionDefinitionsCommand;
+    exports.DescribeRegistrationSectionDefinitionsRequest$ = DescribeRegistrationSectionDefinitionsRequest$;
+    exports.DescribeRegistrationSectionDefinitionsResult$ = DescribeRegistrationSectionDefinitionsResult$;
+    exports.DescribeRegistrationTypeDefinitions$ = DescribeRegistrationTypeDefinitions$;
+    exports.DescribeRegistrationTypeDefinitionsCommand = DescribeRegistrationTypeDefinitionsCommand;
+    exports.DescribeRegistrationTypeDefinitionsRequest$ = DescribeRegistrationTypeDefinitionsRequest$;
+    exports.DescribeRegistrationTypeDefinitionsResult$ = DescribeRegistrationTypeDefinitionsResult$;
+    exports.DescribeRegistrationVersions$ = DescribeRegistrationVersions$;
+    exports.DescribeRegistrationVersionsCommand = DescribeRegistrationVersionsCommand;
+    exports.DescribeRegistrationVersionsRequest$ = DescribeRegistrationVersionsRequest$;
+    exports.DescribeRegistrationVersionsResult$ = DescribeRegistrationVersionsResult$;
+    exports.DescribeRegistrations$ = DescribeRegistrations$;
+    exports.DescribeRegistrationsCommand = DescribeRegistrationsCommand;
+    exports.DescribeRegistrationsRequest$ = DescribeRegistrationsRequest$;
+    exports.DescribeRegistrationsResult$ = DescribeRegistrationsResult$;
+    exports.DescribeSenderIds$ = DescribeSenderIds$;
+    exports.DescribeSenderIdsCommand = DescribeSenderIdsCommand;
+    exports.DescribeSenderIdsRequest$ = DescribeSenderIdsRequest$;
+    exports.DescribeSenderIdsResult$ = DescribeSenderIdsResult$;
+    exports.DescribeSpendLimits$ = DescribeSpendLimits$;
+    exports.DescribeSpendLimitsCommand = DescribeSpendLimitsCommand;
+    exports.DescribeSpendLimitsRequest$ = DescribeSpendLimitsRequest$;
+    exports.DescribeSpendLimitsResult$ = DescribeSpendLimitsResult$;
+    exports.DescribeVerifiedDestinationNumbers$ = DescribeVerifiedDestinationNumbers$;
+    exports.DescribeVerifiedDestinationNumbersCommand = DescribeVerifiedDestinationNumbersCommand;
+    exports.DescribeVerifiedDestinationNumbersRequest$ = DescribeVerifiedDestinationNumbersRequest$;
+    exports.DescribeVerifiedDestinationNumbersResult$ = DescribeVerifiedDestinationNumbersResult$;
+    exports.DestinationCountryParameterKey = DestinationCountryParameterKey;
+    exports.DisassociateOriginationIdentity$ = DisassociateOriginationIdentity$;
+    exports.DisassociateOriginationIdentityCommand = DisassociateOriginationIdentityCommand;
+    exports.DisassociateOriginationIdentityRequest$ = DisassociateOriginationIdentityRequest$;
+    exports.DisassociateOriginationIdentityResult$ = DisassociateOriginationIdentityResult$;
+    exports.DisassociateProtectConfiguration$ = DisassociateProtectConfiguration$;
+    exports.DisassociateProtectConfigurationCommand = DisassociateProtectConfigurationCommand;
+    exports.DisassociateProtectConfigurationRequest$ = DisassociateProtectConfigurationRequest$;
+    exports.DisassociateProtectConfigurationResult$ = DisassociateProtectConfigurationResult$;
+    exports.DiscardRegistrationVersion$ = DiscardRegistrationVersion$;
+    exports.DiscardRegistrationVersionCommand = DiscardRegistrationVersionCommand;
+    exports.DiscardRegistrationVersionRequest$ = DiscardRegistrationVersionRequest$;
+    exports.DiscardRegistrationVersionResult$ = DiscardRegistrationVersionResult$;
+    exports.EventDestination$ = EventDestination$;
+    exports.EventType = EventType;
+    exports.FieldRequirement = FieldRequirement;
+    exports.FieldType = FieldType;
+    exports.GetProtectConfigurationCountryRuleSet$ = GetProtectConfigurationCountryRuleSet$;
+    exports.GetProtectConfigurationCountryRuleSetCommand = GetProtectConfigurationCountryRuleSetCommand;
+    exports.GetProtectConfigurationCountryRuleSetRequest$ = GetProtectConfigurationCountryRuleSetRequest$;
+    exports.GetProtectConfigurationCountryRuleSetResult$ = GetProtectConfigurationCountryRuleSetResult$;
+    exports.GetResourcePolicy$ = GetResourcePolicy$;
+    exports.GetResourcePolicyCommand = GetResourcePolicyCommand;
+    exports.GetResourcePolicyRequest$ = GetResourcePolicyRequest$;
+    exports.GetResourcePolicyResult$ = GetResourcePolicyResult$;
+    exports.InternalServerException = InternalServerException3;
+    exports.InternalServerException$ = InternalServerException$3;
+    exports.KeywordAction = KeywordAction;
+    exports.KeywordFilter$ = KeywordFilter$;
+    exports.KeywordFilterName = KeywordFilterName;
+    exports.KeywordInformation$ = KeywordInformation$;
+    exports.KinesisFirehoseDestination$ = KinesisFirehoseDestination$;
+    exports.LanguageCode = LanguageCode;
+    exports.ListNotifyCountries$ = ListNotifyCountries$;
+    exports.ListNotifyCountriesCommand = ListNotifyCountriesCommand;
+    exports.ListNotifyCountriesRequest$ = ListNotifyCountriesRequest$;
+    exports.ListNotifyCountriesResult$ = ListNotifyCountriesResult$;
+    exports.ListPoolOriginationIdentities$ = ListPoolOriginationIdentities$;
+    exports.ListPoolOriginationIdentitiesCommand = ListPoolOriginationIdentitiesCommand;
+    exports.ListPoolOriginationIdentitiesRequest$ = ListPoolOriginationIdentitiesRequest$;
+    exports.ListPoolOriginationIdentitiesResult$ = ListPoolOriginationIdentitiesResult$;
+    exports.ListProtectConfigurationRuleSetNumberOverrides$ = ListProtectConfigurationRuleSetNumberOverrides$;
+    exports.ListProtectConfigurationRuleSetNumberOverridesCommand = ListProtectConfigurationRuleSetNumberOverridesCommand;
+    exports.ListProtectConfigurationRuleSetNumberOverridesRequest$ = ListProtectConfigurationRuleSetNumberOverridesRequest$;
+    exports.ListProtectConfigurationRuleSetNumberOverridesResult$ = ListProtectConfigurationRuleSetNumberOverridesResult$;
+    exports.ListRegistrationAssociations$ = ListRegistrationAssociations$;
+    exports.ListRegistrationAssociationsCommand = ListRegistrationAssociationsCommand;
+    exports.ListRegistrationAssociationsRequest$ = ListRegistrationAssociationsRequest$;
+    exports.ListRegistrationAssociationsResult$ = ListRegistrationAssociationsResult$;
+    exports.ListTagsForResource$ = ListTagsForResource$;
+    exports.ListTagsForResourceCommand = ListTagsForResourceCommand;
+    exports.ListTagsForResourceRequest$ = ListTagsForResourceRequest$;
+    exports.ListTagsForResourceResult$ = ListTagsForResourceResult$;
+    exports.MessageFeedbackStatus = MessageFeedbackStatus;
+    exports.MessageType = MessageType;
+    exports.NotifyConfigurationFilter$ = NotifyConfigurationFilter$;
+    exports.NotifyConfigurationFilterName = NotifyConfigurationFilterName;
+    exports.NotifyConfigurationInformation$ = NotifyConfigurationInformation$;
+    exports.NotifyConfigurationStatus = NotifyConfigurationStatus;
+    exports.NotifyConfigurationTier = NotifyConfigurationTier;
+    exports.NotifyConfigurationUseCase = NotifyConfigurationUseCase;
+    exports.NotifyCountryInformation$ = NotifyCountryInformation$;
+    exports.NotifyTemplateFilter$ = NotifyTemplateFilter$;
+    exports.NotifyTemplateFilterName = NotifyTemplateFilterName;
+    exports.NotifyTemplateInformation$ = NotifyTemplateInformation$;
+    exports.NotifyTemplateStatus = NotifyTemplateStatus;
+    exports.NotifyTemplateType = NotifyTemplateType;
+    exports.NumberCapability = NumberCapability;
+    exports.NumberStatus = NumberStatus;
+    exports.NumberType = NumberType;
+    exports.OptOutListInformation$ = OptOutListInformation$;
+    exports.OptedOutFilter$ = OptedOutFilter$;
+    exports.OptedOutFilterName = OptedOutFilterName;
+    exports.OptedOutNumberInformation$ = OptedOutNumberInformation$;
+    exports.OriginationIdentityMetadata$ = OriginationIdentityMetadata$;
+    exports.Owner = Owner;
+    exports.PhoneNumberFilter$ = PhoneNumberFilter$;
+    exports.PhoneNumberFilterName = PhoneNumberFilterName;
+    exports.PhoneNumberInformation$ = PhoneNumberInformation$;
+    exports.PhoneNumberType = PhoneNumberType;
+    exports.PinpointSMSVoiceV2 = PinpointSMSVoiceV2;
+    exports.PinpointSMSVoiceV2Client = PinpointSMSVoiceV2Client2;
+    exports.PinpointSMSVoiceV2ServiceException = PinpointSMSVoiceV2ServiceException;
+    exports.PinpointSMSVoiceV2ServiceException$ = PinpointSMSVoiceV2ServiceException$;
+    exports.PoolFilter$ = PoolFilter$;
+    exports.PoolFilterName = PoolFilterName;
+    exports.PoolInformation$ = PoolInformation$;
+    exports.PoolOriginationIdentitiesFilter$ = PoolOriginationIdentitiesFilter$;
+    exports.PoolOriginationIdentitiesFilterName = PoolOriginationIdentitiesFilterName;
+    exports.PoolStatus = PoolStatus;
+    exports.ProtectConfigurationCountryRuleSetInformation$ = ProtectConfigurationCountryRuleSetInformation$;
+    exports.ProtectConfigurationFilter$ = ProtectConfigurationFilter$;
+    exports.ProtectConfigurationFilterName = ProtectConfigurationFilterName;
+    exports.ProtectConfigurationInformation$ = ProtectConfigurationInformation$;
+    exports.ProtectConfigurationRuleOverrideAction = ProtectConfigurationRuleOverrideAction;
+    exports.ProtectConfigurationRuleSetNumberOverride$ = ProtectConfigurationRuleSetNumberOverride$;
+    exports.ProtectConfigurationRuleSetNumberOverrideFilterItem$ = ProtectConfigurationRuleSetNumberOverrideFilterItem$;
+    exports.ProtectConfigurationRuleSetNumberOverrideFilterName = ProtectConfigurationRuleSetNumberOverrideFilterName;
+    exports.ProtectStatus = ProtectStatus;
+    exports.PutKeyword$ = PutKeyword$;
+    exports.PutKeywordCommand = PutKeywordCommand;
+    exports.PutKeywordRequest$ = PutKeywordRequest$;
+    exports.PutKeywordResult$ = PutKeywordResult$;
+    exports.PutMessageFeedback$ = PutMessageFeedback$;
+    exports.PutMessageFeedbackCommand = PutMessageFeedbackCommand;
+    exports.PutMessageFeedbackRequest$ = PutMessageFeedbackRequest$;
+    exports.PutMessageFeedbackResult$ = PutMessageFeedbackResult$;
+    exports.PutOptedOutNumber$ = PutOptedOutNumber$;
+    exports.PutOptedOutNumberCommand = PutOptedOutNumberCommand;
+    exports.PutOptedOutNumberRequest$ = PutOptedOutNumberRequest$;
+    exports.PutOptedOutNumberResult$ = PutOptedOutNumberResult$;
+    exports.PutProtectConfigurationRuleSetNumberOverride$ = PutProtectConfigurationRuleSetNumberOverride$;
+    exports.PutProtectConfigurationRuleSetNumberOverrideCommand = PutProtectConfigurationRuleSetNumberOverrideCommand;
+    exports.PutProtectConfigurationRuleSetNumberOverrideRequest$ = PutProtectConfigurationRuleSetNumberOverrideRequest$;
+    exports.PutProtectConfigurationRuleSetNumberOverrideResult$ = PutProtectConfigurationRuleSetNumberOverrideResult$;
+    exports.PutRegistrationFieldValue$ = PutRegistrationFieldValue$;
+    exports.PutRegistrationFieldValueCommand = PutRegistrationFieldValueCommand;
+    exports.PutRegistrationFieldValueRequest$ = PutRegistrationFieldValueRequest$;
+    exports.PutRegistrationFieldValueResult$ = PutRegistrationFieldValueResult$;
+    exports.PutResourcePolicy$ = PutResourcePolicy$;
+    exports.PutResourcePolicyCommand = PutResourcePolicyCommand;
+    exports.PutResourcePolicyRequest$ = PutResourcePolicyRequest$;
+    exports.PutResourcePolicyResult$ = PutResourcePolicyResult$;
+    exports.RcsAgentFilter$ = RcsAgentFilter$;
+    exports.RcsAgentFilterName = RcsAgentFilterName;
+    exports.RcsAgentInformation$ = RcsAgentInformation$;
+    exports.RcsAgentStatus = RcsAgentStatus;
+    exports.RcsCardContent$ = RcsCardContent$;
+    exports.RcsCardMedia$ = RcsCardMedia$;
+    exports.RcsCarousel$ = RcsCarousel$;
+    exports.RcsCarouselCardContent$ = RcsCarouselCardContent$;
+    exports.RcsCarouselCardMedia$ = RcsCarouselCardMedia$;
+    exports.RcsContent$ = RcsContent$;
+    exports.RcsCreateCalendarEventAction$ = RcsCreateCalendarEventAction$;
+    exports.RcsDialPhoneAction$ = RcsDialPhoneAction$;
+    exports.RcsFallbackChannel = RcsFallbackChannel;
+    exports.RcsFallbackConfiguration$ = RcsFallbackConfiguration$;
+    exports.RcsFileMessage$ = RcsFileMessage$;
+    exports.RcsMessageContent$ = RcsMessageContent$;
+    exports.RcsOpenUrlAction$ = RcsOpenUrlAction$;
+    exports.RcsReplyAction$ = RcsReplyAction$;
+    exports.RcsRequestLocationAction$ = RcsRequestLocationAction$;
+    exports.RcsShowLocationAction$ = RcsShowLocationAction$;
+    exports.RcsStandaloneCard$ = RcsStandaloneCard$;
+    exports.RcsSuggestedAction$ = RcsSuggestedAction$;
+    exports.RcsTextMessage$ = RcsTextMessage$;
+    exports.RegistrationAssociationBehavior = RegistrationAssociationBehavior;
+    exports.RegistrationAssociationFilter$ = RegistrationAssociationFilter$;
+    exports.RegistrationAssociationFilterName = RegistrationAssociationFilterName;
+    exports.RegistrationAssociationMetadata$ = RegistrationAssociationMetadata$;
+    exports.RegistrationAttachmentFilter$ = RegistrationAttachmentFilter$;
+    exports.RegistrationAttachmentFilterName = RegistrationAttachmentFilterName;
+    exports.RegistrationAttachmentsInformation$ = RegistrationAttachmentsInformation$;
+    exports.RegistrationDeniedReasonInformation$ = RegistrationDeniedReasonInformation$;
+    exports.RegistrationDisassociationBehavior = RegistrationDisassociationBehavior;
+    exports.RegistrationFieldDefinition$ = RegistrationFieldDefinition$;
+    exports.RegistrationFieldDisplayHints$ = RegistrationFieldDisplayHints$;
+    exports.RegistrationFieldValueInformation$ = RegistrationFieldValueInformation$;
+    exports.RegistrationFilter$ = RegistrationFilter$;
+    exports.RegistrationFilterName = RegistrationFilterName;
+    exports.RegistrationInformation$ = RegistrationInformation$;
+    exports.RegistrationSectionDefinition$ = RegistrationSectionDefinition$;
+    exports.RegistrationSectionDisplayHints$ = RegistrationSectionDisplayHints$;
+    exports.RegistrationStatus = RegistrationStatus;
+    exports.RegistrationTypeDefinition$ = RegistrationTypeDefinition$;
+    exports.RegistrationTypeDisplayHints$ = RegistrationTypeDisplayHints$;
+    exports.RegistrationTypeFilter$ = RegistrationTypeFilter$;
+    exports.RegistrationTypeFilterName = RegistrationTypeFilterName;
+    exports.RegistrationVersionFilter$ = RegistrationVersionFilter$;
+    exports.RegistrationVersionFilterName = RegistrationVersionFilterName;
+    exports.RegistrationVersionInformation$ = RegistrationVersionInformation$;
+    exports.RegistrationVersionStatus = RegistrationVersionStatus;
+    exports.RegistrationVersionStatusHistory$ = RegistrationVersionStatusHistory$;
+    exports.ReleasePhoneNumber$ = ReleasePhoneNumber$;
+    exports.ReleasePhoneNumberCommand = ReleasePhoneNumberCommand;
+    exports.ReleasePhoneNumberRequest$ = ReleasePhoneNumberRequest$;
+    exports.ReleasePhoneNumberResult$ = ReleasePhoneNumberResult$;
+    exports.ReleaseSenderId$ = ReleaseSenderId$;
+    exports.ReleaseSenderIdCommand = ReleaseSenderIdCommand;
+    exports.ReleaseSenderIdRequest$ = ReleaseSenderIdRequest$;
+    exports.ReleaseSenderIdResult$ = ReleaseSenderIdResult$;
+    exports.RequestPhoneNumber$ = RequestPhoneNumber$;
+    exports.RequestPhoneNumberCommand = RequestPhoneNumberCommand;
+    exports.RequestPhoneNumberRequest$ = RequestPhoneNumberRequest$;
+    exports.RequestPhoneNumberResult$ = RequestPhoneNumberResult$;
+    exports.RequestSenderId$ = RequestSenderId$;
+    exports.RequestSenderIdCommand = RequestSenderIdCommand;
+    exports.RequestSenderIdRequest$ = RequestSenderIdRequest$;
+    exports.RequestSenderIdResult$ = RequestSenderIdResult$;
+    exports.RequestableNumberType = RequestableNumberType;
+    exports.ResourceNotFoundException = ResourceNotFoundException2;
+    exports.ResourceNotFoundException$ = ResourceNotFoundException$2;
+    exports.ResourceType = ResourceType;
+    exports.SelectOptionDescription$ = SelectOptionDescription$;
+    exports.SelectValidation$ = SelectValidation$;
+    exports.SendDestinationNumberVerificationCode$ = SendDestinationNumberVerificationCode$;
+    exports.SendDestinationNumberVerificationCodeCommand = SendDestinationNumberVerificationCodeCommand;
+    exports.SendDestinationNumberVerificationCodeRequest$ = SendDestinationNumberVerificationCodeRequest$;
+    exports.SendDestinationNumberVerificationCodeResult$ = SendDestinationNumberVerificationCodeResult$;
+    exports.SendMediaMessage$ = SendMediaMessage$;
+    exports.SendMediaMessageCommand = SendMediaMessageCommand;
+    exports.SendMediaMessageRequest$ = SendMediaMessageRequest$;
+    exports.SendMediaMessageResult$ = SendMediaMessageResult$;
+    exports.SendNotifyTextMessage$ = SendNotifyTextMessage$;
+    exports.SendNotifyTextMessageCommand = SendNotifyTextMessageCommand;
+    exports.SendNotifyTextMessageRequest$ = SendNotifyTextMessageRequest$;
+    exports.SendNotifyTextMessageResult$ = SendNotifyTextMessageResult$;
+    exports.SendNotifyVoiceMessage$ = SendNotifyVoiceMessage$;
+    exports.SendNotifyVoiceMessageCommand = SendNotifyVoiceMessageCommand;
+    exports.SendNotifyVoiceMessageRequest$ = SendNotifyVoiceMessageRequest$;
+    exports.SendNotifyVoiceMessageResult$ = SendNotifyVoiceMessageResult$;
+    exports.SendRcsMessage$ = SendRcsMessage$;
+    exports.SendRcsMessageCommand = SendRcsMessageCommand;
+    exports.SendRcsMessageRequest$ = SendRcsMessageRequest$;
+    exports.SendRcsMessageResult$ = SendRcsMessageResult$;
+    exports.SendTextMessage$ = SendTextMessage$;
+    exports.SendTextMessageCommand = SendTextMessageCommand2;
+    exports.SendTextMessageRequest$ = SendTextMessageRequest$;
+    exports.SendTextMessageResult$ = SendTextMessageResult$;
+    exports.SendVoiceMessage$ = SendVoiceMessage$;
+    exports.SendVoiceMessageCommand = SendVoiceMessageCommand;
+    exports.SendVoiceMessageRequest$ = SendVoiceMessageRequest$;
+    exports.SendVoiceMessageResult$ = SendVoiceMessageResult$;
+    exports.SenderIdAndCountry$ = SenderIdAndCountry$;
+    exports.SenderIdFilter$ = SenderIdFilter$;
+    exports.SenderIdFilterName = SenderIdFilterName;
+    exports.SenderIdInformation$ = SenderIdInformation$;
+    exports.ServiceQuotaExceededException = ServiceQuotaExceededException;
+    exports.ServiceQuotaExceededException$ = ServiceQuotaExceededException$;
+    exports.ServiceQuotaExceededExceptionReason = ServiceQuotaExceededExceptionReason;
+    exports.SetAccountDefaultProtectConfiguration$ = SetAccountDefaultProtectConfiguration$;
+    exports.SetAccountDefaultProtectConfigurationCommand = SetAccountDefaultProtectConfigurationCommand;
+    exports.SetAccountDefaultProtectConfigurationRequest$ = SetAccountDefaultProtectConfigurationRequest$;
+    exports.SetAccountDefaultProtectConfigurationResult$ = SetAccountDefaultProtectConfigurationResult$;
+    exports.SetDefaultMessageFeedbackEnabled$ = SetDefaultMessageFeedbackEnabled$;
+    exports.SetDefaultMessageFeedbackEnabledCommand = SetDefaultMessageFeedbackEnabledCommand;
+    exports.SetDefaultMessageFeedbackEnabledRequest$ = SetDefaultMessageFeedbackEnabledRequest$;
+    exports.SetDefaultMessageFeedbackEnabledResult$ = SetDefaultMessageFeedbackEnabledResult$;
+    exports.SetDefaultMessageType$ = SetDefaultMessageType$;
+    exports.SetDefaultMessageTypeCommand = SetDefaultMessageTypeCommand;
+    exports.SetDefaultMessageTypeRequest$ = SetDefaultMessageTypeRequest$;
+    exports.SetDefaultMessageTypeResult$ = SetDefaultMessageTypeResult$;
+    exports.SetDefaultSenderId$ = SetDefaultSenderId$;
+    exports.SetDefaultSenderIdCommand = SetDefaultSenderIdCommand;
+    exports.SetDefaultSenderIdRequest$ = SetDefaultSenderIdRequest$;
+    exports.SetDefaultSenderIdResult$ = SetDefaultSenderIdResult$;
+    exports.SetMediaMessageSpendLimitOverride$ = SetMediaMessageSpendLimitOverride$;
+    exports.SetMediaMessageSpendLimitOverrideCommand = SetMediaMessageSpendLimitOverrideCommand;
+    exports.SetMediaMessageSpendLimitOverrideRequest$ = SetMediaMessageSpendLimitOverrideRequest$;
+    exports.SetMediaMessageSpendLimitOverrideResult$ = SetMediaMessageSpendLimitOverrideResult$;
+    exports.SetNotifyMessageSpendLimitOverride$ = SetNotifyMessageSpendLimitOverride$;
+    exports.SetNotifyMessageSpendLimitOverrideCommand = SetNotifyMessageSpendLimitOverrideCommand;
+    exports.SetNotifyMessageSpendLimitOverrideRequest$ = SetNotifyMessageSpendLimitOverrideRequest$;
+    exports.SetNotifyMessageSpendLimitOverrideResult$ = SetNotifyMessageSpendLimitOverrideResult$;
+    exports.SetRcsMessageSpendLimitOverride$ = SetRcsMessageSpendLimitOverride$;
+    exports.SetRcsMessageSpendLimitOverrideCommand = SetRcsMessageSpendLimitOverrideCommand;
+    exports.SetRcsMessageSpendLimitOverrideRequest$ = SetRcsMessageSpendLimitOverrideRequest$;
+    exports.SetRcsMessageSpendLimitOverrideResult$ = SetRcsMessageSpendLimitOverrideResult$;
+    exports.SetTextMessageSpendLimitOverride$ = SetTextMessageSpendLimitOverride$;
+    exports.SetTextMessageSpendLimitOverrideCommand = SetTextMessageSpendLimitOverrideCommand;
+    exports.SetTextMessageSpendLimitOverrideRequest$ = SetTextMessageSpendLimitOverrideRequest$;
+    exports.SetTextMessageSpendLimitOverrideResult$ = SetTextMessageSpendLimitOverrideResult$;
+    exports.SetVoiceMessageSpendLimitOverride$ = SetVoiceMessageSpendLimitOverride$;
+    exports.SetVoiceMessageSpendLimitOverrideCommand = SetVoiceMessageSpendLimitOverrideCommand;
+    exports.SetVoiceMessageSpendLimitOverrideRequest$ = SetVoiceMessageSpendLimitOverrideRequest$;
+    exports.SetVoiceMessageSpendLimitOverrideResult$ = SetVoiceMessageSpendLimitOverrideResult$;
+    exports.SnsDestination$ = SnsDestination$;
+    exports.SpendLimit$ = SpendLimit$;
+    exports.SpendLimitName = SpendLimitName;
+    exports.SubmitRegistrationVersion$ = SubmitRegistrationVersion$;
+    exports.SubmitRegistrationVersionCommand = SubmitRegistrationVersionCommand;
+    exports.SubmitRegistrationVersionRequest$ = SubmitRegistrationVersionRequest$;
+    exports.SubmitRegistrationVersionResult$ = SubmitRegistrationVersionResult$;
+    exports.SupportedAssociation$ = SupportedAssociation$;
+    exports.Tag$ = Tag$2;
+    exports.TagResource$ = TagResource$;
+    exports.TagResourceCommand = TagResourceCommand;
+    exports.TagResourceRequest$ = TagResourceRequest$;
+    exports.TagResourceResult$ = TagResourceResult$;
+    exports.TemplateVariableMetadata$ = TemplateVariableMetadata$;
+    exports.TemplateVariableSource = TemplateVariableSource;
+    exports.TemplateVariableType = TemplateVariableType;
+    exports.TestingAgentInformation$ = TestingAgentInformation$;
+    exports.TestingAgentStatus = TestingAgentStatus;
+    exports.TextValidation$ = TextValidation$;
+    exports.ThrottlingException = ThrottlingException;
+    exports.ThrottlingException$ = ThrottlingException$;
+    exports.TierUpgradeStatus = TierUpgradeStatus;
+    exports.UntagResource$ = UntagResource$;
+    exports.UntagResourceCommand = UntagResourceCommand;
+    exports.UntagResourceRequest$ = UntagResourceRequest$;
+    exports.UntagResourceResult$ = UntagResourceResult$;
+    exports.UpdateEventDestination$ = UpdateEventDestination$;
+    exports.UpdateEventDestinationCommand = UpdateEventDestinationCommand;
+    exports.UpdateEventDestinationRequest$ = UpdateEventDestinationRequest$;
+    exports.UpdateEventDestinationResult$ = UpdateEventDestinationResult$;
+    exports.UpdateNotifyConfiguration$ = UpdateNotifyConfiguration$;
+    exports.UpdateNotifyConfigurationCommand = UpdateNotifyConfigurationCommand;
+    exports.UpdateNotifyConfigurationRequest$ = UpdateNotifyConfigurationRequest$;
+    exports.UpdateNotifyConfigurationResult$ = UpdateNotifyConfigurationResult$;
+    exports.UpdatePhoneNumber$ = UpdatePhoneNumber$;
+    exports.UpdatePhoneNumberCommand = UpdatePhoneNumberCommand;
+    exports.UpdatePhoneNumberRequest$ = UpdatePhoneNumberRequest$;
+    exports.UpdatePhoneNumberResult$ = UpdatePhoneNumberResult$;
+    exports.UpdatePool$ = UpdatePool$;
+    exports.UpdatePoolCommand = UpdatePoolCommand;
+    exports.UpdatePoolRequest$ = UpdatePoolRequest$;
+    exports.UpdatePoolResult$ = UpdatePoolResult$;
+    exports.UpdateProtectConfiguration$ = UpdateProtectConfiguration$;
+    exports.UpdateProtectConfigurationCommand = UpdateProtectConfigurationCommand;
+    exports.UpdateProtectConfigurationCountryRuleSet$ = UpdateProtectConfigurationCountryRuleSet$;
+    exports.UpdateProtectConfigurationCountryRuleSetCommand = UpdateProtectConfigurationCountryRuleSetCommand;
+    exports.UpdateProtectConfigurationCountryRuleSetRequest$ = UpdateProtectConfigurationCountryRuleSetRequest$;
+    exports.UpdateProtectConfigurationCountryRuleSetResult$ = UpdateProtectConfigurationCountryRuleSetResult$;
+    exports.UpdateProtectConfigurationRequest$ = UpdateProtectConfigurationRequest$;
+    exports.UpdateProtectConfigurationResult$ = UpdateProtectConfigurationResult$;
+    exports.UpdateRcsAgent$ = UpdateRcsAgent$;
+    exports.UpdateRcsAgentCommand = UpdateRcsAgentCommand;
+    exports.UpdateRcsAgentRequest$ = UpdateRcsAgentRequest$;
+    exports.UpdateRcsAgentResult$ = UpdateRcsAgentResult$;
+    exports.UpdateSenderId$ = UpdateSenderId$;
+    exports.UpdateSenderIdCommand = UpdateSenderIdCommand;
+    exports.UpdateSenderIdRequest$ = UpdateSenderIdRequest$;
+    exports.UpdateSenderIdResult$ = UpdateSenderIdResult$;
+    exports.ValidationException = ValidationException2;
+    exports.ValidationException$ = ValidationException$2;
+    exports.ValidationExceptionField$ = ValidationExceptionField$;
+    exports.ValidationExceptionReason = ValidationExceptionReason;
+    exports.VerificationChannel = VerificationChannel;
+    exports.VerificationStatus = VerificationStatus;
+    exports.VerifiedDestinationNumberFilter$ = VerifiedDestinationNumberFilter$;
+    exports.VerifiedDestinationNumberFilterName = VerifiedDestinationNumberFilterName;
+    exports.VerifiedDestinationNumberInformation$ = VerifiedDestinationNumberInformation$;
+    exports.VerifyDestinationNumber$ = VerifyDestinationNumber$;
+    exports.VerifyDestinationNumberCommand = VerifyDestinationNumberCommand;
+    exports.VerifyDestinationNumberRequest$ = VerifyDestinationNumberRequest$;
+    exports.VerifyDestinationNumberResult$ = VerifyDestinationNumberResult$;
+    exports.VoiceId = VoiceId;
+    exports.VoiceMessageBodyTextType = VoiceMessageBodyTextType;
+    exports.errorTypeRegistries = errorTypeRegistries5;
+    exports.paginateDescribeAccountAttributes = paginateDescribeAccountAttributes;
+    exports.paginateDescribeAccountLimits = paginateDescribeAccountLimits;
+    exports.paginateDescribeConfigurationSets = paginateDescribeConfigurationSets;
+    exports.paginateDescribeKeywords = paginateDescribeKeywords;
+    exports.paginateDescribeNotifyConfigurations = paginateDescribeNotifyConfigurations;
+    exports.paginateDescribeNotifyTemplates = paginateDescribeNotifyTemplates;
+    exports.paginateDescribeOptOutLists = paginateDescribeOptOutLists;
+    exports.paginateDescribeOptedOutNumbers = paginateDescribeOptedOutNumbers;
+    exports.paginateDescribePhoneNumbers = paginateDescribePhoneNumbers;
+    exports.paginateDescribePools = paginateDescribePools;
+    exports.paginateDescribeProtectConfigurations = paginateDescribeProtectConfigurations;
+    exports.paginateDescribeRcsAgentCountryLaunchStatus = paginateDescribeRcsAgentCountryLaunchStatus;
+    exports.paginateDescribeRcsAgents = paginateDescribeRcsAgents;
+    exports.paginateDescribeRegistrationAttachments = paginateDescribeRegistrationAttachments;
+    exports.paginateDescribeRegistrationFieldDefinitions = paginateDescribeRegistrationFieldDefinitions;
+    exports.paginateDescribeRegistrationFieldValues = paginateDescribeRegistrationFieldValues;
+    exports.paginateDescribeRegistrationSectionDefinitions = paginateDescribeRegistrationSectionDefinitions;
+    exports.paginateDescribeRegistrationTypeDefinitions = paginateDescribeRegistrationTypeDefinitions;
+    exports.paginateDescribeRegistrationVersions = paginateDescribeRegistrationVersions;
+    exports.paginateDescribeRegistrations = paginateDescribeRegistrations;
+    exports.paginateDescribeSenderIds = paginateDescribeSenderIds;
+    exports.paginateDescribeSpendLimits = paginateDescribeSpendLimits;
+    exports.paginateDescribeVerifiedDestinationNumbers = paginateDescribeVerifiedDestinationNumbers;
+    exports.paginateListNotifyCountries = paginateListNotifyCountries;
+    exports.paginateListPoolOriginationIdentities = paginateListPoolOriginationIdentities;
+    exports.paginateListProtectConfigurationRuleSetNumberOverrides = paginateListProtectConfigurationRuleSetNumberOverrides;
+    exports.paginateListRegistrationAssociations = paginateListRegistrationAssociations;
+  }
+});
+
 // ../../node_modules/handlebars/dist/cjs/handlebars/utils.js
 var require_utils = __commonJS({
   "../../node_modules/handlebars/dist/cjs/handlebars/utils.js"(exports) {
@@ -48764,7 +55590,7 @@ var init_sha = __esm({
 });
 
 // ../../node_modules/@aws-sdk/client-s3/dist-cjs/index.js
-var require_dist_cjs17 = __commonJS({
+var require_dist_cjs18 = __commonJS({
   "../../node_modules/@aws-sdk/client-s3/dist-cjs/index.js"(exports) {
     var { getFlexibleChecksumsPlugin: getFlexibleChecksumsPlugin2, NODE_RESPONSE_CHECKSUM_VALIDATION_CONFIG_OPTIONS: NODE_RESPONSE_CHECKSUM_VALIDATION_CONFIG_OPTIONS2, NODE_REQUEST_CHECKSUM_CALCULATION_CONFIG_OPTIONS: NODE_REQUEST_CHECKSUM_CALCULATION_CONFIG_OPTIONS2, resolveFlexibleChecksumsConfig: resolveFlexibleChecksumsConfig2 } = (init_flexible_checksums(), __toCommonJS(flexible_checksums_exports));
     var { awsEndpointFunctions: awsEndpointFunctions2, emitWarningIfUnsupportedVersion: emitWarningIfUnsupportedVersion$1, createDefaultUserAgentProvider: createDefaultUserAgentProvider2, NODE_APP_ID_CONFIG_OPTIONS: NODE_APP_ID_CONFIG_OPTIONS2, getAwsRegionExtensionConfiguration: getAwsRegionExtensionConfiguration2, resolveAwsRegionExtensionConfiguration: resolveAwsRegionExtensionConfiguration2, resolveUserAgentConfig: resolveUserAgentConfig2, resolveHostHeaderConfig: resolveHostHeaderConfig2, getUserAgentPlugin: getUserAgentPlugin2, getHostHeaderPlugin: getHostHeaderPlugin2, getLoggerPlugin: getLoggerPlugin2, getRecursionDetectionPlugin: getRecursionDetectionPlugin2 } = (init_client3(), __toCommonJS(client_exports2));
@@ -58466,7 +65292,7 @@ var require_dist_cjs17 = __commonJS({
 });
 
 // ../../node_modules/@aws-sdk/s3-request-presigner/dist-cjs/index.js
-var require_dist_cjs18 = __commonJS({
+var require_dist_cjs19 = __commonJS({
   "../../node_modules/@aws-sdk/s3-request-presigner/dist-cjs/index.js"(exports) {
     var { formatUrl: formatUrl2 } = (init_util2(), __toCommonJS(util_exports));
     var { getEndpointFromInstructions: getEndpointFromInstructions2 } = (init_endpoints(), __toCommonJS(endpoints_exports));
@@ -82154,7 +88980,14 @@ function buildMathModule() {
 
 // ../engine/src/services/notify.ts
 var MAX_EMAIL_ATTACHMENTS = 10;
+var MAX_SMS_BODY = 300;
+function toAustralianMobile(text2) {
+  const s2 = text2.replace(/[\s\-.()]/g, "");
+  const m3 = /^(?:0|\+61|0061|61)(4\d{8})$/.exec(s2);
+  return m3 ? `+61${m3[1]}` : null;
+}
 var LABEL = "services.notify.email";
+var SMS_LABEL = "services.notify.sms";
 var isMap = (v) => v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
 function read(map3, key) {
   const lower = key.toLowerCase();
@@ -82197,10 +89030,22 @@ function checkEmail(arg) {
     attachmentIds
   };
 }
+function checkSms(arg) {
+  if (!isMap(arg)) throw new Error(`${SMS_LABEL} takes a map \u2014 { to: \u2026, body: \u2026 }`);
+  const to = read(arg, "to");
+  if (to !== null && to !== void 0 && typeof to !== "string") throw new Error(`${SMS_LABEL}: 'to' must be a mobile number, as text`);
+  const body = read(arg, "body");
+  if (typeof body !== "string") throw new Error(`${SMS_LABEL}: 'body' must be text`);
+  if (body.trim() === "") throw new Error(`${SMS_LABEL}: 'body' is blank`);
+  const length = [...body].length;
+  if (length > MAX_SMS_BODY) throw new Error(`${SMS_LABEL}: 'body' is ${length} characters \u2014 at most ${MAX_SMS_BODY}`);
+  const given = typeof to === "string" ? to.trim() : "";
+  return { to: given, number: given === "" ? null : toAustralianMobile(given), body };
+}
 function buildNotifyModule(sink) {
   return {
     name: "notify",
-    description: "Notifications: in-app messages and email.",
+    description: "Notifications: in-app messages, email and text messages.",
     functions: {
       user: {
         params: ["message"],
@@ -82218,6 +89063,15 @@ function buildNotifyModule(sink) {
         mapKeys: { required: ["to", "subject", "body"], optional: ["replyTo", "attachments"] },
         takesRun: true,
         fn: (email, activity) => mapMaybe(sink.email(checkEmail(email), activity), () => null)
+      },
+      sms: {
+        params: ["sms"],
+        description: "Send a text message once the activity is saved: { to, body } \u2014 to an Australian mobile, the body at most 300 characters; the org's name is put in front. Call it in the after hook, without queue.",
+        kind: "effect",
+        neverQueued: `${SMS_LABEL} is sent once the activity is saved, by itself \u2014 call it without queue`,
+        mapKeys: { required: ["to", "body"], optional: [] },
+        takesRun: true,
+        fn: (sms, activity) => mapMaybe(sink.sms(checkSms(sms), activity), () => null)
       }
     }
   };
@@ -82766,7 +89620,13 @@ function sesSender(env2 = process.env) {
     }
   };
 }
+
+// src/services/messages.ts
 var errorText = (err) => err instanceof Error ? err.message : String(err);
+var attemptsOf = (err) => {
+  const attempts = err?.attempts;
+  return typeof attempts === "number" ? attempts : 0;
+};
 async function orgNameOf(db, operationId) {
   const rows = await db.select({ name: orgs.name }).from(operations).innerJoin(orgs, eq(orgs.id, operations.orgId)).where(eq(operations.id, operationId));
   return rows[0]?.name ?? "";
@@ -82774,54 +89634,104 @@ async function orgNameOf(db, operationId) {
 async function fail(db, id, error2, attempts = 0) {
   await db.update(messages).set({ status: "failed", error: error2, attempts }).where(eq(messages.id, id));
 }
-async function sendReadyEmail(deps, id) {
+async function sent(db, id, out) {
+  await db.update(messages).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), providerMessageId: out.messageId, attempts: out.attempts, error: null }).where(eq(messages.id, id));
+}
+async function sendEmail(deps, row2) {
+  const id = row2.id;
+  if (!deps.emailSender) {
+    console.log("[notify:email]", row2.toAddress, row2.subject, row2.body);
+    await fail(deps.db, id, "Email is not configured");
+    return;
+  }
+  const files = [];
+  if (row2.attachmentIds.length > 0) {
+    const rows = await deps.db.select().from(attachments).where(and(eq(attachments.operationId, row2.operationId), sql`${attachments.id}::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(row2.attachmentIds)}::jsonb))`));
+    const byId = new Map(rows.map((r5) => [r5.id, r5]));
+    for (const attachmentId of row2.attachmentIds) {
+      const file = byId.get(attachmentId);
+      if (!file) return await fail(deps.db, id, "An attachment no longer exists");
+      if (file.status !== "committed") return await fail(deps.db, id, `${file.name} was not saved`);
+      if (!deps.blob?.configured) return await fail(deps.db, id, "File storage is not configured");
+      const read3 = await deps.blob.read(file.storageKey, MAX_EMAIL_ATTACHMENT_BYTES);
+      if (!read3?.bytes) return await fail(deps.db, id, read3 ? `${file.name} is too large to attach` : `${file.name} is missing from storage`);
+      files.push({ name: file.name, mime: file.mime, bytes: read3.bytes });
+    }
+  }
+  const fromName = await orgNameOf(deps.db, row2.operationId);
+  try {
+    await sent(deps.db, id, await deps.emailSender.send({
+      fromName,
+      to: row2.toAddress,
+      replyTo: row2.replyTo,
+      subject: row2.subject ?? "",
+      body: row2.body,
+      attachments: files
+    }));
+  } catch (err) {
+    await fail(deps.db, id, errorText(err), attemptsOf(err));
+  }
+}
+async function sendSms(deps, row2) {
+  const id = row2.id;
+  if (!deps.smsSender) {
+    console.log("[notify:sms]", row2.toAddress, row2.body);
+    await fail(deps.db, id, "SMS is not configured");
+    return;
+  }
+  try {
+    await sent(deps.db, id, await deps.smsSender.send({ to: row2.toAddress, body: row2.body }));
+  } catch (err) {
+    await fail(deps.db, id, errorText(err), attemptsOf(err));
+  }
+}
+async function sendReadyMessage(deps, id) {
   const [row2] = await deps.db.select().from(messages).where(and(eq(messages.id, id), eq(messages.status, "ready")));
   if (!row2) return;
   try {
-    if (!deps.sender) {
-      console.log("[notify:email]", row2.toAddress, row2.subject, row2.body);
-      await fail(deps.db, id, "Email is not configured");
-      return;
-    }
-    const files = [];
-    if (row2.attachmentIds.length > 0) {
-      const rows = await deps.db.select().from(attachments).where(and(eq(attachments.operationId, row2.operationId), sql`${attachments.id}::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(row2.attachmentIds)}::jsonb))`));
-      const byId = new Map(rows.map((r5) => [r5.id, r5]));
-      for (const attachmentId of row2.attachmentIds) {
-        const file = byId.get(attachmentId);
-        if (!file) return await fail(deps.db, id, "An attachment no longer exists");
-        if (file.status !== "committed") return await fail(deps.db, id, `${file.name} was not saved`);
-        if (!deps.blob?.configured) return await fail(deps.db, id, "File storage is not configured");
-        const read3 = await deps.blob.read(file.storageKey, MAX_EMAIL_ATTACHMENT_BYTES);
-        if (!read3?.bytes) return await fail(deps.db, id, read3 ? `${file.name} is too large to attach` : `${file.name} is missing from storage`);
-        files.push({ name: file.name, mime: file.mime, bytes: read3.bytes });
-      }
-    }
-    const fromName = await orgNameOf(deps.db, row2.operationId);
-    try {
-      const { messageId, attempts } = await deps.sender.send({
-        fromName,
-        to: row2.toAddress,
-        replyTo: row2.replyTo,
-        subject: row2.subject ?? "",
-        body: row2.body,
-        attachments: files
-      });
-      await deps.db.update(messages).set({ status: "sent", sentAt: /* @__PURE__ */ new Date(), providerMessageId: messageId, attempts, error: null }).where(eq(messages.id, id));
-    } catch (err) {
-      await fail(deps.db, id, errorText(err), err instanceof EmailSendError ? err.attempts : 0);
-    }
+    if (row2.channel === "sms") await sendSms(deps, row2);
+    else if (row2.channel === "email") await sendEmail(deps, row2);
+    else await fail(deps.db, id, `No sender for '${row2.channel}'`);
   } catch (err) {
     try {
       await fail(deps.db, id, errorText(err));
     } catch (inner) {
-      console.error(`[email ${id}] could not record the failure: ${errorText(inner)} (cause: ${errorText(err)})`);
+      console.error(`[message ${id}] could not record the failure: ${errorText(inner)} (cause: ${errorText(err)})`);
     }
   }
 }
 var inFlight = /* @__PURE__ */ new Set();
 function serverNotifySink(deps) {
   let chain2 = Promise.resolve();
+  const write = async (activity, values, problem) => {
+    const [row2] = await deps.store.connection.insert(messages).values({
+      // UUIDv7, as records' and entries' ids: ordered by creation even
+      // within one millisecond, so it breaks a tie in `created_at` — which
+      // PGlite's clock (milliseconds only) leaves between the messages of
+      // one activity.
+      id: newRecordId(),
+      operationId: deps.operationId,
+      recordId: activity.recordId,
+      entryId: activity.entryId,
+      ...values,
+      status: problem ? "failed" : "pending",
+      ...problem ? { error: problem } : {},
+      // The clock, not the column's `now()` — that is the transaction's
+      // start, the same for every message of one activity, so their order
+      // would be lost (cold test 2026-12-24).
+      createdAt: sql`clock_timestamp()`
+    }).returning({ id: messages.id });
+    activity.addMessage(row2.id);
+    if (problem) return;
+    deps.store.afterCommit(() => {
+      const send = chain2.then(() => sendReadyMessage(deps, row2.id));
+      chain2 = send;
+      inFlight.add(send);
+      void send.finally(() => inFlight.delete(send));
+      deps.waitUntil?.(send);
+      return send;
+    });
+  };
   return {
     user: deps.user,
     email: async (email, activity) => {
@@ -82838,39 +89748,65 @@ function serverNotifySink(deps) {
           throw new Error(`services.notify.email: the attachments come to more than ${MAX_EMAIL_ATTACHMENT_BYTES / (1024 * 1024)} MB`);
         }
       }
-      const blank = email.to === "";
-      const [row2] = await connection.insert(messages).values({
-        // UUIDv7, as records' and entries' ids: ordered by creation even
-        // within one millisecond, so it breaks a tie in `created_at` — which
-        // PGlite's clock (milliseconds only) leaves between the messages of
-        // one activity.
-        id: newRecordId(),
+      await write(activity, {
         channel: "email",
-        operationId: deps.operationId,
-        recordId: activity.recordId,
-        entryId: activity.entryId,
         toAddress: email.to,
         replyTo: email.replyTo,
         subject: email.subject,
         body: email.body,
-        attachmentIds: email.attachmentIds,
-        status: blank ? "failed" : "pending",
-        ...blank ? { error: "No address to send to" } : {},
-        // The clock, not the column's `now()` — that is the transaction's
-        // start, the same for every message of one activity, so their order
-        // would be lost (cold test 2026-12-24).
-        createdAt: sql`clock_timestamp()`
-      }).returning({ id: messages.id });
-      activity.addMessage(row2.id);
-      if (blank) return;
-      deps.store.afterCommit(() => {
-        const send = chain2.then(() => sendReadyEmail(deps, row2.id));
-        chain2 = send;
-        inFlight.add(send);
-        void send.finally(() => inFlight.delete(send));
-        deps.waitUntil?.(send);
-        return send;
-      });
+        attachmentIds: email.attachmentIds
+      }, email.to === "" ? "No address to send to" : null);
+    },
+    sms: async (sms, activity) => {
+      if (!activity) throw new Error("services.notify.sms is sent by an activity \u2014 call it in its after hook");
+      const orgName = (await orgNameOf(deps.store.connection, deps.operationId)).trim();
+      const body = orgName === "" ? sms.body : `${orgName}: ${sms.body}`;
+      const problem = sms.to === "" ? "No mobile number to send to" : sms.number === null ? `Not an Australian mobile number: ${sms.to}` : null;
+      await write(activity, {
+        channel: "sms",
+        toAddress: sms.number ?? sms.to,
+        replyTo: null,
+        subject: null,
+        body,
+        attachmentIds: []
+      }, problem);
+    }
+  };
+}
+
+// src/services/sms.ts
+var import_client_pinpoint_sms_voice_v2 = __toESM(require_dist_cjs17(), 1);
+var SmsSendError = class extends Error {
+  constructor(message2, attempts) {
+    super(message2);
+    this.attempts = attempts;
+  }
+};
+function awsSmsSender(env2 = process.env) {
+  const accessKeyId = env2.FLUXUS_SMS_ACCESS_KEY_ID;
+  const secretAccessKey = env2.FLUXUS_SMS_SECRET_ACCESS_KEY;
+  const region = env2.FLUXUS_SMS_REGION;
+  const sender = env2.FLUXUS_SMS_SENDER;
+  if (!accessKeyId || !secretAccessKey || !region || !sender) return null;
+  const configurationSet = env2.FLUXUS_SMS_CONFIGURATION_SET || void 0;
+  const client = new import_client_pinpoint_sms_voice_v2.PinpointSMSVoiceV2Client({ region, credentials: { accessKeyId, secretAccessKey }, maxAttempts: 3, retryMode: "standard" });
+  return {
+    async send(sms) {
+      try {
+        const out = await client.send(new import_client_pinpoint_sms_voice_v2.SendTextMessageCommand({
+          DestinationPhoneNumber: sms.to,
+          OriginationIdentity: sender,
+          MessageBody: sms.body,
+          MessageType: "TRANSACTIONAL",
+          ...configurationSet ? { ConfigurationSetName: configurationSet } : {}
+        }));
+        if (!out.MessageId) throw new SmsSendError("AWS accepted the text message but gave no message id", out.$metadata.attempts ?? 1);
+        return { messageId: out.MessageId, attempts: out.$metadata.attempts ?? 1 };
+      } catch (err) {
+        if (err instanceof SmsSendError) throw err;
+        const e5 = err;
+        throw new SmsSendError(`${e5.name ?? "Error"}: ${e5.message ?? String(err)}`, e5.$metadata?.attempts ?? 0);
+      }
     }
   };
 }
@@ -83831,8 +90767,8 @@ var import_handlebars = __toESM(require_lib(), 1);
 import sharp from "sharp";
 
 // src/services/blob.ts
-var import_client_s3 = __toESM(require_dist_cjs17(), 1);
-var import_s3_request_presigner = __toESM(require_dist_cjs18(), 1);
+var import_client_s3 = __toESM(require_dist_cjs18(), 1);
+var import_s3_request_presigner = __toESM(require_dist_cjs19(), 1);
 var PLATFORM_MAX_BYTES = 20 * 1024 * 1024;
 var ENV_FUSE_BYTES = 8 * 1024 * 1024 * 1024;
 var UPLOAD_TTL = 5 * 60;
@@ -84347,7 +91283,8 @@ async function loadOperationHost(db, operationId, sink = consoleNotifySink, user
       store,
       db,
       blob: extras.blob,
-      sender: extras.emailSender !== void 0 ? extras.emailSender : sesSender(),
+      emailSender: extras.emailSender !== void 0 ? extras.emailSender : sesSender(),
+      smsSender: extras.smsSender !== void 0 ? extras.smsSender : awsSmsSender(),
       user: (message2) => sink.user(message2),
       waitUntil: extras.waitUntil
     }));
@@ -84615,6 +91552,8 @@ async function validateModelGraph(db, solutionId, config, sink, previousWorkflow
     services: [
       buildNotifyModule({ user: (message2) => sink.user(message2), email: () => {
         throw new Error("notify.email does not run at model save");
+      }, sms: () => {
+        throw new Error("notify.sms does not run at model save");
       } }),
       buildGeoModule(adapter),
       buildTimeModule(),
@@ -87792,7 +94731,7 @@ var appRouter = t.router({
     ).query(async ({ ctx, input }) => {
       try {
         const user = await resolveUser(ctx, input.operationId);
-        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
         const op2 = { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId };
         let access;
         if (input.appId === void 0) {
@@ -88226,7 +95165,7 @@ var appRouter = t.router({
     ).mutation(async ({ ctx, input }) => {
       try {
         const user = await resolveUser(ctx, input.operationId);
-        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
         const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
         if (app) host.useApp(app);
         const activity = findActivity(host, input.activityId);
@@ -88340,7 +95279,7 @@ var appRouter = t.router({
     ).query(async ({ ctx, input }) => {
       try {
         const user = await resolveUser(ctx, input.operationId);
-        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
         const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
         if (app) host.useApp(app);
         const activity = findActivity(host, input.activityId);
@@ -88418,7 +95357,7 @@ var appRouter = t.router({
     ).query(async ({ ctx, input }) => {
       try {
         const user = await resolveUser(ctx, input.operationId);
-        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, waitUntil: ctx.waitUntil });
+        const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
         await requireNoAppCaller(ctx, { id: input.operationId, orgId: host.orgId });
         const started = Date.now();
         try {

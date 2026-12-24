@@ -18,8 +18,8 @@ export type { MemoryAdapterOptions, ReferenceLabel } from './memoryAdapter';
 export { buildGeoModule } from './services/geo';
 export { buildTimeModule } from './services/time';
 export { buildMathModule } from './services/math';
-export { buildNotifyModule, checkEmail, emailLogLine, MAX_EMAIL_ATTACHMENTS } from './services/notify';
-export type { EmailRequest, NotifySink, RunHandle } from './services/notify';
+export { buildNotifyModule, checkEmail, checkSms, emailLogLine, smsLogLine, toAustralianMobile, MAX_EMAIL_ATTACHMENTS, MAX_SMS_BODY } from './services/notify';
+export type { EmailRequest, NotifySink, RunHandle, SmsRequest } from './services/notify';
 
 export { evaluateWithGets } from './evaluateWithGets';
 export type { GetQueryFn, RoundInvoke, EvaluateWithGetsOptions } from './evaluateWithGets';

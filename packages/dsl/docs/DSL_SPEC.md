@@ -107,7 +107,7 @@ for each r in attributes.wo_resources {
     resource_id: r.id,
     qty: 1
   })
-  queue services.notify.sms(r.contact, 'Assigned to ' + context.record.code)
+  services.notify.sms({ to: r.contact, body: 'Assigned to ' + context.record.code })
 }
 ```
 
@@ -243,7 +243,7 @@ The manifest feeds the validator: `DslSchema.services` (derived via `servicesSch
 
 **The PDF value** (`PdfValue`, `host.ts`) is what `services.pdf.render` returns: a value of its own kind that a script can hold in a variable and pass to a function that `takesPdf` (the server-side file save, once built) — **and nothing else**. The evaluator refuses it in a record field (`create`/`update`, anywhere inside the value), in `=`/`!=`/ordering/`in` and `exact()` (added 2026-12-16, cold test), in text (`+`), and as an argument to any other service; the engine's field serialisation and the server's result wire refuse it as a last line. So a mistake can never write megabytes into a record and, through it, into history.
 
-`notify` is one definition in the engine since 2026-12-24 (EMAIL_SERVICE 1.5) — the same manifest on every host, each host supplying a sink: `user(message)` and `email({ to, subject, body, replyTo?, attachments? })`, which the server sends through SES once the activity is saved and the in-memory hosts write to their notification centre. `geo` (read — suburbs lookup backing the suburb datasource) is the engine's too.
+`notify` is one definition in the engine since 2026-12-24 (EMAIL_SERVICE 1.5) — the same manifest on every host, each host supplying a sink: `user(message)`, `email({ to, subject, body, replyTo?, attachments? })` and `sms({ to, body })` (SMS_SERVICE Part 2, 2026-12-24 — an Australian mobile, the body at most 300 characters), which the server sends through SES or AWS SMS once the activity is saved and the in-memory hosts write to their notification centre. `geo` (read — suburbs lookup backing the suburb datasource) is the engine's too.
 
 ## 8. Named functions
 

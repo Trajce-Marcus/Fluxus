@@ -31,7 +31,7 @@ for (const org of orgs) {
     try {
       const adapter = new MemoryAdapter(config);
       for (const rt of config.recordTypes) adapter.getRecordTypeDef(rt.id);
-      const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule({ ...consoleNotifySink, email: () => { throw new Error('not at check time'); } }), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })] });
+      const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule({ ...consoleNotifySink, email: () => { throw new Error('not at check time'); }, sms: () => { throw new Error('not at check time'); } }), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })] });
       const findings = engine.validateModel();
       const errors = findings.filter((f) => f.diagnostic.severity === 'error');
       const warnings = findings.filter((f) => f.diagnostic.severity !== 'error');

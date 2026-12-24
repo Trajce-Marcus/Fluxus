@@ -320,6 +320,28 @@ Claude's calls, not discussed:
 - **Separate AWS credentials for SMS** (§6), not shared with SES — each IAM
   user allowed one thing.
 
+## As built — Part 2 (2026-12-24)
+
+- **Server files**: `services/email.ts` now holds only the SES sender;
+  `services/sms.ts` the AWS SMS sender (`awsSmsSender`, `SmsSendError`); the
+  send and the sink moved to **`services/messages.ts`** —
+  `sendReadyMessage` picks the sender by `channel` (an unknown channel →
+  `failed`, "No sender for '<channel>'"), `settleMessageSends` replaces
+  `settleEmailSends`. One chain per activity carries its emails and text
+  messages in the order sent.
+- **SDK**: `@aws-sdk/client-pinpoint-sms-voice-v2` pinned to 3.1090.0, the
+  SES client's version, so it shares the AWS core packages (npm placed it
+  under `packages/server/node_modules`). Bundle `api/index.mjs` 3.3 MB →
+  3.6 MB.
+- **The org's name** is read on the activity's connection when the row is
+  written; a blank org name adds nothing (no stray `: `).
+- **Characters** are counted as code points (`[...body].length`).
+- **The DSL unit tests' own `sms(to, message)`** registries are left as they
+  are — test-only fixtures, not the real manifest.
+- **The runtime's notification centre** labelled every non-email entry
+  "In-app"; a text message now shows as "Text <number>".
+- **Not yet done**: no live text message sent (no AWS SMS setup yet).
+
 ## Not in this spec
 
 - **Replies (two-way).** A reply is an outside event starting something —

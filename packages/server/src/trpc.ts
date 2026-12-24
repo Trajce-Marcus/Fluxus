@@ -12,6 +12,7 @@ import type { BlobStore } from './services/blob';
 import type { PdfConverter } from './services/docraptor';
 import type { UserMessageSink } from './services/notify';
 import type { EmailSender } from './services/email';
+import type { SmsSender } from './services/sms';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -51,8 +52,11 @@ export interface AppContext {
   /** The sender for `services.notify.email` (EMAIL_SERVICE 1.4) — SES from the
    *  environment when absent; tests pass their own, or null for none. */
   emailSender?: EmailSender | null;
+  /** The sender for `services.notify.sms` (SMS_SERVICE 2.4) — AWS SMS from
+   *  the environment when absent; tests pass their own, or null for none. */
+  smsSender?: SmsSender | null;
   /**
-   * Keeps the function alive after the answer while emails are sent — the
+   * Keeps the function alive after the answer while messages are sent — the
    * request's own, copied from Hono's execution context by createApp (Vercel
    * passes one). Absent (local dev, tests): a send simply runs on.
    */
