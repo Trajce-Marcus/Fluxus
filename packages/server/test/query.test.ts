@@ -9,12 +9,12 @@ import { sql } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
 import { ensureOperation, ensureSolution, putModel } from '../src/host';
 import { appRouter, DEFAULT_OPERATION, DEFAULT_SOLUTION } from '../src/router';
-import type { NotificationEvent, NotifySink } from '../src/services/notify';
+import type { UserMessageSink } from '../src/services/notify';
 import { model as config } from '../../runtime/src/model';
 
 let db: Db;
-const notifications: NotificationEvent[] = [];
-const sink: NotifySink = { append: (event) => notifications.push(event) };
+const notifications: string[] = [];
+const sink: UserMessageSink = { user: (message) => { notifications.push(message); } };
 const caller = () => appRouter.createCaller({ db, sink });
 
 type WorkOrderRow = { id: string; status: string; location: string; crew: string | null; due_date: string };

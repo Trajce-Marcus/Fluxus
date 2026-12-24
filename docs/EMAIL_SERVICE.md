@@ -3,7 +3,8 @@
 **Status: DRAFT 2026-12-24, rewritten the same day** after the first cold
 review and the user's answers: emails now follow the attachments pattern, and
 the person no longer waits for the send. Second cold review folded in (same
-day); all names approved. Nothing built. Direction: BLUEPRINT *Documents and email*. First user:
+day); all names approved. **Part 1 BUILT 2026-12-24** (see *As built* at the
+end); Parts 2–4 not built. Direction: BLUEPRINT *Documents and email*. First user:
 inspections Part 2 — Send Report Ready and Record Payment
 (`solutions/inspections/docs/SPEC.md` *Emails*).
 
@@ -14,7 +15,7 @@ history entry" is the saved line it leaves on its record.
 
 `services.notify.email` sends real email through Amazon SES in Sydney.
 **Emails work the way files do.** The call writes a row in a new table,
-`emails`, as `pending`; the platform adds the row's id to the activity's
+`messages` (shared with text messages later — SMS_SERVICE), as `pending`; the platform adds the row's id to the activity's
 history entry; saving that entry turns the row `ready`. Once the activity is
 saved the person gets their answer at once, and the email is sent in the
 background. The row then records the outcome — sent or failed, how many
@@ -33,6 +34,10 @@ The user's, 2026-12-24:
 - **A record of every email and its outcome, in its own table, `emails`** —
   not an activity: the outcome arrives after the activity is saved, and
   activity history is never edited.
+- **One table for every kind of message** (the user, later the same day, with
+  the SMS spec): `emails` became **`messages`**, with a `channel` column
+  (`email`, later `sms`) — a later kind is a new value, never a new table.
+  Folded into Part 1 before anything was sent (SMS_SERVICE Part 1).
 - **Emails parallel attachments**: a row of its own whose id the activity
   history entry holds; `pending` until the entry holding the id is saved.
   An email is **not** itself an attachment — it has details of its own (to,
@@ -164,31 +169,38 @@ row.** Failing the hook fails the activity (all or nothing).
 - Goes on the row: `to` blank — written as `failed`, "No address to send to",
   and never sent; SES refusing the address or the message (1.4).
 
-### 1.2 The `emails` table
+### 1.2 The `messages` table
 
-One row per email, **written inside the activity's transaction** — unlike an
+*Renamed for the shared table, the user 2026-12-24, see SMS_SERVICE.md* —
+designed as `emails`; `channel` added, `subject` made optional, SES's id
+column named `provider_message_id`, the entry key named `system_messages`,
+the handle's `addMessage`, the Part 3–4 routes and lists renamed. No change
+to how email works.
+
+One row per email (`channel` `email`), **written inside the activity's transaction** — unlike an
 attachment, nothing has left the platform yet, so an activity that fails
 takes its emails with it and leaves nothing to clean up.
 
 | Column | Holds |
 | --- | --- |
 | `id` (uuid) | what the activity history entry holds |
+| `channel` (text) | `email` (later `sms`) |
 | `operation_id` (text) | the activity's operation |
 | `record_id` (text) | the record the activity is on (an app's own activity: the app's record — see Part 4) |
 | `entry_id` (uuid) | the activity history entry that holds the id |
 | `to_address`, `reply_to` | as given |
-| `subject`, `body` | as given |
+| `subject`, `body` | as given (`subject` optional in the table — a text message has none; an email always has one) |
 | `attachment_ids` | jsonb list of attachment ids, in order |
 | `status` | below |
-| `attempts` | how many times it was handed to SES (0 until tried) |
+| `attempts` | how many times it was handed to the provider (0 until tried) |
 | `error` | why it failed, bounced or was complained about — or null |
-| `ses_message_id` | SES's id once accepted; how its later reports find the row |
+| `provider_message_id` | SES's id once accepted; how its later reports find the row |
 | `created_at` | when the activity wrote it |
 | `sent_at` | when SES accepted it |
 | `outcome_at` | when the last report from SES arrived |
 
-Indexes: `(operation_id, created_at)`, `(record_id)`, `(ses_message_id)`.
-Migration `0029`.
+Indexes (`messages_*`): `(operation_id, created_at)`, `(record_id)`, `(provider_message_id)`.
+Migrations `0029` (creates `emails`, as first built — already applied to Neon dev) and `0030` (renames it `messages`: `channel`, optional `subject`, `provider_message_id`, the indexes). Drizzle runs a migration only when its journal date is newer than the last applied, so an applied migration is never edited or renamed — a change is a new one.
 
 | Status | Means | Set by |
 | --- | --- | --- |
@@ -206,13 +218,13 @@ written in the same transaction. It is kept so the sender's rule is one line:
 
 ### 1.3 The id on the activity history entry
 
-- **The platform adds it**, under the reserved key **`system_emails`** — a
+- **The platform adds it**, under the reserved key **`system_messages`** — a
   list of email ids, in the order sent — beside `system_log`. **The platform
   always sets it**: a value a hook wrote under that key is removed, and the key
   is left off when the activity sent nothing.
 - **The internal link**: a service function may declare `takesRun`; the
   evaluator then passes, after the script's arguments, a handle for the
-  activity in progress — `{ entryId, recordId, addEmail(id) }` — from a new
+  activity in progress — `{ entryId, recordId, addMessage(id) }` — from a new
   `EvalHost` member that scripts cannot read (not the `context` root:
   `bridge.ts:425-428` keeps the entry id out of scripts). **The handle is made
   for the after hook**, when the record exists — a create activity has no
@@ -221,7 +233,7 @@ written in the same transaction. It is kept so the sender's rule is one line:
 - **`takesRun` implies never queued** — the queued path (`evaluator.ts:546`)
   has no handle to pass; the validator refuses a function declaring
   `takesRun` without `neverQueued`.
-- **Saving the entry** turns every id in `system_emails` from `pending` to
+- **Saving the entry** turns every id in `system_messages` from `pending` to
   `ready` (`failed` rows stay `failed`) — one more step in
   `appendHistoryEntry` (`server/src/databaseStore.ts:616-640`), beside the
   attachments' flip to `committed`, in the same transaction.
@@ -266,7 +278,7 @@ for it**:
   retries what can succeed on retry — throttling, network, server errors —
   not a refusal. `attempts` from `$metadata.attempts`; where an error carries
   none (no response at all), counted as 3 — **checked at build**.
-- **Accepted** → `sent`, `sent_at`, `ses_message_id`. **Not** → `failed`,
+- **Accepted** → `sent`, `sent_at`, `provider_message_id`. **Not** → `failed`,
   the error in `error`.
 - **Stuck**: a row `ready` for more than 15 minutes means the server stopped
   before sending; Part 4 shows it as a problem.
@@ -292,8 +304,8 @@ interface NotifySink {
 ```
 
 - **Server**: `email` checks each attachment's row (exists, this operation),
-  writes the `emails` row (1.2) on the activity's connection, calls
-  `activity.addEmail(id)`, and registers the send. `user` writes to the
+  writes the `messages` row (1.2) on the activity's connection, calls
+  `activity.addMessage(id)`, and registers the send. `user` writes to the
   server log, as today.
 - **Workbench and runtime** (in-memory, the Console's and the browser's):
   write both to the notification centre log, as today. The row checks need
@@ -343,7 +355,7 @@ the server.
   build.
 - **Subscription confirmation** accepted only for the configured topic
   (`FLUXUS_SES_TOPIC_ARN`).
-- **Events update the row by `ses_message_id`**: Delivery → `delivered`;
+- **Events update the row by `provider_message_id`**: Delivery → `delivered`;
   Bounce → `bounced`, `error` = bounce type and the server's reason;
   Complaint → `complained`. `outcome_at` set.
 - **Order**: `sent` → `delivered`, `bounced` or `complained`; `delivered` →
@@ -359,25 +371,25 @@ the server.
 SES suppresses bounced and complaining addresses on its own; a later send to
 one comes back as a bounce, so the row shows it.
 
-## Part 3 — Emails in the workbench
+## Part 3 — Messages in the workbench
 
-- **The record view gains an Emails list** beside activity history: newest
-  first — when, to, subject, status. Opening one shows the body, the reply-to,
+- **The record view gains a Messages list** beside activity history: newest
+  first — when, kind, to, subject, status. Opening one shows the body, the reply-to,
   the attachments (as links, the way a file field shows) and, when it failed
   or bounced, why. No emails: nothing shown.
-- **An activity history entry with `system_emails`** shows "N email(s)";
+- **An activity history entry with `system_messages`** shows "N email(s)";
   clicking it opens those emails, each with its status (a `failed` one
   included). **Until Part 3 lands**, Part 1 keeps the workbench's activity
-  card from listing `system_emails` as raw ids (`ActivityCard.tsx:28-29`
+  card from listing `system_messages` as raw ids (`ActivityCard.tsx:28-29`
   lists keys it does not know).
-- **Route `emails.forRecord(operationId, recordId)`** — operation admins only,
+- **Route `messages.forRecord(operationId, recordId)`** — operation admins only,
   as every workbench read without an app (`router.ts:139-143, 157-159`). Added
   to the list of calls that need no app (`router.ts:131-134`) and the server
   SPEC.
 
-## Part 4 — An operation's emails (Console)
+## Part 4 — An operation's messages (Console)
 
-The Console's operation view gains an **Emails** section for **operation
+The Console's operation view gains a **Messages** section (with a kind column) for **operation
 admins**: every email of the operation, newest first, with **problems shown
 first** — `failed`, `bounced`, `complained`, and `ready` for more than 15
 minutes. Each row: when, to, subject, status, and the record it was about (opening it
@@ -385,7 +397,7 @@ in the workbench), or "record deleted". **An email from an app's own
 activity** shows the app's name, with no link — the workbench does not open an
 app's record (`router.ts:1207`); it appears only here, not in Part 3.
 
-- **Route `emails.list(operationId)`** — operation admins only; the newest 200.
+- **Route `messages.list(operationId)`** — operation admins only; the newest 200.
 
 ## 5. Time and failure
 
@@ -418,10 +430,10 @@ app's record (`router.ts:1207`); it appears only here, not in Part 3.
 
 | Part | dsl | engine | server | workbench / runtime / console | docs |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `takesRun` + the hidden `EvalHost` member; `mapKeys` check; `neverQueued` reason; the warning and before-hook wording (validator and evaluator) | shared `buildNotifyModule` + shape check; the handle for the after hook; `system_emails` always set by the platform | migration `emails`; server sink; flip in `appendHistoryEntry`; SES sender; `waitUntil` through `vercel.ts` → `app.ts` → `AppContext` → host; guarded `commit()`; scripts and tests on the shared module | workbench and runtime use the shared module (their copies removed; `runtime/test/dsl-wiring.test.ts`); activity card skips `system_emails` | server, engine, dsl SPECs; DSL_SPEC (38, 231, 244); GRAMMAR (320); engine SPEC (88); server SPEC (195, 1443); DEPLOYMENT; inspections SPEC (*Emails*: 735-755, 958, 1006-1008, 1018, 1027) |
+| 1 | `takesRun` + the hidden `EvalHost` member; `mapKeys` check; `neverQueued` reason; the warning and before-hook wording (validator and evaluator) | shared `buildNotifyModule` + shape check; the handle for the after hook; `system_messages` always set by the platform | migration `messages`; server sink; flip in `appendHistoryEntry`; SES sender; `waitUntil` through `vercel.ts` → `app.ts` → `AppContext` → host; guarded `commit()`; scripts and tests on the shared module | workbench and runtime use the shared module (their copies removed; `runtime/test/dsl-wiring.test.ts`); activity card skips `system_messages` | server, engine, dsl SPECs; DSL_SPEC (38, 231, 244); GRAMMAR (320); engine SPEC (88); server SPEC (195, 1443); DEPLOYMENT; inspections SPEC (*Emails*: 735-755, 958, 1006-1008, 1018, 1027) |
 | 2 | — | — | `/ses/events`; signature check | — | server SPEC; DEPLOYMENT |
-| 3 | — | — | `emails.forRecord` | workbench record view Emails list; entry "sent N emails" | workbench SPEC |
-| 4 | — | — | `emails.list` | Console operation Emails section | console SPEC |
+| 3 | — | — | `messages.forRecord` | workbench record view Messages list; entry "sent N emails" | workbench SPEC |
+| 4 | — | — | `messages.list` | Console operation Messages section | console SPEC |
 
 The migration takes the next free number when built (0029 unless another
 lands first). Each part: build, tests, its SPECs in the same commit; the committed bundle
@@ -440,6 +452,12 @@ Then: status `pending`; the reserved key `system_emails`; status **`ready`**
 (renamed from `queued`, which sat beside the refused `queue` keyword).
 
 Then: `mapKeys` (1.1); the parameter name `email`. None waiting.
+
+Then, **renamed for the shared table, the user 2026-12-24, see
+SMS_SERVICE.md**: table `messages`, column `channel` (`email`, `sms`),
+`provider_message_id`, entry key `system_messages`, `addMessage`, routes
+`messages.forRecord` and `messages.list`, lists titled "Messages". The names
+above that these replace stand as history.
 
 ## 9. Decided while writing — check these
 
@@ -464,11 +482,41 @@ Claude's calls, not discussed:
 - **The admin list: problems first, newest 200** (Part 4).
 - **No resend button** — follow-up is human; a resend is a new activity.
 
+## As built — Part 1 (2026-12-24)
+
+What the build found or decided where this spec said "checked at build":
+
+- **`waitUntil`**: `@vercel/functions` 3.12.2 (the newest release over two
+  weeks old). Its `waitUntil` reads Vercel's per-request context, which the
+  Node runtime sets too, and is a no-op elsewhere — so it works with
+  `vercel.ts`'s Node handler. Passed as Hono's execution context, as planned.
+- **Simple content, not raw MIME**: SES v2 simple content carries attachments
+  (`Content.Simple.Attachments`), so no `nodemailer`. The IAM user needs only
+  `ses:SendEmail`.
+- **Attempts**: the SDK's retry sets `$metadata.attempts` on every request
+  error, network failures included. An error raised before any request (bad
+  configuration) carries none and is counted as **0, not 3** — it never
+  reached SES.
+- **Keys compare without case.** The parser lowers identifiers, so a script's
+  `replyTo:` arrives as `replyto`; `mapKeys` checks (save and run) and the
+  engine's reading of the map ignore case, as the language does everywhere.
+- **`mapKeys` applies to the first argument.**
+- **The server's caller-supplied sink is the `user` half only**
+  (`UserMessageSink`, `ctx.sink`, `putModel(…, sink)`); the `email` half is
+  always the server's own, built per request in `loadOperationHost`.
+- **A blank address** is written `failed` with the hook going on; **a call
+  with no activity in progress** (no handle) fails the hook on the server.
+- **Still to confirm**: SES's message size limit (the 25 MB attachments cap
+  rests on 40 MB from memory) and Vercel's function time limit against the
+  worst case (§5). No live send has been made yet.
+- Bundle `api/index.mjs` grew from 2.1 MB to 3.3 MB (the SES client).
+- **The shared table is migration 0030, not a rewritten 0029**: 0029 had already been applied to Neon dev (empty), and Drizzle skips a migration whose journal date is not newer than the last applied — it does not compare names (the user chose 0030, 2026-12-24). On Postgres 18 (Neon) the table's NOT NULL constraints keep their `emails_*_not_null` names; PGlite has none to rename.
+
 ## Not in this spec
 
 - **Per-org sending domains** — later (BLUEPRINT).
 - **HTML email and email templates.**
-- **Retention of `emails` rows** — with the retention tool; the rows hold
+- **Retention of `messages` rows** — with the retention tool; the rows hold
   customer details and are not to be kept forever. That tool is designed per
   record type and archives; a table outside records needs a place in it.
 - **Retrying later** (minutes or hours) — needs a scheduled sender. SES keeps

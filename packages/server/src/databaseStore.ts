@@ -87,7 +87,7 @@ export class DatabaseStore implements WaitingStore {
   private readonly held = new Map<string, RecordInstance>();
   private readonly undoLogs: UndoLog[] = [];
   private savepointSeq = 0;
-  private afterCommitQueue: (() => void)[] = [];
+  private afterCommitQueue: (() => unknown)[] = [];
   private readonly written = { created: new Set<string>(), changed: new Set<string>(), deleted: new Set<string>() };
 
   /**
@@ -174,8 +174,13 @@ export class DatabaseStore implements WaitingStore {
   }
 
   /**
-   * Commit the run's writes, then dispatch the `queue`d calls that waited for
-   * it. A store at fault rolls back instead, and throws why.
+   * Commit the run's writes, then dispatch what waited for it — `queue`d
+   * calls, and the activity's emails (EMAIL_SERVICE 1.4). A store at fault
+   * rolls back instead, and throws why.
+   *
+   * Each dispatch is guarded: the writes are saved, so nothing after this
+   * point may change the person's answer. A throw or a rejected promise is
+   * logged, never passed on, and the next dispatch still runs.
    */
   async commit(): Promise<WriteCounts> {
     if (this.fault) {
@@ -187,7 +192,14 @@ export class DatabaseStore implements WaitingStore {
     await transaction.done;
     const queued = this.afterCommitQueue;
     this.afterCommitQueue = [];
-    for (const dispatch of queued) dispatch();
+    for (const dispatch of queued) {
+      try {
+        const result = dispatch();
+        if (result instanceof Promise) result.catch((err: unknown) => console.error('[after commit] failed:', err));
+      } catch (err) {
+        console.error('[after commit] failed:', err);
+      }
+    }
     return this.counts();
   }
 
@@ -255,7 +267,7 @@ export class DatabaseStore implements WaitingStore {
     };
   }
 
-  afterCommit(fn: () => void): void {
+  afterCommit(fn: () => unknown): void {
     this.afterCommitQueue.push(fn);
   }
 
@@ -608,6 +620,10 @@ export async function appendHistoryEntry(handle: DbOrTx, operationId: string, re
     if (missing.length > 0) throw new FileNotFoundError(missing);
   }
   const fileIds = [...ids];
+  // The activity's messages (EMAIL_SERVICE 1.3): saving the entry that holds
+  // their ids makes them ready to send. A `failed` one stays failed.
+  const held = entry.capturedAttributes.system_messages;
+  const messageIds = Array.isArray(held) ? held.filter((id): id is string => typeof id === 'string') : [];
   const attributes = projectionAttributeRows(entry).map((row) => ({
     key: row.key,
     value: row.value,
@@ -634,6 +650,12 @@ export async function appendHistoryEntry(handle: DbOrTx, operationId: string, re
       WHERE status = 'pending'
         AND operation_id = ${operationId}
         AND id::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(fileIds)}::jsonb))
+        AND EXISTS (SELECT 1 FROM appended)
+    ), messages_flip AS (
+      UPDATE messages SET status = 'ready'
+      WHERE status = 'pending'
+        AND operation_id = ${operationId}
+        AND id::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(messageIds)}::jsonb))
         AND EXISTS (SELECT 1 FROM appended)
     )
     SELECT count(*)::int AS appended FROM appended

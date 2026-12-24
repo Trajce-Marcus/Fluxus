@@ -79,8 +79,8 @@ columns exist today; the install path doesn't).
    performance logging (timing, never working data — *Performance logging*);
    the Console's setup of an operation's apps list, which is not working
    data and is written directly, each change still leaving a history entry on
-   that app's record; and the `emails` table — each email an activity sends,
-   whose status changes after the activity is saved, while the activity
+   that app's record; and the `messages` table — each email (later text message) an
+   activity sends, whose status changes after the activity is saved, while the activity
    history entry holds its id (*Documents and email*).
 2. **One language everywhere.** A query written for a page binding is the same
    language as a hook or a headless call.
@@ -459,8 +459,9 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
 
 **Direction:**
 
-- **Real email delivery.** `services.notify.email` writes to the server log
-  today and delivers nothing. It will send through **Amazon SES in Sydney**
+- **Real email delivery.** **Part 1 built 2026-12-24**: `services.notify.email`
+  sends through SES with a row and its outcome; SES reports and showing emails
+  (Parts 2–4) are not built. It sends through **Amazon SES in Sydney**
   (the user, 2026-12-24 — Sydney is required; of Postmark, Resend, Mailgun and
   SES only SES offers it self-serve), and can **attach a file saved on a
   record**. **Every email is recorded with its outcome, the way a file is**:
@@ -471,6 +472,14 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
   [EMAIL_SERVICE](EMAIL_SERVICE.md).
 - **Later: each org sends from its own domain.** Until then every email comes
   from one Fluxus address under the org's name (the user, 2026-12-24).
+- **Text messages (SMS), after email** (the user, 2026-12-24):
+  `services.notify.sms` through **AWS End User Messaging SMS in Sydney**,
+  working exactly as email does. **Emails and text messages share one
+  table** — a later kind (web push, WhatsApp) is a new value in it, never a
+  new table. **One-way**: a text message is a notification carrying a link,
+  not a question to reply to; replies wait for automation. SMS is needed
+  because web push reaches only people who already use the app. Spec:
+  [SMS_SERVICE](SMS_SERVICE.md).
 - **A page component that opens a file saved on a record** — a platform
   component, like `Photos`.
 - **Later:** a cleanup of stored files nothing points to (*Files*).

@@ -317,8 +317,11 @@ for each r in attributes.wo_resources {
   queue services.notify.sms(r.contact, 'Assigned to ' + context.record.code)
 }
 if context.record.contract_id is not null {
-  queue services.notify.email(context.record.contract_id.contact_email,
-    'Resources assigned to ' + context.record.code)
+  services.notify.email({
+    to: context.record.contract_id.contact_email,
+    subject: 'Resources assigned to ' + context.record.code,
+    body: 'See the work order for details.'
+  })
 }
 ```
 

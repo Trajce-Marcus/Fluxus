@@ -105,9 +105,8 @@ describe('never queued', () => {
     await expect(run(`queue services.pdf.render('tpl_report', {})`)).rejects.toThrow(/cannot be queued/);
   });
 
-  it('a waiting call in an after hook keeps only the usual warning', () => {
+  it('a waiting call in an after hook is not told to queue (EMAIL_SERVICE 1.6)', () => {
     const diags = validateScript(`let pdf = services.pdf.render('tpl_report', {})`, schema, { anchorType: 'jobs', mode: 'after' });
-    expect(diags.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(diags.map((d) => d.message).join()).toMatch(/prefer 'queue/);
+    expect(diags).toEqual([]);
   });
 });

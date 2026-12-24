@@ -17,7 +17,7 @@ import { createAuth, createDbRolesResolver, type Auth } from './auth';
 import { bindAuthUser } from './host';
 
 /** What the entries construct once at boot; user is added per request. */
-export type AppOptions = Omit<AppContext, 'user' | 'authConfigured'> & { auth?: Auth };
+export type AppOptions = Omit<AppContext, 'user' | 'authConfigured' | 'waitUntil'> & { auth?: Auth };
 
 export function createApp(options: AppOptions): Hono {
   const { auth = createAuth(), ...base } = options;
@@ -51,7 +51,17 @@ export function createApp(options: AppOptions): Hono {
         if (auth.configured && user.email) {
           await bindAuthUser(base.db, { email: user.email, authUserId: user.id }).catch(() => {});
         }
-        return { ...base, roles, authConfigured: auth.configured, user, traceHeader };
+        // The runtime's waitUntil, when it passed an execution context (Vercel
+        // does, through src/vercel.ts) — emails are sent after the answer
+        // (EMAIL_SERVICE 1.4). Hono's getter throws when there is none.
+        let waitUntil: AppContext['waitUntil'];
+        try {
+          const executionCtx = c.executionCtx;
+          waitUntil = (promise) => executionCtx.waitUntil(promise);
+        } catch {
+          waitUntil = undefined;
+        }
+        return { ...base, roles, authConfigured: auth.configured, user, traceHeader, waitUntil };
       },
     }),
   );

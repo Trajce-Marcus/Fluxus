@@ -11,12 +11,12 @@ import { createDb, type Db } from '../src/db/client';
 import { ensureOperation, ensureSolution, putModel } from '../src/host';
 import { appRouter, DEFAULT_OPERATION, DEFAULT_SOLUTION } from '../src/router';
 import { records, rptActivities, rptAttributes } from '../src/db/schema';
-import type { NotificationEvent, NotifySink } from '../src/services/notify';
+import type { UserMessageSink } from '../src/services/notify';
 import { model as config } from '../../runtime/src/model';
 
 let db: Db;
-const notifications: NotificationEvent[] = [];
-const sink: NotifySink = { append: (event) => notifications.push(event) };
+const notifications: string[] = [];
+const sink: UserMessageSink = { user: (message) => { notifications.push(message); } };
 const caller = () => appRouter.createCaller({ db, sink });
 
 // queue-dispatched service effects resolve on the microtask queue after the
@@ -246,7 +246,7 @@ describe('headless activity invocation', () => {
     expect(after.customFields.completed_date).toBe('2026-07-12');
 
     // queue services.notify.user dispatched post-commit into the server sink.
-    expect(notifications.some((n) => n.channel === 'user' && n.message.includes(woId))).toBe(true);
+    expect(notifications.some((message) => message.includes(woId))).toBe(true);
 
     // Acknowledged gate warnings ride the entry.
     const entry = after.activityHistory.find((e) => e.activityId === 'act_complete_work_orders');

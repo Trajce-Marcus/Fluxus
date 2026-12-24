@@ -43,8 +43,8 @@ const LOCATION_FIXTURE: { typeId: string; id: string; fields: Record<string, unk
 async function setup() {
   const { model: config } = await import('../src/model');
   const { MemoryAdapter } = await import('@fluxus/engine');
-  const { NotificationLog } = await import('../src/store/NotificationLog');
-  const { buildNotifyModule } = await import('../src/services/notify');
+  const { NotificationLog, notifySink } = await import('../src/store/NotificationLog');
+  const { buildNotifyModule } = await import('@fluxus/engine');
   const { buildGeoModule } = await import('@fluxus/engine');
   const { buildEvalHost: rawBuildEvalHost } = await import('@fluxus/engine');
   const { validateModel } = await import('@fluxus/engine');
@@ -54,7 +54,7 @@ async function setup() {
   }
   const notifications = new NotificationLog();
   notifications.clear(); // the localStorage shim persists across tests in this file
-  const services = [buildNotifyModule(notifications), buildGeoModule(adapter)];
+  const services = [buildNotifyModule(notifySink(notifications)), buildGeoModule(adapter)];
   const buildEvalHost: typeof rawBuildEvalHost = (a, c, script) => rawBuildEvalHost(a, c, script, services);
   return { config, adapter, buildEvalHost, validateModel, services, notifications };
 }

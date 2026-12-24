@@ -236,12 +236,36 @@ export interface ServiceFunctionDef {
   /**
    * Its result is the point, so it is never queued: a queued call runs after
    * the activity run, where nothing can use what it returns (refused at save
-   * and at run). `services.pdf.render` (PDF_SERVICE §2.3).
+   * and at run). `services.pdf.render` (PDF_SERVICE §2.3). A string is the
+   * refusal's own wording, when that reason does not fit
+   * (`services.notify.email`, EMAIL_SERVICE 1.6).
    */
-  neverQueued?: boolean;
+  neverQueued?: boolean | string;
   /** Takes a PDF (`PdfValue`) among its arguments; every other function is
    *  refused one (PDF_SERVICE §2.3). */
   takesPdf?: boolean;
+  /**
+   * The keys its first argument, a map, takes (EMAIL_SERVICE 1.1). A literal
+   * map is checked at save — an unknown key or a missing required one is
+   * refused; any other map when the call runs.
+   */
+  mapKeys?: { required: string[]; optional: string[] };
+  /**
+   * Is handed, after the script's arguments, the host's handle for the
+   * activity in progress (`EvalHost.runHandle`) — scripts never see it
+   * (EMAIL_SERVICE 1.3). Implies never queued: a queued call has no handle.
+   */
+  takesRun?: boolean;
+}
+
+/**
+ * Why a function cannot be queued: its own wording, or the general reason —
+ * its result is the point. Shared with the evaluator, so save and run agree.
+ */
+export function neverQueuedMessage(label: string, neverQueued: boolean | string): string {
+  return typeof neverQueued === 'string'
+    ? neverQueued
+    : `'${label}' cannot be queued — a queued call runs after the activity run, where nothing can use what it returns`;
 }
 
 /** A service module: the unit registered under the `services` root. */
@@ -294,6 +318,13 @@ export interface EvalHost {
    * than one that breaks.
    */
   invoke?: (activityId: string, params: Record<string, unknown>) => unknown | Promise<unknown>;
+  /**
+   * The host's handle for the activity in progress, passed to a service
+   * function that declares `takesRun` (EMAIL_SERVICE 1.3). Not a root:
+   * scripts cannot read it. The DSL knows nothing of activities, so it is
+   * opaque here.
+   */
+  runHandle?: unknown;
   /** Injectable clock, so hooks are testable (GRAMMAR §6). Defaults to real time. */
   now?: () => Date;
   quotas?: Partial<Quotas>;

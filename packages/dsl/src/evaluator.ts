@@ -1,7 +1,7 @@
 import type { Arg, Call, Expr, FunctionDecl, Position, QueueStmt, Script, Stmt } from './ast';
 import { parseExpression, parseFunction, parseScript } from './parser';
 import { FluxFailError, FluxSyntaxError } from './errors';
-import { DEFAULT_QUOTAS, DslRecord, EvalHost, FkPointer, holdsPdf, MutationOp, PdfValue, Quotas, RecordsHost, RecordsMutationHost, ServiceFunctionDef, ServiceModuleDef, WriteThroughMutationHost } from './host';
+import { DEFAULT_QUOTAS, DslRecord, EvalHost, FkPointer, holdsPdf, MutationOp, neverQueuedMessage, PdfValue, Quotas, RecordsHost, RecordsMutationHost, ServiceFunctionDef, ServiceModuleDef, WriteThroughMutationHost } from './host';
 import type { QueryExpr, QueryFieldStep, QueryFunction, RecordQuery } from './host';
 import { analyseFilter, declaredKey, fieldValueType, REFUSED, type FilterAnalysis, type QuerySchema, type QueryValueType } from './queryFilter';
 import { addToInstant, article, convertValue, parseInstant, queryCompare, queryEquals, queryLike, queryPartType as partType, readStored, valueTypeOf } from './queryValues';
@@ -533,16 +533,14 @@ class Evaluator {
       throw new FluxRuntimeError(`Service '${object.def.name}' has no function '${callee.name}'`, stmt.pos);
     }
     if (resolved.def.neverQueued) {
-      throw new FluxRuntimeError(
-        `'services.${object.def.name}.${resolved.key}' cannot be queued — a queued call runs after the activity run, where nothing can use what it returns`,
-        stmt.pos,
-      );
+      throw new FluxRuntimeError(neverQueuedMessage(`services.${object.def.name}.${resolved.key}`, resolved.def.neverQueued), stmt.pos);
     }
     // Arguments evaluate now (snapshot); the call itself dispatches after commit.
     // `queue` is the effect path, so `kind` is not checked here.
     const args: unknown[] = [];
     for (const a of stmt.call.args) args.push(((this.v = this.leaf(a.value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(a.value, scope)));
     this.refusePdfArgs(`services.${object.def.name}.${resolved.key}`, resolved.def, args, stmt.pos);
+    this.checkMapKeys(`services.${object.def.name}.${resolved.key}`, resolved.def, args, stmt.pos);
     this.queued.push({ label: calleePath(callee), invoke: () => resolved.def.fn(...args) });
     return null;
   }
@@ -1156,12 +1154,21 @@ class Evaluator {
       }
       const label = `services.${object.def.name}.${resolved.key}`;
       if (resolved.def.kind === 'effect' && this.mode !== 'mutate') {
-        throw new FluxRuntimeError(`'${label}' has effects — it runs in after hooks only (prefer 'queue')`, expr.pos);
+        // A function that cannot be queued is not told to queue.
+        throw new FluxRuntimeError(
+          resolved.def.neverQueued
+            ? `'${label}' has effects — call it in the after hook`
+            : `'${label}' has effects — it runs in after hooks only (prefer 'queue')`,
+          expr.pos,
+        );
       }
       const args: unknown[] = [];
       for (const arg of expr.args) args.push(((this.v = this.leaf(arg.value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(arg.value, scope)));
       this.refusePdfArgs(label, resolved.def, args, expr.pos);
-      const result = resolved.def.fn(...args);
+      this.checkMapKeys(label, resolved.def, args, expr.pos);
+      // The host's handle for the activity in progress, after the script's
+      // arguments — never a value the script could reach (EMAIL_SERVICE 1.3).
+      const result = resolved.def.takesRun ? resolved.def.fn(...args, this.host.runHandle) : resolved.def.fn(...args);
       if (isThenable(result) && !this.waiting) {
         result.then(undefined, () => undefined);
         throw new FluxRuntimeError(
@@ -2388,6 +2395,30 @@ class Evaluator {
   private refusePdfArgs(label: string, def: ServiceFunctionDef, args: unknown[], pos: Position): void {
     if (!def.takesPdf && args.some(holdsPdf)) {
       throw new FluxRuntimeError(`'${label}' does not take a PDF — a PDF can only be passed on to be saved`, pos);
+    }
+  }
+
+  /**
+   * A map argument's keys against `mapKeys` (EMAIL_SERVICE 1.1) — what the
+   * validator checks of a literal map, checked here for any map.
+   */
+  private checkMapKeys(label: string, def: ServiceFunctionDef, args: unknown[], pos: Position): void {
+    if (!def.mapKeys) return;
+    const map = args[0];
+    if (map === null || typeof map !== 'object' || Array.isArray(map) || map instanceof Date || map instanceof FkPointer || map instanceof PdfValue) {
+      throw new FluxRuntimeError(`${label} takes a map — { ${def.mapKeys.required.map((k) => `${k}: …`).join(', ')} }`, pos);
+    }
+    // Keys compare without case, as identifiers do (GRAMMAR §1).
+    const allowed = [...def.mapKeys.required, ...def.mapKeys.optional];
+    const lowered = new Set(allowed.map((k) => k.toLowerCase()));
+    const given = new Set(Object.keys(map).map((k) => k.toLowerCase()));
+    for (const key of Object.keys(map)) {
+      if (!lowered.has(key.toLowerCase())) {
+        throw new FluxRuntimeError(`${label} has no key '${key}' — it takes ${allowed.map((k) => `'${k}'`).join(', ')}`, pos);
+      }
+    }
+    for (const key of def.mapKeys.required) {
+      if (!given.has(key.toLowerCase())) throw new FluxRuntimeError(`${label} needs '${key}'`, pos);
     }
   }
 

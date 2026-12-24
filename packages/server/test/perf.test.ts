@@ -12,12 +12,12 @@ import { ensureOperation, ensureSolution, putModel } from '../src/host';
 import { appRouter, DEFAULT_OPERATION, DEFAULT_SOLUTION } from '../src/router';
 import { createDbRolesResolver } from '../src/auth';
 import { deleteSettings, invalidateSettingsCache, resetSweepClock, setSettings } from '../src/perf';
-import type { NotificationEvent, NotifySink } from '../src/services/notify';
+import type { UserMessageSink } from '../src/services/notify';
 import { model as config } from '../../runtime/src/model';
 
 let db: Db;
-const notifications: NotificationEvent[] = [];
-const sink: NotifySink = { append: (event) => notifications.push(event) };
+const notifications: string[] = [];
+const sink: UserMessageSink = { user: (message) => { notifications.push(message); } };
 const caller = (traceHeader?: string) => appRouter.createCaller({ db, sink, traceHeader });
 
 const vendor: ContextUser = { id: 'auth-vendor', name: 'Vendor', email: 'vendor@fluxus.dev', roles: [] };

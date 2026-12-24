@@ -26,6 +26,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Hono } from 'hono';
+import { waitUntil } from '@vercel/functions';
 import { createDb } from './db/client';
 import { createApp } from './app';
 import { createBlobStore } from './services/blob';
@@ -76,7 +77,14 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       headers,
       body: await readBody(req),
     });
-    const response = await app.fetch(request);
+    // Vercel's waitUntil reaches the app as Hono's execution context, so an
+    // email sent after the answer is not cut short (EMAIL_SERVICE 1.4). It
+    // reads Vercel's per-request context, which its Node runtime sets.
+    const response = await app.fetch(request, undefined, {
+      waitUntil: (promise: Promise<unknown>) => waitUntil(promise),
+      passThroughOnException: () => undefined,
+      props: {},
+    });
     res.statusCode = response.status;
     response.headers.forEach((value, key) => res.setHeader(key, value));
     res.end(Buffer.from(await response.arrayBuffer()));

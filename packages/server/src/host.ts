@@ -13,6 +13,7 @@ import {
   createEngine,
   MemoryAdapter,
   buildGeoModule,
+  buildNotifyModule,
   buildTimeModule,
   buildMathModule,
   toActivityPool,
@@ -33,7 +34,8 @@ import {
 import { hasOneConnection, type Db, type DbOrTx } from './db/client';
 import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
 import { normaliseEmail } from './users';
-import { buildNotifyModule, consoleNotifySink, type NotifySink } from './services/notify';
+import { consoleNotifySink, type UserMessageSink } from './services/notify';
+import { serverNotifySink, sesSender, type EmailSender } from './services/email';
 import { withSpan } from './perf';
 import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
@@ -172,11 +174,18 @@ export async function getOperation(db: Db, operationId: string): Promise<Operati
 export async function loadOperationHost(
   db: Db,
   operationId: string,
-  sink: NotifySink = consoleNotifySink,
+  sink: UserMessageSink = consoleNotifySink,
   user?: ContextUser,
   /** What `services.pdf` needs (PDF_SERVICE §2.1): the file store, for photo
-   *  links, and the converter — DocRaptor from the environment unless given. */
-  extras: { blob?: BlobStore; pdfConverter?: PdfConverter | null } = {},
+   *  links, and the converter — DocRaptor from the environment unless given.
+   *  What `services.notify.email` needs (EMAIL_SERVICE 1.4): the sender — SES
+   *  from the environment unless given — and the request's `waitUntil`. */
+  extras: {
+    blob?: BlobStore;
+    pdfConverter?: PdfConverter | null;
+    emailSender?: EmailSender | null;
+    waitUntil?: (promise: Promise<unknown>) => void;
+  } = {},
 ): Promise<OperationHost> {
   return withSpan('host_load', operationId, async () => {
     const op = await getOperation(db, operationId);
@@ -198,7 +207,19 @@ export async function loadOperationHost(
       blob: extras.blob,
       connection: () => (hasOneConnection(db) ? store.connection : db),
     });
-    const services = [buildNotifyModule(sink), buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files];
+    // services.notify (EMAIL_SERVICE 1.5): the engine's one definition over
+    // this request's sink — an email is a row on the activity's transaction,
+    // sent once it commits.
+    const notify = buildNotifyModule(serverNotifySink({
+      operationId,
+      store,
+      db,
+      blob: extras.blob,
+      sender: extras.emailSender !== undefined ? extras.emailSender : sesSender(),
+      user: (message) => sink.user(message),
+      waitUntil: extras.waitUntil,
+    }));
+    const services = [notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files];
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,
@@ -698,7 +719,7 @@ async function validateModelGraph(
   db: DbOrTx,
   solutionId: string,
   config: SolutionModel,
-  sink: NotifySink,
+  sink: UserMessageSink,
   /** The workflows the stored model had before this save — so a save that
    *  removes a page's list can say so. */
   previousWorkflowIds: ReadonlySet<string> = new Set(),
@@ -733,7 +754,8 @@ async function validateModelGraph(
     model: config,
     // `pdf` and `files` for their manifests only — nothing runs at save.
     services: [
-      buildNotifyModule(sink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
+      buildNotifyModule({ user: (message) => sink.user(message), email: () => { throw new Error('notify.email does not run at model save'); } }),
+      buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
       buildPdfModule({ getTemplate: async () => null }),
       buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('files.save does not run at model save'); } }),
     ],
@@ -786,7 +808,7 @@ export async function putModel(
   db: Db,
   solutionId: string,
   config: SolutionModel,
-  sink: NotifySink = consoleNotifySink,
+  sink: UserMessageSink = consoleNotifySink,
   author: string | null = null,
 ): Promise<void> {
   config = poolShaped(config);
@@ -1102,7 +1124,7 @@ function identityOf<T>(collection: ModelCollection<T>, entity: unknown): string 
 async function editModel(
   db: Db,
   solutionId: string,
-  sink: NotifySink,
+  sink: UserMessageSink,
   writeRows: (tx: DbOrTx) => Promise<void>,
 ): Promise<void> {
   await db.transaction(async (tx) => {
@@ -1125,7 +1147,7 @@ export async function putModelEntity<T>(
   solutionId: string,
   collection: ModelCollection<T>,
   entity: unknown,
-  sink: NotifySink = consoleNotifySink,
+  sink: UserMessageSink = consoleNotifySink,
   author: string | null = null,
 ): Promise<void> {
   const id = identityOf(collection, entity);
@@ -1144,7 +1166,7 @@ export async function deleteModelEntity<T>(
   solutionId: string,
   collection: ModelCollection<T>,
   id: string,
-  sink: NotifySink = consoleNotifySink,
+  sink: UserMessageSink = consoleNotifySink,
 ): Promise<void> {
   await editModel(db, solutionId, sink, (tx) => collection.remove(tx, solutionId, id));
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { createEngine, buildGeoModule, buildTimeModule, buildMathModule } from '@fluxus/engine';
+import { createEngine, buildGeoModule, buildTimeModule, buildMathModule, buildNotifyModule } from '@fluxus/engine';
 import type {
   ActivityOption,
   ContextUser,
@@ -13,8 +13,7 @@ import type {
 } from '@fluxus/engine';
 import type { CaptureHost } from '@fluxus/page-runtime';
 import type { FluxusClient, ListFilter, UploadService } from '@fluxus/client';
-import { NotificationLog } from './store/NotificationLog';
-import { buildNotifyModule } from './services/notify';
+import { NotificationLog, notifySink } from './store/NotificationLog';
 
 // The workbench's own state (CONSOLE_RUNTIME_SPEC §4, M15). Everything
 // record-shaped lives here — selected record type, selected record, activity
@@ -124,7 +123,7 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
       createEngine({
         store: adapter,
         model: client.model,
-        services: [buildNotifyModule(new NotificationLog()), buildGeoModule(adapter), buildTimeModule(), buildMathModule()],
+        services: [buildNotifyModule(notifySink(new NotificationLog())), buildGeoModule(adapter), buildTimeModule(), buildMathModule()],
         user,
       }),
     [client, adapter, user]

@@ -74,6 +74,8 @@ src/validateSubmission.ts — headless payload validation (DSL Phase 4): the
 src/services/geo.ts — shared geo module (Store-backed, host-agnostic)
 src/services/time.ts — duration arithmetic over 'HH:MM' clock times; pure,
                      no store, no host state
+src/services/notify.ts — the one notify definition (EMAIL_SERVICE 1.5):
+                     manifest + email shape check; hosts supply the sink
 src/services/logger.ts — the engine-owned logger manifest (one builder:
                      createEngine binds the live sink; validateModel
                      registers it with a no-op so configs using
@@ -85,9 +87,9 @@ src/engine.ts      — createEngine: the runActivity (write) and runQuery (read)
 What it deliberately does **not** own: UI of any kind, React, selection state,
 notification surfaces (`NotificationLog` stays in sdm), service module
 *implementations* with host-owned sinks (hosts supply them; the engine only
-carries them to the evaluator/validator — `notify` differs per host), and the
+carries them to the evaluator/validator — `pdf`, `files`), and the
 SDM config itself (config distribution is an open thread — see root ROADMAP).
-Three service modules are engine-owned. Two because their sink or source is
+`notify` is engine-owned since 2026-12-24: its manifest must be one for scripts to stay portable (EMAIL_SERVICE 1.5); hosts supply only its sink. Three more service modules are engine-owned. Two because their sink or source is
 engine state: `logger` (sink = the history entry) and, since DSL Phase 4, `geo`
 (source = Store reference data; moved from sdm so all three hosts share one
 implementation). The third, `time` (2026-09-23), because it has no sink or
@@ -356,6 +358,31 @@ An app-triggered run and a workbench run are then the same run.
   pass it on; no script reads it. A GET's light entry and the server's two
   Console app entries make theirs when written. Entries stored before then got
   one from the server's migration 0026. Nothing shows the id yet.
+- **The after hook's handle and `system_messages`** (EMAIL_SERVICE 1.3,
+  2026-12-24) — the engine makes a `RunHandle` — `{ entryId, recordId,
+  addMessage(id) }` — for each activity's after hook, when its record exists (a
+  create's new record included), and carries it in `ScriptContext.runHandle`
+  → `EvalHost.runHandle`; the evaluator passes it only to a service function
+  declaring `takesRun` (DSL_SPEC §7a). The ids a sink added land on the entry
+  under the reserved **`system_messages`** key, in order — every message's
+  id, whatever its kind (one table for all, SMS_SERVICE Part 1). **The platform always
+  sets it**: a value under that key from a hook or a caller's payload is
+  removed (a GET's light entry included), and the key is left off when
+  nothing was sent. A started activity (`addActivity`) has its own entry and
+  its own handle.
+- **`services.notify`** — one definition here since 2026-12-24 (EMAIL_SERVICE
+  1.5), the same manifest on every host; each host passes a sink
+  (`NotifySink`: `user(message)`, `email(request, handle)`).
+  `email(email)` takes one map — `to`, `subject`, `body`, optional `replyTo`
+  and `attachments` (`mapKeys`) — is `neverQueued` with its own reason, and
+  `takesRun`. **The engine owns the shape check** (`checkEmail`): a map;
+  `subject` and `body` text; `to`/`replyTo` text or empty; `attachments` a
+  list of files, each an object with an `id` (a multi-file value is taken as
+  its files), at most 10 — each mistake fails the hook. A blank `to` passes as
+  `''` for the host to record as failed. Keys are read without case. The host
+  gets an `EmailRequest` (`to`, `subject`, `body`, `replyTo`,
+  `attachmentIds`) and the handle, or no handle where no activity is in
+  progress.
 - **`services.logger`** — engine-owned module, name reserved: `note(message)`
   appends to the run's system log, which lands on the entry as the reserved
   `system_log` attribute. The pipeline is the log — there is no separate log

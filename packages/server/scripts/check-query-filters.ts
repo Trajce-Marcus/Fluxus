@@ -8,11 +8,11 @@
 import { fileURLToPath } from 'node:url';
 import { desc } from 'drizzle-orm';
 import { validateExpression, validateScript, type Diagnostic } from '@fluxus/dsl';
-import { buildDslSchema, createEngine, functionSignatures, MemoryAdapter, buildGeoModule, buildTimeModule, buildMathModule } from '@fluxus/engine';
+import { buildDslSchema, createEngine, functionSignatures, MemoryAdapter, buildGeoModule, buildTimeModule, buildMathModule, buildNotifyModule } from '@fluxus/engine';
 import { createDb, closeDb } from '../src/db/client';
 import { getSolutionModel, listOrgs, listSolutions } from '../src/host';
 import { pages, pageVersions } from '../src/db/schema';
-import { buildNotifyModule, consoleNotifySink } from '../src/services/notify';
+import { consoleNotifySink } from '../src/services/notify';
 import { buildPdfModule } from '../src/services/pdf';
 import { buildFilesModule } from '../src/services/files';
 
@@ -43,7 +43,7 @@ for (const org of await listOrgs(db)) {
     const engine = createEngine({
       store: adapter,
       model: config,
-      services: [buildNotifyModule(consoleNotifySink), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })],
+      services: [buildNotifyModule({ ...consoleNotifySink, email: () => { throw new Error('not at check time'); } }), buildGeoModule(adapter), buildTimeModule(), buildMathModule(), buildPdfModule({ getTemplate: async () => null }), buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('not at check time'); } })],
     });
     const found = engine.validateModel().filter((f) => isRefusal(f.diagnostic));
     console.log(`── model ${sol.id}: ${found.length === 0 ? 'clean' : `${found.length} refused`}`);

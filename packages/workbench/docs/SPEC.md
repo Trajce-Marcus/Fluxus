@@ -110,10 +110,12 @@ grid, record view and history card.
 
 `WorkbenchContext` composes two service modules (DSL_SPEC §7a) into its engine, registered with both the evaluator and the validator:
 
-- **`notify`** (effect) — `user(message)` and `email(to, subject, body)`, landing in this package's `NotificationLog` (`src/store/NotificationLog.ts`, localStorage-backed, capped at 200, subscribe pattern).
+- **`notify`** (effect) — the engine's one definition (`buildNotifyModule`, EMAIL_SERVICE 1.5, 2026-12-24 — this package's copy removed) over `notifySink(log)`: `user(message)` and `email({ to, subject, body, … })` both land in this package's `NotificationLog` (`src/store/NotificationLog.ts`, localStorage-backed, capped at 200, subscribe pattern). Nothing is sent and no email row is written — that needs the database.
 - **`geo`** (read) — `suburbsOf(city)`: suburb records for a city id, ordered by name, over whatever city/suburb records the operation holds (nothing until they are created — the SDM ships no records since seeds were removed 2026-08-05). Backs the suburb `List` datasource (`services.geo.suburbsOf(attributes.city)`), so the city → suburb dependent picker exercises a service call end to end. The implementation lives in `@fluxus/engine` (Store-backed and host-agnostic — the workbench imports `buildGeoModule`).
 
 **The workbench's notify sink is dormant, deliberately.** Hooks (and their `queue services.notify.*`) execute server-side since backend stage 2, where the sink is the process console — nothing reaches this log, and no workbench surface lists notifications. It stays wired so the manifest validates and the DSL keeps type-checking. The Runtime app has its **own** copy of `NotificationLog` + `notify` behind its shell bell, which *is* read; the two were one file while the workbench lived inside that package and split at the extraction because they are different things — a dormant stub here, a live shell feature there. The unified-log design (pipeline-as-log, see the Runtime SPEC) replaces both with a server-side log; neither is worth sharing until then. The `fluxus:sdm:notifications` storage key is unchanged from the pre-extraction file on purpose — renaming it is a storage change, not a package move.
+
+**The activity card skips `system_messages`** (EMAIL_SERVICE 1.3): the ids of the messages an activity sent mean nothing as text; the record's Messages list (Part 3, not built) will show them.
 
 `validateModel` passes the registry, so the shipped config is checked strictly: unknown service modules/functions, wrong arity, and effect calls outside after hooks are startup errors.
 

@@ -27,7 +27,9 @@ function ValueCell({ value, uploads }: { value: unknown; uploads: UploadService 
  * truth. Composite values flatten to one row per cell under the dotted
  * `attr.sub` key, cells in sub-attribute order. Keys the definition doesn't
  * know (system_log, hook-written extras, older-config entries) follow in
- * entry order.
+ * entry order — except `system_messages`, a list of message ids that
+ * means nothing as text; the record's Messages list will show them
+ * (EMAIL_SERVICE Part 3).
  */
 function displayRows(entry: ActivityHistoryEntry, activity: ActivityDef | undefined): [string, unknown][] {
   const attrs = entry.capturedAttributes;
@@ -70,7 +72,7 @@ function displayRows(entry: ActivityHistoryEntry, activity: ActivityDef | undefi
     }
   }
   for (const [key, value] of Object.entries(attrs)) {
-    if (!seen.has(key)) pushFlat(key, value);
+    if (!seen.has(key) && key !== 'system_messages') pushFlat(key, value);
   }
   return rows;
 }

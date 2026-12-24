@@ -10,7 +10,7 @@ import { createDb, type Db } from '../src/db/client';
 import { DatabaseStore, ensureOperation, ensureSolution, findActivity, loadOperationHost, putModel } from '../src/host';
 import { appRouter } from '../src/router';
 import { records } from '../src/db/schema';
-import type { NotificationEvent, NotifySink } from '../src/services/notify';
+import type { UserMessageSink } from '../src/services/notify';
 import type { ActivityHistoryEntry, SolutionModel } from '@fluxus/engine';
 
 const SOL = 'test/database-store';
@@ -89,12 +89,12 @@ const config = {
 } as unknown as SolutionModel;
 
 let db: Db;
-const notifications: NotificationEvent[] = [];
+const notifications: string[] = [];
 const events: string[] = [];
-const sink: NotifySink = {
-  append: (event) => {
-    notifications.push(event);
-    events.push(`notify ${event.message}`);
+const sink: UserMessageSink = {
+  user: (message) => {
+    notifications.push(message);
+    events.push(`notify ${message}`);
   },
 };
 const caller = () => appRouter.createCaller({ db, sink });
@@ -291,7 +291,7 @@ describe('queued calls wait for the commit', () => {
     expect(events).toEqual(['commit starts', 'notify hello', 'commit done']);
     // `notify hello` sits between the two because dispatch is the last thing
     // commit does — after the transaction has resolved.
-    expect(notifications.map((n) => n.message)).toEqual(['hello']);
+    expect(notifications).toEqual(['hello']);
   });
 
   it('never fire when the hook fails', async () => {

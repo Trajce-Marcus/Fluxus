@@ -1,55 +1,16 @@
-// services.notify — the server host's implementation. The manifest is
-// identical to the workbench's (scripts stay portable across hosts, DSL Phase
-// 3 doctrine); only the sink differs. Real delivery (email gateway, in-app
-// push) is deliberately NOT built yet: where notifications live long-term is
-// part of the open unified-log design — until that lands, the server sink is
-// pluggable and defaults to the process log.
+// Where `services.notify.user` messages go on the server. The notify service
+// itself is one definition in the engine (`buildNotifyModule`, EMAIL_SERVICE
+// 1.5); the server's sink for it is built per request in `loadOperationHost` —
+// `user` from here, `email` from services/email.ts. In-app notifications are
+// unchanged: the process log by default, a test's own list where it passes one.
 
-import type { ServiceModuleDef } from '@fluxus/dsl';
+import type { NotifySink } from '@fluxus/engine';
 
-export interface NotificationEvent {
-  channel: 'user' | 'email';
-  to?: string;
-  subject?: string;
-  message: string;
-}
+/** The half of the notify sink a caller may supply: in-app messages. */
+export type UserMessageSink = Pick<NotifySink, 'user'>;
 
-export interface NotifySink {
-  append(event: NotificationEvent): void;
-}
-
-export const consoleNotifySink: NotifySink = {
-  append: (event) => {
-    console.log(`[notify:${event.channel}]`, event.to ?? '', event.subject ?? '', event.message);
+export const consoleNotifySink: UserMessageSink = {
+  user: (message) => {
+    console.log('[notify:user]', message);
   },
 };
-
-export function buildNotifyModule(sink: NotifySink): ServiceModuleDef {
-  return {
-    name: 'notify',
-    description: 'Notifications: in-app messages and (stub) email.',
-    functions: {
-      user: {
-        params: ['message'],
-        description: 'Post an in-app notification to the notification centre.',
-        kind: 'effect',
-        fn: (message) => {
-          sink.append({ channel: 'user', message: String(message ?? '') });
-        },
-      },
-      email: {
-        params: ['to', 'subject', 'body'],
-        description: 'Send an email (stub: recorded on the sink, not delivered).',
-        kind: 'effect',
-        fn: (to, subject, body) => {
-          sink.append({
-            channel: 'email',
-            to: String(to ?? ''),
-            subject: String(subject ?? ''),
-            message: String(body ?? ''),
-          });
-        },
-      },
-    },
-  };
-}

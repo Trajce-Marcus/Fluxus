@@ -204,6 +204,20 @@
       "when": 1785202000000,
       "tag": "0028_attachments_required",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1785202100000,
+      "tag": "0029_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1785202200000,
+      "tag": "0030_messages",
+      "breakpoints": true
     }
   ]
 }

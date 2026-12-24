@@ -529,6 +529,38 @@ export const attachments = pgTable('attachments', {
   index('attachments_storage_key').on(t.storageKey),
 ]);
 
+// Messages (docs/EMAIL_SERVICE.md 1.2; SMS_SERVICE Part 1): one row per
+// message a script sent — email today, text messages later; `channel` says
+// which, and a later kind is a new value, never a new table. Its id is held
+// by the activity history entry under `system_messages`. pending → ready when
+// that entry is saved → sent | failed → delivered | bounced | complained. No
+// foreign key to records: a message outlives its record.
+export const messages = pgTable('messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channel: text('channel').notNull().default('email'),
+  operationId: text('operation_id').notNull(),
+  recordId: text('record_id').notNull(),
+  entryId: uuid('entry_id').notNull(),
+  toAddress: text('to_address').notNull(),
+  replyTo: text('reply_to'),
+  /** An email's subject; a text message has none. */
+  subject: text('subject'),
+  body: text('body').notNull(),
+  attachmentIds: jsonb('attachment_ids').$type<string[]>().notNull().default([]),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  error: text('error'),
+  /** The provider's id once accepted (SES's for an email). */
+  providerMessageId: text('provider_message_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  outcomeAt: timestamp('outcome_at', { withTimezone: true }),
+}, (t) => [
+  index('messages_operation_created').on(t.operationId, t.createdAt),
+  index('messages_record').on(t.recordId),
+  index('messages_provider_message').on(t.providerMessageId),
+]);
+
 // Performance logging (docs/PERFORMANCE_LOGGING.md) — entirely disconnected
 // from working data: never in a record's history, never audit, never
 // projected to reporting. One row per timed span; deleted after 30 days

@@ -1,6 +1,8 @@
 // Workbench notification store — where the notify service module lands its
 // messages. Same persist/subscribe pattern as the record adapter.
 
+import { emailLogLine, type NotifySink } from '@fluxus/engine';
+
 export interface NotificationEntry {
   id: string;
   /** 'user' (in-app) | 'email' — which notify function produced it. */
@@ -63,4 +65,20 @@ export class NotificationLog {
       // quota exceeded or private browsing — silent
     }
   }
+}
+
+/**
+ * The shared notify service's sink for this log (EMAIL_SERVICE 1.5): both
+ * functions write here; nothing is sent and no email row is written — that
+ * needs the database, which only the server has.
+ */
+export function notifySink(log: NotificationLog): NotifySink {
+  return {
+    user: (message) => {
+      log.append({ channel: 'user', message });
+    },
+    email: (email) => {
+      log.append({ channel: 'email', to: email.to, subject: email.subject, message: emailLogLine(email) });
+    },
+  };
 }

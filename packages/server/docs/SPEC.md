@@ -72,8 +72,12 @@ before the write, against the database.
 first read — the anchor — and every read and write of the run goes through it,
 so the run sees its own writes. A hook's writes run inside a **savepoint**
 (`store.savepoint()`, opened at the hook's first write); a failing hook rolls
-back to it. `queue`d calls are held (`store.afterCommit`) and dispatched after
-the commit, never on a rollback. What commits (§4.2):
+back to it. `queue`d calls and the activity's emails are held
+(`store.afterCommit`) and dispatched after the commit, never on a rollback.
+**Each dispatch is guarded** (EMAIL_SERVICE 1.4, 2026-12-24): a throw or a
+rejected promise is logged, never passed on, and the next still runs — the
+writes are saved, so nothing after that point may change the person's answer.
+What commits (§4.2):
 
 - gate or before hook refuses, or the run needs confirmation (a DELETE awaiting
   its confirmation included): **rolled back**;
@@ -192,8 +196,10 @@ src/vercel.ts          — prod entry (hono/vercel; requires DATABASE_URL);
                          `npm run build:vercel` bundles it (esbuild, one ESM
                          file) to api/index.mjs (generated, gitignored) —
                          with vercel.json the only Vercel-specifics by ruling
-src/services/notify.ts — server notify module (manifest identical to the
-                         workbench's; pluggable NotifySink, console default)
+src/services/notify.ts — where `notify.user` messages go (UserMessageSink,
+                         console default); the module itself is the engine's
+src/services/email.ts  — email: the SES sender, the send, the server's
+                         notify sink (EMAIL_SERVICE Part 1)
 scripts/bootstrap.ts   — the only script that writes: promotes the first org
                          admin into an existing org (lockout recovery)
 scripts/migrate.ts     — applies drizzle-kit migrations against DATABASE_URL
@@ -1006,6 +1012,21 @@ rev 6 §0). What the server implements:
   geo/time off), and deferred GC (stale `pending` rows). *Until then it was not
   the source of truth and nothing referenced its rows — pipeline values were
   by-value.*
+- `messages` — every message a script sent, whatever its kind (EMAIL_SERVICE
+  1.2, migrations 0029 `emails` + 0030 rename, 2026-12-24; one table for all kinds, SMS_SERVICE Part
+  1): `id` uuid (what the entry's `system_messages` holds), `channel`
+  (`email`; later `sms`), `operation_id`, `record_id` (the record the activity was on — an app's own
+  activity: the app's record), `entry_id`, `to_address`, `reply_to`,
+  `subject` (null only for a kind without one), `body`, `attachment_ids` (jsonb, in order), `status`, `attempts`,
+  `error`, `provider_message_id`, `created_at`, `sent_at`, `outcome_at`; indexed by
+  `(operation_id, created_at)`, `record_id`, `provider_message_id`. No foreign key
+  to records: an email outlives its record. Written **inside the activity's
+  transaction** — nothing has left the platform yet — `pending`, or `failed`
+  ("No address to send to") for a blank address. The entry append turns the
+  ids in the entry's `system_messages` from `pending` to `ready` in the same
+  statement as the attachments' flip (`messages_flip`). Only `ready` rows are
+  sent; then `sent` or `failed`. `delivered`, `bounced`, `complained` arrive
+  with SES reports (Part 2, not built). Kept until the retention tool exists.
 
 **Solution history** (M9, ruled 2026-07-26): the database is the source of
 truth for a solution, so its change record lives beside it — `page_versions`
@@ -1436,12 +1457,57 @@ update itself — two writers, two different entities, both saved.
 
 ## Services
 
-The server registers `notify` (manifest identical to the workbench's — script
-portability across hosts is the Phase 3 doctrine) and the engine's shared
-`geo`. The notify sink is pluggable (`NotifySink`) and defaults to the
-process log: real delivery/storage is deliberately deferred to the open
-unified-log/notification design — no notifications table was added (One
-Pipeline Invariant).
+The server registers the engine's shared `notify` (one definition since
+2026-12-24 — script portability across hosts is the Phase 3 doctrine), `geo`,
+`time`, `math`, and its own `pdf` and `files`. `notify.user` goes to a
+`UserMessageSink` (`ctx.sink`, the process log by default); in-app
+notifications are unchanged.
+
+### `notify.email` — real email (EMAIL_SERVICE Part 1, built 2026-12-24)
+
+`services.notify.email({ to, subject, body, replyTo?, attachments? })` in an
+after hook, without `queue` (refused, with its own reason). The engine checks
+the shape (engine SPEC); the server's sink (`serverNotifySink`,
+`services/email.ts`, built per request in `loadOperationHost`) then:
+
+- **refuses**, failing the hook, a call with no activity in progress, an
+  attachment that is not a row of this operation (ids compared as text), or
+  attachments over **25 MB** together;
+- **writes the `messages` row** (`channel` `email`) on the store's connection (the activity's
+  transaction), calls the handle's `addMessage(id)` — so the id lands on the
+  entry under `system_messages` — and, unless the address was blank, registers
+  the send with `store.afterCommit`.
+
+**The send** (`sendReadyEmail`), after the commit, one email after another in
+the order sent, the promise handed to `ctx.waitUntil` when there is one (and
+tracked; `settleEmailSends()` waits for them — tests): a row not `ready` is
+left alone; no sender → `failed`, "Email is not configured", and the email to
+the server log; each attachment read from storage (`BlobStore.read`, 25 MB
+cap) — missing, not `committed` ("<name> was not saved"), or storage not
+configured fails the email; the org's name from `orgs`; then the sender.
+Accepted → `sent`, `sent_at`, `provider_message_id`, `attempts`; not → `failed`,
+`error`, `attempts`. Nothing reaches the person who did the activity; a
+failure the row cannot take goes to the server log.
+
+**The sender** (`sesSender()`, the only code naming SES): SES v2 `SendEmail`,
+`@aws-sdk/client-sesv2`, region and credentials from `FLUXUS_SES_*`, from
+`"<org name>" <FLUXUS_EMAIL_FROM>` (`formatFrom`: quoted, RFC 2047-encoded
+when not ASCII), the configuration set when `FLUXUS_SES_CONFIGURATION_SET` is
+set. **Simple content** — it carries attachments, so no MIME library.
+`maxAttempts: 3`, standard retry mode (throttling, network and server errors
+retried; refusals not). `attempts` from `$metadata.attempts`, which the SDK
+sets on every request error, network failures included; an error raised
+before any request carries none and counts as 0. Not configured (key id,
+secret, region or from address unset) → null.
+
+**Wiring**: `loadOperationHost(…, extras)` takes `emailSender` (absent: SES
+from the environment; null: none) and `waitUntil`; the router passes
+`ctx.emailSender` and `ctx.waitUntil`. `ctx.waitUntil` is copied per request
+from Hono's execution context in `createApp` (the getter throws when there is
+none — then absent); `src/vercel.ts` passes `@vercel/functions`' `waitUntil`,
+which reads Vercel's per-request context (set by its Node runtime too; a
+no-op elsewhere). Model save and the check scripts register the module with a
+sink whose `email` throws — nothing runs at save.
 
 ### `pdf` — document templates to PDF (PDF_SERVICE §2, built 2026-12-16)
 

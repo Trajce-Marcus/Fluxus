@@ -732,28 +732,32 @@ Claude's resolutions to all 18 findings. They are folded in below, each marked
    record directly once inside an activity run — and the report is emailed
    to the customer with the PDF attached.
 
-**When an email fails**, nothing is built for it, and the failure may not show
-anywhere a person looks — some failures reach only the server log. Follow-up is
-human: a customer who does not receive an email calls, and an admin downloads
-the PDF from the job and sends it from their own email.
+**When an email fails**, the platform records it (EMAIL_SERVICE, 2026-12-24 —
+this paragraph said until then that a failure might reach only the server
+log): every email is a row with its outcome, shown on the job and, problems
+first, to operation admins (EMAIL_SERVICE Parts 3–4, not built yet).
+Follow-up is still human: an admin downloads the PDF from the job and sends
+it from their own email.
 
 ### Emails
 
-Both come from the firm's no-reply address on the firm's own domain. **It is
-set up once per firm, with the domain** — the firm adds the email provider's
-DNS records, and the address goes with that setup (2026-11-23; it was a
-`sender_email` field on firm details, which let anyone editing that record pick
-the sender, and a mistyped or unverified domain fail every send). How the
-setup is held is the email spec's; the blueprint already has emails coming
-from the org's own domain.
+**For the MVP both come from one Fluxus address, under the org's name**, and
+replies go where the hook says (`replyTo` — the firm's contact email)
+(EMAIL_SERVICE, 2026-12-24). The firm's own domain — set up once per firm, the
+firm adding the provider's DNS records (2026-11-23; it was a `sender_email`
+field on firm details, which let anyone editing that record pick the sender)
+— is later direction (BLUEPRINT *Documents and email*).
 
 | Sent by | To | Says | Attachment |
 | --- | --- | --- | --- |
 | Send Report Ready | `customer_email` | the report for the address is ready; the amount due; BSB, account number and account name; how to pay | — |
 | Record Payment | `customer_email` | payment received; the report is attached | the job's `report` |
 
-Both are `queue`d in the after hook, so they go only once the activity's
-changes are saved. Exact wording is settled when built.
+Both are called in the after hook **without `queue`** —
+`services.notify.email({ to, subject, body, replyTo, attachments })` is sent
+once the activity is saved, by itself, and `queue` on it is refused
+(EMAIL_SERVICE, 2026-12-24; until then this said both were `queue`d). Exact
+wording, and how each fits its activity, are settled when built.
 
 ### The report
 
@@ -955,7 +959,8 @@ refuses until it is filled in.
 
 Its before hook refuses when the amount differs from `quoted_amount` and no
 reason is given; the refusal names the quoted amount. Its after hook sets the
-job to Paid and `queue`s the email with the report. It was `act_pay_jobs` on
+job to Paid and sends the email with the report (`services.notify.email`,
+no `queue` — EMAIL_SERVICE). It was `act_pay_jobs` on
 the job until the review.
 
 #### Firm details
@@ -1024,7 +1029,8 @@ Claude's calls, not discussed:
   for now (2026-11-22).
 - The Mandatory and Independent Stage Inspection reports, and their
   legislation header.
-- Anything built for failed emails — handled by hand.
+- Anything built to follow up a failed email — handled by hand (the failure
+  itself is recorded and shown — EMAIL_SERVICE).
 - Sending Report Ready automatically.
 - A page used as the report template — templates are hand-written HTML.
 

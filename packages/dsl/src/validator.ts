@@ -11,7 +11,7 @@
 import type { Arg, Expr, FunctionDecl, Stmt } from './ast';
 import { parseExpression, parseFunction, parseScript } from './parser';
 import { FluxSyntaxError } from './errors';
-import type { ServiceModuleDef } from './host';
+import { neverQueuedMessage, type ServiceModuleDef } from './host';
 import { analyseFilter, type QuerySchema } from './queryFilter';
 
 // ── Schema input (derived from the SDM by the host) ─────────────────────────────
@@ -37,8 +37,10 @@ export interface TypeSchema {
 export interface ServiceFunctionSchema {
   params: string[];
   kind: 'read' | 'effect';
-  /** Never queued — its result is the point (`ServiceFunctionDef.neverQueued`). */
-  neverQueued?: boolean;
+  /** Never queued (`ServiceFunctionDef.neverQueued`): `true`, or the refusal's own wording. */
+  neverQueued?: boolean | string;
+  /** The keys its first argument, a map, takes (`ServiceFunctionDef.mapKeys`). */
+  mapKeys?: { required: string[]; optional: string[] };
 }
 
 export interface ServiceModuleSchema {
@@ -188,7 +190,18 @@ export function servicesSchema(modules: ServiceModuleDef[]): Record<string, Serv
   for (const module of modules) {
     out[module.name] = {
       functions: Object.fromEntries(
-        Object.entries(module.functions).map(([name, fn]) => [name, { params: fn.params, kind: fn.kind, ...(fn.neverQueued ? { neverQueued: true } : {}) }]),
+        Object.entries(module.functions).map(([name, fn]) => {
+          // A queued call runs after the activity, with no handle to pass on.
+          if (fn.takesRun && !fn.neverQueued) {
+            throw new Error(`services.${module.name}.${name} declares takesRun, so it must be neverQueued`);
+          }
+          return [name, {
+            params: fn.params,
+            kind: fn.kind,
+            ...(fn.neverQueued ? { neverQueued: fn.neverQueued } : {}),
+            ...(fn.mapKeys ? { mapKeys: fn.mapKeys } : {}),
+          }];
+        }),
       ),
     };
   }
@@ -274,17 +287,19 @@ class Validator {
   }
 
   /**
-   * Check one service call: function existence, arity, and purity. Arguments
-   * are the caller's job. `queued` calls skip the purity complaint — `queue`
-   * IS the sanctioned effect path.
+   * Check one service call: function existence, arity, a literal map's keys
+   * against `mapKeys`, and purity. Checking each argument is the caller's job.
+   * `queued` calls skip the purity complaint — `queue` IS the sanctioned
+   * effect path.
    */
   private serviceCall(
     moduleName: string,
     fnName: string,
     at: Expr,
-    argCount: number,
+    args: Arg[],
     opts: { queued: boolean },
   ): Shape {
+    const argCount = args.length;
     const module = this.serviceModule(moduleName);
     if (module === null) return UNKNOWN; // caller reported the unknown module
     let fn: ServiceFunctionSchema | null = null;
@@ -308,15 +323,33 @@ class Validator {
         `${label}(${fn.params.join(', ')}) takes ${fn.params.length} argument${fn.params.length === 1 ? '' : 's'}, got ${argCount}`,
       );
     }
+    const map = args[0]?.value;
+    if (fn.mapKeys && map?.kind === 'object') {
+      // Keys compare without case, as identifiers do (GRAMMAR §1).
+      const allowed = [...fn.mapKeys.required, ...fn.mapKeys.optional];
+      const lowered = new Set(allowed.map((k) => k.toLowerCase()));
+      const given = new Set(map.entries.map((e) => e.key.toLowerCase()));
+      for (const entry of map.entries) {
+        if (!lowered.has(entry.key.toLowerCase())) {
+          this.error(map, `${label} has no key '${entry.key}' — it takes ${allowed.map((k) => `'${k}'`).join(', ')}`);
+        }
+      }
+      for (const key of fn.mapKeys.required) {
+        if (!given.has(key.toLowerCase())) this.error(map, `${label} needs '${key}'`);
+      }
+    }
     if (fn.neverQueued && opts.queued) {
-      this.error(at, `'${label}' cannot be queued — a queued call runs after the activity run, where nothing can use what it returns`);
+      this.error(at, neverQueuedMessage(label, fn.neverQueued));
     }
     if (fn.kind === 'effect' && !opts.queued) {
       if (this.mode === 'expression') {
         this.error(at, `'${label}' has effects — services with effects run in after hooks`);
       } else if (this.mode === 'before') {
-        this.error(at, `Before hooks validate only — queue '${label}' in the after hook`);
-      } else if (this.mode === 'after') {
+        // A function that cannot be queued is not told to queue.
+        this.error(at, fn.neverQueued
+          ? `Before hooks validate only — call '${label}' in the after hook`
+          : `Before hooks validate only — queue '${label}' in the after hook`);
+      } else if (this.mode === 'after' && !fn.neverQueued) {
         this.warning(at, `'${label}' has effects — a waiting call is non-transactional; prefer 'queue ${label}(…)'`);
       }
       // 'callback': waiting effect calls are the norm (UI effects), no complaint.
@@ -410,7 +443,7 @@ class Validator {
           if (module === null) {
             this.error(moduleExpr, `Unknown service module '${moduleExpr.name}'`);
           } else {
-            this.serviceCall(module.name, callee.name, callee, stmt.call.args.length, { queued: true });
+            this.serviceCall(module.name, callee.name, callee, stmt.call.args, { queued: true });
           }
         }
         stmt.call.args.forEach((arg) => this.check(arg.value, null));
@@ -747,7 +780,7 @@ class Validator {
         return { kind: 'date' };
       }
       if (object.kind === 'serviceModule') {
-        const shape = this.serviceCall(object.name, method, expr, expr.args.length, { queued: false });
+        const shape = this.serviceCall(object.name, method, expr, expr.args, { queued: false });
         expr.args.forEach((arg) => this.check(arg.value, itemType));
         return shape;
       }

@@ -312,3 +312,38 @@ The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
   Not done as of 2026-12-16.
 - Limits (2026-12-16): 60 seconds per document, 10 seconds per image download,
   30 documents at once.
+
+## Amazon SES (email)
+
+`services.notify.email` sends through Amazon SES v2 in Sydney
+(docs/EMAIL_SERVICE.md). `services/email.ts` is the only file that names SES.
+
+- **Region `ap-southeast-2`.** For now **SES's sandbox**: the user's Gmail is
+  verified as sender and recipient, so mail only goes to verified addresses,
+  and mail sent "from" Gmail through SES may land in spam — accepted for
+  testing. **Before customers**: a domain of ours verified (DKIM, SPF, DMARC
+  records) and **production access** requested. Pricing: new SES use in
+  Sydney starts on the Essentials plan; no free tier.
+- **An IAM user allowed only `ses:SendEmail`** (simple content carries the
+  attachments, so `ses:SendRawEmail` is not needed).
+- **Per environment** (dev, prod): a **configuration set**, so SES reports
+  delivered/bounced/complained. The SNS topic and its HTTPS subscription to
+  `/ses/events` come with EMAIL_SERVICE Part 2.
+- **Server variables** — in `packages/server/.env` for dev (set 2026-12-24,
+  topic not yet); on Vercel per environment:
+
+| Variable | Holds |
+| --- | --- |
+| `FLUXUS_SES_ACCESS_KEY_ID` | the IAM user's access key id |
+| `FLUXUS_SES_SECRET_ACCESS_KEY` | its secret |
+| `FLUXUS_SES_REGION` | `ap-southeast-2` |
+| `FLUXUS_SES_CONFIGURATION_SET` | this environment's configuration set |
+| `FLUXUS_SES_TOPIC_ARN` | this environment's SNS topic (Part 2) |
+| `FLUXUS_EMAIL_FROM` | the address mail is sent from, under the org's name |
+
+- **Not configured** (any of the key id, secret, region or from address
+  unset): an email's row turns `failed`, "Email is not configured", and the
+  email goes to the server log. Nothing else changes.
+- **Sent after the answer**: `src/vercel.ts` passes Vercel's `waitUntil`
+  (`@vercel/functions`) to the app, so a send that outlasts the response is
+  not cut short. `src/lambda.ts` (not deployed) passes none — its sends may be.

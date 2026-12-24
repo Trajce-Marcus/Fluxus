@@ -3,6 +3,7 @@
 // EvalHosts for script execution. Scripts use short type names (records.assets),
 // the store uses prefixed ids (rt_assets) — the bridge owns that translation.
 
+import type { RunHandle } from './services/notify';
 import { withModelTypes, resolvedCaptureLists } from './modelProjection';
 import { FkPointer, PdfValue, parseFunction, servicesSchema, type DslRecord, type DslSchema, type EvalHost, type QueryExpr, type Quotas, type RecordQuery, type RecordsHost, type RecordsMutationHost, type ServiceModuleDef, type WriteThroughMutationHost } from '@fluxus/dsl';
 import type {
@@ -460,6 +461,13 @@ export interface ScriptContext {
    */
   addActivity?: StartActivity;
   /**
+   * The activity in progress, for a service declaring `takesRun`
+   * (EMAIL_SERVICE 1.3). The engine makes it for an activity's after hook,
+   * when the record exists; it reaches the evaluator as `EvalHost.runHandle`,
+   * never a root a script can read.
+   */
+  runHandle?: RunHandle;
+  /**
    * Per-call interpreter limits, merged over DEFAULT_QUOTAS. Absent → the
    * defaults, which is what hooks and page evaluation use. The DSL editor's
    * server call (`scripts.query`) raises them: it is an operation admin's
@@ -713,6 +721,7 @@ export function buildEvalHost(
     services,
     functions: resolveFunctions(config),
     invoke: script.invoke,
+    runHandle: script.runHandle,
     // Async queue dispatch failures land after the script returned — console
     // is the workbench's channel for them (a toast slot may take over later).
     onQueuedFailure: (label, message) => console.warn(`[queued ${label}] failed: ${message}`),

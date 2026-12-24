@@ -69,6 +69,7 @@ DSL Editor endpoint. Everywhere else it is an ordinary name, so a field keyed
 - **Capture form** — the standard form a UI activity opens: every attribute type, show conditions, `required`, validation rules, waivers, composites and the before-hook warning decision. One form for every host (shared 2026-08-16, in `@fluxus/page-runtime`); what differs is the **capture host** it is given — how to evaluate an expression, how to reach a GET, where to upload a file, how to resolve a reference's label, and optionally a record picker. A host without a picker (a page, which holds no records) shows a reference as a typed id.
 - **App-triggered run** — *retired 2026-09-28*: it is just an **activity run**, whoever starts it. Earlier text uses it for a run started by a page's named callback rather than a workbench form; the callback contract (the anchor record and declared attributes) is unchanged.
 - **System log (`system_log`)** — reserved attribute on a history entry holding the lines hooks noted via `services.logger` during the run. The pipeline is the log; there is no separate log store. Lines are discarded if no entry commits.
+- **System messages (`system_messages`)** — reserved attribute on an activity history entry holding the ids of the messages the activity sent (rows in `messages` — emails now, text messages later), in order. Always set by the platform, never by a hook (EMAIL_SERVICE 1.3).
 
 ## Language
 

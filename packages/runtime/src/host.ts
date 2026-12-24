@@ -12,12 +12,11 @@
 // before rendering. There is no localStorage fallback by ruling: if the
 // server is down, boot fails loudly.
 
-import { createEngine, buildGeoModule, buildTimeModule, buildMathModule } from '@fluxus/engine';
+import { createEngine, buildGeoModule, buildTimeModule, buildMathModule, buildNotifyModule } from '@fluxus/engine';
 import type { ContextUser } from '@fluxus/engine';
 import { FluxusClient, orgFromPath, type AuthSession, type HostAuth } from '@fluxus/client';
 import { createPageRuntime, type PageRuntime, type PageScroll } from '@fluxus/page-runtime';
-import { NotificationLog } from './store/NotificationLog';
-import { buildNotifyModule } from './services/notify';
+import { NotificationLog, notifySink } from './store/NotificationLog';
 
 // Dormant while hooks run server-side (their notify goes to the server sink);
 // stays wired so the manifest validates and the bell returns with the
@@ -155,7 +154,7 @@ export async function initHost(auth?: HostAuth): Promise<void> {
   createEngine({
     store: client.adapter,
     model: client.model,
-    services: [buildNotifyModule(notificationLog), buildGeoModule(client.adapter), buildTimeModule(), buildMathModule()],
+    services: [buildNotifyModule(notifySink(notificationLog)), buildGeoModule(client.adapter), buildTimeModule(), buildMathModule()],
     user,
   }).reportModelFindings();
 }

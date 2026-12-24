@@ -14,6 +14,7 @@ import { validateModel, reportModelFindings, type Finding, type ValidateModelOpt
 import { buildLoggerModule } from './services/logger';
 import { attributeFieldRef } from './attributeTypes';
 import { newEntryId } from './memoryAdapter';
+import type { RunHandle } from './services/notify';
 import { recordTypesByActivity } from './activityPool';
 import type { AppScope } from './platformApps';
 
@@ -194,6 +195,11 @@ function stripNullCells(value: unknown): unknown {
 // are written on a logged read: a write says how it went by persisting, a read
 // has only what it can state.
 const SYSTEM_OUTCOME = 'system_outcome';
+// The messages an activity sent — emails now, text messages later — by id, in
+// order (EMAIL_SERVICE 1.3, SMS_SERVICE Part 1). Always set by the platform: a
+// value under it from anywhere else is removed, and the key is left off when
+// the activity sent nothing.
+const SYSTEM_MESSAGES = 'system_messages';
 const SYSTEM_DURATION = 'system_duration_ms';
 
 /**
@@ -447,6 +453,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     const record = async (outcome: string) => {
       if (!log || !anchorRecord) return;
       const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, {});
+      delete entryAttributes[SYSTEM_MESSAGES];
       entryAttributes[SYSTEM_OUTCOME] = outcome;
       entryAttributes[SYSTEM_DURATION] = Date.now() - startedAt;
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
@@ -735,11 +742,16 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       // change, the hook's writes, the runs it started. On the in-memory store,
       // which has no transaction, the record map's change stays (tests only).
       // Its queued calls wait for the request's commit, and so never go.
+      //
+      // The hook gets the handle for this activity (EMAIL_SERVICE 1.3) — made
+      // here, when the record exists, even for a create.
+      const messageIds: string[] = [];
       if (activity.after_hook) {
+        const runHandle: RunHandle = { entryId, recordId: targetRecordId, addMessage: (id) => { messageIds.push(id); } };
         try {
           const result = await executeScriptAsync(
             activity.after_hook,
-            evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId) }),
+            evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId), runHandle }),
             { mode: 'mutate' },
           );
           warnings.push(...result.warnings);
@@ -768,6 +780,8 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, waived);
       Object.assign(entryAttributes, serializeFields(hookWritten));
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
+      delete entryAttributes[SYSTEM_MESSAGES];
+      if (messageIds.length > 0) entryAttributes[SYSTEM_MESSAGES] = [...messageIds];
 
       current.entries[place] = {
         recordId: targetRecordId,
