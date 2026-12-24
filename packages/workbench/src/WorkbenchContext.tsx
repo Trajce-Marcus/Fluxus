@@ -12,7 +12,7 @@ import type {
   RunActivityResult,
 } from '@fluxus/engine';
 import type { CaptureHost } from '@fluxus/page-runtime';
-import type { FluxusClient, ListFilter, UploadService } from '@fluxus/client';
+import type { FluxusClient, ListFilter, MessageRow, UploadService } from '@fluxus/client';
 import { NotificationLog, notifySink } from './store/NotificationLog';
 
 // The workbench's own state (CONSOLE_RUNTIME_SPEC §4, M15). Everything
@@ -72,6 +72,8 @@ interface WorkbenchContextValue {
   resolveAttributeDisplayField: (typeId: string, attrKey: string) => string | undefined;
   getReverseRefs: (targetTypeId: string) => ReverseRefEntry[];
   getRecordsByField: (typeId: string, fieldKey: string, value: string) => RecordInstance[];
+  /** The messages sent about a record, newest first (EMAIL_SERVICE Part 3). */
+  fetchMessages: (recordId: string) => Promise<MessageRow[]>;
   /** The client's holding calls (CONSOLE_RECORD_FETCHING §3) — screens use them through the hooks below. */
   fetchRecords: (typeId: string, filter?: ListFilter) => Promise<unknown>;
   releaseRecords: (typeId: string, filter?: ListFilter) => void;
@@ -192,6 +194,7 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
   const fetchRecords = useCallback((typeId: string, filter?: ListFilter) => client.fetchRecords(typeId, filter), [client]);
   const releaseRecords = useCallback((typeId: string, filter?: ListFilter) => client.releaseRecords(typeId, filter), [client]);
   const fetchRecord = useCallback((recordId: string) => client.fetchRecord(recordId), [client]);
+  const fetchMessages = useCallback((recordId: string) => client.fetchMessages(recordId), [client]);
   const releaseRecord = useCallback((recordId: string) => client.releaseRecord(recordId), [client]);
   const isRecordFetched = useCallback((recordId: string) => client.isRecordFetched(recordId), [client]);
 
@@ -284,6 +287,7 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
       fetchRecords,
       releaseRecords,
       fetchRecord,
+      fetchMessages,
       releaseRecord,
       isRecordFetched,
       captureHost,

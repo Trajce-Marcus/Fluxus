@@ -7,11 +7,11 @@
 
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { eq, and, inArray, or, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
 import { APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
-import { attachments, records } from './db/schema';
+import { attachments, messages, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept } from './files';
 import {
   ModelValidationError,
@@ -132,7 +132,7 @@ async function operationContext(ctx: AppContext, operationId: string): Promise<{
  * whatever their roles — and nothing in operations they are not admins of. It
  * governs exactly the calls on the closed list: `activities.run`,
  * `activities.query`, `page.activities`, `records.get`, `records.list`,
- * `scripts.query` and `files.*` — the Console's
+ * `scripts.query`, `files.*` and `messages.forRecord` — the Console's
  * workbench, DSL Editor and page preview. With sign-in off, open, as every
  * gate is.
  */
@@ -1226,6 +1226,50 @@ export const appRouter = t.router({
       }),
   }),
 
+  messages: t.router({
+    /**
+     * The messages sent about one record, newest first (EMAIL_SERVICE Part 3)
+     * — the workbench record view's Messages list. Operation admins only, as
+     * every workbench read without an app. A deleted record's messages are
+     * kept and still answered; an app's own activity's messages are on its
+     * app's record, which the workbench does not open.
+     */
+    forRecord: t.procedure
+      .input(z.object({ operationId: operationInput, recordId: z.string().min(1) }))
+      .query(async ({ ctx, input }): Promise<MessageRow[]> => {
+        try {
+          await resolveUser(ctx, input.operationId);
+          const op = await getOperation(ctx.db, input.operationId);
+          await requireNoAppCaller(ctx, op);
+          const rows = await ctx.db
+            .select()
+            .from(messages)
+            .where(and(eq(messages.operationId, input.operationId), eq(messages.recordId, input.recordId)))
+            .orderBy(desc(messages.createdAt));
+          // Attachments go out as a file field's value does: with their details.
+          const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r) => r.attachmentIds.map((id) => ({ id }))));
+          return rows.map((r, i) => ({
+            id: r.id,
+            channel: r.channel,
+            entryId: r.entryId,
+            to: r.toAddress,
+            replyTo: r.replyTo,
+            subject: r.subject,
+            body: r.body,
+            attachments: files[i],
+            status: r.status,
+            attempts: r.attempts,
+            error: r.error,
+            createdAt: r.createdAt.toISOString(),
+            sentAt: r.sentAt?.toISOString() ?? null,
+            outcomeAt: r.outcomeAt?.toISOString() ?? null,
+          }));
+        } catch (err) {
+          rethrow(err);
+        }
+      }),
+  }),
+
   activities: t.router({
     run: t.procedure
       .input(
@@ -1648,6 +1692,27 @@ function scriptError(err: unknown): NonNullable<ScriptQueryResult['error']> {
  * error: the editor shows the message against the source, and a tRPC error
  * would lose the position and read as a transport failure.
  */
+/** One message as `messages.forRecord` answers it (EMAIL_SERVICE Part 3). */
+export interface MessageRow {
+  id: string;
+  /** 'email' (later 'sms'). */
+  channel: string;
+  /** The activity history entry that holds its id. */
+  entryId: string;
+  to: string;
+  replyTo: string | null;
+  subject: string | null;
+  body: string;
+  /** Its files, with their details, in order; one no longer found stays `{ id }`. */
+  attachments: Record<string, unknown>[];
+  status: string;
+  attempts: number;
+  error: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  outcomeAt: string | null;
+}
+
 export interface ScriptQueryResult {
   /** The expression's value, as JSON. Null when the script failed. Dates are
    *  wall-clock text and FkPointers are their ids — see `forWire`. */

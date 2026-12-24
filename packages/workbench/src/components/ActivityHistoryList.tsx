@@ -1,11 +1,14 @@
 import { ActivityCard } from './ActivityCard';
 import type { RecordInstance } from '@fluxus/engine';
+import type { MessageRow } from '@fluxus/client';
 
 interface Props {
   record: RecordInstance;
+  /** The record's messages, for each entry's "N messages" (EMAIL_SERVICE Part 3). */
+  messages?: MessageRow[];
 }
 
-export function ActivityHistoryList({ record }: Props) {
+export function ActivityHistoryList({ record, messages }: Props) {
   const history = record.activityHistory;
 
   return (
@@ -18,7 +21,7 @@ export function ActivityHistoryList({ record }: Props) {
       ) : (
         <div>
           {history.map((entry, i) => (
-            <ActivityCard key={`${entry.activityId}-${i}`} entry={entry} />
+            <ActivityCard key={`${entry.activityId}-${i}`} entry={entry} messages={messages} />
           ))}
         </div>
       )}

@@ -88097,6 +88097,42 @@ var appRouter = t.router({
       }
     })
   }),
+  messages: t.router({
+    /**
+     * The messages sent about one record, newest first (EMAIL_SERVICE Part 3)
+     * — the workbench record view's Messages list. Operation admins only, as
+     * every workbench read without an app. A deleted record's messages are
+     * kept and still answered; an app's own activity's messages are on its
+     * app's record, which the workbench does not open.
+     */
+    forRecord: t.procedure.input(external_exports.object({ operationId: operationInput, recordId: external_exports.string().min(1) })).query(async ({ ctx, input }) => {
+      try {
+        await resolveUser(ctx, input.operationId);
+        const op2 = await getOperation(ctx.db, input.operationId);
+        await requireNoAppCaller(ctx, op2);
+        const rows = await ctx.db.select().from(messages).where(and(eq(messages.operationId, input.operationId), eq(messages.recordId, input.recordId))).orderBy(desc(messages.createdAt));
+        const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r5) => r5.attachmentIds.map((id) => ({ id }))));
+        return rows.map((r5, i5) => ({
+          id: r5.id,
+          channel: r5.channel,
+          entryId: r5.entryId,
+          to: r5.toAddress,
+          replyTo: r5.replyTo,
+          subject: r5.subject,
+          body: r5.body,
+          attachments: files[i5],
+          status: r5.status,
+          attempts: r5.attempts,
+          error: r5.error,
+          createdAt: r5.createdAt.toISOString(),
+          sentAt: r5.sentAt?.toISOString() ?? null,
+          outcomeAt: r5.outcomeAt?.toISOString() ?? null
+        }));
+      } catch (err) {
+        rethrow(err);
+      }
+    })
+  }),
   activities: t.router({
     run: t.procedure.input(
       external_exports.object({

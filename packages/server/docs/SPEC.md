@@ -813,7 +813,7 @@ no app, so it is for admins of operation '<id>' only"), who then reads every
 record in it, whatever their roles — and nothing in operations they are not
 admins of. A closed list: `activities.run`, `activities.query`,
 `page.activities`, `records.get`, `records.list`,
-`scripts.query` and `files.*` — the Console's
+`scripts.query`, `files.*` and `messages.forRecord` — the Console's
 workbench, DSL Editor and page preview. They follow the record type's workflow
 and the activity's own condition only. A solution admin who wants to work on an
 operation's records must also be its admin. Open to the operation's users,
@@ -1499,6 +1499,16 @@ retried; refusals not). `attempts` from `$metadata.attempts`, which the SDK
 sets on every request error, network failures included; an error raised
 before any request carries none and counts as 0. Not configured (key id,
 secret, region or from address unset) → null.
+
+**`messages.forRecord(operationId, recordId)`** (EMAIL_SERVICE Part 3, built
+2026-12-24) — the record's messages, newest first, for the workbench's
+Messages list: operation admins only (the no-app rule). Each row as
+`MessageRow` (exported): `id`, `channel`, `entryId`, `to`, `replyTo`,
+`subject`, `body`, `attachments` (with their details, as a file field's value
+goes out — `fillStoredFiles`), `status`, `attempts`, `error`, `createdAt`,
+`sentAt`, `outcomeAt`. Answers by `record_id`, so a deleted record's messages
+still come back; an app's own activity's are on its app's record, which the
+workbench does not open.
 
 **Wiring**: `loadOperationHost(…, extras)` takes `emailSender` (absent: SES
 from the environment; null: none) and `waitUntil`; the router passes

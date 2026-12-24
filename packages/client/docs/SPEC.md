@@ -120,6 +120,11 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    record data changed, and the light entry the read produces is of no interest
    to the browser that caused it, so refreshing would double the round trips of
    every page that reads.
+4b. **`fetchMessages(recordId)`** (EMAIL_SERVICE Part 3, 2026-12-24) —
+   `messages.forRecord`: the messages sent about a record, newest first, as
+   `MessageRow` (re-exported from the server). Not held in the snapshot — a
+   message's status changes after the activity that sent it is saved — so
+   each call reads them as they are now.
 4a. **`pageActivities(items)`** (2026-10-11,
    [ACTIONS_OFFERED_BY_SERVER](../../../docs/archive/ACTIONS_OFFERED_BY_SERVER.md)) —
    `page.activities` on the server: which actions each item offers the

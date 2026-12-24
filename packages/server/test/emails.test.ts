@@ -240,3 +240,39 @@ describe('the commit', () => {
     expect(ran).toEqual(['third']);
   });
 });
+
+describe('messages.forRecord (EMAIL_SERVICE Part 3)', () => {
+  it('answers the record’s messages, newest first, with their files’ details', async () => {
+    const id = await setUp(`let pdf = services.pdf.render('tpl_report', { title: context.record.job_no })
+let file = services.files.save(pdf, 'report', 'Report')
+context.record.addActivity('act_report_jobs', { report: file })
+services.notify.email({ to: context.record.customer_email, subject: 'Your report', body: 'Attached.', attachments: [file] })`);
+    await send(id);
+    await settleEmailSends();
+    await send(id);
+    await settleEmailSends();
+
+    const rows = await caller().messages.forRecord({ operationId: OP, recordId: id });
+    expect(rows).toHaveLength(2);
+    expect(rows[0].createdAt >= rows[1].createdAt).toBe(true);
+    expect(rows[0]).toMatchObject({ channel: 'email', to: 'customer@example.com', subject: 'Your report', body: 'Attached.', status: 'sent', attempts: 1, error: null });
+    expect(rows[0].attachments[0]).toMatchObject({ name: 'Report.pdf', mime: 'application/pdf' });
+    const entries = (await job(id)).activityHistory.filter((e) => e.activityId === 'act_send_jobs');
+    expect(rows.map((r) => r.entryId).sort()).toEqual(entries.map((e) => e.id).sort());
+    expect(await caller().messages.forRecord({ operationId: OP, recordId: 'nothing-here' })).toEqual([]);
+  });
+
+  it('is for operation admins only when sign-in is on', async () => {
+    const { createDbRolesResolver } = await import('../src/auth');
+    const { appointOpAdmin, inviteUser, addOpUser } = await import('../src/host');
+    const id = await setUp(SEND);
+    await send(id);
+    await inviteUser(db, { email: 'admin@example.com' });
+    await appointOpAdmin(db, { operationId: OP, email: 'admin@example.com' });
+    await inviteUser(db, { email: 'user@example.com' });
+    await addOpUser(db, { operationId: OP, email: 'user@example.com' });
+    const as = (email: string) => appRouter.createCaller({ db, user: { id: email, name: email, email, roles: [] }, roles: createDbRolesResolver(db), authConfigured: true });
+    expect(await as('admin@example.com').messages.forRecord({ operationId: OP, recordId: id })).toHaveLength(1);
+    await expect(as('user@example.com').messages.forRecord({ operationId: OP, recordId: id })).rejects.toThrow(/names no app, so it is for admins of operation/);
+  });
+});

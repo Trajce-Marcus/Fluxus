@@ -26,7 +26,7 @@ import type {
   SolutionModel,
   WorkflowRawDef,
 } from '@fluxus/engine';
-import type { AppRouter, ScriptQueryResult } from '@fluxus/server';
+import type { AppRouter, MessageRow, ScriptQueryResult } from '@fluxus/server';
 import { runUpload, type Descriptor, type PresignRequest, type Presigned, type UploadService } from './upload';
 import { BrowserPerf, perfLink, type PageOpenHandle } from './perf';
 
@@ -40,7 +40,7 @@ export type {
   Exif,
 } from './upload';
 export { sha256Hex, readExif, dmsToDecimal, runUpload } from './upload';
-export type { ScriptQueryResult } from '@fluxus/server';
+export type { MessageRow, ScriptQueryResult } from '@fluxus/server';
 export type { PageOpenHandle } from './perf';
 export { createHostAuth } from './auth';
 export type { AuthSession, HostAuth } from './auth';
@@ -1206,6 +1206,15 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    * TRPCClientError — the editor needs the message and its position to show
    * against the source. Transport and gate failures still throw.
    */
+  /**
+   * The messages sent about a record, newest first (EMAIL_SERVICE Part 3) —
+   * the workbench's Messages list. Operation admins only; not held in the
+   * snapshot, so each call reads them as they are now.
+   */
+  async fetchMessages(recordId: string): Promise<MessageRow[]> {
+    return await this.trpc.messages.forRecord.query({ operationId: this.operationId, recordId });
+  }
+
   async runScript(input: { source: string; recordId?: string }): Promise<ScriptQueryResult> {
     return (await this.trpc.scripts.query.query({
       operationId: this.operationId,

@@ -4,7 +4,12 @@
 review and the user's answers: emails now follow the attachments pattern, and
 the person no longer waits for the send. Second cold review folded in (same
 day); all names approved. **Part 1 BUILT 2026-12-24** (see *As built* at the
-end); Parts 2–4 not built. Direction: BLUEPRINT *Documents and email*. First user:
+end). **Part 2 skipped for now** (the user, 2026-12-24: the reports are
+information nothing depends on — rows stay `sent`; it comes back with a
+non-local dev deployment, which SNS needs to reach; the dev configuration
+set's SNS event destination and topic are already set up). **Part 3 BUILT
+2026-12-24**; Part 4 not built. Cold tests: after Part 3 (moved from Part 2)
+and after Part 4. Direction: BLUEPRINT *Documents and email*. First user:
 inspections Part 2 — Send Report Ready and Record Payment
 (`solutions/inspections/docs/SPEC.md` *Emails*).
 
@@ -511,6 +516,19 @@ What the build found or decided where this spec said "checked at build":
   worst case (§5). No live send has been made yet.
 - Bundle `api/index.mjs` grew from 2.1 MB to 3.3 MB (the SES client).
 - **The shared table is migration 0030, not a rewritten 0029**: 0029 had already been applied to Neon dev (empty), and Drizzle skips a migration whose journal date is not newer than the last applied — it does not compare names (the user chose 0030, 2026-12-24). On Postgres 18 (Neon) the table's NOT NULL constraints keep their `emails_*_not_null` names; PGlite has none to rename.
+
+## As built — Part 3 (2026-12-24)
+
+- **Route `messages.forRecord`** answers `MessageRow`s (server, re-exported by
+  the client, `fetchMessages`); attachments come with their details.
+- **The workbench's Messages list sits above Activity History**, the problem
+  statuses in red; a text message (later) shows the start of its body where an
+  email shows its subject.
+- **The list is read from the server, not the snapshot**, and read again on
+  every snapshot refresh — so the status right after an activity may still be
+  `ready`; it is current the next time the record view refreshes.
+- **The entry shows "✉ N messages"** (the SMS spec's wording, not "N
+  email(s)"), opening those messages in a dialog.
 
 ## Not in this spec
 

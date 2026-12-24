@@ -3,6 +3,8 @@ import { useHeldRecord, useWorkbench } from '../WorkbenchContext';
 import { RecordDetails } from './RecordDetails';
 import { RelatedRecords } from './RelatedRecords';
 import { ActivityHistoryList } from './ActivityHistoryList';
+import { MessagesList, useRecordMessages } from './MessagesList';
+import type { RecordInstance } from '@fluxus/engine';
 import { AvailableActivities } from './AvailableActivities';
 import { SchemaNavigator } from './SchemaNavigator';
 import { NoOperationNotice } from './OperationPicker';
@@ -183,7 +185,7 @@ export function RecordView() {
         <RecordDetails record={viewedRecord} typeDef={viewedTypeDef} navigateTo={navigateTo} />
         <RelatedRecords typeId={viewedTypeDef.id} recordId={viewedRecord.id} navigateTo={navigateTo} />
         <div style={{ borderTop: '1px solid #f1f5f9', margin: '16px 0' }} />
-        <ActivityHistoryList record={viewedRecord} />
+        <RecordMessages record={viewedRecord} />
 
         {showSchemaNav && (
           <SchemaNavigator
@@ -192,6 +194,17 @@ export function RecordView() {
           />
         )}
       </div>
+    </>
+  );
+}
+
+/** The record's messages and its activity history, reading the messages once for both. */
+function RecordMessages({ record }: { record: RecordInstance }) {
+  const messages = useRecordMessages(record.id);
+  return (
+    <>
+      <MessagesList messages={messages} />
+      <ActivityHistoryList record={record} messages={messages} />
     </>
   );
 }

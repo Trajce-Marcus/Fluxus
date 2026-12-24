@@ -1,23 +1,16 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { AUTOMATION_AUTHOR, compositeSubs } from '@fluxus/engine';
 import type { ActivityDef, ActivityHistoryEntry } from '@fluxus/engine';
 import { useWorkbench } from '../WorkbenchContext';
-import { FileChips, PhotoThumbs, isDescriptorValue } from '@fluxus/page-runtime';
-import type { UploadService } from '@fluxus/client';
+import { isDescriptorValue } from '@fluxus/page-runtime';
+import type { MessageRow } from '@fluxus/client';
+import { ValueCell } from './ValueCell';
+import { MessagesDialog } from './MessagesList';
 
 interface Props {
   entry: ActivityHistoryEntry;
-}
-
-/** Render one entry value: descriptor bags as thumbs/chips, else plain text. */
-function ValueCell({ value, uploads }: { value: unknown; uploads: UploadService }) {
-  if (isDescriptorValue(value)) {
-    const first = (Array.isArray(value) ? value[0] : value) as Record<string, unknown>;
-    return typeof first.thumb_key === 'string' || String(first.mime ?? '').startsWith('image/')
-      ? <PhotoThumbs value={value} uploads={uploads} />
-      : <FileChips value={value} uploads={uploads} />;
-  }
-  return <>{String(value)}</>;
+  /** The record's messages (EMAIL_SERVICE Part 3), for the entry's "N messages". */
+  messages?: MessageRow[];
 }
 
 /**
@@ -28,7 +21,7 @@ function ValueCell({ value, uploads }: { value: unknown; uploads: UploadService 
  * `attr.sub` key, cells in sub-attribute order. Keys the definition doesn't
  * know (system_log, hook-written extras, older-config entries) follow in
  * entry order — except `system_messages`, a list of message ids that
- * means nothing as text; the record's Messages list will show them
+ * means nothing as text: the card shows "N messages" instead, opening them
  * (EMAIL_SERVICE Part 3).
  */
 function displayRows(entry: ActivityHistoryEntry, activity: ActivityDef | undefined): [string, unknown][] {
@@ -77,8 +70,13 @@ function displayRows(entry: ActivityHistoryEntry, activity: ActivityDef | undefi
   return rows;
 }
 
-export function ActivityCard({ entry }: Props) {
+export function ActivityCard({ entry, messages = [] }: Props) {
   const { selectedRecordType, uploads } = useWorkbench();
+  const [showMessages, setShowMessages] = useState(false);
+  // The messages the activity sent, by the ids its entry holds, in order.
+  const held = entry.capturedAttributes.system_messages;
+  const messageIds = Array.isArray(held) ? held.filter((id): id is string => typeof id === 'string') : [];
+  const sent = messageIds.map((id) => messages.find((m) => m.id === id)).filter((m): m is MessageRow => m !== undefined);
   const activity = selectedRecordType?.workflow.activities.find(a => a.id === entry.activityId);
   const ts = new Date(entry.timestamp).toLocaleString();
   const waived = entry.waived ?? {};
@@ -123,6 +121,23 @@ export function ActivityCard({ entry }: Props) {
               ⊘ <span style={{ fontWeight: 500 }}>{k}</span> — can't provide: {reason}
             </div>
           ))}
+        </div>
+      )}
+      {messageIds.length > 0 && (
+        <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed #e2e8f0' }}>
+          <button
+            onClick={() => setShowMessages(true)}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, color: '#2563eb' }}
+          >
+            ✉ {messageIds.length} message{messageIds.length === 1 ? '' : 's'}
+          </button>
+          {showMessages && (
+            <MessagesDialog
+              title={`Sent by ${entry.activityName}`}
+              messages={sent}
+              onClose={() => setShowMessages(false)}
+            />
+          )}
         </div>
       )}
       {entry.warnings && entry.warnings.length > 0 && (
