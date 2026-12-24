@@ -240,6 +240,11 @@ events to an **SNS topic in Sydney**, which posts them to the server.
 
 ## Part 4 — Shown with emails
 
+**Done by the email build's Parts 3–4** (checked 2026-12-24, after SMS
+Part 2): both lists already label `sms` as "Text", show the body's start
+where there is no subject, and leave reply-to and attachments off when
+empty; nothing was added here.
+
 The workbench record view's and the Console's Messages lists (Part 1) show
 text messages beside emails: when, kind, to, subject (email) or the start of
 the body (text message), status. Opening a text message shows its body as
