@@ -75,11 +75,13 @@ columns exist today; the install path doesn't).
    every mutation, from any surface, lands in the append-only activity history.
    That history is the audit trail and the only log of working data, and the
    source reporting is projected from. Once inside an activity run, its hooks
-   may create or change records of any type. Two things sit outside:
-   performance logging (timing, never working data — *Performance logging*),
-   and the Console's setup of an operation's apps list, which is not working
+   may create or change records of any type. Three things sit outside:
+   performance logging (timing, never working data — *Performance logging*);
+   the Console's setup of an operation's apps list, which is not working
    data and is written directly, each change still leaving a history entry on
-   that app's record.
+   that app's record; and the `emails` table — each email an activity sends,
+   whose status changes after the activity is saved, while the activity
+   history entry holds its id (*Documents and email*).
 2. **One language everywhere.** A query written for a page binding is the same
    language as a hook or a headless call.
 3. **Scripts are scope-blind.** A script never names its org or operation;
@@ -458,10 +460,17 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
 **Direction:**
 
 - **Real email delivery.** `services.notify.email` writes to the server log
-  today and delivers nothing. It will send through a provider (Postmark or SES;
-  not chosen), from the org's own domain, and can **attach a file saved on a
-  record**. **Failed sends get no handling in the platform for now** —
-  follow-up is human.
+  today and delivers nothing. It will send through **Amazon SES in Sydney**
+  (the user, 2026-12-24 — Sydney is required; of Postmark, Resend, Mailgun and
+  SES only SES offers it self-serve), and can **attach a file saved on a
+  record**. **Every email is recorded with its outcome, the way a file is**:
+  a row of its own, whose id the activity's history entry holds; it is sent
+  only once that activity is saved, and it is not history, because its status
+  changes afterwards. The person does not wait for the send. Failures are visible to operation admins; **the
+  follow-up stays human.** The details are the email spec's:
+  [EMAIL_SERVICE](EMAIL_SERVICE.md).
+- **Later: each org sends from its own domain.** Until then every email comes
+  from one Fluxus address under the org's name (the user, 2026-12-24).
 - **A page component that opens a file saved on a record** — a platform
   component, like `Photos`.
 - **Later:** a cleanup of stored files nothing points to (*Files*).
@@ -841,3 +850,11 @@ it went, and why. The current rule is in the section named.
 - **Only an app's activity list may carry a condition** (apps Part 2,
   2026-10) → reversed 2026-12-21: it made two kinds of workflow where one will
   do. Not built yet. *Workflows — one kind.*
+- **Failed emails get no handling in the platform** (2026-10-10) → reversed
+  2026-12-24: a failure could reach only the server log, where no person
+  looks. Emails are now recorded with their outcome and failures shown to
+  admins; the follow-up itself stays human. *Documents and email.*
+- **`services.notify.email` "preferably queued"** (DSL_SPEC, inspections SPEC
+  *Emails*) → reversed 2026-12-24: an email is sent once its activity is
+  saved, by itself, like a file kept only once an entry holds it; `queue` on
+  it is refused. *Documents and email.*
