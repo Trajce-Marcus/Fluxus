@@ -3,7 +3,7 @@ import { useHeldRecord, useWorkbench } from '../WorkbenchContext';
 import { RecordDetails } from './RecordDetails';
 import { RelatedRecords } from './RelatedRecords';
 import { ActivityHistoryList } from './ActivityHistoryList';
-import { MessagesList, useRecordMessages } from './MessagesList';
+import { MessagesList, sentByHistory, useRecordMessages } from './MessagesList';
 import type { RecordInstance } from '@fluxus/engine';
 import { AvailableActivities } from './AvailableActivities';
 import { SchemaNavigator } from './SchemaNavigator';
@@ -203,7 +203,7 @@ function RecordMessages({ record }: { record: RecordInstance }) {
   const messages = useRecordMessages(record.id);
   return (
     <>
-      <MessagesList messages={messages} />
+      <MessagesList messages={messages} sentBy={sentByHistory(record.activityHistory)} />
       <ActivityHistoryList record={record} messages={messages} />
     </>
   );

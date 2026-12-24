@@ -527,6 +527,9 @@ What the build found or decided where this spec said "checked at build":
 - **The list is read from the server, not the snapshot**, and read again on
   every snapshot refresh — so the status right after an activity may still be
   `ready`; it is current the next time the record view refreshes.
+- **"Sent by"** — the activity that sent it, from the record's own history by
+  the message's entry id — in the list and the dialog (the user, 2026-12-24,
+  after seeing the list: nothing said what had sent a message).
 - **The entry shows "✉ N messages"** (the SMS spec's wording, not "N
   email(s)"), opening those messages in a dialog.
 

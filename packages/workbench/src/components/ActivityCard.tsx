@@ -135,6 +135,7 @@ export function ActivityCard({ entry, messages = [] }: Props) {
             <MessagesDialog
               title={`Sent by ${entry.activityName}`}
               messages={sent}
+              sentBy={() => ({ activityName: entry.activityName, timestamp: entry.timestamp })}
               onClose={() => setShowMessages(false)}
             />
           )}
