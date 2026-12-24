@@ -1,7 +1,7 @@
 # SMS service — spec
 
-**Status: DRAFT 2026-12-24.** Nothing built, not yet cold-reviewed; the
-shared-table names (§8) approved. Direction: BLUEPRINT *Documents and email*.
+**Status: DRAFT 2026-12-24.** Nothing built, not yet cold-reviewed; all
+names (§8) approved. Direction: BLUEPRINT *Documents and email*.
 Built on the email service ([EMAIL_SERVICE](EMAIL_SERVICE.md)). **The shared
 table (Part 1) is made by the email build's Part 1**, before it is committed;
 **Parts 2–4 are built after the email build is finished** (its four parts and
@@ -54,9 +54,9 @@ The user's, 2026-12-24:
   build, 2026-12-24): engine owns manifest and shape check, hosts own a
   `NotifySink` (`user`, `email`), `RunHandle.addEmail` puts ids on the entry
   under `system_emails`.
-- **The `emails` table** (`server/src/db/schema.ts:532-557`, migration 0029):
-  `to_address`, `subject` not null, `ses_message_id`; indexes named
-  `emails_*`.
+- **The `emails` table** as first built (migration 0029, already applied on
+  Neon dev): `to_address`, `subject` not null, `ses_message_id`; indexes
+  named `emails_*`.
 - **AWS End User Messaging SMS supports Australia** with **sender IDs** (a
   name, 3–11 letters and digits) **and long codes** (a number); MMS is not
   supported there. A sender ID needs an **Australian registration with AWS,
@@ -79,11 +79,10 @@ The user's, 2026-12-24:
 
 ## Part 1 — One table for messages
 
-**Done inside the email build's Part 1**, before that is committed (the
-user, 2026-12-24) — nothing had been sent, so no saved activity history entry
-holds `system_emails` and there is no second migration. No change in
-behaviour; email works as before. Recorded here so the SMS parts can rely on
-it; EMAIL_SERVICE carries the names from then on.
+**Done inside the email build's Part 1**, committed 956eaa0 (the user,
+2026-12-24) — nothing had been sent, so no saved activity history entry held
+`system_emails`. No change in behaviour; email works as before. Recorded here
+so the SMS parts can rely on it; EMAIL_SERVICE carries the names from then on.
 
 | Was | Becomes |
 | --- | --- |
@@ -98,7 +97,10 @@ it; EMAIL_SERVICE carries the names from then on.
 | workbench and Console "Emails" | "Messages", with a column for the kind |
 
 - `reply_to` and `attachment_ids` stay, empty for a text message.
-- Migration 0029 creates `messages` directly.
+- Migrations: 0029 creates `emails` (already applied on Neon dev, so kept);
+  **0030 renames it to `messages`** and makes the changes above (the user's
+  ruling). On Neon the not-null constraints keep their `emails_*` names —
+  cosmetic.
 
 ## Part 2 — The call, the row, the send
 
@@ -235,7 +237,7 @@ failed send never undoes the activity.
 
 | Part | dsl | engine | server | workbench / runtime / console | docs |
 | --- | --- | --- | --- | --- | --- |
-| 1 | *(done by the email build)* | `addMessage`, `system_messages` | migration 0029 as `messages`; store, sender, routes | lists titled "Messages" | EMAIL_SERVICE; SPECs it touches; BLUEPRINT rule 1 |
+| 1 | *(done by the email build)* | `addMessage`, `system_messages` | migration 0030 renames `emails` → `messages`; store, sender | lists titled "Messages" | EMAIL_SERVICE; SPECs it touches; BLUEPRINT rule 1 |
 | 2 | — | `notify.sms` in the shared module + shape and number check; `NotifySink.sms` | server sink `sms`; AWS SMS sender | in-memory sinks log `sms` | DSL_SPEC (110, notify); engine, server SPECs; DEPLOYMENT |
 | 3 | — | — | `/sms/events` | — | server SPEC; DEPLOYMENT |
 | 4 | — | — | routes return both kinds | lists show text messages | workbench, console SPECs |
@@ -250,7 +252,7 @@ column **`channel`** with values **`email`**, **`sms`**;
 **`provider_message_id`**; entry key **`system_messages`**; `addMessage`;
 routes `messages.forRecord`, `messages.list`.
 
-**Awaiting the user's OK**:
+**Then approved, the same day**:
 
 - The spec file `SMS_SERVICE.md`; `services.notify.sms`, its keys `to`,
   `body`, its parameter `sms`.
