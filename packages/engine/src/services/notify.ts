@@ -6,7 +6,7 @@
 //
 // **The engine owns the manifest and the shape check** — the map's keys and
 // types, the files in `attachments`. **Each host owns what happens next**,
-// through a sink: the server writes an `emails` row and sends it once the
+// through a sink: the server writes a `messages` row and sends it once the
 // activity is saved; the in-memory hosts write to their notification centre.
 //
 // `email` takes one argument, a map, because arguments are counted exactly and

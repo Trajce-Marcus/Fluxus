@@ -69,15 +69,17 @@ export async function openSolutionScoped(
   // A design section asked of someone who cannot design here (a link, a
   // remembered route) lands on the overview instead.
   const allowed = sectionsForScope(true).some((x) => x.id === section) ? section : 'overview';
+  // A record opens only in the operation it belongs to: one the caller does
+  // not administer falls back to another operation, where it is not.
+  const recordId = open.recordId && allowed === 'workbench' && currentOperationId === open.operationId ? open.recordId : null;
+  if (open.recordId && !recordId) console.warn('[console] could not open record', open.recordId, 'in operation', open.operationId);
   enterSolutionScope(
     solutionId,
     solutionName,
     { operationId: currentOperationId, operations: administeredOperations },
     allowed,
+    recordId,
   );
-  if (open.recordId && allowed === 'workbench') {
-    shellStore.set((prev) => ({ ...prev, workbenchRecordId: open.recordId! }));
-  }
 }
 
 /** Breadcrumb "All solutions" / any return to workspace scope. */

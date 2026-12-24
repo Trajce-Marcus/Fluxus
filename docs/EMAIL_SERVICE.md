@@ -283,7 +283,7 @@ for it**:
 - **Three attempts**: the SDK's retry (`maxAttempts: 3`, standard mode)
   retries what can succeed on retry — throttling, network, server errors —
   not a refusal. `attempts` from `$metadata.attempts`; where an error carries
-  none (no response at all), counted as 3 — **checked at build**.
+  none (raised before any request) counts as 0 — it never reached SES (checked at build, see *As built*).
 - **Accepted** → `sent`, `sent_at`, `provider_message_id`. **Not** → `failed`,
   the error in `error`.
 - **Stuck**: a row `ready` for more than 15 minutes means the server stopped
@@ -383,7 +383,7 @@ one comes back as a bounce, so the row shows it.
   first — when, kind, to, subject, status. Opening one shows the body, the reply-to,
   the attachments (as links, the way a file field shows) and, when it failed
   or bounced, why. No emails: nothing shown.
-- **An activity history entry with `system_messages`** shows "N email(s)";
+- **An activity history entry with `system_messages`** shows "N messages";
   clicking it opens those emails, each with its status (a `failed` one
   included). **Until Part 3 lands**, Part 1 keeps the workbench's activity
   card from listing `system_messages` as raw ids (`ActivityCard.tsx:28-29`
@@ -531,6 +531,12 @@ What the build found or decided where this spec said "checked at build":
 - **"Sent by"** — the activity that sent it, from the record's own history by
   the message's entry id — in the list and the dialog (the user, 2026-12-24,
   after seeing the list: nothing said what had sent a message).
+- **Order within one activity** (cold test, 2026-12-24): a message's
+  `created_at` is the clock when it was written (`clock_timestamp()`), not the
+  transaction's start, and its id is a UUIDv7 made by the server; both lists
+  sort by `created_at`, then id — so the messages of one activity show in the
+  order sent even where the clock does not tell them apart (PGlite's has
+  milliseconds only).
 - **The entry shows "✉ N messages"** (the SMS spec's wording, not "N
   email(s)"), opening those messages in a dialog.
 

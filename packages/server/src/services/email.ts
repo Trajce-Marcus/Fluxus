@@ -21,7 +21,7 @@
 
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { and, eq, sql } from 'drizzle-orm';
-import type { EmailRequest, NotifySink, RunHandle } from '@fluxus/engine';
+import { newRecordId, type EmailRequest, type NotifySink, type RunHandle } from '@fluxus/engine';
 import type { Db, DbOrTx } from '../db/client';
 import { attachments, messages, operations, orgs } from '../db/schema';
 import type { DatabaseStore } from '../databaseStore';
@@ -252,6 +252,11 @@ export function serverNotifySink(deps: ServerNotifyDeps): NotifySink {
       const [row] = await connection
         .insert(messages)
         .values({
+          // UUIDv7, as records' and entries' ids: ordered by creation even
+          // within one millisecond, so it breaks a tie in `created_at` — which
+          // PGlite's clock (milliseconds only) leaves between the messages of
+          // one activity.
+          id: newRecordId(),
           channel: 'email',
           operationId: deps.operationId,
           recordId: activity.recordId,
@@ -263,6 +268,10 @@ export function serverNotifySink(deps: ServerNotifyDeps): NotifySink {
           attachmentIds: email.attachmentIds,
           status: blank ? 'failed' : 'pending',
           ...(blank ? { error: 'No address to send to' } : {}),
+          // The clock, not the column's `now()` — that is the transaction's
+          // start, the same for every message of one activity, so their order
+          // would be lost (cold test 2026-12-24).
+          createdAt: sql`clock_timestamp()`,
         })
         .returning({ id: messages.id });
       activity.addMessage(row.id);

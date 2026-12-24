@@ -1245,7 +1245,7 @@ export const appRouter = t.router({
             .select()
             .from(messages)
             .where(and(eq(messages.operationId, input.operationId), eq(messages.recordId, input.recordId)))
-            .orderBy(desc(messages.createdAt));
+            .orderBy(desc(messages.createdAt), desc(messages.id));
           // Attachments go out as a file field's value does: with their details.
           const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r) => r.attachmentIds.map((id) => ({ id }))));
           return rows.map((r, i) => ({
@@ -1296,7 +1296,7 @@ export const appRouter = t.router({
             FROM messages m
             LEFT JOIN records r ON r.operation_id = m.operation_id AND r.id = m.record_id
             WHERE m.operation_id = ${input.operationId}
-            ORDER BY problem DESC, m.created_at DESC
+            ORDER BY problem DESC, m.created_at DESC, m.id DESC
             LIMIT 200
           `);
           const rows = (result as unknown as { rows: Record<string, unknown>[] }).rows;

@@ -16,7 +16,9 @@ export function useRecordMessages(recordId: string): MessageRow[] {
   const { operationId, fetchMessages, snapshotVersion } = useWorkbench();
   const [rows, setRows] = useState<MessageRow[]>([]);
   useEffect(() => {
-    if (!operationId) { setRows([]); return; }
+    // Another record's messages never show on this one while its own load.
+    setRows([]);
+    if (!operationId) return;
     let live = true;
     fetchMessages(recordId).then(
       (found) => { if (live) setRows(found); },

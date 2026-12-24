@@ -82840,6 +82840,11 @@ function serverNotifySink(deps) {
       }
       const blank = email.to === "";
       const [row2] = await connection.insert(messages).values({
+        // UUIDv7, as records' and entries' ids: ordered by creation even
+        // within one millisecond, so it breaks a tie in `created_at` — which
+        // PGlite's clock (milliseconds only) leaves between the messages of
+        // one activity.
+        id: newRecordId(),
         channel: "email",
         operationId: deps.operationId,
         recordId: activity.recordId,
@@ -82850,7 +82855,11 @@ function serverNotifySink(deps) {
         body: email.body,
         attachmentIds: email.attachmentIds,
         status: blank ? "failed" : "pending",
-        ...blank ? { error: "No address to send to" } : {}
+        ...blank ? { error: "No address to send to" } : {},
+        // The clock, not the column's `now()` — that is the transaction's
+        // start, the same for every message of one activity, so their order
+        // would be lost (cold test 2026-12-24).
+        createdAt: sql`clock_timestamp()`
       }).returning({ id: messages.id });
       activity.addMessage(row2.id);
       if (blank) return;
@@ -88110,7 +88119,7 @@ var appRouter = t.router({
         await resolveUser(ctx, input.operationId);
         const op2 = await getOperation(ctx.db, input.operationId);
         await requireNoAppCaller(ctx, op2);
-        const rows = await ctx.db.select().from(messages).where(and(eq(messages.operationId, input.operationId), eq(messages.recordId, input.recordId))).orderBy(desc(messages.createdAt));
+        const rows = await ctx.db.select().from(messages).where(and(eq(messages.operationId, input.operationId), eq(messages.recordId, input.recordId))).orderBy(desc(messages.createdAt), desc(messages.id));
         const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r5) => r5.attachmentIds.map((id) => ({ id }))));
         return rows.map((r5, i5) => ({
           id: r5.id,
@@ -88158,7 +88167,7 @@ var appRouter = t.router({
             FROM messages m
             LEFT JOIN records r ON r.operation_id = m.operation_id AND r.id = m.record_id
             WHERE m.operation_id = ${input.operationId}
-            ORDER BY problem DESC, m.created_at DESC
+            ORDER BY problem DESC, m.created_at DESC, m.id DESC
             LIMIT 200
           `);
         const rows = result.rows;

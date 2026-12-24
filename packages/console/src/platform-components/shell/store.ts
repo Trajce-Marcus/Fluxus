@@ -61,9 +61,13 @@ export function enterSolutionScope(
   solutionName: string,
   data: { operationId: string | null; operations: { id: string; name: string }[] } = { operationId: null, operations: [] },
   section = 'overview',
+  /** A record for the workbench to open (EMAIL_SERVICE Part 4) — set in the
+   *  same update, so the workbench sees it whenever it mounts. */
+  workbenchRecordId: string | null = null,
 ): void {
   shellStore.set((prev) => ({
     ...prev,
+    workbenchRecordId,
     solutionId,
     solutionName,
     dataOperationId: data.operationId,

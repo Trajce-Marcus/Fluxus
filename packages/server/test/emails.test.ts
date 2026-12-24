@@ -149,6 +149,10 @@ services.notify.email({ to: 'b@example.com', subject: 'Second', body: '2' })`);
     expect(sent.map((e) => e.subject)).toEqual(['First', 'Second']);
     const entry = (await job(id)).activityHistory.at(-1)!;
     expect((entry.capturedAttributes.system_messages as string[])).toHaveLength(2);
+    // Shown newest first by both lists, in the order the hook sent them
+    // (each written with the clock, not the transaction's start).
+    expect((await caller().messages.forRecord({ operationId: OP, recordId: id })).map((m) => m.subject)).toEqual(['Second', 'First']);
+    expect((await caller().messages.list({ operationId: OP })).map((m) => m.subject)).toEqual(['Second', 'First']);
   });
 });
 
@@ -323,5 +327,28 @@ describe('messages.list (EMAIL_SERVICE Part 4)', () => {
     await addOpUser(db, { operationId: OP, email: 'user@example.com' });
     const user = appRouter.createCaller({ db, user: { id: 'u', name: 'u', email: 'user@example.com', roles: [] }, roles: createDbRolesResolver(db), authConfigured: true });
     await expect(user.messages.list({ operationId: OP })).rejects.toThrow(/names no app, so it is for admins of operation/);
+  });
+});
+
+describe('an app\u2019s own activity', () => {
+  it('sends the same way; its message is on the app\u2019s record and names the app', async () => {
+    const { appFor } = await import('./appFor');
+    const withAppActivity = (): SolutionModel => {
+      const m = model('');
+      // An activity no record type's workflow lists: the app's own (log only).
+      const { record_map: _none, ...own } = act('act_app_mail', 'Mail From App', null, [],
+        `services.notify.email({ to: 'office@example.com', subject: 'From the app', body: 'b' })`);
+      (m.activities as unknown[]).push(own);
+      return m;
+    };
+    await putModel(db, SOL, withAppActivity());
+    const appId = await appFor(db, { solutionId: SOL, operationId: OP, roleIds: [], activities: ['act_app_mail'] });
+    const result = await caller().activities.run({ operationId: OP, appId, activityId: 'act_app_mail', attributes: {} });
+    expect(result.status).toBe('done');
+    await settleEmailSends();
+
+    const [row] = await caller().messages.list({ operationId: OP });
+    expect(row).toMatchObject({ subject: 'From the app', status: 'sent', recordId: appId, recordType: 'rt_sys_apps', appName: 'Test app', sentBy: 'Mail From App' });
+    expect(sent).toHaveLength(1);
   });
 });

@@ -1019,7 +1019,10 @@ rev 6 §0). What the server implements:
   activity: the app's record), `entry_id`, `to_address`, `reply_to`,
   `subject` (null only for a kind without one), `body`, `attachment_ids` (jsonb, in order), `status`, `attempts`,
   `error`, `provider_message_id`, `created_at`, `sent_at`, `outcome_at`; indexed by
-  `(operation_id, created_at)`, `record_id`, `provider_message_id`. No foreign key
+  `(operation_id, created_at)`, `record_id`, `provider_message_id`. The id is
+  a UUIDv7 made by the server and `created_at` the clock at the insert
+  (`clock_timestamp()`, not the transaction's `now()`); both routes sort by
+  `created_at`, then id, so one activity's messages keep the order sent. No foreign key
   to records: an email outlives its record. Written **inside the activity's
   transaction** — nothing has left the platform yet — `pending`, or `failed`
   ("No address to send to") for a blank address. The entry append turns the
