@@ -1,7 +1,7 @@
 # SMS service — spec
 
-**Status: DRAFT 2026-12-24.** Nothing built, not yet cold-reviewed; all
-names (§8) approved. Direction: BLUEPRINT *Documents and email*.
+**Status: DRAFT 2026-12-24.** Nothing built; cold-reviewed once, findings
+and the user's answers folded in (same day); all names (§8) approved. Direction: BLUEPRINT *Documents and email*.
 Built on the email service ([EMAIL_SERVICE](EMAIL_SERVICE.md)). **The shared
 table (Part 1) is made by the email build's Part 1**, before it is committed;
 **Parts 2–4 are built after the email build is finished** (its four parts and
@@ -47,9 +47,11 @@ The user's, 2026-12-24:
 
 - **`services.notify.sms` does not exist**; calling it is refused at save
   ("Service 'notify' has no function 'sms'",
-  `runtime/test/dsl-wiring.test.ts:329-332`). Its only mention is the
-  `queue services.notify.sms(r.contact, …)` example in DSL_SPEC:110, which
-  this spec rewrites. No model can call it, so no conversion.
+  `runtime/test/dsl-wiring.test.ts:329-332`). Its docs mentions are the
+  `queue services.notify.sms(r.contact, …)` examples in DSL_SPEC:110 and
+  GRAMMAR:317, which this spec rewrites; the DSL unit tests use their own
+  registries with an `sms(to, message)` of their own. No model can call it,
+  so no conversion.
 - **The shared notify module** is `engine/src/services/notify.ts` (email
   build, 2026-12-24): engine owns manifest and shape check, hosts own a
   `NotifySink` (`user`, `email`), `RunHandle.addEmail` puts ids on the entry
@@ -125,25 +127,43 @@ Parameter name `sms` (`sms(sms) takes 1 argument`). **In an after hook,
 without `queue`** — `neverQueued` with the reason "services.notify.sms is sent
 once the activity is saved, by itself — call it without queue"; `takesRun`.
 
-- **Fails the hook**: not a map; an unknown key; `body` missing, not text,
+- **Fails the hook**: not a map; an unknown key; `to` given but not text (a
+  number field loses the leading 0 — a mistake in the model, found the first
+  time it runs; the user, 2026-12-24, as email); `body` missing, not text,
   blank, or over the limit (2.5).
-- **Goes on the row** (written `failed`, never sent): `to` blank — "No mobile
-  number to send to"; `to` not an Australian mobile — "Not an Australian
-  mobile number: <as given>". A record lacking a number never stops an
-  activity, as for email.
+- **Goes on the row** (written `failed`, never sent): `to` blank or null —
+  "No mobile number to send to"; `to` not an Australian mobile — "Not an
+  Australian mobile number: <as given>". A record lacking a number never
+  stops an activity, as for email.
 
 ### 2.2 The number
 
-Spaces, dashes and brackets removed; `04xxxxxxxx` → `+614xxxxxxxx`;
-`614…` → `+614…`; `+614xxxxxxxx` kept. Anything else is refused onto the row
-(2.1). The row's `to_address` holds the number as sent (`+614…`), so it can be
-searched one way.
+**The engine checks it** (shape check, same on every host) and hands the host
+an `SmsRequest`: `{ to, number, body }` — `to` as given, trimmed (`''` when
+blank or null); `number` the mobile in `+614…` form, or null when blank or not
+an Australian mobile. The server writes a null-`number` row as `failed` with
+the reason in 2.1.
+
+- Removed first: spaces, dashes, dots, brackets.
+- Then accepted, all becoming `+614` and 8 digits: `04` + 8 digits;
+  `614` + 8 digits; `+614` + 8 digits; `00614` + 8 digits.
+- Anything else — wrong length, a landline, another country — is not an
+  Australian mobile.
+
+The row's `to_address` holds `number` when there is one, so rows can be
+searched one way; otherwise `to` as given (blank stays blank).
 
 ### 2.3 The row
 
 A `messages` row, `channel` `'sms'`, written inside the activity's
 transaction; same statuses and rules as email (EMAIL_SERVICE 1.2–1.3): only
 `ready` rows are sent; saving the entry turns `pending` → `ready`.
+`subject`, `reply_to` null; `attachment_ids` empty.
+
+**`body` holds the text as sent — the org's name already in front** (2.4).
+The server sink adds it when it writes the row, so the lists show exactly
+what the person received, and renaming the org later changes no saved
+message.
 
 | Status | For a text message |
 | --- | --- |
@@ -160,30 +180,45 @@ As email (EMAIL_SERVICE 1.4): after the activity commits, through the same
 `waitUntil` path and guarded `commit()`; the person never waits for it, and a
 failure never reaches them.
 
+- **The send picks the sender by the row's `channel`**: `email` → SES,
+  `sms` → AWS SMS. Today's send path (`server/src/services/email.ts`) reads
+  `subject` and calls SES for every `ready` row; it becomes one path for
+  messages with a sender per channel, and the after-commit chain and the
+  test helper that waits for sends (email-named today) cover both.
 - **`SendTextMessage`**, `@aws-sdk/client-pinpoint-sms-voice-v2`, region
   `ap-southeast-2`, with a configuration set so AWS reports events (Part 3).
 - **Message type `TRANSACTIONAL`.**
 - **From**: the configured sender (`FLUXUS_SMS_SENDER` — a registered sender
   ID such as "Fluxus", or a number; §6).
-- **The org's name goes first in the body**: `<org name>: <body>`. A
+- **The org's name goes first**: `<org name>: <body>` — written into the
+  row's `body` by the server sink (2.3); the send sends `body` unchanged. A
   script cannot name its org (BLUEPRINT rule 3), and one Fluxus sender would
   otherwise leave the person not knowing who wrote — the email service puts
-  the org's name in the From for the same reason.
+  the org's name in the From for the same reason. The org's, not the
+  operation's (the user, 2026-12-24), matching email.
 - **Three attempts** by the SDK's retry, counted as for email.
 - **Accepted** → `sent`, `sent_at`, `provider_message_id`. **Not** →
   `failed`, the error in `error`.
 
-**Not configured** (no `FLUXUS_SMS_*` variables): `failed`, "SMS is not
-configured", and the message goes to the server log.
+**Not configured** — any of `FLUXUS_SMS_ACCESS_KEY_ID`,
+`FLUXUS_SMS_SECRET_ACCESS_KEY`, `FLUXUS_SMS_REGION`, `FLUXUS_SMS_SENDER`
+missing (the configuration set and topic are only for reports, so optional —
+as email): `failed`, "SMS is not configured", and the message goes to the
+server log. Tests inject a sender.
 
 **In-memory hosts** (workbench, runtime): the sink's `sms` writes to the
 notification centre log, as `email` does; nothing sent, no row.
 
 ### 2.5 Limits
 
-- **Body at most 300 characters**, the org's name included — two text
-  messages' worth when plain; each part is charged. A longer body fails the
-  hook.
+- **The script's body at most 300 characters** (the user, 2026-12-24 —
+  real messages should be much shorter). Counted as the person reads them (an
+  emoji is one), checked by the engine, **the org's name not counted** — the
+  engine does not know it. A longer body fails the hook.
+- **Cost**: each part of a text message is charged. 160 plain characters fit
+  one part; **one character outside the plain set** (an em-dash, curly quotes,
+  an emoji, an accented name) **drops a part to 70**, so a 300-character body
+  can cost five parts. Accepted for now; seen on the AWS bill.
 - **Australian mobiles only** (2.2).
 - **One number** in `to`.
 
@@ -198,8 +233,10 @@ events to an **SNS topic in Sydney**, which posts them to the server.
   delivered → `delivered`; the not-delivered events → `bounced`, the event
   type in `error`. Other events (accepted by the carrier, queued) are ignored.
   AWS's exact event names are **to confirm at build**.
-- **Order and unknown ids** as SES: never backwards; an unknown id answers
-  500 so SNS retries.
+- **Order**: `sent` → `delivered` or `bounced`; **both final** for a text
+  message (unlike email, where a delivered email can still bounce or be
+  complained about). `outcome_at` set.
+- **Unknown ids** as SES: an unknown id answers 500 so SNS retries.
 
 ## Part 4 — Shown with emails
 
@@ -219,10 +256,11 @@ failed send never undoes the activity.
 - AWS End User Messaging SMS in `ap-southeast-2`. **For now: the sandbox**,
   with the user's own mobile verified as a destination. **Before customers**:
   production access, and a spending limit raised to fit.
-- **The sender — the user's choice at setup**: a **sender ID** ("Fluxus"),
-  registered with AWS for Australia (weeks) and on ACMA's register, shows a
-  name; a **number** needs neither registration and shows a number. The spec
-  works with either.
+- **The sender for testing: a number** (the user, 2026-12-24) — it needs no
+  registration. Whether the sandbox lets a number send to a verified mobile
+  is **to confirm at setup**. **Before customers**, a **sender ID**
+  ("Fluxus"), registered with AWS for Australia (weeks) and on ACMA's
+  register, may replace it to show a name. The code works with either.
 - **Per environment** (dev, prod): a configuration set with an SNS event
   destination, and an SNS topic with an HTTPS subscription to that server's
   `/sms/events`.
@@ -238,9 +276,9 @@ failed send never undoes the activity.
 | Part | dsl | engine | server | workbench / runtime / console | docs |
 | --- | --- | --- | --- | --- | --- |
 | 1 | *(done by the email build)* | `addMessage`, `system_messages` | migration 0030 renames `emails` → `messages`; store, sender | lists titled "Messages" | EMAIL_SERVICE; SPECs it touches; BLUEPRINT rule 1 |
-| 2 | — | `notify.sms` in the shared module + shape and number check; `NotifySink.sms` | server sink `sms`; AWS SMS sender | in-memory sinks log `sms` | DSL_SPEC (110, notify); engine, server SPECs; DEPLOYMENT |
+| 2 | test registries' `sms(to, message)` (`script-validator.test.ts`, `script.test.ts`, `waiting.test.ts`) left as test-only, or aligned — builder's call | `notify.sms` in the shared module + shape and number check, `SmsRequest`; `NotifySink.sms` | server sink `sms` (org-name prefix, row); one send path picking the sender by `channel`; AWS SMS sender | in-memory sinks log `sms`; `runtime/test/dsl-wiring.test.ts:329-332` (expects "no function 'sms'") rewritten | DSL_SPEC 110 and GRAMMAR 317 examples (`queue services.notify.sms(…)` → the map call, no `queue`); engine, server SPECs; DEPLOYMENT |
 | 3 | — | — | `/sms/events` | — | server SPEC; DEPLOYMENT |
-| 4 | — | — | routes return both kinds | lists show text messages | workbench, console SPECs |
+| 4 | — | — | the `messages.*` routes (built by EMAIL Parts 3–4) return both kinds | lists show text messages | workbench, console SPECs |
 
 Each part: build, tests, its SPECs in the same commit. Cold review before
 Part 2; cold tests after Part 3 and Part 4.
@@ -263,14 +301,22 @@ routes `messages.forRecord`, `messages.list`.
 
 ## 9. Decided while writing — check these
 
+**Answered by the user after the cold review** (2026-12-24): body limit 300
+characters, real messages much shorter (2.5); the **org's** name in front,
+not the operation's (2.4); a `to` that is not text fails the hook (2.1); SMS
+counts as configured only with the four sending variables (2.4); testing
+from a number (§6).
+
 Claude's calls, not discussed:
 
 - **SMS Parts 2–4 built after the email build finishes** (Part 1 inside it).
-- **Australian mobiles only**, local form turned into `+614…` (2.2).
-- **The org's name prefixed to the body by the platform** (2.4).
-- **Body at most 300 characters** (2.5).
+- **Australian mobiles only**, the accepted forms in 2.2.
+- **The org's name written into the row's `body`** when the row is written,
+  so the row holds the text as sent (2.3).
+- **The org's name not counted in the 300** — the engine cannot know it (2.5).
 - **`TRANSACTIONAL`** message type (2.4).
 - **A blank or wrong number goes on the row**, never fails the activity (2.1).
+- **Delivered and bounced both final** for a text message (Part 3).
 - **Separate AWS credentials for SMS** (§6), not shared with SES — each IAM
   user allowed one thing.
 
