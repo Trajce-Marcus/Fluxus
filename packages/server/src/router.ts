@@ -1268,6 +1268,68 @@ export const appRouter = t.router({
           rethrow(err);
         }
       }),
+    /**
+     * Every message of the operation for its admins (EMAIL_SERVICE Part 4):
+     * the problems first — failed, bounced, complained, or still `ready`
+     * after 15 minutes (the server stopped before sending) — then newest
+     * first; at most the newest 200 with every problem among them. Each with
+     * the record it was about: its type, or none when it was deleted; for an
+     * app's own activity, the app's name, since the workbench does not open
+     * an app's record. And the activity that sent it, from that record's
+     * history.
+     */
+    list: t.procedure
+      .input(z.object({ operationId: operationInput }))
+      .query(async ({ ctx, input }): Promise<OperationMessageRow[]> => {
+        try {
+          await resolveUser(ctx, input.operationId);
+          const op = await getOperation(ctx.db, input.operationId);
+          await requireNoAppCaller(ctx, op);
+          const result = await ctx.db.execute(sql`
+            SELECT m.*,
+                   r.type_ref AS record_type,
+                   CASE WHEN r.type_ref = ${APPS_RECORD_TYPE} THEN r.custom_fields->>'label' END AS app_name,
+                   (SELECT e->>'activityName' FROM jsonb_array_elements(r.activity_history) e
+                     WHERE e->>'id' = m.entry_id::text LIMIT 1) AS sent_by,
+                   (m.status IN ('failed', 'bounced', 'complained')
+                     OR (m.status = 'ready' AND m.created_at < now() - interval '15 minutes')) AS problem
+            FROM messages m
+            LEFT JOIN records r ON r.operation_id = m.operation_id AND r.id = m.record_id
+            WHERE m.operation_id = ${input.operationId}
+            ORDER BY problem DESC, m.created_at DESC
+            LIMIT 200
+          `);
+          const rows = (result as unknown as { rows: Record<string, unknown>[] }).rows;
+          const iso = (v: unknown) => (v === null || v === undefined ? null : new Date(v as string | Date).toISOString());
+          const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r) => {
+            const ids = (typeof r.attachment_ids === 'string' ? JSON.parse(r.attachment_ids) : r.attachment_ids) as string[];
+            return ids.map((id) => ({ id }));
+          }));
+          return rows.map((r, i) => ({
+            id: String(r.id),
+            channel: String(r.channel),
+            entryId: String(r.entry_id),
+            to: String(r.to_address),
+            replyTo: (r.reply_to as string | null) ?? null,
+            subject: (r.subject as string | null) ?? null,
+            body: String(r.body),
+            attachments: files[i],
+            status: String(r.status),
+            attempts: Number(r.attempts),
+            error: (r.error as string | null) ?? null,
+            createdAt: iso(r.created_at)!,
+            sentAt: iso(r.sent_at),
+            outcomeAt: iso(r.outcome_at),
+            recordId: String(r.record_id),
+            recordType: (r.record_type as string | null) ?? null,
+            appName: (r.app_name as string | null) ?? null,
+            sentBy: (r.sent_by as string | null) ?? null,
+            problem: r.problem === true || r.problem === 't',
+          }));
+        } catch (err) {
+          rethrow(err);
+        }
+      }),
   }),
 
   activities: t.router({
@@ -1711,6 +1773,20 @@ export interface MessageRow {
   createdAt: string;
   sentAt: string | null;
   outcomeAt: string | null;
+}
+
+/** One message as `messages.list` answers it (EMAIL_SERVICE Part 4). */
+export interface OperationMessageRow extends MessageRow {
+  /** The record it was about. */
+  recordId: string;
+  /** That record's type — null when the record has been deleted. */
+  recordType: string | null;
+  /** For an app's own activity, the app's name: its record is the app's. */
+  appName: string | null;
+  /** The activity that sent it, from the record's history — null when not found. */
+  sentBy: string | null;
+  /** Failed, bounced, complained, or `ready` for more than 15 minutes. */
+  problem: boolean;
 }
 
 export interface ScriptQueryResult {

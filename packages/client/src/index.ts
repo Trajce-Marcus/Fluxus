@@ -26,7 +26,7 @@ import type {
   SolutionModel,
   WorkflowRawDef,
 } from '@fluxus/engine';
-import type { AppRouter, MessageRow, ScriptQueryResult } from '@fluxus/server';
+import type { AppRouter, MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 import { runUpload, type Descriptor, type PresignRequest, type Presigned, type UploadService } from './upload';
 import { BrowserPerf, perfLink, type PageOpenHandle } from './perf';
 
@@ -40,7 +40,7 @@ export type {
   Exif,
 } from './upload';
 export { sha256Hex, readExif, dmsToDecimal, runUpload } from './upload';
-export type { MessageRow, ScriptQueryResult } from '@fluxus/server';
+export type { MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 export type { PageOpenHandle } from './perf';
 export { createHostAuth } from './auth';
 export type { AuthSession, HostAuth } from './auth';
@@ -487,6 +487,13 @@ export class ConsoleClient {
   // its admins only. The menu is saved with `putOperationMenu`.
   listApps(operationId: string): Promise<{ apps: App[]; menu: MenuItem[] }> {
     return this.trpc.apps.list.query({ operationId }) as Promise<{ apps: App[]; menu: MenuItem[] }>;
+  }
+  /**
+   * Every message of an operation, problems first, then newest — at most 200
+   * (EMAIL_SERVICE Part 4). Its admins only.
+   */
+  listMessages(operationId: string): Promise<OperationMessageRow[]> {
+    return this.trpc.messages.list.query({ operationId });
   }
   /** One app with its history, for the dialog that edits it. */
   getApp(operationId: string, appId: string): Promise<App & { activityHistory: ActivityHistoryEntry[] }> {

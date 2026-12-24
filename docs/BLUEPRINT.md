@@ -434,7 +434,7 @@ The first solution to need them is inspections
 a report as a PDF, emailed to a customer who never signs in. Spec:
 [PDF_SERVICE](archive/PDF_SERVICE.md).
 
-**Built 2026-12-16 to 2026-12-23:**
+**Built 2026-12-16 to 2026-12-24:**
 
 - **Templates are part of the solution's model** (`sdm_templates`), edited in
   the Console's Document templates section, loaded only when a PDF is made —
@@ -456,12 +456,19 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
   copy, made the first time it is asked for from a fixed list of widths, kept
   under `sizes/`, deleted by a storage rule after six months. The resizing sits
   behind one function, so Cloudflare's image service can take it over.
+- **Email** (2026-12-24, [EMAIL_SERVICE](EMAIL_SERVICE.md) Parts 1, 3 and 4):
+  `services.notify.email` in an after hook writes a row in the `messages`
+  table, sent through SES in Sydney once the activity is saved, without the
+  person waiting; the outcome on the row. A record shows its messages in the
+  workbench, and an operation's admins see all of them, problems first, in
+  the Console.
 
 **Direction:**
 
-- **Real email delivery.** **Part 1 built 2026-12-24**: `services.notify.email`
-  sends through SES with a row and its outcome; SES reports and showing emails
-  (Parts 2–4) are not built. It sends through **Amazon SES in Sydney**
+- **Real email delivery** — Parts 1, 3 and 4 built (above); **SES's delivery
+  reports (Part 2) are skipped for now** (the user, 2026-12-24: nothing
+  depends on them; they return with a non-local dev deployment, which SNS
+  needs to reach). It sends through **Amazon SES in Sydney**
   (the user, 2026-12-24 — Sydney is required; of Postmark, Resend, Mailgun and
   SES only SES offers it self-serve), and can **attach a file saved on a
   record**. **Every email is recorded with its outcome, the way a file is**:

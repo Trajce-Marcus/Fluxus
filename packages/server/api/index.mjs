@@ -88131,6 +88131,66 @@ var appRouter = t.router({
       } catch (err) {
         rethrow(err);
       }
+    }),
+    /**
+     * Every message of the operation for its admins (EMAIL_SERVICE Part 4):
+     * the problems first — failed, bounced, complained, or still `ready`
+     * after 15 minutes (the server stopped before sending) — then newest
+     * first; at most the newest 200 with every problem among them. Each with
+     * the record it was about: its type, or none when it was deleted; for an
+     * app's own activity, the app's name, since the workbench does not open
+     * an app's record. And the activity that sent it, from that record's
+     * history.
+     */
+    list: t.procedure.input(external_exports.object({ operationId: operationInput })).query(async ({ ctx, input }) => {
+      try {
+        await resolveUser(ctx, input.operationId);
+        const op2 = await getOperation(ctx.db, input.operationId);
+        await requireNoAppCaller(ctx, op2);
+        const result = await ctx.db.execute(sql`
+            SELECT m.*,
+                   r.type_ref AS record_type,
+                   CASE WHEN r.type_ref = ${APPS_RECORD_TYPE} THEN r.custom_fields->>'label' END AS app_name,
+                   (SELECT e->>'activityName' FROM jsonb_array_elements(r.activity_history) e
+                     WHERE e->>'id' = m.entry_id::text LIMIT 1) AS sent_by,
+                   (m.status IN ('failed', 'bounced', 'complained')
+                     OR (m.status = 'ready' AND m.created_at < now() - interval '15 minutes')) AS problem
+            FROM messages m
+            LEFT JOIN records r ON r.operation_id = m.operation_id AND r.id = m.record_id
+            WHERE m.operation_id = ${input.operationId}
+            ORDER BY problem DESC, m.created_at DESC
+            LIMIT 200
+          `);
+        const rows = result.rows;
+        const iso = (v) => v === null || v === void 0 ? null : new Date(v).toISOString();
+        const files = await fillStoredFiles(ctx.db, input.operationId, rows.map((r5) => {
+          const ids = typeof r5.attachment_ids === "string" ? JSON.parse(r5.attachment_ids) : r5.attachment_ids;
+          return ids.map((id) => ({ id }));
+        }));
+        return rows.map((r5, i5) => ({
+          id: String(r5.id),
+          channel: String(r5.channel),
+          entryId: String(r5.entry_id),
+          to: String(r5.to_address),
+          replyTo: r5.reply_to ?? null,
+          subject: r5.subject ?? null,
+          body: String(r5.body),
+          attachments: files[i5],
+          status: String(r5.status),
+          attempts: Number(r5.attempts),
+          error: r5.error ?? null,
+          createdAt: iso(r5.created_at),
+          sentAt: iso(r5.sent_at),
+          outcomeAt: iso(r5.outcome_at),
+          recordId: String(r5.record_id),
+          recordType: r5.record_type ?? null,
+          appName: r5.app_name ?? null,
+          sentBy: r5.sent_by ?? null,
+          problem: r5.problem === true || r5.problem === "t"
+        }));
+      } catch (err) {
+        rethrow(err);
+      }
     })
   }),
   activities: t.router({

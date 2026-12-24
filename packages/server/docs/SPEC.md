@@ -1510,6 +1510,17 @@ goes out — `fillStoredFiles`), `status`, `attempts`, `error`, `createdAt`,
 still come back; an app's own activity's are on its app's record, which the
 workbench does not open.
 
+**`messages.list(operationId)`** (EMAIL_SERVICE Part 4, built 2026-12-24) —
+every message of the operation, for the Console's Messages tab: operation
+admins only (`requireNoAppCaller`, like `apps.*`). **Problems first** —
+`failed`, `bounced`, `complained`, or `ready` for more than 15 minutes — then
+newest, `LIMIT 200` (so every problem is among them). One statement: the
+messages, left-joined to their records — `recordType` (null: deleted),
+`appName` (the app record's `label`, for an app's own activity), `sentBy`
+(the `activityName` of the entry in that record's history whose id the
+message holds), `problem`. Each row an `OperationMessageRow` (exported),
+attachments with their details.
+
 **Wiring**: `loadOperationHost(…, extras)` takes `emailSender` (absent: SES
 from the environment; null: none) and `waitUntil`; the router passes
 `ctx.emailSender` and `ctx.waitUntil`. `ctx.waitUntil` is copied per request

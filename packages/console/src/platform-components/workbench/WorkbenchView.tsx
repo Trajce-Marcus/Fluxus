@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Workbench } from '@fluxus/workbench';
 import { currentSession, openSolution, sdmClient } from '../../sdm-runtime/engine';
 import { shellStore } from '../shell/store';
@@ -21,6 +21,13 @@ function WorkbenchViewComponent() {
     'solutionId', 'dataOperationId', 'dataOperations',
   ]);
   const [error, setError] = useState<string | null>(null);
+  // A record asked for by "Open" on an operation's Messages list (EMAIL_SERVICE
+  // Part 4): taken once, at mount, and cleared from the shell so a later visit
+  // does not open it again.
+  const [openRecordId] = useState<string | null>(() => shellStore.get().workbenchRecordId);
+  useEffect(() => {
+    if (openRecordId) shellStore.set((prev) => ({ ...prev, workbenchRecordId: null }));
+  }, [openRecordId]);
 
   const user = currentSession
     ? { id: currentSession.id, name: currentSession.name, email: currentSession.email, roles: [] }
@@ -56,6 +63,7 @@ function WorkbenchViewComponent() {
         operations={dataOperations}
         operationError={error}
         onSelectOperation={(id) => void selectOperation(id)}
+        openRecordId={openRecordId}
       />
     </div>
   );

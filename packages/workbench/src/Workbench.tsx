@@ -32,9 +32,13 @@ export interface WorkbenchProps {
   /** Why the last switch didn't take — shown under the picker. Without it a
    *  failed re-scope just snaps the control back to the old operation. */
   operationError?: string | null;
+  /** A record to open once the workbench is up — the host's "open this
+   *  record" (the Console's operation Messages list, EMAIL_SERVICE Part 4).
+   *  Read when it changes; the host passes it once, at mount. */
+  openRecordId?: string | null;
 }
 
-export function Workbench({ client, user, operationId = null, operations = [], onSelectOperation, operationError }: WorkbenchProps) {
+export function Workbench({ client, user, operationId = null, operations = [], onSelectOperation, operationError, openRecordId }: WorkbenchProps) {
   return (
     <WorkbenchProvider
       client={client}
@@ -43,6 +47,7 @@ export function Workbench({ client, user, operationId = null, operations = [], o
       operations={operations}
       onSelectOperation={onSelectOperation}
       operationError={operationError}
+      openRecordId={openRecordId}
     >
       {/* The chrome rides in the tree, not in a stylesheet import: the Console
           mounts its shell in a **shadow root**, which a bundler-injected

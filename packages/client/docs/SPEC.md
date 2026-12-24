@@ -120,6 +120,10 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    record data changed, and the light entry the read produces is of no interest
    to the browser that caused it, so refreshing would double the round trips of
    every page that reads.
+4c. **`ConsoleClient.listMessages(operationId)`** (EMAIL_SERVICE Part 4) —
+   `messages.list`: every message of an operation, problems first, as
+   `OperationMessageRow` (a `MessageRow` plus `recordId`, `recordType` — null
+   when deleted — `appName`, `sentBy`, `problem`). Its admins only.
 4b. **`fetchMessages(recordId)`** (EMAIL_SERVICE Part 3, 2026-12-24) —
    `messages.forRecord`: the messages sent about a record, newest first, as
    `MessageRow` (re-exported from the server). Not held in the snapshot — a

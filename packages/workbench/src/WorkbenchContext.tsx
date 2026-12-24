@@ -106,10 +106,12 @@ export interface WorkbenchProviderProps {
   onSelectOperation?: (operationId: string | null) => void;
   /** Surfaced under the picker — a failed switch must not look like a no-op. */
   operationError?: string | null;
+  /** A record to open: fetched by id, then its type and it selected. */
+  openRecordId?: string | null;
   children: React.ReactNode;
 }
 
-export function WorkbenchProvider({ client, user, operationId = null, operations = [], onSelectOperation, operationError, children }: WorkbenchProviderProps) {
+export function WorkbenchProvider({ client, user, operationId = null, operations = [], onSelectOperation, operationError, openRecordId = null, children }: WorkbenchProviderProps) {
   const [tick, setTick] = useState(0);
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
@@ -140,6 +142,30 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
     setSelectedTypeId(null);
     setSelectedRecordId(null);
   }, [client]);
+
+  // Open a record the host asked for (EMAIL_SERVICE Part 4): fetched by id —
+  // held until the workbench unmounts or opens another, so the record view
+  // has it while the type's list loads — then its type and it selected.
+  useEffect(() => {
+    if (!openRecordId || !operationId) return;
+    let live = true;
+    let held = false;
+    client.fetchRecord(openRecordId).then(
+      (record) => {
+        held = true;
+        if (!live) return;
+        setSelectedTypeId(record.typeRef);
+        setSelectedRecordId(record.id);
+      },
+      (err: unknown) => {
+        console.warn('[workbench] could not open record', openRecordId, err instanceof Error ? err.message : err);
+      },
+    );
+    return () => {
+      live = false;
+      if (held) client.releaseRecord(openRecordId);
+    };
+  }, [client, operationId, openRecordId]);
 
   const selectRecordType = useCallback((type: RecordTypeDef) => {
     setSelectedTypeId(type.id);

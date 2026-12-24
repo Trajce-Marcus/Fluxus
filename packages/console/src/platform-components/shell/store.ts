@@ -18,6 +18,9 @@ export interface ShellState {
   dataOperationId: string | null;
   /** The open solution's operations, for the header picker. */
   dataOperations: { id: string; name: string }[];
+  /** A record the workbench is to open once it mounts — set by "Open" on an
+   *  operation's Messages list (EMAIL_SERVICE Part 4), cleared once opened. */
+  workbenchRecordId: string | null;
   /** Bumped on solution open/switch to remount the solution subtree. */
   scopeVersion: number;
   /** Active nav section (registry id) within the current scope. */
@@ -40,6 +43,7 @@ export const shellStore = createContextStore<ShellState>({
   solutionName: null,
   dataOperationId: null,
   dataOperations: [],
+  workbenchRecordId: null,
   scopeVersion: 0,
   activeSection: 'solutions',
   tree: [],

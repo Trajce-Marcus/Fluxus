@@ -276,3 +276,52 @@ services.notify.email({ to: context.record.customer_email, subject: 'Your report
     await expect(as('user@example.com').messages.forRecord({ operationId: OP, recordId: id })).rejects.toThrow(/names no app, so it is for admins of operation/);
   });
 });
+
+describe('messages.list (EMAIL_SERVICE Part 4)', () => {
+  const insert = (values: Record<string, unknown>) => db.insert(messages).values({
+    channel: 'email', operationId: OP, entryId: '00000000-0000-7000-8000-000000000000', toAddress: 'x@example.com',
+    subject: 's', body: 'b', ...values,
+  } as typeof messages.$inferInsert);
+
+  it('problems first, then newest; with the record’s type and the activity that sent it', async () => {
+    const id = await setUp(SEND);
+    await send(id);
+    await settleEmailSends();
+    const blank = await setUp(SEND, '');
+    await send(blank);
+    // The server stopped before sending: `ready` for 20 minutes.
+    await insert({ recordId: id, status: 'ready', subject: 'stuck', createdAt: new Date(Date.now() - 20 * 60_000) });
+    // Ready, but only just — not a problem yet.
+    await insert({ recordId: id, status: 'ready', subject: 'fresh' });
+
+    const rows = await caller().messages.list({ operationId: OP });
+    expect(rows.map((r) => [r.subject ?? '', r.status, r.problem])).toEqual([
+      ['Report ready — J-1', 'failed', true],
+      ['stuck', 'ready', true],
+      ['fresh', 'ready', false],
+      ['Report ready — J-1', 'sent', false],
+    ]);
+    const sent = rows.find((r) => r.status === 'sent')!;
+    expect(sent).toMatchObject({ recordId: id, recordType: 'rt_jobs', appName: null, sentBy: 'Send' });
+  });
+
+  it('a deleted record’s message says so; an app’s own activity’s names the app', async () => {
+    const { appFor } = await import('./appFor');
+    await setUp(SEND);
+    const appId = await appFor(db, { solutionId: SOL, operationId: OP, roleIds: [] });
+    await insert({ recordId: 'gone-record', status: 'sent', subject: 'orphan' });
+    await insert({ recordId: appId, status: 'sent', subject: 'from the app' });
+    const rows = await caller().messages.list({ operationId: OP });
+    expect(rows.find((r) => r.subject === 'orphan')).toMatchObject({ recordType: null, appName: null, sentBy: null });
+    expect(rows.find((r) => r.subject === 'from the app')).toMatchObject({ recordType: 'rt_sys_apps', appName: 'Test app' });
+  });
+
+  it('is for operation admins only when sign-in is on', async () => {
+    const { createDbRolesResolver } = await import('../src/auth');
+    const { inviteUser, addOpUser } = await import('../src/host');
+    await inviteUser(db, { email: 'user@example.com' });
+    await addOpUser(db, { operationId: OP, email: 'user@example.com' });
+    const user = appRouter.createCaller({ db, user: { id: 'u', name: 'u', email: 'user@example.com', roles: [] }, roles: createDbRolesResolver(db), authConfigured: true });
+    await expect(user.messages.list({ operationId: OP })).rejects.toThrow(/names no app, so it is for admins of operation/);
+  });
+});

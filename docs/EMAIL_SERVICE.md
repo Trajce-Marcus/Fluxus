@@ -7,9 +7,10 @@ day); all names approved. **Part 1 BUILT 2026-12-24** (see *As built* at the
 end). **Part 2 skipped for now** (the user, 2026-12-24: the reports are
 information nothing depends on — rows stay `sent`; it comes back with a
 non-local dev deployment, which SNS needs to reach; the dev configuration
-set's SNS event destination and topic are already set up). **Part 3 BUILT
-2026-12-24**; Part 4 not built. Cold tests: after Part 3 (moved from Part 2)
-and after Part 4. Direction: BLUEPRINT *Documents and email*. First user:
+set's SNS event destination and topic are already set up). **Parts 3 and 4
+BUILT 2026-12-24.** Cold tests: one after Part 4 covering Parts 1, 3 and 4
+(the user agreed: it replaces the two the spec set, saving a run); Part 2's
+when it is built. Direction: BLUEPRINT *Documents and email*. First user:
 inspections Part 2 — Send Report Ready and Record Payment
 (`solutions/inspections/docs/SPEC.md` *Emails*).
 
@@ -532,6 +533,20 @@ What the build found or decided where this spec said "checked at build":
   after seeing the list: nothing said what had sent a message).
 - **The entry shows "✉ N messages"** (the SMS spec's wording, not "N
   email(s)"), opening those messages in a dialog.
+
+## As built — Part 4 (2026-12-24)
+
+- **A Messages tab** on the Console's operation view, between Apps and Menu —
+  not a section on the Overview — with a problem count, **Refresh**, and a
+  "Sent by" column as in the workbench.
+- **"Open" goes through the shell**: the Console opens the message's solution
+  with its operation, goes to the workbench, and hands it the record id once
+  (`openRecordId`); the workbench fetches the record and selects it.
+- **A `ready` row past 15 minutes reads "not sent (stuck)".**
+- **Attachments show by name only** in the Console's dialog; links stay the
+  workbench's (the Console's admin client has no upload service).
+- **Every problem is listed even past 200**: the 200 are taken after sorting
+  problems first.
 
 ## Not in this spec
 

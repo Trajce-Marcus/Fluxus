@@ -51,14 +51,21 @@ export function navigateSection(id: string): void {
 
 /** Open a solution's design scope from anywhere (Solutions list, breadcrumb,
  *  route). Resolves the display name from `solutions.list` when not supplied. */
-export async function openSolutionScoped(solutionId: string, name?: string, section = 'overview'): Promise<void> {
+export async function openSolutionScoped(
+  solutionId: string,
+  name?: string,
+  section = 'overview',
+  /** An operation to show the records of, and a record of it for the
+   *  workbench to open (EMAIL_SERVICE Part 4: "Open" on a message). */
+  open: { operationId?: string; recordId?: string } = {},
+): Promise<void> {
   if (!canLeaveCurrent()) return;
   let solutionName = name;
   if (!solutionName) {
     const sols = await consoleClient.listSolutions();
     solutionName = sols.find((s) => s.id === solutionId)?.name ?? solutionId;
   }
-  await openSolution(solutionId);
+  await openSolution(solutionId, open.operationId);
   // A design section asked of someone who cannot design here (a link, a
   // remembered route) lands on the overview instead.
   const allowed = sectionsForScope(true).some((x) => x.id === section) ? section : 'overview';
@@ -68,6 +75,9 @@ export async function openSolutionScoped(solutionId: string, name?: string, sect
     { operationId: currentOperationId, operations: administeredOperations },
     allowed,
   );
+  if (open.recordId && allowed === 'workbench') {
+    shellStore.set((prev) => ({ ...prev, workbenchRecordId: open.recordId! }));
+  }
 }
 
 /** Breadcrumb "All solutions" / any return to workspace scope. */
