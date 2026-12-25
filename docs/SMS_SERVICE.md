@@ -1,7 +1,14 @@
 # SMS service — spec
 
-**Status: DRAFT 2026-12-24.** Nothing built; cold-reviewed once, findings
-and the user's answers folded in (same day); all names (§8) approved. Direction: BLUEPRINT *Documents and email*.
+**Status: PARKED 2026-12-25** (the user: email is enough for now; SMS
+later). **Built**: Part 1 (by the email build), Part 2 (e622c57), Part 4 (by
+the email build). **Not built**: Part 3 (reports — waits for EMAIL_SERVICE
+Part 2's SNS check); no cold test yet; **no AWS setup and no live text
+message** — stopped at setup because **Australian carriers require a long
+code to be registered before it can send** (§6). To resume: the
+registration (whose business details — the user's call), then setup, a live
+send, Part 3, cold tests. Cold-reviewed once, findings and the user's
+answers folded in (2026-12-24); all names (§8) approved. Direction: BLUEPRINT *Documents and email*.
 Built on the email service ([EMAIL_SERVICE](EMAIL_SERVICE.md)). **The shared
 table (Part 1) is made by the email build's Part 1**, before it is committed;
 **Parts 2–4 are built after the email build is finished** (its four parts and
@@ -71,8 +78,11 @@ The user's, 2026-12-24:
   grouped in one "Unverified" thread on the phone; ACMA's latest notice says
   such messages are labelled rather than blocked, with no registration
   cut-off, but its industry rules page speaks of blocking — **the current
-  position is to confirm at setup**. Messages sent from a phone number need
-  no registration
+  position is to confirm at setup**. ACMA's register covers sender names
+  only — **but AWS's console says Australian carriers require every long
+  code (a number) to be registered too**; it stays pending, unable to send,
+  until done (found at setup, 2026-12-25 — an earlier line here said a
+  number needs no registration, which was wrong)
   ([ACMA register](https://www.acma.gov.au/sms-sender-id-register),
   [ACMA: register goes live](https://www.acma.gov.au/articles/2026-06/sms-sender-id-register-goes-live-help-protect-australians-scams)).
 - **Not checked**: Australian price per message; that delivery reports are
@@ -261,11 +271,28 @@ failed send never undoes the activity.
 - AWS End User Messaging SMS in `ap-southeast-2`. **For now: the sandbox**,
   with the user's own mobile verified as a destination. **Before customers**:
   production access, and a spending limit raised to fit.
-- **The sender for testing: a number** (the user, 2026-12-24) — it needs no
-  registration. Whether the sandbox lets a number send to a verified mobile
-  is **to confirm at setup**. **Before customers**, a **sender ID**
-  ("Fluxus"), registered with AWS for Australia (weeks) and on ACMA's
-  register, may replace it to show a name. The code works with either.
+- **The sender for testing: a number** (the user, 2026-12-24). **It must be
+  registered first** — Australian carriers require every long code to be,
+  through a form in the AWS console whose business details go to the
+  carriers; the number stays pending until that is complete (found
+  2026-12-25; how long it takes is not known). **Whose business details**
+  (the user's, a company's, Fluxus's — Fluxus has no company or domain yet)
+  is the user's call. **The sandbox's verified destination needs that number
+  first**: AWS sends the verification code from an active Australian
+  origination identity, and simulator numbers cannot verify
+  ([AWS](https://docs.aws.amazon.com/sms-voice/latest/userguide/verify-destination-phone-number.html));
+  the console may offer no "add destination" until then — the AWS CLI does
+  it (`create-verified-destination-number`,
+  `send-destination-number-verification-code`, `verify-destination-number`).
+  **Before customers**, a **sender ID** ("Fluxus"), registered with AWS for
+  Australia and on ACMA's register, may replace the number to show a name.
+  The code works with either.
+- **Setup notes from 2026-12-25**: the number's resource policy (Pinpoint
+  campaigns, SNS) is not needed — the server calls AWS SMS directly; no
+  "transactional" choice appears in the console, and none is needed — each
+  message is sent `TRANSACTIONAL`. The console's **Notify** (AWS-managed
+  numbers, pre-approved templates) is a different product, not checked; our
+  bodies are free text.
 - **Per environment** (dev, prod): a configuration set with an SNS event
   destination, and an SNS topic with an HTTPS subscription to that server's
   `/sms/events`.

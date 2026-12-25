@@ -357,9 +357,14 @@ The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
   mobile verified as a destination. **Before customers**: production access,
   and the spending limit raised to fit. To confirm at setup: the price per
   Australian message; that delivery reports are given for Australian numbers.
-- **The sender**: for testing, **a number** — it needs no registration
-  (whether the sandbox lets a number send to a verified mobile is to confirm
-  at setup). Before customers a **sender ID** ("Fluxus") may replace it: it
+- **SMS is parked (2026-12-25), not set up.** The code is built; nothing is
+  configured on any environment.
+- **The sender**: for testing, **a number** — which **must be registered**
+  first: Australian carriers require every long code to be (a form in the
+  console, business details passed to the carriers; pending until complete).
+  Only then can the sandbox verify a destination mobile (the verification
+  code is sent from that number; the AWS CLI does it if the console does
+  not offer it). Before customers a **sender ID** ("Fluxus") may replace it: it
   needs an Australian registration with AWS (weeks, per region) and ACMA's
   SMS Sender ID Register — an unregistered name shows on the phone as
   "Unverified" (ACMA's current position on blocking to confirm). The code

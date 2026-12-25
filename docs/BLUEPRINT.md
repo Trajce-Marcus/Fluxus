@@ -486,7 +486,10 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
   new table. **One-way**: a text message is a notification carrying a link,
   not a question to reply to; replies wait for automation. SMS is needed
   because web push reaches only people who already use the app. Spec:
-  [SMS_SERVICE](SMS_SERVICE.md).
+  [SMS_SERVICE](SMS_SERVICE.md). **Parked 2026-12-25** (the user: email is
+  enough for now): the call and the send are built (not yet sent for real);
+  delivery reports and AWS setup wait — Australian carriers require the
+  sending number to be registered first.
 - **A page component that opens a file saved on a record** — a platform
   component, like `Photos`.
 - **Later:** a cleanup of stored files nothing points to (*Files*).
