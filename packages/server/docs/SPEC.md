@@ -198,7 +198,10 @@ src/vercel.ts          — prod entry (hono/vercel; requires DATABASE_URL);
                          with vercel.json the only Vercel-specifics by ruling
 src/services/notify.ts — where `notify.user` messages go (UserMessageSink,
                          console default); the module itself is the engine's
-src/services/email.ts  — the SES sender (EMAIL_SERVICE 1.4)
+src/services/email.ts  — the SES sender (EMAIL_SERVICE 1.4) and SES's
+                         reports onto the row (Part 2, `applySesEvent`)
+src/services/sns.ts    — receiving from SNS, any topic: signature (AWS's
+                         `sns-validator`), topic, subscription confirmation
 src/services/sms.ts    — the AWS SMS sender (SMS_SERVICE 2.4)
 src/services/messages.ts — the send (by channel) and the server's notify sink,
                          for emails and text messages alike
@@ -1031,7 +1034,8 @@ rev 6 §0). What the server implements:
   ids in the entry's `system_messages` from `pending` to `ready` in the same
   statement as the attachments' flip (`messages_flip`). Only `ready` rows are
   sent; then `sent` or `failed`. `delivered`, `bounced`, `complained` arrive
-  with SES reports (Part 2, not built). Kept until the retention tool exists.
+  with SES reports (`POST /ses/events`, Part 2, below). Kept until the
+  retention tool exists.
 
 **Solution history** (M9, ruled 2026-07-26): the database is the source of
 truth for a solution, so its change record lives beside it — `page_versions`
@@ -1536,6 +1540,33 @@ none — then absent); `src/vercel.ts` passes `@vercel/functions`' `waitUntil`,
 which reads Vercel's per-request context (set by its Node runtime too; a
 no-op elsewhere). Model save and the check scripts register the module with a
 sink whose `email` and `sms` throw — nothing runs at save.
+
+**`POST /ses/events` — SES's reports** (EMAIL_SERVICE Part 2, built
+2026-12-25). An `app.post` in `createApp`, outside tRPC: SNS posts plain HTTP
+(Vercel routes every path to the function). In order:
+
+- **`receiveSnsMessage(body, topicArn)`** (`services/sns.ts`, one function for
+  any SNS topic — SMS reports will reuse it): the **signature** first, by
+  AWS's `sns-validator` (certificate from an SNS host, signature version 1 or
+  2); then the **topic** — only `FLUXUS_SES_TOPIC_ARN`; either failing →
+  **403**. A `SubscriptionConfirmation` for that topic is confirmed by
+  fetching its `SubscribeURL`; an `UnsubscribeConfirmation` acknowledged;
+  both answer 200 with nothing more. A `Notification` answers its `Message`,
+  parsed.
+- **`applySesEvent(db, event)`** (`services/email.ts`): the email row
+  (`channel` `email`) by `provider_message_id` = the event's `mail.messageId`;
+  `eventType` (or `notificationType`) **Delivery** → `delivered`, **Bounce** →
+  `bounced` with `error` `<type>/<subtype>: <diagnostic code>`, **Complaint**
+  → `complained` with `error` `Complaint: <feedback type>`; `outcome_at`
+  `now()`. **Forwards only**: `sent` → any; `delivered` → `bounced` or
+  `complained`; those two final; a `failed` row never moves. A report that
+  would go backwards, or any other event type, changes nothing (200). **No
+  row with that id → 500**, so SNS retries — a report can beat the send's
+  `sent` update.
+- **No topic configured** → 503.
+- **Tests** pass `createApp({ sesEvents: { topicArn, verify, confirm } })` to
+  replace the signature check and the confirmation; the real check is tested
+  refusing a certificate off an SNS host.
 
 ### `notify.sms` — text messages (SMS_SERVICE Part 2, built 2026-12-24)
 

@@ -326,11 +326,19 @@ The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
   Sydney starts on the Essentials plan; no free tier.
 - **An IAM user allowed only `ses:SendEmail`** (simple content carries the
   attachments, so `ses:SendRawEmail` is not needed).
-- **Per environment** (dev, prod): a **configuration set**, so SES reports
-  delivered/bounced/complained. The SNS topic and its HTTPS subscription to
-  `/ses/events` come with EMAIL_SERVICE Part 2.
-- **Server variables** — in `packages/server/.env` for dev (set 2026-12-24,
-  topic not yet); on Vercel per environment:
+- **Per environment** (dev, prod): a **configuration set**, an **SNS topic**
+  (Standard, Sydney), and on the configuration set an **event destination**
+  of type Amazon SNS for Deliveries, Hard bounces and Complaints, pointing at
+  the topic — so SES reports delivered/bounced/complained (EMAIL_SERVICE
+  Part 2). Dev's are set up (2026-12-24).
+- **The subscription**, once the environment's server is deployed: on the
+  topic, an HTTPS subscription to `https://<server>/ses/events` — prod
+  `https://fluxus-server.vercel.app/ses/events`. The server confirms it by
+  itself, for its own topic only (`FLUXUS_SES_TOPIC_ARN`). A local server has
+  no public address, so it receives no reports: its rows stay `sent`. Not yet
+  done for any environment — dev waits for a deployed dev server.
+- **Server variables** — in `packages/server/.env` for dev (all set
+  2026-12-24); on Vercel per environment:
 
 | Variable | Holds |
 | --- | --- |

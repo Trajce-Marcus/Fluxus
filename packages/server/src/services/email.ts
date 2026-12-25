@@ -2,13 +2,17 @@
 // SES v2 `SendEmail` in Sydney, simple content (it carries attachments, so no
 // MIME library), the SDK's own retry for three attempts. `sesSender()` reads
 // the environment; null when it is not configured. Tests inject a sender, as
-// they inject a PDF converter.
+// they inject a PDF converter. And SES's reports (Part 2, `applySesEvent`):
+// delivered, bounced or complained, onto the row.
 //
 // The row, the send and the sink are the messages service's (messages.ts) —
 // emails and text messages share one table and one way of sending
 // (SMS_SERVICE Part 1).
 
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { DbOrTx } from '../db/client';
+import { messages } from '../db/schema';
 
 /** The attachments of one email together, at most (EMAIL_SERVICE 1.7). */
 export const MAX_EMAIL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
@@ -98,4 +102,58 @@ export function sesSender(env: NodeJS.ProcessEnv = process.env): EmailSender | n
       }
     },
   };
+}
+
+// ── SES's reports (EMAIL_SERVICE Part 2) ──────────────────────────────────────
+
+/** What one report did: changed the row, changed nothing, or found no row. */
+export type SesEventOutcome = 'updated' | 'ignored' | 'not-found';
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+/**
+ * Apply one SES event — what the configuration set publishes to SNS — to the
+ * email it is about, found by SES's message id. **Delivery** → `delivered`;
+ * **Bounce** → `bounced`, `error` the bounce type and the receiving server's
+ * reason; **Complaint** → `complained`; `outcome_at` set. Forwards only:
+ * `sent` → any of the three, `delivered` → `bounced` or `complained`, the last
+ * two final — a report that would go backwards changes nothing. Other event
+ * types change nothing. **No row with that id** is `not-found`: the report can
+ * arrive before the send's `sent` is saved, so the route answers 500 and SNS
+ * tries again later.
+ */
+export async function applySesEvent(db: DbOrTx, event: unknown): Promise<SesEventOutcome> {
+  const e = asRecord(event);
+  // Configuration-set events say `eventType`; identity notifications, `notificationType`.
+  const type = text(e.eventType) ?? text(e.notificationType);
+  const messageId = text(asRecord(e.mail).messageId);
+  if (!messageId) return 'ignored';
+
+  let change: { status: string; from: string[]; error: string | null } | null = null;
+  if (type === 'Delivery') {
+    change = { status: 'delivered', from: ['sent'], error: null };
+  } else if (type === 'Bounce') {
+    const bounce = asRecord(e.bounce);
+    const recipient = asRecord(Array.isArray(bounce.bouncedRecipients) ? bounce.bouncedRecipients[0] : null);
+    const kind = [text(bounce.bounceType), text(bounce.bounceSubType)].filter(Boolean).join('/') || 'Bounce';
+    const reason = text(recipient.diagnosticCode) ?? text(recipient.action) ?? text(recipient.status);
+    change = { status: 'bounced', from: ['sent', 'delivered'], error: reason ? `${kind}: ${reason}` : kind };
+  } else if (type === 'Complaint') {
+    const feedback = text(asRecord(e.complaint).complaintFeedbackType);
+    change = { status: 'complained', from: ['sent', 'delivered'], error: `Complaint: ${feedback ?? 'marked as spam'}` };
+  }
+
+  const byId = and(eq(messages.channel, 'email'), eq(messages.providerMessageId, messageId));
+  if (change) {
+    const updated = await db
+      .update(messages)
+      .set({ status: change.status, error: change.error, outcomeAt: sql`now()` })
+      .where(and(byId, inArray(messages.status, change.from)))
+      .returning({ id: messages.id });
+    if (updated.length > 0) return 'updated';
+  }
+  const [found] = await db.select({ id: messages.id }).from(messages).where(byId).limit(1);
+  return found ? 'ignored' : 'not-found';
 }

@@ -4,13 +4,13 @@
 review and the user's answers: emails now follow the attachments pattern, and
 the person no longer waits for the send. Second cold review folded in (same
 day); all names approved. **Part 1 BUILT 2026-12-24** (see *As built* at the
-end). **Part 2 skipped for now** (the user, 2026-12-24: the reports are
-information nothing depends on — rows stay `sent`; it comes back with a
-non-local dev deployment, which SNS needs to reach; the dev configuration
-set's SNS event destination and topic are already set up). **Parts 3 and 4
-BUILT 2026-12-24.** Cold tests: one after Part 4 covering Parts 1, 3 and 4
-(the user agreed: it replaces the two the spec set, saving a run); Part 2's
-when it is built. Direction: BLUEPRINT *Documents and email*. First user:
+end). **Parts 3 and 4 BUILT 2026-12-24**; cold-tested together with Part 1
+(the user agreed: one run in place of two), findings fixed (98ba0ac).
+**Part 2 BUILT 2026-12-25** — first skipped (the user, 2026-12-24: the
+reports are information nothing depends on), then built at the user's ask.
+It reports nothing until an SNS subscription reaches a deployed server (a
+local one has no public address); the dev topic and the configuration set's
+event destination are set up. Its cold test is still to run. Direction: BLUEPRINT *Documents and email*. First user:
 inspections Part 2 — Send Report Ready and Record Payment
 (`solutions/inspections/docs/SPEC.md` *Emails*).
 
@@ -553,6 +553,37 @@ What the build found or decided where this spec said "checked at build":
   workbench's (the Console's admin client has no upload service).
 - **Every problem is listed even past 200**: the 200 are taken after sorting
   problems first.
+
+## As built — Part 2 (2026-12-25)
+
+- **The signature check is AWS's own library**, `sns-validator` 0.3.6
+  (github.com/aws/aws-js-sns-message-validator, no dependencies): the signing
+  certificate must come from an SNS host (`sns.<region>.amazonaws.com`), and
+  the message must verify against it, signature version 1 or 2. Types are
+  declared locally (`server/src/types/sns-validator.d.ts`).
+- **One receiver for any SNS topic** (`services/sns.ts`,
+  `receiveSnsMessage(body, topicArn)`): signature, then topic, then kind —
+  a subscription confirmation for the configured topic is confirmed by
+  fetching its `SubscribeURL`, an unsubscribe confirmation acknowledged, a
+  notification's `Message` parsed. SMS reports (SMS_SERVICE Part 3) will
+  reuse it.
+- **The SES part** is `applySesEvent` in `services/email.ts`, the one file
+  naming SES. It reads `eventType` (configuration-set events) or
+  `notificationType` (identity notifications). A bounce's `error` is
+  `<type>/<subtype>: <diagnostic code>` (the action or status when there is
+  no code); a complaint's `Complaint: <feedback type>`. Only an email row
+  (`channel` `email`) is matched.
+- **Answers**: a bad signature or another topic 403; no topic configured
+  (`FLUXUS_SES_TOPIC_ARN` unset) 503; an email not found 500 (SNS retries);
+  a report that would go backwards, or an event type not recorded, 200 and
+  nothing changed. A `failed` row is never moved.
+- **Tests inject** the signature check and the confirmation
+  (`createApp({ sesEvents: { topicArn, verify, confirm } })`); the real check
+  is tested refusing a certificate off an SNS host, which needs no network.
+- **Still to confirm**: SNS's retry schedule for HTTPS endpoints (from
+  memory: three retries about 20 seconds apart by default, which a report
+  racing its `sent` update easily survives). No live report has been
+  received: that needs a deployed server subscribed to the topic.
 
 ## Not in this spec
 

@@ -31,6 +31,7 @@
     "jose": "^6.2.3",
     "pg": "^8.16.0",
     "sharp": "^0.35.6",
+    "sns-validator": "^0.3.6",
     "zod": "^3.25.0"
   },
   "devDependencies": {

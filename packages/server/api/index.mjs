@@ -5663,10 +5663,10 @@ var require_dist2 = __commonJS({
     var COMPILE_INVALID = Symbol.for("zod.compile.invalid");
     var COMPILE_FALLBACK = Symbol.for("zod.compile.fallback");
     var validate2 = (schema, value2, _ctx) => {
-      let validator = schema._zod.bag.validator;
-      if (validator !== void 0) {
-        if (validator(value2) !== COMPILE_INVALID) return true;
-        if (validator.definite === true && _ctx === void 0) return false;
+      let validator2 = schema._zod.bag.validator;
+      if (validator2 !== void 0) {
+        if (validator2(value2) !== COMPILE_INVALID) return true;
+        if (validator2.definite === true && _ctx === void 0) return false;
       }
       return validateFallback(schema, value2, _ctx);
     };
@@ -27637,11 +27637,11 @@ var require_dist_cjs8 = __commonJS({
               childTags.push(p3.parseTag());
             }
           } else {
-            let text2 = "";
+            let text3 = "";
             while (p3.i < p3.z && p3.x[p3.i] !== "<") {
-              text2 += p3.x[p3.i++];
+              text3 += p3.x[p3.i++];
             }
-            textParts.push(p3.decodeEntities(text2));
+            textParts.push(p3.decodeEntities(text3));
           }
         }
         if (!p3.isNext("</")) {
@@ -27656,18 +27656,18 @@ var require_dist_cjs8 = __commonJS({
           return { tag: tag3, value: "" };
         }
         if (!hasAttrs && !hasElementChild) {
-          const text2 = textParts.length === 1 ? textParts[0] : textParts.join("");
-          if (text2.trim() === "" && text2.includes("\n")) {
+          const text3 = textParts.length === 1 ? textParts[0] : textParts.join("");
+          if (text3.trim() === "" && text3.includes("\n")) {
             return { tag: tag3, value: "" };
           }
-          return { tag: tag3, value: text2 };
+          return { tag: tag3, value: text3 };
         }
         const obj = /* @__PURE__ */ Object.create(null);
-        for (const text2 of textParts) {
-          if (text2.trim() === "" && text2.includes("\n")) {
+        for (const text3 of textParts) {
+          if (text3.trim() === "" && text3.includes("\n")) {
             continue;
           }
-          obj["#text"] = "#text" in obj ? obj["#text"] + text2 : text2;
+          obj["#text"] = "#text" in obj ? obj["#text"] + text3 : text3;
         }
         for (const child of childTags) {
           if (child.tag in obj) {
@@ -65417,6 +65417,246 @@ var require_dist_cjs19 = __commonJS({
   }
 });
 
+// ../../node_modules/sns-validator/index.js
+var require_sns_validator = __commonJS({
+  "../../node_modules/sns-validator/index.js"(exports, module) {
+    "use strict";
+    var URL2 = __require("url").URL;
+    var https = __require("https");
+    var crypto3 = __require("crypto");
+    var defaultEncoding = "utf8";
+    var defaultHostPattern = /^sns\.[a-zA-Z0-9\-]{3,}\.amazonaws\.com(\.cn)?$/;
+    var certCache = {};
+    var maxCertificateSize = 64 * 1024;
+    var certificateRequestTimeout = 1e4;
+    var supportedMessageTypes = [
+      "Notification",
+      "SubscriptionConfirmation",
+      "UnsubscribeConfirmation"
+    ];
+    var requiredKeys = [
+      "Message",
+      "MessageId",
+      "Timestamp",
+      "TopicArn",
+      "Type",
+      "Signature",
+      "SigningCertURL",
+      "SignatureVersion"
+    ];
+    var signableKeysByType = {
+      "Notification": [
+        "Message",
+        "MessageId",
+        "Subject",
+        "Timestamp",
+        "TopicArn",
+        "Type"
+      ],
+      "SubscriptionConfirmation": [
+        "Message",
+        "MessageId",
+        "SubscribeURL",
+        "Timestamp",
+        "Token",
+        "TopicArn",
+        "Type"
+      ],
+      "UnsubscribeConfirmation": [
+        "Message",
+        "MessageId",
+        "SubscribeURL",
+        "Timestamp",
+        "Token",
+        "TopicArn",
+        "Type"
+      ]
+    };
+    var lambdaMessageKeys = {
+      "SigningCertUrl": "SigningCertURL",
+      "UnsubscribeUrl": "UnsubscribeURL"
+    };
+    var hashHasKeys = function(hash, keys) {
+      for (var i5 = 0; i5 < keys.length; i5++) {
+        if (!(keys[i5] in hash)) {
+          return false;
+        }
+      }
+      return true;
+    };
+    var indexOf = function(array, value2) {
+      for (var i5 = 0; i5 < array.length; i5++) {
+        if (value2 === array[i5]) {
+          return i5;
+        }
+      }
+      return -1;
+    };
+    function convertLambdaMessage(message2) {
+      for (var key in lambdaMessageKeys) {
+        if (key in message2) {
+          message2[lambdaMessageKeys[key]] = message2[key];
+        }
+      }
+      if ("Subject" in message2 && message2.Subject === null) {
+        delete message2.Subject;
+      }
+      return message2;
+    }
+    var validateMessageStructure = function(message2) {
+      if (!hashHasKeys(message2, requiredKeys)) {
+        return false;
+      }
+      var signableKeys = signableKeysByType[message2["Type"]];
+      for (var i5 = 0; i5 < signableKeys.length; i5++) {
+        if (signableKeys[i5] !== "Subject" && !(signableKeys[i5] in message2)) {
+          return false;
+        }
+      }
+      return true;
+    };
+    var validateSignedValues = function(message2) {
+      var signableKeys = signableKeysByType[message2["Type"]];
+      for (var i5 = 0; i5 < signableKeys.length; i5++) {
+        var key = signableKeys[i5];
+        if (key in message2 && key !== "Message" && key !== "Subject" && /[\r\n]/.test(message2[key])) {
+          return key;
+        }
+      }
+      return null;
+    };
+    var validateUrl = function(urlToValidate, hostPattern) {
+      if (typeof urlToValidate !== "string") {
+        return null;
+      }
+      var parsed;
+      try {
+        parsed = new URL2(urlToValidate);
+      } catch (e5) {
+        return null;
+      }
+      if (parsed.protocol !== "https:" || parsed.username !== "" || parsed.password !== "" || parsed.search !== "" || parsed.hash !== "" || parsed.pathname.substr(-4) !== ".pem" || !hostPattern.test(parsed.host)) {
+        return null;
+      }
+      return parsed.href;
+    };
+    var getCertificate = function(certUrl, cb) {
+      if (certCache.hasOwnProperty(certUrl)) {
+        cb(null, certCache[certUrl]);
+        return;
+      }
+      var finished = false, done = function(err, certificate) {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        cb(err, certificate);
+      }, req;
+      try {
+        req = https.get(certUrl, function(res) {
+          var chunks = [], size = 0;
+          if (res.statusCode !== 200) {
+            res.resume();
+            return done(new Error("Certificate could not be retrieved"));
+          }
+          res.on("data", function(data2) {
+            size += data2.length;
+            if (size > maxCertificateSize) {
+              req.destroy();
+              done(new Error("Certificate could not be retrieved"));
+              return;
+            }
+            chunks.push(data2);
+          }).on("end", function() {
+            if (finished) {
+              return;
+            }
+            var certificate = Buffer.concat(chunks).toString();
+            certCache[certUrl] = certificate;
+            done(null, certificate);
+          }).on("error", done);
+        });
+      } catch (e5) {
+        done(e5);
+        return;
+      }
+      req.on("error", done);
+      req.setTimeout(certificateRequestTimeout, function() {
+        req.destroy();
+        done(new Error("Certificate could not be retrieved"));
+      });
+    };
+    var validateSignature = function(message2, certUrl, cb, encoding) {
+      var signatureVersion = message2["SignatureVersion"];
+      if (signatureVersion !== "1" && signatureVersion !== "2") {
+        cb(new Error("The signature version " + signatureVersion + " is not supported."));
+        return;
+      }
+      var signableKeys = signableKeysByType[message2.Type];
+      var verifier = signatureVersion === "1" ? crypto3.createVerify("RSA-SHA1") : crypto3.createVerify("RSA-SHA256");
+      for (var i5 = 0; i5 < signableKeys.length; i5++) {
+        if (signableKeys[i5] in message2) {
+          verifier.update(signableKeys[i5] + "\n" + message2[signableKeys[i5]] + "\n", encoding);
+        }
+      }
+      getCertificate(certUrl, function(err, certificate) {
+        if (err) {
+          cb(err);
+          return;
+        }
+        try {
+          if (verifier.verify(certificate, message2["Signature"], "base64")) {
+            cb(null, message2);
+          } else {
+            cb(new Error("The message signature is invalid."));
+          }
+        } catch (e5) {
+          cb(e5);
+        }
+      });
+    };
+    function MessageValidator2(hostPattern, encoding) {
+      this.hostPattern = hostPattern || defaultHostPattern;
+      this.encoding = encoding || defaultEncoding;
+    }
+    MessageValidator2.prototype.validate = function(hash, cb) {
+      if (typeof hash === "string") {
+        try {
+          hash = JSON.parse(hash);
+        } catch (err) {
+          cb(err);
+          return;
+        }
+      }
+      hash = convertLambdaMessage(hash);
+      if (!hashHasKeys(hash, ["Type"])) {
+        cb(new Error("Message missing required keys."));
+        return;
+      }
+      if (indexOf(supportedMessageTypes, hash["Type"]) === -1) {
+        cb(new Error("The message Type is not supported."));
+        return;
+      }
+      if (!validateMessageStructure(hash)) {
+        cb(new Error("Message missing required keys."));
+        return;
+      }
+      var fieldWithNewline = validateSignedValues(hash);
+      if (fieldWithNewline !== null) {
+        cb(new Error('The message field "' + fieldWithNewline + '" must not contain newlines.'));
+        return;
+      }
+      var certUrl = validateUrl(hash["SigningCertURL"], this.hostPattern);
+      if (certUrl === null) {
+        cb(new Error("The certificate is located on an invalid domain."));
+        return;
+      }
+      validateSignature(hash, certUrl, cb, this.encoding);
+    };
+    module.exports = MessageValidator2;
+  }
+});
+
 // src/vercel.ts
 var import_functions = __toESM(require_functions(), 1);
 
@@ -73715,7 +73955,7 @@ var HonoRequest = class {
    * ```
    */
   json() {
-    return this.#cachedBody("text").then((text2) => JSON.parse(text2));
+    return this.#cachedBody("text").then((text3) => JSON.parse(text3));
   }
   /**
    * `.text()` can parse Request body of type `text/plain`
@@ -74261,9 +74501,9 @@ var Context = class {
    * })
    * ```
    */
-  text = (text2, arg, headers) => {
-    return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text2) : this.#newResponse(
-      text2,
+  text = (text3, arg, headers) => {
+    return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text3) : this.#newResponse(
+      text3,
       arg,
       setDefaultContentType(TEXT_PLAIN, headers)
     );
@@ -83192,13 +83432,13 @@ var NUMBER_TEXT = "^\\s*[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][-+]?[0-9]+)?\\s
 var INSTANT_TEXT = "^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)?)?$";
 var NUMBER_RE = new RegExp(NUMBER_TEXT);
 var INSTANT_RE = new RegExp(INSTANT_TEXT);
-function parseInstant(text2) {
-  if (!INSTANT_RE.test(text2)) return null;
-  const [datePart, rest] = [text2.slice(0, 10), text2.slice(11)];
+function parseInstant(text3) {
+  if (!INSTANT_RE.test(text3)) return null;
+  const [datePart, rest] = [text3.slice(0, 10), text3.slice(11)];
   const [y, m3, d5] = datePart.split("-").map(Number);
   const day2 = new Date(Date.UTC(y, m3 - 1, d5));
   if (day2.getUTCFullYear() !== y || day2.getUTCMonth() !== m3 - 1 || day2.getUTCDate() !== d5) return null;
-  if (text2.length === 10) return day2;
+  if (text3.length === 10) return day2;
   const offset = /(Z|z|[+-]\d{2}(:?\d{2})?)$/.exec(rest);
   let time3 = offset ? rest.slice(0, rest.length - offset[0].length) : rest;
   const [hh, mm] = time3.split(":").map(Number);
@@ -84843,12 +85083,12 @@ var Evaluator = class {
         return { kind: "between", negated: expr.negated, target, lower, upper, pos };
       }
       case "like": {
-        const text2 = (part) => this.needType(part, "text", (got) => `'like' compares text, got ${got}`);
+        const text3 = (part) => this.needType(part, "text", (got) => `'like' compares text, got ${got}`);
         return {
           kind: "like",
           negated: expr.negated,
-          target: text2(yield* this.resolve(expr.target, type, outer, analysis)),
-          pattern: text2(yield* this.resolve(expr.pattern, type, outer, analysis)),
+          target: text3(yield* this.resolve(expr.target, type, outer, analysis)),
+          pattern: text3(yield* this.resolve(expr.pattern, type, outer, analysis)),
           pos
         };
       }
@@ -84881,17 +85121,17 @@ var Evaluator = class {
             throw new FluxRuntimeError(`${fn}() takes ${wants}, got ${args.length}`, pos);
           }
         };
-        const text2 = (part) => this.needType(part, "text", (got) => `${fn}() needs text, got ${got}`);
+        const text3 = (part) => this.needType(part, "text", (got) => `${fn}() needs text, got ${got}`);
         const number = (part) => this.needType(part, "number", (got) => `${fn}() needs a number, got ${got}`);
         switch (fn) {
           case "len":
             arity(1);
-            return { kind: "call", fn, args: [text2(args[0])], as: "number", pos };
+            return { kind: "call", fn, args: [text3(args[0])], as: "number", pos };
           case "lower":
           case "upper":
           case "trim":
             arity(1);
-            return { kind: "call", fn, args: [text2(args[0])], as: "text", pos };
+            return { kind: "call", fn, args: [text3(args[0])], as: "text", pos };
           case "abs":
             arity(1);
             return { kind: "call", fn, args: [number(args[0])], as: "number", pos };
@@ -86746,10 +86986,10 @@ function modelRows(config, options = {}) {
   return rows;
 }
 function paramsOf(body) {
-  const text2 = joinLines(body);
-  if (!text2) return null;
+  const text3 = joinLines(body);
+  if (!text3) return null;
   try {
-    return parseFunction(text2).params.slice();
+    return parseFunction(text3).params.slice();
   } catch {
     return null;
   }
@@ -88908,8 +89148,8 @@ function buildGeoModule(adapter) {
 // ../engine/src/services/time.ts
 function minutesOf(raw2) {
   if (typeof raw2 === "number") return null;
-  const text2 = String(raw2 ?? "").trim();
-  const match2 = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text2);
+  const text3 = String(raw2 ?? "").trim();
+  const match2 = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text3);
   if (!match2) return null;
   const hours = Number(match2[1]);
   const minutes = Number(match2[2]);
@@ -88981,8 +89221,8 @@ function buildMathModule() {
 // ../engine/src/services/notify.ts
 var MAX_EMAIL_ATTACHMENTS = 10;
 var MAX_SMS_BODY = 300;
-function toAustralianMobile(text2) {
-  const s2 = text2.replace(/[\s\-.()]/g, "");
+function toAustralianMobile(text3) {
+  const s2 = text3.replace(/[\s\-.()]/g, "");
   const m3 = /^(?:0|\+61|0061|61)(4\d{8})$/.exec(s2);
   return m3 ? `+61${m3[1]}` : null;
 }
@@ -89167,16 +89407,16 @@ var DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 var CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 var DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}/;
 function formatDateTime(value2, pattern, timeZone) {
-  const text2 = value2 instanceof Date ? "" : String(value2).trim();
-  const dateOnly = DATE_ONLY.exec(text2);
+  const text3 = value2 instanceof Date ? "" : String(value2).trim();
+  const dateOnly = DATE_ONLY.exec(text3);
   const p3 = pattern?.trim() || void 0;
   if (dateOnly) {
     const [year3, month, day2] = [Number(dateOnly[1]), Number(dateOnly[2]), Number(dateOnly[3])];
-    if (month < 1 || month > 12 || day2 < 1 || day2 > 31) return text2;
+    if (month < 1 || month > 12 || day2 < 1 || day2 > 31) return text3;
     if (p3) return layOut({ year: year3, month, day: day2, hour: 0, minute: 0, second: 0 }, p3);
     return new Date(Date.UTC(year3, month - 1, day2)).toLocaleDateString(FORMAT_LOCALE, { dateStyle: "short", timeZone: "UTC" });
   }
-  const d5 = value2 instanceof Date ? value2 : new Date(text2);
+  const d5 = value2 instanceof Date ? value2 : new Date(text3);
   if (Number.isNaN(d5.getTime())) return String(value2);
   if (p3) return layOut(partsIn(d5, timeZone), p3);
   return d5.toLocaleString(FORMAT_LOCALE, { dateStyle: "short", timeStyle: "short", timeZone });
@@ -89199,11 +89439,11 @@ function formatValue(value2, pattern, opts = {}) {
   if (typeof value2 === "boolean") return formatBoolean(value2, pattern);
   if (value2 instanceof Date) return formatDateTime(value2, pattern, opts.timeZone);
   if (typeof value2 !== "string") return String(value2);
-  const text2 = value2.trim();
-  if (DATE_ONLY.test(text2) || DATE_TIME.test(text2)) return formatDateTime(text2, pattern, opts.timeZone);
-  if (CLOCK.test(text2)) return formatTime(text2, pattern);
-  if (isNumberPattern(pattern) && text2 !== "" && Number.isFinite(Number(text2.replace(/,/g, "")))) {
-    return formatNumber(text2, pattern, { currency: opts.currency });
+  const text3 = value2.trim();
+  if (DATE_ONLY.test(text3) || DATE_TIME.test(text3)) return formatDateTime(text3, pattern, opts.timeZone);
+  if (CLOCK.test(text3)) return formatTime(text3, pattern);
+  if (isNumberPattern(pattern) && text3 !== "" && Number.isFinite(Number(text3.replace(/,/g, "")))) {
+    return formatNumber(text3, pattern, { currency: opts.currency });
   }
   return value2;
 }
@@ -89619,6 +89859,34 @@ function sesSender(env2 = process.env) {
       }
     }
   };
+}
+var asRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? v : {};
+var text2 = (v) => typeof v === "string" && v !== "" ? v : null;
+async function applySesEvent(db, event) {
+  const e5 = asRecord(event);
+  const type = text2(e5.eventType) ?? text2(e5.notificationType);
+  const messageId = text2(asRecord(e5.mail).messageId);
+  if (!messageId) return "ignored";
+  let change = null;
+  if (type === "Delivery") {
+    change = { status: "delivered", from: ["sent"], error: null };
+  } else if (type === "Bounce") {
+    const bounce = asRecord(e5.bounce);
+    const recipient = asRecord(Array.isArray(bounce.bouncedRecipients) ? bounce.bouncedRecipients[0] : null);
+    const kind = [text2(bounce.bounceType), text2(bounce.bounceSubType)].filter(Boolean).join("/") || "Bounce";
+    const reason = text2(recipient.diagnosticCode) ?? text2(recipient.action) ?? text2(recipient.status);
+    change = { status: "bounced", from: ["sent", "delivered"], error: reason ? `${kind}: ${reason}` : kind };
+  } else if (type === "Complaint") {
+    const feedback = text2(asRecord(e5.complaint).complaintFeedbackType);
+    change = { status: "complained", from: ["sent", "delivered"], error: `Complaint: ${feedback ?? "marked as spam"}` };
+  }
+  const byId = and(eq(messages.channel, "email"), eq(messages.providerMessageId, messageId));
+  if (change) {
+    const updated = await db.update(messages).set({ status: change.status, error: change.error, outcomeAt: sql`now()` }).where(and(byId, inArray(messages.status, change.from))).returning({ id: messages.id });
+    if (updated.length > 0) return "updated";
+  }
+  const [found] = await db.select({ id: messages.id }).from(messages).where(byId).limit(1);
+  return found ? "ignored" : "not-found";
 }
 
 // src/services/messages.ts
@@ -90064,9 +90332,9 @@ var Compiler = class {
         return p3.negated ? sql`(NOT ${matched})` : matched;
       }
       case "between": {
-        const text2 = queryPartType(p3.target) === "text";
-        const t8 = this.comparable(p3.target, text2);
-        const inside = sql`COALESCE(${t8} BETWEEN ${this.comparable(p3.lower, text2)} AND ${this.comparable(p3.upper, text2)}, false)`;
+        const text3 = queryPartType(p3.target) === "text";
+        const t8 = this.comparable(p3.target, text3);
+        const inside = sql`COALESCE(${t8} BETWEEN ${this.comparable(p3.lower, text3)} AND ${this.comparable(p3.upper, text3)}, false)`;
         return p3.negated ? sql`(NOT ${inside})` : inside;
       }
       case "in":
@@ -90096,8 +90364,8 @@ var Compiler = class {
     }
     return read2(alias, p3.path[p3.path.length - 1].key, p3.as);
   }
-  comparable(p3, text2) {
-    return text2 ? sql`lower(${this.part(p3)})` : this.part(p3);
+  comparable(p3, text3) {
+    return text3 ? sql`lower(${this.part(p3)})` : this.part(p3);
   }
   binary(p3) {
     const { op: op2 } = p3;
@@ -90106,9 +90374,9 @@ var Compiler = class {
       return sql`(COALESCE(${this.part(p3.left)}, false)${joiner}COALESCE(${this.part(p3.right)}, false))`;
     }
     if (op2 === "=" || op2 === "!=" || op2 === "<" || op2 === "<=" || op2 === ">" || op2 === ">=") {
-      const text2 = (queryPartType(p3.left) ?? queryPartType(p3.right)) === "text";
-      const l4 = this.comparable(p3.left, text2);
-      const r6 = this.comparable(p3.right, text2);
+      const text3 = (queryPartType(p3.left) ?? queryPartType(p3.right)) === "text";
+      const l4 = this.comparable(p3.left, text3);
+      const r6 = this.comparable(p3.right, text3);
       if (op2 === "!=") return sql`(${l4} IS DISTINCT FROM ${r6})`;
       return sql`COALESCE(${l4} ${sql.raw(op2)} ${r6}, false)`;
     }
@@ -90122,16 +90390,16 @@ var Compiler = class {
     return queryPartType(p3) === "text" ? this.part(p3) : sql`(${this.part(p3)})::text`;
   }
   in(p3) {
-    const text2 = queryPartType(p3.target) === "text";
-    const target = this.comparable(p3.target, text2);
+    const text3 = queryPartType(p3.target) === "text";
+    const target = this.comparable(p3.target, text3);
     const tests = [];
     if (p3.values.length > 0) {
       const as = queryPartType(p3.target) ?? "text";
       const list2 = JSON.stringify(p3.values.map((v) => v instanceof Date ? v.toISOString() : v));
-      const element = text2 ? sql`lower(v)` : sql`(v)::${sql.raw(sqlType(as))}`;
+      const element = text3 ? sql`lower(v)` : sql`(v)::${sql.raw(sqlType(as))}`;
       tests.push(sql`${target} IN (SELECT ${element} FROM jsonb_array_elements_text(${list2}::jsonb) AS v)`);
     }
-    for (const item of p3.items) tests.push(sql`${target} = ${this.comparable(item, text2)}`);
+    for (const item of p3.items) tests.push(sql`${target} = ${this.comparable(item, text3)}`);
     const found = tests.length === 0 ? sql`false` : sql`COALESCE(${sql.join(tests, sql` OR `)}, false)`;
     return p3.negated ? sql`(NOT ${found})` : found;
   }
@@ -90189,24 +90457,24 @@ function read2(alias, key, as) {
   const a5 = sql.raw(alias);
   if (key === "id") return sql`${a5}.id`;
   const json2 = sql`(${a5}.custom_fields -> ${key}::text)`;
-  const text2 = sql`(${a5}.custom_fields ->> ${key}::text)`;
+  const text3 = sql`(${a5}.custom_fields ->> ${key}::text)`;
   switch (as) {
     case "text":
-      return sql`(CASE WHEN jsonb_typeof(${json2}) IN ('string', 'number', 'boolean') THEN NULLIF(${text2}, '') END)`;
+      return sql`(CASE WHEN jsonb_typeof(${json2}) IN ('string', 'number', 'boolean') THEN NULLIF(${text3}, '') END)`;
     case "number":
-      return sql`(CASE jsonb_typeof(${json2}) WHEN 'number' THEN (${text2})::float8 WHEN 'string' THEN (CASE WHEN ${text2} ~ ${NUMBER_TEXT} THEN (${text2})::float8 END) END)`;
+      return sql`(CASE jsonb_typeof(${json2}) WHEN 'number' THEN (${text3})::float8 WHEN 'string' THEN (CASE WHEN ${text3} ~ ${NUMBER_TEXT} THEN (${text3})::float8 END) END)`;
     case "instant":
-      return sql`(CASE WHEN jsonb_typeof(${json2}) = 'string' THEN ${instant(text2)} END)`;
+      return sql`(CASE WHEN jsonb_typeof(${json2}) = 'string' THEN ${instant(text3)} END)`;
     case "bool":
-      return sql`(CASE WHEN jsonb_typeof(${json2}) IN ('boolean', 'string') THEN (CASE lower(${text2}) WHEN 'true' THEN true WHEN 'false' THEN false END) END)`;
+      return sql`(CASE WHEN jsonb_typeof(${json2}) IN ('boolean', 'string') THEN (CASE lower(${text3}) WHEN 'true' THEN true WHEN 'false' THEN false END) END)`;
     case "opaque":
     case "list":
       return sql`(CASE WHEN ${json2} IS NULL OR ${json2} IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb) THEN NULL ELSE ${json2} END)`;
   }
 }
-function instant(text2) {
-  const zoned = sql`(CASE WHEN ${text2} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ${text2} || 'T00:00:00Z' WHEN ${text2} ~ '(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)$' THEN ${text2} ELSE ${text2} || 'Z' END)`;
-  return sql`(CASE WHEN ${text2} ~ ${INSTANT_TEXT} AND pg_input_is_valid(${zoned}, 'timestamptz') THEN (${zoned})::timestamptz END)`;
+function instant(text3) {
+  const zoned = sql`(CASE WHEN ${text3} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ${text3} || 'T00:00:00Z' WHEN ${text3} ~ '(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)$' THEN ${text3} ELSE ${text3} || 'Z' END)`;
+  return sql`(CASE WHEN ${text3} ~ ${INSTANT_TEXT} AND pg_input_is_valid(${zoned}, 'timestamptz') THEN (${zoned})::timestamptz END)`;
 }
 
 // src/databaseStore.ts
@@ -91198,8 +91466,8 @@ function refusal2(status, body) {
   if (status === 403) return "too many PDFs are being made at once \u2014 try again shortly";
   return `the PDF service answered ${status}`;
 }
-function unescapeXml(text2) {
-  return text2.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+function unescapeXml(text3) {
+  return text3.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 }
 
 // src/host.ts
@@ -93307,9 +93575,9 @@ var AppValidationError = class extends Error {
     this.findings = findings;
   }
 };
-function parseRoleIds(text2) {
+function parseRoleIds(text3) {
   try {
-    const value2 = JSON.parse(String(text2 ?? "[]"));
+    const value2 = JSON.parse(String(text3 ?? "[]"));
     return Array.isArray(value2) ? value2.filter((r5) => typeof r5 === "string") : [];
   } catch {
     return [];
@@ -95435,13 +95703,70 @@ function scriptError(err) {
   };
 }
 
+// src/services/sns.ts
+var import_sns_validator = __toESM(require_sns_validator(), 1);
+var SnsRefused = class extends Error {
+};
+var validator = new import_sns_validator.default();
+function verifySnsSignature(body) {
+  return new Promise((resolve, reject) => {
+    validator.validate(body, (err, message2) => {
+      if (err || !message2) reject(new SnsRefused(`SNS signature check failed: ${err?.message ?? "no message"}`));
+      else resolve(message2);
+    });
+  });
+}
+async function confirmSnsSubscription(subscribeUrl) {
+  const res = await fetch(subscribeUrl);
+  if (!res.ok) throw new Error(`Confirming the SNS subscription failed: HTTP ${res.status}`);
+}
+async function receiveSnsMessage(body, topicArn, deps = {}) {
+  let message2;
+  try {
+    message2 = await (deps.verify ?? verifySnsSignature)(body);
+  } catch (err) {
+    throw err instanceof SnsRefused ? err : new SnsRefused(err instanceof Error ? err.message : String(err));
+  }
+  if (message2.TopicArn !== topicArn) throw new SnsRefused(`SNS topic ${message2.TopicArn} is not this route's`);
+  if (message2.Type === "SubscriptionConfirmation") {
+    if (!message2.SubscribeURL) throw new SnsRefused("SNS subscription confirmation without a SubscribeURL");
+    await (deps.confirm ?? confirmSnsSubscription)(message2.SubscribeURL);
+    console.log(`[sns] subscription to ${topicArn} confirmed`);
+    return null;
+  }
+  if (message2.Type !== "Notification") return null;
+  try {
+    return JSON.parse(message2.Message);
+  } catch {
+    throw new SnsRefused("SNS notification whose Message is not JSON");
+  }
+}
+
 // src/app.ts
 function createApp(options) {
-  const { auth = createAuth(), ...base } = options;
+  const { auth = createAuth(), sesEvents = {}, ...base } = options;
   const roles = base.roles ?? createDbRolesResolver(base.db);
   const app = new Hono2();
   app.use("*", cors());
   app.get("/health", (c5) => c5.json({ ok: true }));
+  app.post("/ses/events", async (c5) => {
+    const topicArn = sesEvents.topicArn ?? process.env.FLUXUS_SES_TOPIC_ARN;
+    if (!topicArn) return c5.text("SES reports are not configured (FLUXUS_SES_TOPIC_ARN)", 503);
+    let event;
+    try {
+      event = await receiveSnsMessage(await c5.req.text(), topicArn, sesEvents);
+    } catch (err) {
+      if (err instanceof SnsRefused) {
+        console.warn("[ses/events] refused:", err.message);
+        return c5.text("Forbidden", 403);
+      }
+      throw err;
+    }
+    if (event === null) return c5.text("ok");
+    const outcome = await applySesEvent(base.db, event);
+    if (outcome === "not-found") return c5.text("No email with that SES message id yet", 500);
+    return c5.text(outcome);
+  });
   app.all(
     "/trpc/*",
     (c5) => fetchRequestHandler({

@@ -15,12 +15,20 @@ import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 import { appRouter, type AppContext } from './router';
 import { createAuth, createDbRolesResolver, type Auth } from './auth';
 import { bindAuthUser } from './host';
+import { applySesEvent } from './services/email';
+import { receiveSnsMessage, SnsRefused, type SnsDeps } from './services/sns';
 
 /** What the entries construct once at boot; user is added per request. */
-export type AppOptions = Omit<AppContext, 'user' | 'authConfigured' | 'waitUntil'> & { auth?: Auth };
+export type AppOptions = Omit<AppContext, 'user' | 'authConfigured' | 'waitUntil'> & {
+  auth?: Auth;
+  /** SES's reports (EMAIL_SERVICE Part 2): the SNS topic they come from —
+   *  `FLUXUS_SES_TOPIC_ARN` when absent — and, for tests, the signature check
+   *  and the subscription confirmation. */
+  sesEvents?: { topicArn?: string } & SnsDeps;
+};
 
 export function createApp(options: AppOptions): Hono {
-  const { auth = createAuth(), ...base } = options;
+  const { auth = createAuth(), sesEvents = {}, ...base } = options;
   // The live roles resolver (RBAC stage 1): reads user_roles for
   // context.user.roles. Enforcement (record-type read filter) is active only
   // when auth is configured — the env stub keeps everything open.
@@ -29,6 +37,30 @@ export function createApp(options: AppOptions): Hono {
 
   app.use('*', cors());
   app.get('/health', (c) => c.json({ ok: true }));
+
+  // SES's reports on sent emails (EMAIL_SERVICE Part 2), posted by SNS:
+  // outside tRPC, since SNS speaks plain HTTP. The signature is checked
+  // before the body is trusted; only the configured topic is accepted (403
+  // otherwise). A report for an email not found answers 500, so SNS tries
+  // again later — it can come before the send's `sent` is saved.
+  app.post('/ses/events', async (c) => {
+    const topicArn = sesEvents.topicArn ?? process.env.FLUXUS_SES_TOPIC_ARN;
+    if (!topicArn) return c.text('SES reports are not configured (FLUXUS_SES_TOPIC_ARN)', 503);
+    let event: unknown;
+    try {
+      event = await receiveSnsMessage(await c.req.text(), topicArn, sesEvents);
+    } catch (err) {
+      if (err instanceof SnsRefused) {
+        console.warn('[ses/events] refused:', err.message);
+        return c.text('Forbidden', 403);
+      }
+      throw err;
+    }
+    if (event === null) return c.text('ok');
+    const outcome = await applySesEvent(base.db, event);
+    if (outcome === 'not-found') return c.text('No email with that SES message id yet', 500);
+    return c.text(outcome);
+  });
 
   app.all('/trpc/*', (c) =>
     fetchRequestHandler({

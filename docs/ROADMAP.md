@@ -20,9 +20,10 @@ in git history.*
 - Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md).
 - Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
   operation settings it needs.
-- SES delivery reports ([EMAIL_SERVICE](EMAIL_SERVICE.md) Part 2), with a
-  non-local dev deployment for SNS to reach; and a page component that opens
-  a file saved on a record (BLUEPRINT *Documents and email*).
+- A non-local dev deployment — among other things so SES's reports
+  ([EMAIL_SERVICE](EMAIL_SERVICE.md) Part 2, built) have a server to reach;
+  and a page component that opens a file saved on a record (BLUEPRINT
+  *Documents and email*).
 - Text messages — [SMS_SERVICE](SMS_SERVICE.md), after email.
 - Cleanup of `pending` attachments (BLUEPRINT *Files*).
 - Page header status label and the standard starting layout (BLUEPRINT *The
