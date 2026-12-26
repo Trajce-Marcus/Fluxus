@@ -129,7 +129,9 @@ export async function applySesEvent(db: DbOrTx, event: unknown): Promise<SesEven
   // Configuration-set events say `eventType`; identity notifications, `notificationType`.
   const type = text(e.eventType) ?? text(e.notificationType);
   const messageId = text(asRecord(e.mail).messageId);
-  if (!messageId) return 'ignored';
+  // An event type not recorded is nothing to do, whether or not the email is
+  // known — never a 500 that SNS would retry for ever (cold test 2026-12-25).
+  if (!messageId || (type !== 'Delivery' && type !== 'Bounce' && type !== 'Complaint')) return 'ignored';
 
   let change: { status: string; from: string[]; error: string | null } | null = null;
   if (type === 'Delivery') {

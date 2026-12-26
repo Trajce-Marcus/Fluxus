@@ -1551,8 +1551,9 @@ sink whose `email` and `sms` throw — nothing runs at save.
   2); then the **topic** — only `FLUXUS_SES_TOPIC_ARN`; either failing →
   **403**. A `SubscriptionConfirmation` for that topic is confirmed by
   fetching its `SubscribeURL`; an `UnsubscribeConfirmation` acknowledged;
-  both answer 200 with nothing more. A `Notification` answers its `Message`,
-  parsed.
+  both answer 200 with nothing more (a confirmation that cannot be fetched
+  answers 500, so SNS retries it). A `Notification` answers its `Message`,
+  parsed — or nothing (200, logged) when it is not JSON.
 - **`applySesEvent(db, event)`** (`services/email.ts`): the email row
   (`channel` `email`) by `provider_message_id` = the event's `mail.messageId`;
   `eventType` (or `notificationType`) **Delivery** → `delivered`, **Bounce** →
@@ -1560,8 +1561,9 @@ sink whose `email` and `sms` throw — nothing runs at save.
   → `complained` with `error` `Complaint: <feedback type>`; `outcome_at`
   `now()`. **Forwards only**: `sent` → any; `delivered` → `bounced` or
   `complained`; those two final; a `failed` row never moves. A report that
-  would go backwards, or any other event type, changes nothing (200). **No
-  row with that id → 500**, so SNS retries — a report can beat the send's
+  would go backwards, or any other event type (email known or not), changes
+  nothing (200). **A Delivery, Bounce or Complaint with no row for its id →
+  500**, so SNS retries — a report can beat the send's
   `sent` update.
 - **No topic configured** → 503.
 - **Tests** pass `createApp({ sesEvents: { topicArn, verify, confirm } })` to

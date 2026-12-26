@@ -95,6 +95,15 @@ describe('reports onto the row', () => {
   it('a report for an email not found answers 500, so SNS tries again', async () => {
     expect((await post(notification(delivery('ses-unknown')))).status).toBe(500);
   });
+
+  it('an event type not recorded is 200 even for an email not found', async () => {
+    expect((await post(notification({ eventType: 'Send', mail: { messageId: 'ses-nope' } }))).status).toBe(200);
+  });
+
+  it('a genuine notification whose Message is not JSON is 200, nothing changed', async () => {
+    const res = await post({ Type: 'Notification', TopicArn: TOPIC, MessageId: 'm', Message: 'hello', Signature: 'good' });
+    expect(res.status).toBe(200);
+  });
 });
 
 describe('what is refused', () => {

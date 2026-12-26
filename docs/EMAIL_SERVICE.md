@@ -10,7 +10,8 @@ end). **Parts 3 and 4 BUILT 2026-12-24**; cold-tested together with Part 1
 reports are information nothing depends on), then built at the user's ask.
 It reports nothing until an SNS subscription reaches a deployed server (a
 local one has no public address); the dev topic and the configuration set's
-event destination are set up. Its cold test is still to run. Direction: BLUEPRINT *Documents and email*. First user:
+event destination are set up. Cold-tested 2026-12-25: three low findings,
+fixed. Direction: BLUEPRINT *Documents and email*. First user:
 inspections Part 2 — Send Report Ready and Record Payment
 (`solutions/inspections/docs/SPEC.md` *Emails*).
 
@@ -573,10 +574,13 @@ What the build found or decided where this spec said "checked at build":
   `<type>/<subtype>: <diagnostic code>` (the action or status when there is
   no code); a complaint's `Complaint: <feedback type>`. Only an email row
   (`channel` `email`) is matched.
-- **Answers**: a bad signature or another topic 403; no topic configured
-  (`FLUXUS_SES_TOPIC_ARN` unset) 503; an email not found 500 (SNS retries);
-  a report that would go backwards, or an event type not recorded, 200 and
-  nothing changed. A `failed` row is never moved.
+- **Answers**: a bad signature or another topic 403 — nothing else; no
+  topic configured (`FLUXUS_SES_TOPIC_ARN` unset) 503; a Delivery, Bounce or
+  Complaint for an email not found 500 (SNS retries); a subscription
+  confirmation whose `SubscribeURL` cannot be fetched 500 (SNS retries the
+  confirmation); a report that would go backwards, an event type not
+  recorded (email known or not), or a genuine notification whose `Message`
+  is not JSON, 200 and nothing changed. A `failed` row is never moved.
 - **Tests inject** the signature check and the confirmation
   (`createApp({ sesEvents: { topicArn, verify, confirm } })`); the real check
   is tested refusing a certificate off an SNS host, which needs no network.

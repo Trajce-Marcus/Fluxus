@@ -12,7 +12,9 @@
 // 3. **the kind** — a subscription confirmation is confirmed by fetching its
 //    `SubscribeURL` (signed, so it is SNS's), and an unsubscribe confirmation
 //    is acknowledged; neither has anything for the caller (null). A
-//    notification answers its `Message`, parsed from JSON.
+//    notification answers its `Message`, parsed from JSON — or null, logged,
+//    when it is not JSON: the message is genuine, just nothing to act on.
+//    `SnsRefused` (403) means only a bad signature or another topic.
 //
 // The check and the confirmation can be swapped for tests (`SnsDeps`).
 
@@ -76,6 +78,7 @@ export async function receiveSnsMessage(body: string, topicArn: string, deps: Sn
   try {
     return JSON.parse(message.Message);
   } catch {
-    throw new SnsRefused('SNS notification whose Message is not JSON');
+    console.warn(`[sns] a notification on ${topicArn} whose Message is not JSON — ignored`);
+    return null;
   }
 }

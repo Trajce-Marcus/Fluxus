@@ -89866,7 +89866,7 @@ async function applySesEvent(db, event) {
   const e5 = asRecord(event);
   const type = text2(e5.eventType) ?? text2(e5.notificationType);
   const messageId = text2(asRecord(e5.mail).messageId);
-  if (!messageId) return "ignored";
+  if (!messageId || type !== "Delivery" && type !== "Bounce" && type !== "Complaint") return "ignored";
   let change = null;
   if (type === "Delivery") {
     change = { status: "delivered", from: ["sent"], error: null };
@@ -95738,7 +95738,8 @@ async function receiveSnsMessage(body, topicArn, deps = {}) {
   try {
     return JSON.parse(message2.Message);
   } catch {
-    throw new SnsRefused("SNS notification whose Message is not JSON");
+    console.warn(`[sns] a notification on ${topicArn} whose Message is not JSON \u2014 ignored`);
+    return null;
   }
 }
 

@@ -2,8 +2,9 @@
 
 **Status: PARKED 2026-12-25** (the user: email is enough for now; SMS
 later). **Built**: Part 1 (by the email build), Part 2 (e622c57), Part 4 (by
-the email build). **Not built**: Part 3 (reports — waits for EMAIL_SERVICE
-Part 2's SNS check); no cold test yet; **no AWS setup and no live text
+the email build). **Not built**: Part 3 (reports — the SNS receiver it
+reuses is built: `receiveSnsMessage` in `server/src/services/sns.ts`,
+EMAIL_SERVICE Part 2, 90978e7); no cold test yet; **no AWS setup and no live text
 message** — stopped at setup because **Australian carriers require a long
 code to be registered before it can send** (§6). To resume: the
 registration (whose business details — the user's call), then setup, a live
