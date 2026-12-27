@@ -576,11 +576,13 @@ takes `operationId?` (both default `demo/sdm`):
   **`records.get` also sends `references`** (2026-10-12): the records the one
   asked for points at, following its reference fields two levels deep
   (`REFERENCE_DEPTH`), readable ones only, a reference to a missing record
-  skipped. A Runtime page holds only its own record, so without them
-  `context.record.area.name` read null and a form showed a reference's id
-  instead of its name. A referenced record the caller may not read is named in
-  **`withheld`** (and not followed further), so the browser can say "Record
-  access denied" where it would have shown it. Tests:
+  skipped — so the workbench's record view can follow a reference and name
+  what it holds. Pages used them too until 2026-12-28 (PAGE_RECORD_DATA: a
+  page now reads what a GET returns). A referenced record the caller may not
+  read is named in **`withheld`** (and not followed further), so the browser
+  can say "Record access denied" where it would have shown it — under the
+  no-app rule only an operation's app is withheld, as admins read every type.
+  Tests:
   `test/recordReferences.test.ts`.
   **RBAC stage 1**: all three apply the record-type read filter (below) — a
   deny answers "Record access denied" on `get` (FORBIDDEN, since 2026-10-12;
@@ -839,7 +841,7 @@ naming the page (`editModel` reads the workflows before the write). **At
 publish** (`publishPage`), a page naming a list must name a workflow that
 exists and that no record type points to (`PageListError`); a page naming a
 **record GET** (`record.recordGetActivityId`, PAGE_RECORD_DATA §3, 2026-12-28)
-must name a GET on that list and in the page's record type's workflow — else it
+must name a GET on that list — a page with no list may name none — and in the page's record type's workflow — else it
 is an app's own GET, refused a record — taking no required parameters (`checkRecordGet`,
 same error). **A page rollback**
 to a version from before lists carries the current list forward.
@@ -849,7 +851,7 @@ refused unless the caller is an **admin of that operation** ("This call names
 no app, so it is for admins of operation '<id>' only"), who then reads every
 record in it, whatever their roles — and nothing in operations they are not
 admins of. A closed list: `activities.run`, `activities.query`,
-`page.activities`, `records.get`, `records.list`,
+`activities.activityValues`, `page.activities`, `records.get`, `records.list`,
 `scripts.query`, `files.*` and `messages.forRecord` — the Console's
 workbench, DSL Editor and page preview. They follow the record type's workflow
 and the activity's own condition only. A solution admin who wants to work on an

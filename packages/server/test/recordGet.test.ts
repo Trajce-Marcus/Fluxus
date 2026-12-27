@@ -72,6 +72,11 @@ describe("publishing a page's record GET", () => {
     await expect(publishWith('act_get_unowned')).rejects.toThrow(/not in rt_jobs's workflow/);
   });
 
+  it('refuses one on a page with no list', async () => {
+    await open().pages.put({ solutionId: SOL, path: 'pages/no-list', def: { record: { type: 'rt_jobs', recordGetActivityId: 'act_get_job' } } });
+    await expect(open().pages.publish({ solutionId: SOL, path: 'pages/no-list', readme: 'x' })).rejects.toThrow(/the page has no list/);
+  });
+
   it('refuses one with a required parameter', async () => {
     await expect(publishWith('act_get_by_region')).rejects.toThrow(/requires region/);
   });

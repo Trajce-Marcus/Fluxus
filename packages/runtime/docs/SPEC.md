@@ -103,7 +103,7 @@ src/host.ts (backend stage 2): FluxusClient.connect() →
         MemoryAdapter starts empty and fills as pages ask — GET activities
         for what they show — a page's record from its record GET — and
         client.activityValues for what an activity opened on a record needs
-        (PAGE_RECORD_DATA, 2026-12-28; client.fetchRecord until then);
+        (PAGE_RECORD_DATA, 2026-12-28) — never a whole record;
         createPageRuntime({client}) — the @fluxus/page-runtime handle; one
         throwaway engine for reportModelFindings() at boot (since M15 the app
         renders pages only, so nothing else here needs one); main.tsx awaits

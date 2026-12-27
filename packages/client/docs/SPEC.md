@@ -23,8 +23,9 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    the run is about — required by the server through an app.
    **`appId`** is the app the host has open: the Runtime sets it when it opens
    one, and every call that runs, reads or uploads through it carries it —
-   `activities.run`, `activities.query`, `page.activities`, `records.get`,
-   `files.*`. The Console never sets it. `findApp(appId)` answers an app the
+   `activities.run`, `activities.query`, `activities.activityValues`,
+   `page.activities`, `files.*` — never `records.get`, which the server
+   refuses through an app (PAGE_RECORD_DATA). The Console never sets it. `findApp(appId)` answers an app the
    caller may run, or null.
    The host creates its engine over that adapter and wires UI subscriptions to
    it once. Exposes `operationId` + `solutionId`, and the Runtime header's
@@ -82,9 +83,9 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    through its record GET and an activity's record through
    `activityValues`. It brings
    the records it points at — `records.get`'s `references`, two levels,
-   readable ones only (2026-10-12) — so a page's expressions and a form's
-   reference labels can follow a reference; the references it may not read
-   (`withheld`) make following one throw `RecordAccessDeniedError`.
+   readable ones only (2026-10-12) — so the workbench's expressions and its
+   forms' reference labels can follow a reference; the references it may not
+   read (`withheld`) make following one throw `RecordAccessDeniedError`.
    **`isRecordFetched(recordId)`** says whether a record is held by id, in
    full, as opposed to only as a list row or a reference — what the workbench
    waits on before it opens a form.

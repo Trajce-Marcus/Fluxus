@@ -349,7 +349,15 @@ export class PageListError extends Error {}
 
 async function checkPageList(db: Db, solutionId: string, path: string, def: unknown): Promise<void> {
   const workflowId = (def as { workflowId?: unknown } | null)?.workflowId;
-  if (workflowId === undefined || workflowId === null) return;
+  if (workflowId === undefined || workflowId === null) {
+    // A record GET is checked with or without a list — with none it cannot be
+    // on one, and is refused here rather than when the page opens.
+    const getId = (def as { record?: { recordGetActivityId?: unknown } } | null)?.record?.recordGetActivityId;
+    if (getId !== undefined && getId !== null) {
+      throw new PageListError(`'${path}' names '${String(getId)}' as its record GET, but it is not on the page's list — the page has no list`);
+    }
+    return;
+  }
   const config = await getSolutionModel(db, solutionId);
   if (typeof workflowId !== 'string' || !config.workflows.some((w) => w.id === workflowId)) {
     throw new PageListError(`'${path}' names '${String(workflowId)}' as its list, and there is no such workflow`);

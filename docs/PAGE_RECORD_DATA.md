@@ -43,7 +43,8 @@ A page still names the record type it is opened on (`PageRecordDef`,
 
 - The page's **Page Record** setting names a **record GET** as well as the
   type (`recordGetActivityId`). The GET lives in the activity pool like every
-  activity, must be a GET, must be on the page's list **and in the page's
+  activity, must be a GET, must be on the page's list (a page with no list may
+  name none — cold test 2026-12-28) **and in the page's
   record type's workflow** (found building step 4: a GET no record type lists
   is an app's own, which the server refuses a record, `router.ts`
   `assertAppsOwnCall`), and must take no required parameters — the page calls it with none, and `activities.query`
@@ -126,6 +127,10 @@ On a page, instead, the page asks the server for the **activity values**
   handles single ids only and checks no read access. The display field is the
   one the form uses today (from the attribute's `ref`, `AttributesForm.tsx:155-162`).
   A referenced record of a type the person may not read gets no label.
+- **A multi-valued reference still shows its ids in the form**, not names: the
+  server sends a label for each, but the form has always read the field as one
+  string (`AttributesForm.tsx:148-165`). Left as it was (the user, 2026-12-28,
+  cold test).
 - **On submission only the id goes back**, as today; the server already
   refuses a reference to a record the person may not read
   (`router.ts:1453-1457`).
