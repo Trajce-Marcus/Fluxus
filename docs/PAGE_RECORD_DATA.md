@@ -209,8 +209,12 @@ One commit each, with SPEC updates.
 4. **Record GETs for existing pages** (the user, 2026-12-28: no manual
    Console work) — a one-off script: for each page with a Page Record, a GET
    returning exactly the fields its expressions read (nested for followed
-   references), added to the activity pool and the page's list, set as the
-   page's record GET, and the page republished. Built from what the database
+   references, each nested object carrying the referenced record's `id`),
+   added to the activity pool, the page's record type's workflow and the
+   page's list, set as the page's record GET, and the page republished. A
+   reference read whole and also read through is rewritten in the page to
+   read `.id` (on dev: the job page's `context.record.quote`).
+   `scripts/page-record-gets.ts`. Built from what the database
    holds — no solution content in the repo. Dry run, then `--apply`, run by the
    user. Measured in step 1: 11 published pages (4 inspections, 7 projects).
    **Not fixed by it** (accepted, the user 2026-12-28): projects' Modify WBS
