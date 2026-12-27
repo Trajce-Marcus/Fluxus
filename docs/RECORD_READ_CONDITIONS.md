@@ -13,9 +13,10 @@ A **read condition** narrows one role's read of one record type to the records
 for which an expression is true. The server checks it on every record it hands
 out directly: a page opening its record, a list fetch, and the
 record an action runs on. A record that fails answers "Record access denied"
-(not found when this was written; reversed 2026-10-12, BLUEPRINT *Access*). GETs and hooks
-are unchanged: they read every record, as today, and a GET's author filters what
-it returns.
+(not found when this was written; reversed 2026-10-12, BLUEPRINT *Access*).
+**Since 2026-12-27 GETs are covered too** (§4a): every query a GET runs reads
+only the records the caller may read, unless the GET is marked to read all.
+Hooks are unchanged: they read every record.
 
 ## Rulings this spec rests on (user, 2026-10-11)
 
@@ -28,7 +29,10 @@ it returns.
   2026-10-12:* a record not let through answers "Record access denied", as an
   unreadable type now does.
 - **GETs stay outside access control.** A GET that returns protected records
-  filters them itself.
+  filters them itself. *Reversed 2026-12-27 (the user, from the public access
+  discussion): an author who forgets the filter leaks every record, and a
+  public page's dropdowns would leak to anyone. GETs are now filtered at the
+  source (§4a).*
 - **Built together with its first user**: the inspections Inspectors record type
   and the assigned-inspector checks, specced in the inspections SPEC.
 
@@ -92,6 +96,11 @@ On the record type, beside the read list. The key name is a proposal:
   `records`, `services` and `invoke(...)`. A query inside a condition would run
   once per record of every list. This is a proposal; it can be lifted when a real
   case needs it.
+- **Only what a query filter can say** (2026-12-27, for §4a): fields of the
+  record and of records reached through its references, compared with values
+  known before the query runs (`context.user.*`, literals), joined by `and`,
+  `or`, `not` and `in`. That is what a record query already turns into SQL
+  (`server/src/recordQuery.ts`), so the same condition can filter a query.
 - **Strictly true.** Only `true` lets the record through. False, blank or an
   error hides it. An error is logged as a warning naming the record type and
   role, as a failing availability condition is today: it fails closed.
@@ -117,12 +126,54 @@ record through**. The six places ask it instead of the readable-types set.
 condition applies, they build the same per-request engine the activities use
 (`loadOperationHost`) to evaluate it; when none applies, nothing changes.
 
+*Proposal (2026-12-27):* use §4a's compiled filter here too — the one record
+checked by the same SQL condition (`… AND id = $1`) — so one mechanism serves
+every place and no record is evaluated in memory.
+
+## 4a. GETs — filtered at the source (agreed 2026-12-27)
+
+- **Every record query a GET runs** (`records.<type>` in its `returns`, any
+  number of them) has the caller's read rule for that type added as one more
+  filter: none for a role reading every record; the conditions, any one
+  letting a record through, otherwise; nothing returned for a type the caller
+  cannot read.
+- **In the database, not after.** The condition becomes part of the query's
+  SQL (`recordQuerySql`), with a join per reference it follows, as a query's
+  own filters already do. So limits, sorting and counts come out right: "the
+  first 20 jobs" is the caller's first 20, and a count counts only theirs.
+- **Reads all records** — a GET the author marks this way is not filtered.
+  For a GET that must see everyone's records to answer, e.g. which booking
+  slots are free, returning only the times. The Console shows the mark plainly
+  on the GET. The key name is a proposal.
+- A GET's light activity history entry and its app check are unchanged.
+- **Who may call a GET is unchanged and separate** (confirmed with the user,
+  2026-12-27). A GET, like every activity, has no role list. It is called
+  through an app: it must be on the app's list or called by a listed
+  activity's form, and the caller must hold one of the app's roles. Roles can
+  also be tested in a condition: the activity's own (applies wherever it is
+  used) and its item's in the app's list (that app only); both must pass.
+  Read conditions do not decide whether a GET runs — only which records its
+  queries see. On a public app (PUBLIC_ACCESS) the app's role is Public user;
+  its GETs then see only what Public user may read, unless marked to read all.
+- **Reads all records is an override**, not a condition: off, the caller's
+  read rules filter the GET's queries; on, they don't, and the GET's own query
+  in `returns` decides what it returns. A condition on the GET instead (e.g.
+  `1=1`) was considered and not chosen — it would repeat the query's own
+  filter. GETs marked to read all on a public app are the ones to review.
+- **Open:** a GET called by a hook (`invoke` in a hook) — filtered as the
+  user whose activity it is, or reading all like the hook; references
+  followed inside a GET's answer (`job.customer.name`) where the referenced
+  record is not readable; a Public user session (PUBLIC_ACCESS), which has no
+  `context.user` to compare.
+- **Known limit — several logins for one record.** A subcontractor firm with
+  several staff signing in needs "the user is one of this record's
+  contacts" — a query inside a condition, refused today (§3). Compiling to
+  SQL leaves room for it later (a sub-query); not in this spec.
+
 ## 5. What it does not cover
 
-- **GETs and hooks** read every record, as today. A GET returning protected
-  records filters them itself. In inspections: the Jobs list, the findings list
-  and the summary counts. A solution's spec says which of its GETs repeat a
-  condition.
+- **Hooks** read every record, as today. (GETs were listed here until
+  2026-12-27; they are now covered by §4a, except one marked to read all.)
 - **Records named in an action's answers.** An action checks only that a
   referenced record exists (`validateSubmission`), not that the user may read
   it. Add Finding naming another inspector's job is stopped by the inspections
@@ -156,7 +207,8 @@ No other screen changes.
   refusing `attributes`, `records`, `services` and `invoke`;
 - a condition for a role the read list does not name is refused (it could never
   apply);
-- a condition for a role the solution does not declare is refused.
+- a condition for a role the solution does not declare is refused;
+- a condition a query filter cannot express (§3) is refused (2026-12-27).
 
 The validator already refuses roots by name (`bannedRoots`). Refusing `invoke`
 needs a small addition.
@@ -165,6 +217,12 @@ needs a small addition.
 
 - A role that reads a type without a condition costs nothing new: no expression
   runs.
+- **GETs (§4a):** no per-record evaluation — the condition is part of the
+  query's SQL; it costs a join per reference it follows. Not measured.
+  At scale it depends on field indexes, which do not exist yet: `records` is
+  indexed by operation and type only, so a filter on a field reads every record
+  of the type — as every query filter does today. Fields marked `indexed`
+  getting a real index is on the ROADMAP (2026-12-27).
 - Otherwise the condition runs once per record handed out: once for `get`, once
   per record for `list` (and per label `list` sends, since 2026-11-09). A referenced record is read once per
   request and then held (`DatabaseStore`), so fifty jobs shared by three
@@ -184,7 +242,10 @@ needs a small addition.
 3. **Server:** the one read check of §4, used by all six places. Refusals keep
    their present shape and wording ("Record access denied" since 2026-10-12).
 4. **Console:** the condition box, and keeping `access` whole when the read list
-   is edited.
+   is edited; the "reads all records" mark on a GET.
+4a. **GETs (§4a):** compile a read condition into the record query's filters
+   (`@fluxus/dsl` query parts, `server/src/recordQuery.ts`), add it to every
+   query a GET runs for the caller, and skip it for a GET marked to read all.
 5. **Tests:** §10.
 6. **Docs:** server SPEC (*Record-type read enforcement*), RBAC_COMPACT (the
    surfaces table, the config example, *MVP exclusions*), BLUEPRINT *Access*
@@ -204,7 +265,10 @@ needs a small addition.
 - Saving refuses: `records`, `attributes`, `services`, `invoke`; a role not in
   the read list; an undeclared role; an unknown field name.
 - Sign-in not configured: conditions are not evaluated.
-- A GET still returns records a condition would hide.
+- A GET returns only the records the caller may read; its count and its
+  limit apply after the filter (20 of mine, not my share of 20).
+- A GET marked to read all returns every record.
+- A GET reading a type the caller cannot read returns nothing of it.
 - Console: ticking and unticking roles keeps the other roles' conditions.
 
 ## Decisions to confirm
@@ -216,3 +280,6 @@ Claude's proposals; none is ruled yet.
 - **The key name `read_conditions`** (§2).
 - **Conditions cannot query**: `records`, `services` and `invoke` are refused
   (§3).
+- **One compiled filter everywhere** — `get`, `list`, actions and GETs — not
+  in-memory evaluation for some and SQL for others (§4, 2026-12-27).
+- **The "reads all records" key name** (§4a).

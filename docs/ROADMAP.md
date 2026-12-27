@@ -17,7 +17,15 @@ in git history.*
 ## Agreed, not scheduled
 
 - Conditions on a record type's workflow items (BLUEPRINT *Workflows — one kind*).
-- Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md).
+- Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md),
+  GETs filtered at the source since 2026-12-27.
+- Public access — [PUBLIC_ACCESS](PUBLIC_ACCESS.md) (direction); needs read
+  conditions first.
+- **A custom field marked `indexed` gets a database index** (the user,
+  2026-12-27). Today the flag is declared (`engine/src/types.ts:36`) and does
+  nothing: `records` is indexed only by operation and type, so every filter on
+  a field — query filters and read conditions alike — reads every record of
+  that type in the operation. Fine at thousands, slow at hundreds of thousands.
 - Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
   operation settings it needs.
 - A non-local dev deployment — among other things so SES's reports

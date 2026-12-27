@@ -150,9 +150,28 @@ answer empty for a record you may not read (the user's distinction).
 a record type can be narrowed to the records an expression lets through, e.g.
 an inspector reads only the jobs assigned to them. The server applies it
 wherever it hands records out directly, and a record not let through answers
-"Record access denied". GETs and hooks stay outside it and filter for
-themselves. Who may open an app stays its roles alone (a condition on opening a
+"Record access denied". Since 2026-12-27 GETs are covered too: every query a
+GET runs reads only what the caller may read, filtered in the database so
+limits and counts come out right, unless the author marks the GET to read all
+(e.g. free booking slots). Hooks stay outside it. Who may open an app stays its roles alone (a condition on opening a
 page was dropped 2026-11-08 — not needed).
+
+**Direction — public access** (agreed 2026-12-26, spec
+[PUBLIC_ACCESS](PUBLIC_ACCESS.md), not built). The one exception to "No role,
+no access": a built-in role, **Public user**. An app in an operation's apps
+list whose only role is Public user is a **public app**, run by anyone without
+signing in — proposed through a fourth browser app, the **Public Runtime**,
+so the Runtime keeps no bypass in its sign-in; whether that app is needed is
+to be confirmed (the user leans to not, 2026-12-27). Pages, activities
+and hooks are the ordinary ones. A Public user session may make only a fixed
+list of calls. A visitor's submission is held until they confirm their email
+with a one-time code; then the activity runs, recorded as that email. They
+come back through a **magic link** — a random secret that is both the
+identifier and the password for one record, stored only as a hash, confirmed
+by a fresh one-time code on each use, naming records only by its key. Public
+user may go on a read list (the author's choice); every GET a public page
+uses must be cleared for it before anything goes live. Becoming a real user
+(inspections: on accepting a quote) moves them to the Runtime.
 
 ## Apps — *Built* (2026-10-10 to 2026-11-03)
 
@@ -871,6 +890,18 @@ it went, and why. The current rule is in the section named.
   2026-12-24: a failure could reach only the server log, where no person
   looks. Emails are now recorded with their outcome and failures shown to
   admins; the follow-up itself stays human. *Documents and email.*
+- **Nobody reaches an operation without signing in** (No role, no access,
+  2026-10-11; only listed people enter an operation; activities run only
+  through the Runtime or the Console; server "no anonymous mode") → amended
+  2026-12-26, direction, not built: customers must enquire on a public web
+  page with no account (the inspections pitch). One built-in role, Public
+  user, and a fourth app, the Public Runtime; everything else stays strict.
+  *Access.*
+- **GETs stay outside read conditions** (RECORD_READ_CONDITIONS, 2026-10-11)
+  → reversed 2026-12-27, direction, not built: an author who forgets a GET's
+  filter leaks every record, and a public page's dropdowns would leak to
+  anyone. GETs are filtered at the source, with a "reads all" mark for the
+  exceptions. *Access.*
 - **`services.notify.email` "preferably queued"** (DSL_SPEC, inspections SPEC
   *Emails*) → reversed 2026-12-24: an email is sent once its activity is
   saved, by itself, like a file kept only once an entry holds it; `queue` on

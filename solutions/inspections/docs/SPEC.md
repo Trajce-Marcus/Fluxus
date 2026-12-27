@@ -18,14 +18,19 @@ built in two parts:
 
 A system for a small Melbourne building-inspection firm to run domestic
 inspections and record what they find. Scope is conducting the inspection and
-capturing its findings. Requests for quote are out; a quote is recorded as a
-price only. Billing is out beyond Part 2's payment request and payment record.
+capturing its findings. Requests for quote are out of Parts 1 and 2; a quote
+is recorded as a price only. A later part brings customer enquiries on a
+public page (agreed 2026-12-26, platform spec
+[PUBLIC_ACCESS](../../../docs/PUBLIC_ACCESS.md)). Billing is out beyond Part 2's payment request and payment record.
 
 It is a test of how Fluxus goes, not a move into the inspection-software
 market. Hello Inspections (pre-purchase) and PermAssist (mandatory inspections)
 do similar things; this does not copy them.
 
-Only the firm's own people use it. Clients never sign in.
+In Parts 1 and 2 only the firm's own people use it; clients never sign in.
+The later enquiry part changes that: a customer enquires without an account,
+comes back by a magic link, and on accepting the quote becomes a customer
+with a user of their own in the Runtime (agreed 2026-12-26).
 
 ## Job types
 
@@ -379,7 +384,9 @@ grows — and makes the job's **quote record**.
 Accept Quote and Cancel Job are **Admin only** (the user's ruling,
 2026-11-22; set by him in the Console): until then an inspector was offered
 both. Each activity's own condition gained
-`and 'role_admin' in context.user.roles`.
+`and 'role_admin' in context.user.roles`. The later enquiry part has the
+customer accept their own quote (2026-12-26); how that sits beside this
+ruling is for that part's spec.
 
 ### `wf_quotes` (2026-10-12)
 
