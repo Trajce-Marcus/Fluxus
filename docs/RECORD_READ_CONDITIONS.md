@@ -93,14 +93,21 @@ On the record type, beside the read list. The key name is a proposal:
   user may read: the platform is checking, not the user reading.
 - **`context.user`** — `id`, `name`, `email`, `roles`.
 - **Refused when the model is saved:** `attributes` (no activity is running),
-  `records`, `services` and `invoke(...)`. A query inside a condition would run
-  once per record of every list. This is a proposal; it can be lifted when a real
-  case needs it.
+  `services` and `invoke(...)`.
+- **Lookups allowed** (the user, 2026-12-27; until then refused): a condition
+  may search other records with `records.<type>`, e.g. "a row in the
+  subcontractor-users table links this job's subcontractor to this user". Who
+  the user is can take many forms — a mapping table among them — so this is a
+  general need, not a later extra. A lookup becomes a sub-query inside the
+  SQL filter (§4a), never a query run per record; at scale it relies on field
+  indexes (ROADMAP).
 - **Only what a query filter can say** (2026-12-27, for §4a): fields of the
   record and of records reached through its references, compared with values
   known before the query runs (`context.user.*`, literals), joined by `and`,
-  `or`, `not` and `in`. That is what a record query already turns into SQL
-  (`server/src/recordQuery.ts`), so the same condition can filter a query.
+  `or`, `not` and `in`, and lookups (above) built from the same parts. That is
+  what a record query already turns into SQL (`server/src/recordQuery.ts`),
+  plus sub-queries for lookups — new compiler work — so the same condition can
+  filter a query.
 - **Strictly true.** Only `true` lets the record through. False, blank or an
   error hides it. An error is logged as a warning naming the record type and
   role, as a failing availability condition is today: it fails closed.
@@ -126,7 +133,7 @@ record through**. The six places ask it instead of the readable-types set.
 condition applies, they build the same per-request engine the activities use
 (`loadOperationHost`) to evaluate it; when none applies, nothing changes.
 
-*Proposal (2026-12-27):* use §4a's compiled filter here too — the one record
+*Decided (the user, 2026-12-27):* use §4a's compiled filter here too — the one record
 checked by the same SQL condition (`… AND id = $1`) — so one mechanism serves
 every place and no record is evaluated in memory.
 
@@ -143,8 +150,10 @@ every place and no record is evaluated in memory.
   first 20 jobs" is the caller's first 20, and a count counts only theirs.
 - **Reads all records** — a GET the author marks this way is not filtered.
   For a GET that must see everyone's records to answer, e.g. which booking
-  slots are free, returning only the times. The Console shows the mark plainly
-  on the GET. The key name is a proposal.
+  slots are free, returning only the times. The Console shows it as **Reads
+  all records**; stored on the GET as `reads_all_records: true` (the user,
+  2026-12-27). **Such a GET returns only the fields its answer needs** — its
+  `returns` decides the shape (the user, 2026-12-27).
 - A GET's light activity history entry and its app check are unchanged.
 - **Who may call a GET is unchanged and separate** (confirmed with the user,
   2026-12-27). A GET, like every activity, has no role list. It is called
@@ -165,10 +174,8 @@ every place and no record is evaluated in memory.
   followed inside a GET's answer (`job.customer.name`) where the referenced
   record is not readable; a Public user session (PUBLIC_ACCESS), which has no
   `context.user` to compare.
-- **Known limit — several logins for one record.** A subcontractor firm with
-  several staff signing in needs "the user is one of this record's
-  contacts" — a query inside a condition, refused today (§3). Compiling to
-  SQL leaves room for it later (a sub-query); not in this spec.
+- **Several logins for one record** (a subcontractor firm with several staff)
+  is covered by lookups (§3), e.g. through a subcontractor-users mapping table.
 
 ## 5. What it does not cover
 
@@ -204,7 +211,8 @@ No other screen changes.
 `validateConfig`, for each read condition:
 
 - the expression is checked with `context.record` typed as that record type,
-  refusing `attributes`, `records`, `services` and `invoke`;
+  refusing `attributes`, `services` and `invoke` (`records` allowed for
+  lookups since 2026-12-27);
 - a condition for a role the read list does not name is refused (it could never
   apply);
 - a condition for a role the solution does not declare is refused;
@@ -262,7 +270,9 @@ needs a small addition.
 - A condition following references (finding → job → inspector).
 - A condition that errors hides the record and logs a warning; one that
   answers anything but `true` hides it.
-- Saving refuses: `records`, `attributes`, `services`, `invoke`; a role not in
+- A lookup condition (a mapping table: subcontractor-users) lets through only
+  the linked records, in `get`, `list` and a GET, as one SQL statement.
+- Saving refuses: `attributes`, `services`, `invoke`; a role not in
   the read list; an undeclared role; an unknown field name.
 - Sign-in not configured: conditions are not evaluated.
 - A GET returns only the records the caller may read; its count and its
@@ -273,13 +283,16 @@ needs a small addition.
 
 ## Decisions to confirm
 
-Claude's proposals; none is ruled yet.
+All decided by the user, 2026-12-27 (Claude's proposals unless noted):
 
-- **A condition belongs to one role's read of one record type**, not to the
-  record type as a whole (§1).
-- **The key name `read_conditions`** (§2).
-- **Conditions cannot query**: `records`, `services` and `invoke` are refused
-  (§3).
-- **One compiled filter everywhere** — `get`, `list`, actions and GETs — not
-  in-memory evaluation for some and SQL for others (§4, 2026-12-27).
-- **The "reads all records" key name** (§4a).
+- **A condition per role** — each role ticked on a record type's read list
+  gets its own condition box, not one condition for the type (§1).
+- **Stored beside the read list, `read` unchanged** — `read_conditions` keyed
+  by role (§2). A list of `{ role, condition }` was considered and not chosen:
+  every reader of `read` and every saved model would change.
+- **Lookups allowed** (§3) — reversing the proposal that conditions cannot
+  query; the user's point that limiting records by who the user is takes many
+  forms, a mapping table among them.
+- **One compiled filter everywhere** — `get`, `list`, actions and GETs (§4).
+- **"Reads all records"**, `reads_all_records: true`, returning only the
+  fields needed (§4a).
