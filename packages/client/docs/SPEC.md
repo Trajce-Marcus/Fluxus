@@ -86,6 +86,10 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    **`isRecordFetched(recordId)`** says whether a record is held by id, in
    full, as opposed to only as a list row or a reference — what the workbench
    waits on before it opens a form.
+1c′. **`activityValues({ activityId, recordId })`** — what an activity needs to
+   start on a record (`activities.activityValues`, PAGE_RECORD_DATA §4, built
+   2026-12-28): `{ id, typeRef, values, labels }`, never the whole record.
+   Nothing enters the snapshot. Pages open activities' forms from it.
 1d. **`fetchRecords(typeId, filter?)` / `releaseRecords(typeId, filter?)`** —
    one type's rows (`records.list`), held until released; **the Console's**:
    `records.list` serves operation admins with no app, so no Runtime user.

@@ -18,6 +18,7 @@ import type {
   FunctionDef,
   TemplateDef,
   QueryActivityResult,
+  ActivityValues,
   RecordInstance,
   ReferenceLabel,
   RecordTypeDef,
@@ -1190,6 +1191,21 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       recordId: input.recordId,
       attributes: input.attributes ?? {},
     })) as QueryActivityResult;
+  }
+
+  /**
+   * What an activity needs to start on a record (PAGE_RECORD_DATA §4): the
+   * record's id and type, its fields matching the activity's attributes, and
+   * labels for the records its references point to — never the whole record.
+   * The server runs the same checks as running the activity.
+   */
+  async activityValues(input: { activityId: string; recordId: string }): Promise<ActivityValues> {
+    return (await this.trpc.activities.activityValues.query({
+      operationId: this.operationId,
+      ...this.viaApp,
+      activityId: input.activityId,
+      recordId: input.recordId,
+    })) as ActivityValues;
   }
 
   /**

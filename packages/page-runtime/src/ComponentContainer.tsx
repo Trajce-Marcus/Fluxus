@@ -1,9 +1,10 @@
 import { useState, useEffect, createElement, useCallback, useMemo } from 'react';
-import { APPS_RECORD_TYPE, RecordAccessDeniedError, type ActivityDef, type RecordInstance, type RunActivityResult } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, RecordAccessDeniedError, type ActivityDef, type RecordInstance, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { ComponentManifest } from './manifest';
 import type { SlotConfig } from './pageDef';
 import type { PageRuntime } from './runtime';
 import { ActivityFormModal } from './ActivityFormModal';
+import { withLabels } from './capture/withLabels';
 import { fill, hasHoles, holes } from './interpolate';
 import { NO_TABS, type PageTabs } from './pageTabs';
 import {
@@ -48,6 +49,9 @@ interface PendingForm {
   recordTypeId: string;
   /** Records the control was about, filling one named attribute. */
   seed?: AttributeSeed;
+  /** Names for the records the anchor's reference fields point to, sent with
+   *  the activity values — the browser holds no referenced records. */
+  labels?: ReferenceLabel[];
   /**
    * The anchor record is still being fetched. The dialog opens on the click and
    * says so, rather than the click doing nothing visible until the round trip
@@ -171,19 +175,25 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     }
     void (async () => {
       try {
-        // The anchor is fetched, not read out of the snapshot (2026-08-16): a
-        // pages-only host holds no records, and the id the component emitted
-        // came from a GET's answer rather than from anything local. The fetch
-        // is also the authorisation check — a record the caller may not read
-        // comes back as not-found.
-        const anchorRecord = anchorId ? await runtime.client.fetchRecord(anchorId) : null;
+        // What the activity needs to start, asked of the server
+        // (PAGE_RECORD_DATA §4): the record's id and type and the fields its
+        // attributes match — never the whole record. The server runs the same
+        // checks as running the activity, so a record the caller may not
+        // read, or an activity not available on it, comes back refused. An
+        // app's own activity runs on its app, which the server puts there.
+        const values = anchorId && !appsOwn
+          ? await runtime.client.activityValues({ activityId: found.activity.id, recordId: anchorId })
+          : null;
+        const anchorRecord: RecordInstance | null = values
+          ? { id: values.id, typeRef: values.typeRef, customFields: values.values, activityHistory: [] }
+          : null;
         if (opensDialog) {
           // The form resolves attributes against the record type it runs on.
           // An activity shared by several types (APPS_AND_INSTANCES §1.5) has
           // no one type of its own, so the anchor's decides; `found.typeDef`
           // is only the first type listing it, right for a CREATE (which has
           // exactly one) and a stand-in while the anchor loads.
-          setPendingForm({ activity: found.activity, anchorRecord, recordTypeId: anchorRecord?.typeRef ?? found.typeDef?.id ?? APPS_RECORD_TYPE, seed });
+          setPendingForm({ activity: found.activity, anchorRecord, recordTypeId: anchorRecord?.typeRef ?? found.typeDef?.id ?? APPS_RECORD_TYPE, seed, labels: values?.labels });
         } else {
           await runWithConfirm(found.activity, anchorRecord);
         }
@@ -401,7 +411,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
           loading={pendingForm.loading}
           pageRecord={pageCtx.record ?? null}
           seed={pendingForm.seed}
-          host={runtime.captureHost}
+          host={pendingForm.labels && pendingForm.labels.length > 0 ? withLabels(runtime.captureHost, pendingForm.labels) : runtime.captureHost}
           onSubmit={async (captured, options) => {
             const result = await runOnce(pendingForm.activity, captured, pendingForm.anchorRecord, options);
             if (result.status === 'done') setPendingForm(null);
