@@ -63,6 +63,14 @@ export interface SlotConfig {
  */
 export interface PageRecordDef {
   type: string;
+  /**
+   * The page's record GET (PAGE_RECORD_DATA §3): run on the record when the
+   * page opens and after each activity; its answer — a plain object, any
+   * shape — is the page's record. Absent ⇒ the page's record is its id alone.
+   * Checked when the page is published: a GET, on the page's list, taking no
+   * required parameters.
+   */
+  recordGetActivityId?: string;
 }
 
 export interface PageDef {

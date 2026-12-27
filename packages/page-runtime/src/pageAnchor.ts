@@ -1,8 +1,7 @@
 // How a page reaches the record it is about (CLIENT_TRUST_BOUNDARY §7,
-// DATA_THROUGH_ACTIVITIES step 3). Every run is about exactly one record, so a
-// page that fires activities — or asks a GET, which is an activity — needs one
-// of its own before its first frame: the entry has to land somewhere, and the
-// page handle and per-page model trim will key on it too.
+// PAGE_RECORD_DATA §3). The record's id comes from the URL; its data comes
+// from the page's record GET — never the whole record, so nothing the page
+// does not show reaches the browser.
 //
 // An **app record** is an ordinary record. Nothing in the record type marks it
 // as an app; the only special thing is how you arrive at the record, which is
@@ -13,19 +12,19 @@ import type { PageDef } from './pageDef';
 import type { PageRuntime } from './runtime';
 
 /**
- * Resolve the page's anchor record:
+ * Resolve the page's record:
  *
  * - no declaration ⇒ null: a pure view, whose reads stay untraced;
- * - a record type ⇒ the id supplied by the host (the URL's `record` param),
- *   fetched from the server; nothing is created, because the record already
- *   exists. The fetch is also the read check.
+ * - a record type ⇒ the id supplied by the host (the URL's `record` param).
+ *   With a record GET, the GET runs on that record and its answer is the
+ *   record's data; without one, the record is its id alone. Nothing is
+ *   created.
  *
- * The lookup goes through the **client**, not the local snapshot (2026-08-16):
- * a pages-only host connects with no records at all.
- *
- * The `'one'` page — a single record per operation, found or created when the
- * page opened — went with apps Part 2 step 2 (APPS_AND_INSTANCES §2.2): the
- * operation's app does its job.
+ * The answer is held as a record whose `customFields` are the GET's answer as
+ * it came — a plain object, read through directly (`context.record.job.job_no`
+ * reads a nested object, never follows a reference) — and whose `typeRef` is
+ * the declared type, which activities on the page's record run against.
+ * `pageRecordValue` is how expressions see it.
  */
 export async function resolvePageAnchor(
   runtime: PageRuntime,
@@ -42,5 +41,22 @@ export async function resolvePageAnchor(
   if (!recordId) {
     throw new Error('This page is about a record — open it with a record id');
   }
-  return runtime.client.fetchRecord(recordId); // throws if it isn't the caller's to read
+  let data: Record<string, unknown> = {};
+  if (declared.recordGetActivityId) {
+    // Checked on the server like every GET: the app, its list, the item's
+    // condition, read access to the record ("Record access denied").
+    const answer = (await runtime.client.query({ activityId: declared.recordGetActivityId, recordId })).data;
+    if (answer === null || answer === undefined) throw new Error('This record is not available');
+    if (typeof answer !== 'object' || Array.isArray(answer)) {
+      throw new Error(`The page's record GET '${declared.recordGetActivityId}' must answer one object`);
+    }
+    data = answer as Record<string, unknown>;
+  }
+  return { id: recordId, typeRef: declared.type, customFields: data, activityHistory: [] };
+}
+
+/** The page's record as expressions see it: its data as a plain object, plus
+ *  `id`. Null on a pure view. */
+export function pageRecordValue(record: RecordInstance | null | undefined): Record<string, unknown> | null {
+  return record ? { ...record.customFields, id: record.id } : null;
 }

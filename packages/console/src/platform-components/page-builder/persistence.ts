@@ -155,6 +155,18 @@ export function pageListCandidates(): { id: string; name: string }[] {
   return (config.workflows ?? []).filter((w) => !typed.has(w.id));
 }
 
+/** The GETs a page's record GET may be — those on the page's list
+ *  (PAGE_RECORD_DATA §3). Publishing checks the rest. */
+export function recordGetCandidates(workflowId: string | null): { id: string; name: string }[] {
+  if (!workflowId) return [];
+  const config = sdmClient.model as {
+    workflows?: { id: string; activities: { activity_ref: string }[] }[];
+    activities?: { id: string; name: string; record_map?: string }[];
+  };
+  const listed = new Set(config.workflows?.find((w) => w.id === workflowId)?.activities.map((u) => u.activity_ref) ?? []);
+  return (config.activities ?? []).filter((a) => a.record_map === 'GET' && listed.has(a.id));
+}
+
 /** The record types a page may be about — every type in the solution's model. */
 export function solutionRecordTypes(): { id: string; name: string }[] {
   return (sdmClient.model as { recordTypes?: { id: string; name: string }[] }).recordTypes ?? [];

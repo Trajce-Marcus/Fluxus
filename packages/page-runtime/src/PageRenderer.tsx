@@ -278,7 +278,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
       ready.cancel(); // a page that went away before it was ready is not a slow page
       if (readiness.current === ready) readiness.current = null;
     };
-  }, [runtime, pageKey, recordId, declaredRecord?.type]);
+  }, [runtime, pageKey, recordId, declaredRecord?.type, declaredRecord?.recordGetActivityId]);
 
   // After the commit that mounts the components, so their first "loading"
   // reports (child effects run before this one) are already counted.
@@ -375,14 +375,16 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
     }
     void (async () => {
       try {
-        const record = await runtime.client.fetchRecord(current.id);
+        // The page's record GET again (PAGE_RECORD_DATA §3) — never the
+        // whole record.
+        const record = await resolvePageAnchor(runtime, { record: declaredRecord }, current.id);
         setAnchor((prev) => (prev && prev.pageKey === pageKey ? { pageKey, anchor: { status: 'ready', record } } : prev));
       } catch {
         // keep the record the page has
       }
       setRefreshTick((t) => t + 1);
     })();
-  }, [runtime, pageKey, resolved]);
+  }, [runtime, pageKey, resolved, declaredRecord]);
 
   if (!layout) {
     return <div className="pr-empty">No layout defined for this page.</div>;

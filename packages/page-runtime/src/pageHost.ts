@@ -23,6 +23,7 @@ import {
 import { buildDslSchema, buildEvalHost, evaluateWithGets, functionSignatures, toComponentValue } from '@fluxus/engine';
 import type { ClientSolutionModel, GetQueryFn, MemoryAdapter, RecordInstance } from '@fluxus/engine';
 import type { CaptureScript } from './capture/host';
+import { pageRecordValue } from './pageAnchor';
 
 // ── The callbackData root ─────────────────────────────────────────────────────
 // Components emit one value — a selection value or anchor record id. The host
@@ -249,8 +250,10 @@ export interface PageContext {
   page: Record<string, unknown>;
   /**
    * The record this page is about (`PageDef.record`, resolved at page open) —
-   * `context.record` in every expression and callback the page runs, and the
-   * anchor every GET it fires is logged against. Null on a pure view.
+   * the anchor every GET it fires is logged against. Its `customFields` are
+   * the page's record GET's answer, not the stored record (PAGE_RECORD_DATA
+   * §3); expressions and callbacks see it as `context.record` through
+   * `pageRecordValue`. Null on a pure view.
    */
   record?: RecordInstance | null;
 }
@@ -292,8 +295,11 @@ export async function evaluatePageExpression(
 ): Promise<unknown> {
   return evaluateWithGets(
     (invoke) => evaluateExpression(source, buildEvalHost(store, config, {
-      contextExtras: { app: pageCtx.app, page: pageCtx.page },
-      anchorRecord: pageCtx.record ?? null,
+      // The page's record is its record GET's answer, a plain object read
+      // through directly (PAGE_RECORD_DATA §3) — not a record whose
+      // references the evaluator would follow into a snapshot holding none.
+      contextExtras: { app: pageCtx.app, page: pageCtx.page, record: pageRecordValue(pageCtx.record) },
+      anchorRecord: null,
       readonlyRecords: true,
       invoke,
     })),
@@ -326,9 +332,7 @@ export function evaluateCapture(
     // `context.page.record.project_id`. It is what a CREATE has instead of an
     // anchor. `record` is reserved here: a page context key of that name is
     // shadowed by it.
-    contextExtras: script.pageRecord
-      ? { page: { record: { id: script.pageRecord.id, ...script.pageRecord.customFields } } }
-      : { page: { record: null } },
+    contextExtras: { page: { record: pageRecordValue(script.pageRecord) } },
     extras: script.extras,
     invoke: script.invoke,
     readonlyRecords: true,
@@ -357,8 +361,8 @@ export function runPageCallback(
     store,
     config,
     {
-      contextExtras: { app: pageCtx.app, page: pageCtx.page },
-      anchorRecord: pageCtx.record ?? null,
+      contextExtras: { app: pageCtx.app, page: pageCtx.page, record: pageRecordValue(pageCtx.record) },
+      anchorRecord: null,
       readonlyRecords: true,
       extras: { callbackData },
     },

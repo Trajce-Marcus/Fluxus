@@ -1,5 +1,6 @@
-// How a page reaches the record it is about (DATA_THROUGH_ACTIVITIES step 3):
-// the id the host was given, fetched from the server.
+// How a page reaches the record it is about (DATA_THROUGH_ACTIVITIES step 3,
+// PAGE_RECORD_DATA §3): the id the host was given, its data from the page's
+// record GET — never the whole record.
 //
 // The client is a stub over a store that stands in for the server's, so these
 // tests are about the resolution, not the wire. Note what the stub does NOT
@@ -10,7 +11,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryAdapter, type ClientSolutionModel } from '@fluxus/engine';
-import { resolvePageAnchor } from '../src/pageAnchor';
+import { pageRecordValue, resolvePageAnchor } from '../src/pageAnchor';
 import type { PageRuntime } from '../src/runtime';
 
 const CONFIG: ClientSolutionModel = {
@@ -67,11 +68,14 @@ function harness() {
   });
   const fetchRecord = vi.fn(async (recordId: string) => server.getRecord(recordId));
   const fetchRecords = vi.fn(async (typeId: string) => server.getRecordTypeData(typeId));
+  // The record GET, as the server answers it: whatever its `returns` built.
+  let answer: unknown = { title: 'North', crew: { name: 'Ada' } };
+  const query = vi.fn(async (_input: { activityId: string; recordId?: string }) => ({ data: answer, warnings: [] }));
   const runtime = {
     store: new MemoryAdapter(CONFIG), // the browser's own, deliberately empty
-    client: { runActivity, fetchRecord, fetchRecords },
+    client: { runActivity, fetchRecord, fetchRecords, query },
   } as unknown as PageRuntime;
-  return { server, runtime, runActivity, fetchRecord, fetchRecords };
+  return { server, runtime, runActivity, fetchRecord, fetchRecords, query, answers: (a: unknown) => { answer = a; } };
 }
 
 const BOARD = { type: 'rt_dispatch_boards' } as const;
@@ -83,14 +87,39 @@ describe('resolvePageAnchor', () => {
     expect(runActivity).not.toHaveBeenCalled();
   });
 
-  it('opens the record named in the URL, creating nothing', async () => {
-    const { server, runtime, runActivity, fetchRecord } = harness();
-    const board = server.createRecord('rt_dispatch_boards', { title: 'North' });
-
-    expect((await resolvePageAnchor(runtime, { record: BOARD }, board.id))?.id).toBe(board.id);
-    // Fetched from the server: the host may hold no records.
-    expect(fetchRecord).toHaveBeenCalledExactlyOnceWith(board.id);
+  it('opens the record named in the URL as its id alone when the page names no record GET', async () => {
+    const { runtime, runActivity, fetchRecord, query } = harness();
+    const record = await resolvePageAnchor(runtime, { record: BOARD }, 'B1');
+    expect(record).toEqual({ id: 'B1', typeRef: 'rt_dispatch_boards', customFields: {}, activityHistory: [] });
+    // Nothing of the record is fetched: no whole record reaches the browser.
+    expect(fetchRecord).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
     expect(runActivity).not.toHaveBeenCalled();
+  });
+
+  it("runs the record GET on the record, and its answer is the record's data, as it came", async () => {
+    const { runtime, fetchRecord, query } = harness();
+    const record = await resolvePageAnchor(runtime, { record: { ...BOARD, recordGetActivityId: 'act_get_board' } }, 'B1');
+    expect(query).toHaveBeenCalledExactlyOnceWith({ activityId: 'act_get_board', recordId: 'B1' });
+    expect(record).toEqual({ id: 'B1', typeRef: 'rt_dispatch_boards', customFields: { title: 'North', crew: { name: 'Ada' } }, activityHistory: [] });
+    expect(fetchRecord).not.toHaveBeenCalled();
+  });
+
+  it('a record GET answering null means the record is not available; anything but one object is an error', async () => {
+    const { runtime, answers } = harness();
+    const def = { record: { ...BOARD, recordGetActivityId: 'act_get_board' } };
+    answers(null);
+    await expect(resolvePageAnchor(runtime, def, 'B1')).rejects.toThrow(/not available/);
+    answers([{ title: 'North' }]);
+    await expect(resolvePageAnchor(runtime, def, 'B1')).rejects.toThrow(/must answer one object/);
+    answers('North');
+    await expect(resolvePageAnchor(runtime, def, 'B1')).rejects.toThrow(/must answer one object/);
+  });
+
+  it('expressions see the record as a plain object plus its id', () => {
+    expect(pageRecordValue({ id: 'B1', typeRef: 'rt_dispatch_boards', customFields: { crew: { name: 'Ada' } }, activityHistory: [] }))
+      .toEqual({ id: 'B1', crew: { name: 'Ada' } });
+    expect(pageRecordValue(null)).toBeNull();
   });
 
   // A single record per operation, found or created at open (`instances:

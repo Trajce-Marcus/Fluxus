@@ -834,7 +834,10 @@ drafts and latest published versions, `pageLists` — are passed to
 `model.deleteWorkflow`, or an import or rollback without it — is refused,
 naming the page (`editModel` reads the workflows before the write). **At
 publish** (`publishPage`), a page naming a list must name a workflow that
-exists and that no record type points to (`PageListError`). **A page rollback**
+exists and that no record type points to (`PageListError`); a page naming a
+**record GET** (`record.recordGetActivityId`, PAGE_RECORD_DATA §3, 2026-12-28)
+must name a GET on that list taking no required parameters (`checkRecordGet`,
+same error). **A page rollback**
 to a version from before lists carries the current list forward.
 
 **The no-app rule** (§2.3, ruled 2026-10-17): a call that names no app is

@@ -169,6 +169,14 @@ function checkPageRecord(host: PageValidationHost, def: PageDef, findings: PageF
   if (!host.findRecordType(declared.type)) {
     note(findings, where, `'${declared.type}' is not a record type in this model`);
   }
+  // The record GET (PAGE_RECORD_DATA §3): what can be seen here — it exists
+  // and is a GET. Its place on the page's list and its parameters are held
+  // when the page is published.
+  if (declared.recordGetActivityId) {
+    const found = host.findActivity(declared.recordGetActivityId);
+    if (!found) note(findings, where, `Record GET '${declared.recordGetActivityId}' is not an activity in this model`);
+    else if (found.activity.record_map !== 'GET') note(findings, where, `Record GET '${declared.recordGetActivityId}' is not a GET`);
+  }
 }
 
 /**

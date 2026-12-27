@@ -56,6 +56,27 @@ const adapter = () => new MemoryAdapter(CONFIG);
 const evaluate = (source: string, query?: PageQueryFn, pageCtx: PageContext = PAGE_CTX) =>
   evaluatePageExpression(adapter(), CONFIG, source, pageCtx, query);
 
+// PAGE_RECORD_DATA §3: the page's record is its record GET's answer, a plain
+// object read through directly — a nested object is read, never followed as a
+// reference into a snapshot that holds no records.
+describe("the page's record", () => {
+  const record = {
+    id: 'WO-1', typeRef: 'rt_work_orders', activityHistory: [],
+    customFields: { status: 'Raised', job: { job_no: 'J-7' } },
+  };
+
+  it('reads its fields and nested objects as the record GET returned them, and its id', async () => {
+    const ctx = { ...PAGE_CTX, record };
+    expect(await evaluate('context.record.status', undefined, ctx)).toBe('Raised');
+    expect(await evaluate('context.record.job.job_no', undefined, ctx)).toBe('J-7');
+    expect(await evaluate('context.record.id', undefined, ctx)).toBe('WO-1');
+  });
+
+  it('a field the record GET did not return is null', async () => {
+    expect(await evaluate('context.record.missing', undefined, { ...PAGE_CTX, record })).toBeNull();
+  });
+});
+
 describe('a dynamic prop naming a GET activity', () => {
   it('asks the named activity and answers with what it returned', async () => {
     const query = vi.fn<PageQueryFn>().mockResolvedValue([{ id: 'WO-1', status: 'Raised' }]);

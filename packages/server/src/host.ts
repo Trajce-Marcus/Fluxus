@@ -356,6 +356,32 @@ async function checkPageList(db: Db, solutionId: string, path: string, def: unkn
   }
   const owner = config.recordTypes.find((rt) => rt.workflow_ref === workflowId);
   if (owner) throw new PageListError(`'${path}' names '${workflowId}' as its list, but it is the workflow of ${owner.id} — a page's list is its own`);
+  checkRecordGet(config, path, def, workflowId);
+}
+
+/**
+ * A page's record GET (PAGE_RECORD_DATA §3), checked when it is published: a
+ * GET, on the page's list, taking no required parameters — the page runs it
+ * with none, on its record, when it opens.
+ */
+function checkRecordGet(config: SolutionModel, path: string, def: unknown, workflowId: string): void {
+  const getId = (def as { record?: { recordGetActivityId?: unknown } } | null)?.record?.recordGetActivityId;
+  if (getId === undefined || getId === null) return;
+  const activity = typeof getId === 'string' ? config.activities.find((a) => a.id === getId) : undefined;
+  if (!activity) throw new PageListError(`'${path}' names '${String(getId)}' as its record GET, and there is no such activity`);
+  if (activity.record_map !== 'GET') throw new PageListError(`'${path}' names '${activity.id}' as its record GET, but it is not a GET`);
+  const list = config.workflows.find((w) => w.id === workflowId);
+  if (!list?.activities.some((u) => u.activity_ref === activity.id)) {
+    throw new PageListError(`'${path}' names '${activity.id}' as its record GET, but it is not on the page's list`);
+  }
+  const pool = new Map(config.attributes.map((a) => [a.key, a]));
+  const required = activity.attributes
+    .filter((u): u is Extract<typeof u, { attribute_ref: string }> => 'attribute_ref' in u)
+    .filter((u) => u.required ?? pool.get(u.attribute_ref)?.required)
+    .map((u) => u.attribute_ref);
+  if (required.length > 0) {
+    throw new PageListError(`'${path}' names '${activity.id}' as its record GET, but it requires ${required.join(', ')} — a record GET takes no required parameters`);
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { SESSION_COMPONENTS } from './sessionComponents';
-import { loadPageLayout, pageListCandidates, solutionRecordTypes, solutionRoles } from './persistence';
+import { loadPageLayout, pageListCandidates, recordGetCandidates, solutionRecordTypes, solutionRoles } from './persistence';
 import type { Panel } from './layout-editor/types';
 import type { SlotConfig } from './persistence';
 import {
@@ -359,8 +359,13 @@ function ArrayPropertyButton({ prop, value, onEdit }: { prop: PropSchema; value:
 // who may open the page is set on each app made from it (APPS_AND_INSTANCES
 // §2.2, §2.6).
 
-function PageRecordSection({ pageRecord, pagePath }: { pageRecord: PageRecordDef | null; pagePath: string }) {
+function PageRecordSection({ pageRecord, pageWorkflow, pagePath }: { pageRecord: PageRecordDef | null; pageWorkflow: string | null; pagePath: string }) {
   const recordTypes = solutionRecordTypes();
+  // The record GET (PAGE_RECORD_DATA §3): what the page knows of its record.
+  // Only GETs on the page's list can be it; publishing checks the rest.
+  const gets = recordGetCandidates(pageWorkflow);
+  const getId = pageRecord?.recordGetActivityId;
+  const known = !getId || gets.some((g) => g.id === getId);
 
   return (
     <div className="pe-config-section pe-config-divider">
@@ -369,16 +374,35 @@ function PageRecordSection({ pageRecord, pagePath }: { pageRecord: PageRecordDef
         <select
           className="pe-ctx-select"
           value={pageRecord?.type ?? ''}
-          onChange={(e) => setPageRecord(pagePath, e.target.value ? { type: e.target.value } : null)}
+          // Another type keeps the record GET: they are chosen apart.
+          onChange={(e) => setPageRecord(pagePath, e.target.value ? { ...pageRecord, type: e.target.value } : null)}
         >
           <option value="">(pure view — no record)</option>
           {recordTypes.map((rt) => <option key={rt.id} value={rt.id}>{rt.name}</option>)}
         </select>
       </div>
+      {pageRecord && (
+        <div className="pe-ctx-form">
+          <select
+            className="pe-ctx-select"
+            value={getId ?? ''}
+            onChange={(e) => {
+              const { recordGetActivityId: _dropped, ...rest } = pageRecord;
+              setPageRecord(pagePath, e.target.value ? { ...rest, recordGetActivityId: e.target.value } : rest);
+            }}
+          >
+            <option value="">(no record GET — the id only)</option>
+            {!known && <option value={getId}>{getId} (not a GET on the page's list)</option>}
+            {gets.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </div>
+      )}
       <p className="pe-config-hint">
         {!pageRecord
           ? 'No record — activities and GETs fired from this page have nothing to anchor on.'
-          : 'Opened at ?record=<id>; nothing is created.'}
+          : getId
+            ? 'Opened at ?record=<id>; the record GET runs on it, and its answer is context.record.'
+            : 'Opened at ?record=<id>; context.record holds its id only. Pick a GET from the page\'s list for its data.'}
       </p>
     </div>
   );
@@ -621,7 +645,7 @@ function ConfigColumn({ selectedSlotId, slotConfigs, contextSchema, pageRecord, 
       <div className="pe-col-header">Configuration</div>
       <div className="pe-col-scroll">
         <PageContextSection contextSchema={contextSchema} pagePath={pagePath} />
-        <PageRecordSection pageRecord={pageRecord} pagePath={pagePath} />
+        <PageRecordSection pageRecord={pageRecord} pageWorkflow={pageWorkflow} pagePath={pagePath} />
         <PageListSection pageWorkflow={pageWorkflow} pagePath={pagePath} />
         <PageExampleSection pageExample={pageExample} pagePath={pagePath} />
         <PageRolesSection pageRoles={pageRoles} pagePath={pagePath} />
