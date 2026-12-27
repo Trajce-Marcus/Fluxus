@@ -285,3 +285,73 @@ exists, so `messages` allows an email with no record (the user, 2026-12-27).
   fixes in §8 close the gaps instead.
 - **Visitor GETs leaving no history entry:** nothing different from everyone
   else.
+
+## 14. Open — third cold review (2026-12-27)
+
+A cold review of this spec (996366f) took the user's decisions as settled and
+found the gaps below. **Not yet decided; nothing here is the user's ruling.**
+Next session: go through the decisions one at a time, then fold the answers in.
+
+### Decisions for the user
+
+1. **Which app a magic link opens, and where that is set** — on the form app,
+   on the record type, or by a platform rule. The link carries only its key and
+   the columns store no app; a page can sit in several apps.
+2. **Which form field is the visitor's email** — a mark on an attribute, or a
+   field the platform supplies.
+3. **Do signed-in users hold Public user?** Yes: they read every type Public
+   user reads (in inspections, every quote, against inspections SPEC line 268).
+   No: `mayRunApp` (`server/src/apps.ts:222-225`) refuses them a public app.
+4. **Scope of "belongs to a user"** — this operation, this org, or any Fluxus
+   user — and what a signed-in non-member gets. Told to log in, they then fail
+   `requireOpUser` (`server/src/gates.ts:129-132`).
+5. **What link mode sends** — `records.get` returns every field, the full
+   activity history (staff authors included) and references two levels deep
+   (`router.ts:1216-1220`). Whole activity history or none; forward references
+   only, or also records pointing at the link record.
+6. **The visitor-to-user service** — may a hook add people and grant roles
+   (which roles?), past the org-admin invite and operation-admin grant
+   (`gates.ts:1-15`)?
+7. **Code and link emails in `messages`** — stored with the code / link blanked
+   out, or not stored. As written, admins would see both in plain text
+   (`messages.forRecord`, `messages.list`).
+8. **Naming** — the key column names (§11) and "sealed note" (not in the
+   GLOSSARY).
+
+### Gaps the build spec must close (no decision needed, or follows from one)
+
+- **Link mode check rests on a wrong premise.** §4/§6 say every Runtime call
+  names a page and a record. Calls name `appId`; several name no record
+  (a CREATE run, `activities.query`, `page.activities` items, `files.presignGet`,
+  `records.get` on a referenced id). GET parameters are not read-checked
+  (`router.ts:1498`).
+- **No credential after the code.** The note expires in 10 minutes; link mode
+  keeps making calls. What the browser sends, and for how long, is unsaid.
+- **Sealed note** must use a server-secret keyed hash (a plain hash of 6 digits
+  is cracked offline in milliseconds); one note can be replayed for many
+  submissions; nothing binds it to the form, its purpose, or the record's email.
+- **Files have no moment to upload.** Widgets upload when a file is picked
+  (`page-runtime/src/capture/attributeWidgets.tsx:179-190`), before the code;
+  "same session" is undefined. The real-size check doesn't close the storage
+  attack: the fuse sums declared sizes of pending rows (`server/src/host.ts:250-255`),
+  so the fuse itself must change.
+- **Visitors outside link mode**: once Public user is on a read list for link
+  mode, any GET on any public app returns every record of that type.
+- **BLUEPRINT rule 1 not amended**: key columns written directly, and emails
+  sent by no activity, are outside the three listed exceptions.
+- **`messages`**: `entry_id` is NOT NULL too, and a row becomes `ready` only
+  when its entry saves; the link email can't reach the entry
+  (`RunActivityResult` has no `entryId`).
+- A visitor's `context.user` is undefined (conditions, hooks, activity history
+  author, `added_by`).
+- "Records it points to" doesn't cover child records pointing at the link
+  record, and has no slot in read conditions' one function.
+- A CREATE in link mode would mint another key.
+- App id / key-hash lookups across operations need new indexes.
+- §9 contradicts §6: the code email does go to a typed-in address.
+- §12 misses: Runtime SPEC line 3, the client's connect, BLUEPRINT rule 1,
+  BLUEPRINT *Files* `added_by` values.
+- A signed-in user opening a magic link: link mode, or as themselves? The link
+  has no app, so "as themselves" doesn't work for it.
+- §5's list must be deny-by-default in code, not a list kept up to date — see
+  the `orgs.putProfile` hole (ROADMAP *Known defects*).
