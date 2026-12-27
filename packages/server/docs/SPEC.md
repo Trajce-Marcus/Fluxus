@@ -462,6 +462,25 @@ takes `operationId?` (both default `demo/sdm`):
   `appId` runs checks 1 and 2 first, and since step 4 checks 3, 4 and 6 for
   the GET (see "An operation's apps"); a GET's parameters are not read-checked
   (a GET decides what it returns).
+- **`activities.activityValues`** `{ operationId?, appId?, activityId, recordId }`
+  → `ActivityValues` (`{ id, typeRef, values, labels }`) — what an activity
+  needs to start on a record (built 2026-12-28,
+  [PAGE_RECORD_DATA](../../../docs/PAGE_RECORD_DATA.md) §4), so a page never
+  holds the whole record. `values` holds the record's fields whose keys match
+  the activity's top-level attributes (composites none — the form starts them
+  empty), file and photo values with their details (`fillStoredFiles`);
+  `labels` (the `ReferenceLabel` shape) one per record its reference fields
+  point to, single or multi-valued, by the display field the form looks it up
+  with — the attribute's declared field's `fk_display_field`, else the record
+  type's field of the same key — and none for a record the caller may not
+  read. Nothing else: no other field, no activity history, no references.
+  **The same checks as running the activity** (the user, 2026-12-28): checks
+  1–3 through an app, read access to the record ("Record access denied"), the
+  record's type's workflow listing the activity, and both conditions through
+  `offeredActivities` ("'<name>' is not available on this record"). A CREATE,
+  a GET or an app's own activity is refused — none starts on a record. With
+  no app, an operation admin (the Console's page preview). A query: nothing
+  is logged.
 - **`page.activities`** `{ operationId?, appId?, items: ({ recordId } | { typeId } | {})[] }`
   → `ActivityOption[][]` (`{ id, name }`, one list per item, in the order
   asked) — which actions each item offers the caller (built 2026-10-11,

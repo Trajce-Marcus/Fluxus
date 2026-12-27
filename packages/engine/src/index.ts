@@ -99,6 +99,7 @@ export type {
   TemplateDef,
   ReverseRefEntry,
   QueryActivityResult,
+  ActivityValues,
   RunActivityResult,
   WorkflowDef,
   WorkflowRawDef,

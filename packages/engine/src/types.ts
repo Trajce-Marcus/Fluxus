@@ -406,6 +406,19 @@ export interface QueryActivityResult {
   warnings: string[];
 }
 
+/**
+ * What an activity needs to start on a record (PAGE_RECORD_DATA §4): the
+ * record's id and type, the current value of each field matching one of the
+ * activity's attributes by key, and a label for each record its reference
+ * fields point to — nothing else of the record.
+ */
+export interface ActivityValues {
+  id: string;
+  typeRef: string;
+  values: Record<string, unknown>;
+  labels: { id: string; typeRef: string; field: string; label: string }[];
+}
+
 export interface RunActivityResult {
   status: 'done' | 'needs-confirmation';
   warnings: string[];

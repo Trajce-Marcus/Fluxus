@@ -169,9 +169,9 @@ is still checked (§3).
 Pages and activities are authored in the Console and live in the database;
 this build touches no model.
 
-- **Pages with a Page Record lose their record's fields** until the user adds
-  a record GET to each in the Console **and republishes it** (the Runtime reads
-  published pages). Until then they have the id only.
+- **Pages with a Page Record lose their record's fields** until each has a
+  record GET **and is republished** (the Runtime reads published pages) —
+  step 4's script does both. Until then they have the id only.
 - **Page expressions following references** through `context.record`
   (`context.record.area_inspection.job.job_no`) need the record GET to return
   that nested shape.
@@ -204,15 +204,26 @@ One commit each, with SPEC updates.
    keeps it across a type change; `resolvePageAnchor` runs the GET and makes
    the plain-object record; the re-read after the activity runs it; the page
    re-resolves when the GET changes.
-4. **Activities start from activity values** — `ComponentContainer` asks
+4. **Record GETs for existing pages** (the user, 2026-12-28: no manual
+   Console work) — a one-off script: for each page with a Page Record, a GET
+   returning exactly the fields its expressions read (nested for followed
+   references), added to the activity pool and the page's list, set as the
+   page's record GET, and the page republished. Built from what the database
+   holds — no solution content in the repo. Dry run, then `--apply`, run by the
+   user. Measured in step 1: 11 published pages (4 inspections, 7 projects).
+   **Not fixed by it** (accepted, the user 2026-12-28): projects' Modify WBS
+   Node show conditions and Modify WG Resource's source follow a reference from
+   `context.record`, null on a page — fixed when an activity can name a GET
+   (§6).
+5. **Activities start from activity values** — `ComponentContainer` asks
    `activityValues` instead of `fetchRecord`; the form takes its labels from
    the answer.
-5. **Server refuses `records.get` naming an app**; the client stops sending an
+6. **Server refuses `records.get` naming an app**; the client stops sending an
    app on it. Page-runtime then calls `records.get` nowhere.
-6. **Docs** — page-runtime, server, client and runtime SPECs (runtime
+7. **Docs** — page-runtime, server, client and runtime SPECs (runtime
    `SPEC.md:104`); BLUEPRINT *Apps*, *Access* ("Record access denied", lines
    140-145) and *Loading only what a request needs*; RECORD_READ_CONDITIONS §4
    table (`records.get` row becomes workbench-only, `:121`; an
    `activityValues` row).
 
-Cold test after step 5.
+Cold test after step 6.

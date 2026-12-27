@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { APPS_RECORD_TYPE, DEMO_USER, isUploadType, validateSubmission, type ActivityDef, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, messages, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept } from './files';
@@ -1481,6 +1481,113 @@ export const appRouter = t.router({
           }
           await withSpan('write_back', activity.id, () => host.store.commit(), (counts) => ({ ...counts }));
           return result;
+        } catch (err) {
+          rethrow(err);
+        }
+      }),
+
+    /**
+     * What an activity needs to start on a record (PAGE_RECORD_DATA §4): the
+     * record's id and type, the current value of each field whose key matches
+     * one of the activity's top-level attributes, and a label for each record
+     * those reference fields point to. Nothing else of the record — a page
+     * never holds whole records.
+     *
+     * The same checks as running the activity (the user, 2026-12-28): the app,
+     * the activity on its list, read access to the record, the record's type's
+     * workflow listing the activity, and both conditions — the activity's own
+     * and its item's in the app's list. Any failing sends nothing. Called with
+     * no app by an operation admin (the Console's page preview).
+     */
+    activityValues: t.procedure
+      .input(z.object({
+        operationId: operationInput,
+        appId: appIdInput,
+        activityId: z.string().min(1),
+        recordId: z.string().min(1),
+      }))
+      .query(async ({ ctx, input }): Promise<ActivityValues> => {
+        try {
+          const user = await resolveUser(ctx, input.operationId);
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
+          if (app) host.useApp(app);
+
+          const activity = findActivity(host, input.activityId);
+          if (!activity) {
+            throw new TRPCError({ code: 'NOT_FOUND', message: `Activity not found: ${input.activityId}` });
+          }
+          if (activity.record_map === 'CREATE' || activity.record_map === 'GET') {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is a ${activity.record_map} — it starts on no record` });
+          }
+          let conditions: ReadonlyMap<string, string> | undefined;
+          if (app) {
+            const list = await appListOf(ctx.db, host.solutionId, app.pageId, host.model);
+            if (!list.ids.has(activity.id)) {
+              throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' is not on the list of '${app.label}'` });
+            }
+            conditions = list.conditions;
+          }
+          if (typesListing(host.model, activity.id).length === 0) {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is an app's own activity — it runs on its app's record` });
+          }
+
+          const record = await host.store.getRecord(input.recordId);
+          if (isAppRecord(record) || (readable !== null && !readable.has(record.typeRef))) throw accessDenied();
+          const listed = host.store.getRecordTypeDef(record.typeRef).workflow.activities;
+          if (!listed.some((a) => a.id === activity.id)) {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is not in ${record.typeRef}'s workflow, so it cannot run on this record` });
+          }
+          const offered = await host.engine.offeredActivities([activity], record, conditions);
+          if (offered.length === 0) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.name}' is not available on this record` });
+          }
+
+          // The activity's own fields, by exact key — what the UPDATE prefill
+          // reads. Composite attributes start empty in the form, so none.
+          const attrs = activity.attributes.filter((a) => a.type !== 'section' && !(a.type === 'composite'));
+          const raw: Record<string, unknown> = {};
+          for (const a of attrs) {
+            if (a.key in record.customFields) raw[a.key] = record.customFields[a.key];
+          }
+          const [values] = await fillStoredFiles(host.store.connection, input.operationId, [raw]);
+
+          // A label per referenced record, by the display field the form
+          // looks it up with (the attribute's declared field, else the
+          // record type's field of the same key). None for a record the
+          // caller may not read.
+          const wanted: { ids: string[]; typeId: string; field: string }[] = [];
+          for (const a of attrs) {
+            if (a.type !== 'reference') continue;
+            const value = values[a.key];
+            const ids = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && v !== '');
+            if (ids.length === 0) continue;
+            const ref = attributeFieldRef(a.type_config as Record<string, unknown> | undefined);
+            const typeId = (ref ? host.store.resolveAttributeTarget(ref.typeId, ref.fieldKey) : undefined)
+              ?? (a.type_config as { fk_record_type?: string } | undefined)?.fk_record_type;
+            const field = ref
+              ? host.store.resolveAttributeDisplayField(ref.typeId, ref.fieldKey)
+              : host.store.resolveAttributeDisplayField(record.typeRef, a.key);
+            if (typeId && field) wanted.push({ ids, typeId, field });
+          }
+          const labels: ReferenceLabel[] = [];
+          const allIds = [...new Set(wanted.flatMap((w) => w.ids))];
+          if (allIds.length > 0) {
+            const targets = await ctx.db.select().from(records)
+              .where(and(eq(records.operationId, input.operationId), inArray(records.id, allIds)));
+            const byId = new Map(targets.filter((r) => !isAppRecord(r) && (readable === null || readable.has(r.typeRef))).map((r) => [r.id, r]));
+            const seen = new Set<string>();
+            for (const w of wanted) {
+              for (const id of w.ids) {
+                const target = byId.get(id);
+                const key = `${id}\u0000${w.field}`;
+                if (!target || target.typeRef !== w.typeId || seen.has(key)) continue;
+                seen.add(key);
+                labels.push({ id, typeRef: target.typeRef, field: w.field, label: String(target.customFields[w.field] ?? id) });
+              }
+            }
+          }
+          return { id: record.id, typeRef: record.typeRef, values, labels };
         } catch (err) {
           rethrow(err);
         }
