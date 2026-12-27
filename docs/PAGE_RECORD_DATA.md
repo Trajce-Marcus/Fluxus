@@ -1,8 +1,9 @@
 # Page record data — Spec
 
 Agreed with the user 2026-12-27; cold-reviewed and its five decisions taken
-2026-12-28. **Not built.** Cross-package: server, client, page-runtime,
-Console page editor.
+2026-12-28. **Built 2026-12-28** (steps 1–7: e5fe499, 995a351, 2d66ba4,
+546a170, 9361caf, 6962258, 6e62176); step 4's script is run on dev by the
+user. Cross-package: server, client, page-runtime, Console page editor.
 
 ## 1. Why
 

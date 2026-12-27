@@ -118,7 +118,8 @@ Every place the server hands records to a caller directly:
 
 | Where | Today | With read conditions |
 | --- | --- | --- |
-| `records.get` — a page opening its record, a page following a reference; since 2026-10-12 also the records it points at (`references`, two levels) | access denied if the type is unreadable; an unreadable referenced record is named as withheld | also access denied if no held role lets the record through; a referenced record not let through is named as withheld |
+| `records.get` — **the workbench only** since 2026-12-28 (refused through an app, PAGE_RECORD_DATA): one record and the records it points at (`references`, two levels) | operation admins with no app read every type | unchanged — no app, no read rule |
+| `activities.activityValues` — what an activity needs to start on a record, on a page (PAGE_RECORD_DATA §4, 2026-12-28) | access denied if the type is unreadable; no label for a referenced record of an unreadable type | also access denied if no held role lets the record through; no label for a referenced record not let through |
 | `records.list` — one type's records | empty if the type is unreadable | only the records let through |
 | `activities.run` with a record | access denied if unreadable, checked before the availability gate | also access denied if the record is not let through |
 | `activities.query` (a GET) with a record | the same | the same |

@@ -76,3 +76,4 @@ blueprint with what it waits for.
 | 2026-11-09 | The Console fetches only what each screen shows | [archive](archive/CONSOLE_RECORD_FETCHING.md) |
 | 2026-12-14 – 16 | PDF service: templates in the model, `services.pdf.render`, photo sizes | [archive](archive/PDF_SERVICE.md) |
 | 2026-12-21 – 23 | Entry ids, `attachments`, files held by id, all-or-nothing runs, `addActivity`, `services.files.save` | [archive](archive/FILES_AND_AUTOMATION_ENTRIES.md) |
+| 2026-12-28 | Pages get only what a GET returns: the page's record GET, activity values, no whole record through an app | [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md) |

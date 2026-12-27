@@ -141,7 +141,10 @@ but that the caller may not read answers **"Record access denied"**; only a
 record that does not exist answers "not found". It applies where a record is
 asked for: opening one, running an action on one, and a record pointing at one
 the caller may not read — the server names that reference as withheld, and the
-page shows "Record access denied" where it would have been. Lists are lists of
+workbench shows "Record access denied" where it would have been. (On pages this
+went 2026-12-28 with whole records — PAGE_RECORD_DATA §5: a page's GETs decide
+what they return, and a reference followed inside a GET to a record the caller
+may not read is to read null, built with read conditions §4a.) Lists are lists of
 what you may see and simply leave out the rest; the actions a record offers
 answer empty for a record you may not read (the user's distinction).
 
@@ -214,10 +217,13 @@ Spec: [APPS_AND_INSTANCES](archive/APPS_AND_INSTANCES.md).
   expected to retire an old version once versioning lands.
 - **A page record** (`PageDef.record`) is what a page is about: a record type
   whose record's id arrives in the URL (`?record=`). The record type stays
-  ordinary. **Direction (agreed 2026-12-27, not built):** its data comes from
-  a GET the page names, not from the whole record — through an app the browser
-  gets only what a GET returns or an activity's form needs
-  ([PAGE_RECORD_DATA](PAGE_RECORD_DATA.md)).
+  ordinary. **Its data comes from the page's record GET** (built 2026-12-28,
+  [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md)), whose answer — a plain object, any
+  shape — is `context.record`; without one the page's record is its id. An
+  activity opened on a page starts from its **activity values**: the record's
+  fields matching its attributes and names for what they point to. **Through
+  an app the browser never gets a whole record**: `records.get` naming an app
+  is refused; the workbench (operation admins) keeps it.
 
 **Naming:** "app" means this one. The platform's own front ends are always
 named in full: Console app, Runtime app, Platform app. A reusable unit like a
@@ -410,9 +416,10 @@ run as one SQL statement each. A query filter may not call a service or an
 implementer's DSL function on the record's fields (anything that cannot become
 SQL); built-ins with an exact SQL equivalent are allowed; a filter that cannot
 become SQL is refused at save and when it runs. No history is read. No data is
-cached between requests. No browser is sent a whole operation: the Runtime
-fetches the record each page is about, and the Console's workbench fetches
-what each screen shows ([CONSOLE_RECORD_FETCHING](archive/CONSOLE_RECORD_FETCHING.md)).
+cached between requests. No browser is sent a whole operation: a page gets
+what its GETs return — its record from its record GET — and an activity's
+values ([PAGE_RECORD_DATA](PAGE_RECORD_DATA.md), 2026-12-28), and the Console's
+workbench fetches what each screen shows ([CONSOLE_RECORD_FETCHING](archive/CONSOLE_RECORD_FETCHING.md)).
 
 **Direction — the wider picture** (the user's, 2026-09-25): all DSL runs on the
 server, which knows what each request is for and asks each store — Postgres,
@@ -920,8 +927,8 @@ it went, and why. The current rule is in the section named.
   owner's `org_admins` row — ordinary, listed, removable. *Access.*
 - **A page fetches the whole record it is about** (`records.get` through an
   app: every field, the whole activity history, and referenced records two
-  levels deep, CONSOLE_RECORD_FETCHING) → reversed 2026-12-27 (direction, not
-  built): what the page did not show was still in the browser, activity
+  levels deep, CONSOLE_RECORD_FETCHING) → reversed 2026-12-27, built
+  2026-12-28: what the page did not show was still in the browser, activity
   history included. Through an app the browser gets only what a GET returns or
   an activity's form needs; the workbench keeps the whole record.
   *Apps*, [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md).

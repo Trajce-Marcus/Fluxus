@@ -101,8 +101,9 @@ src/host.ts (backend stage 2): FluxusClient.connect() →
         2026-08-16 signing in no longer ships the operation's data to a
         browser that renders pages (DATA_THROUGH_ACTIVITIES step 5). The
         MemoryAdapter starts empty and fills as pages ask — GET activities
-        for what they show, client.fetchRecord for the record a page is
-        about or a callback names;
+        for what they show — a page's record from its record GET — and
+        client.activityValues for what an activity opened on a record needs
+        (PAGE_RECORD_DATA, 2026-12-28; client.fetchRecord until then);
         createPageRuntime({client}) — the @fluxus/page-runtime handle; one
         throwaway engine for reportModelFindings() at boot (since M15 the app
         renders pages only, so nothing else here needs one); main.tsx awaits
