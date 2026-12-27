@@ -169,11 +169,14 @@ every place and no record is evaluated in memory.
   in `returns` decides what it returns. A condition on the GET instead (e.g.
   `1=1`) was considered and not chosen — it would repeat the query's own
   filter. GETs marked to read all on a public app are the ones to review.
+- **A reference followed inside a GET** (`context.record.area.name`,
+  `job.customer.name`) to a record the caller may not read reads as **null**,
+  unless the GET is marked Reads all records — the same rule as its queries
+  (the user, 2026-12-27, from PAGE_RECORD_DATA's cold review). Built with
+  this section.
 - **Open:** a GET called by a hook (`invoke` in a hook) — filtered as the
-  user whose activity it is, or reading all like the hook; references
-  followed inside a GET's answer (`job.customer.name`) where the referenced
-  record is not readable; a Public user session (PUBLIC_ACCESS), which has no
-  `context.user` to compare.
+  user whose activity it is, or reading all like the hook; a Public user
+  session (PUBLIC_ACCESS), which has no `context.user` to compare.
 - **Several logins for one record** (a subcontractor firm with several staff)
   is covered by lookups (§3), e.g. through a subcontractor-users mapping table.
 

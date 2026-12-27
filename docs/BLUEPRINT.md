@@ -214,7 +214,10 @@ Spec: [APPS_AND_INSTANCES](archive/APPS_AND_INSTANCES.md).
   expected to retire an old version once versioning lands.
 - **A page record** (`PageDef.record`) is what a page is about: a record type
   whose record's id arrives in the URL (`?record=`). The record type stays
-  ordinary.
+  ordinary. **Direction (agreed 2026-12-27, not built):** its data comes from
+  a GET the page names, not from the whole record — through an app the browser
+  gets only what a GET returns or an activity's form needs
+  ([PAGE_RECORD_DATA](PAGE_RECORD_DATA.md)).
 
 **Naming:** "app" means this one. The platform's own front ends are always
 named in full: Console app, Runtime app, Platform app. A reusable unit like a
@@ -915,3 +918,10 @@ it went, and why. The current rule is in the section named.
   2026-12-27: only the owner appoints org admins, so withholding the grant
   bought nothing but a step on every new org. Registration now writes the
   owner's `org_admins` row — ordinary, listed, removable. *Access.*
+- **A page fetches the whole record it is about** (`records.get` through an
+  app: every field, the whole activity history, and referenced records two
+  levels deep, CONSOLE_RECORD_FETCHING) → reversed 2026-12-27 (direction, not
+  built): what the page did not show was still in the browser, activity
+  history included. Through an app the browser gets only what a GET returns or
+  an activity's form needs; the workbench keeps the whole record.
+  *Apps*, [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md).

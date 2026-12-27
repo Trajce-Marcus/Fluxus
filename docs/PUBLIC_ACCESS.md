@@ -305,10 +305,10 @@ Next session: go through the decisions one at a time, then fold the answers in.
 4. **Scope of "belongs to a user"** — this operation, this org, or any Fluxus
    user — and what a signed-in non-member gets. Told to log in, they then fail
    `requireOpUser` (`server/src/gates.ts:129-132`).
-5. **What link mode sends** — `records.get` returns every field, the full
-   activity history (staff authors included) and references two levels deep
-   (`router.ts:1216-1220`). Whole activity history or none; forward references
-   only, or also records pointing at the link record.
+5. ~~**What link mode sends**~~ — **answered 2026-12-27** by
+   [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md), for every app, not only public
+   ones: through an app the browser gets only what a GET returns or an
+   activity's form needs; `records.get` naming an app is refused.
 6. **The visitor-to-user service** — may a hook add people and grant roles
    (which roles?), past the org-admin invite and operation-admin grant
    (`gates.ts:1-15`)?
