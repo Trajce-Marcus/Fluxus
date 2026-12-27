@@ -96,9 +96,10 @@ describe('the owner is the root, and appoints only org admins', () => {
     await expect(as(owner).orgAdmins.remove({ email: 'worker@example.com' })).resolves.toEqual({ ok: true });
   });
 
-  it('the owner is NOT implicitly an org admin', async () => {
-    // Deliberate: the root delegates, it does not do the work. An owner who
-    // wants org-admin surfaces appoints themselves, and that grant is explicit.
+  it('ownership itself is not an org-admin grant — the row is', async () => {
+    // Registration writes the owner's org_admins row (2026-12-27); this owner
+    // was set on the org row directly, so holds none. Without the row the
+    // owner cannot do org-admin work; with it, they can.
     await expect(as(owner).users.list({})).rejects.toThrow(/organisation admin/);
     await as(owner).orgAdmins.appoint({ email: 'owner@example.com' });
     await expect(as(owner).users.list({})).resolves.toBeDefined();

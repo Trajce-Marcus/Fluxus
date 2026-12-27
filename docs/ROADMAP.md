@@ -41,12 +41,6 @@ in git history.*
 - Prod: unused since the 2026-12-23 merge to main; clear it and redeploy the
   hosts when it is needed (DEPLOYMENT.md).
 
-## Known defects (reported, not fixed)
-
-- **Any signed-in user can rename any org** — `orgs.putProfile`
-  (`server/src/router.ts:417-431`) checks nothing about the caller. Found by
-  the public access cold review, 2026-12-27.
-
 ## Waiting on something
 
 Reporting (parked by the user), data retention, releases and pinning, modules,

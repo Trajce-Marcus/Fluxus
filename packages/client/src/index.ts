@@ -236,7 +236,8 @@ export interface Me {
   roles: string[];
   authConfigured: boolean;
   /** The root of authority — appoints org admins, and nothing else by itself.
-   *  Not implicitly an org admin. */
+   *  Registration also makes the owner an org admin (an ordinary, removable
+   *  row), which `orgAdmin` reports. */
   orgOwner: boolean;
   orgAdmin: boolean;
   opAdmin: boolean;

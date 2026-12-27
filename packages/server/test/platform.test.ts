@@ -90,10 +90,9 @@ describe('registerOrg', () => {
     expect(owner).toMatchObject({ status: 'invited', name: 'Ada Owner' });
     expect(await getUser(db, { email: 'owner@acme.com', orgId: 'default' })).toBeNull();
 
-    // Deliberately NOT an org admin: the owner appoints them, and appoints
-    // themselves one if they mean to do ordinary org-admin work.
+    // ...and its first org admin (2026-12-27): an ordinary row, in the list.
     const { listOrgAdmins } = await import('../src/host');
-    expect(await listOrgAdmins(db, 'acme')).toEqual([]);
+    expect((await listOrgAdmins(db, 'acme')).map((r) => r.email)).toEqual(['owner@acme.com']);
   });
 
   it('lets the owner into the Console of their own org, and nowhere else', async () => {
@@ -101,9 +100,7 @@ describe('registerOrg', () => {
     const owner: ContextUser = { id: 'auth-owner', name: 'Owner', email: 'owner@acme.com', roles: [] };
 
     // The point of the whole exercise: no bootstrap script, no second step.
-    // Console access is derived from ownership, which is what makes the first
-    // appointment reachable on an org where nobody holds a grant yet.
-    await expect(as(owner).me({ orgId: 'acme' })).resolves.toMatchObject({ orgOwner: true, orgAdmin: false, console: true });
+    await expect(as(owner).me({ orgId: 'acme' })).resolves.toMatchObject({ orgOwner: true, orgAdmin: true, console: true });
     // And the org key is a real boundary — the default org is somebody else's.
     await expect(as(owner).me({ orgId: 'default' })).resolves.toMatchObject({ orgOwner: false, console: false });
   });
@@ -116,7 +113,7 @@ describe('registerOrg', () => {
     // Invite, then appoint — two acts, as everywhere else.
     await as(owner).users.invite({ email: 'second@acme.com', orgId: 'acme' });
     await as(owner).orgAdmins.appoint({ email: 'second@acme.com', orgId: 'acme' });
-    expect((await listOrgAdmins(db, 'acme')).map((r) => r.email)).toEqual(['second@acme.com']);
+    expect((await listOrgAdmins(db, 'acme')).map((r) => r.email)).toEqual(['owner@acme.com', 'second@acme.com']);
 
     // The new org admin cannot appoint a third — no tier appoints its own tier.
     const second: ContextUser = { id: 'auth-second', name: 'Second', email: 'second@acme.com', roles: [] };
@@ -156,9 +153,16 @@ describe('the org key as a boundary', () => {
     const { inviteUser, appointOrgAdmin } = await import('../src/host');
     await inviteUser(db, { email: 'boss@default.com' });
     await appointOrgAdmin(db, { email: 'boss@default.com' }); // admin of 'default'
-    // The owner is not implicitly an org admin, so acme's owner appoints
-    // themselves — the ordinary first move on a new organisation.
-    await appointOrgAdmin(db, { email: 'owner@acme.com', orgId: 'acme' });
+    // acme's owner is its org admin from registration (2026-12-27).
+  });
+
+  it("an admin of 'default' cannot rename another org", async () => {
+    // orgs.putProfile was ungated until 2026-12-27 — any signed-in user could
+    // rename any org.
+    await expect(as(dflt).orgs.putProfile({ orgId: 'acme', name: 'Mine now' })).rejects.toThrow(/organisation admin/);
+    await expect(as(outsider).orgs.putProfile({ orgId: 'acme', name: 'Mine now' })).rejects.toThrow(/organisation admin/);
+    await expect(as(owner).orgs.putProfile({ orgId: 'acme', name: 'Acme Ltd' })).resolves.toEqual({ ok: true });
+    expect((await getOrg(db, 'acme')).name).toBe('Acme Ltd');
   });
 
   it("an admin of 'default' cannot create solutions in another org", async () => {

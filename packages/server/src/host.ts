@@ -32,7 +32,7 @@ import {
   type WorkflowRawDef,
 } from '@fluxus/engine';
 import { hasOneConnection, type Db, type DbOrTx } from './db/client';
-import { attachments, solAdmins, operations, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
+import { attachments, solAdmins, operations, orgAdmins, orgs, pageVersions, pages, records, sdmActivities, sdmAttributes, sdmModelVersions, sdmFunctions, sdmRecordTypes, sdmRoles, sdmTemplates, sdmWorkflows, solutions, users, type MenuItem, type StoredModelBeforePool } from './db/schema';
 import { normaliseEmail } from './users';
 import { consoleNotifySink, type UserMessageSink } from './services/notify';
 import { sesSender, type EmailSender } from './services/email';
@@ -508,15 +508,15 @@ export class OrgExistsError extends Error {
  * cannot be two steps. After the first, the org admits nobody — including
  * whoever would perform the second.
  *
- * Three rows, one meaning: the org, its `owner_email` (the root of authority),
- * and the owner's `users` row — **the organisation's first user**. Nobody
- * invites the owner, because there is nobody there to do it, so the act that
- * creates the org creates the person (agreed 2026-08-04).
+ * Four rows, one meaning: the org, its `owner_email` (the root of authority),
+ * the owner's `users` row — **the organisation's first user** — and the owner's
+ * `org_admins` row. Nobody invites the owner, because there is nobody there to
+ * do it, so the act that creates the org creates the person (agreed 2026-08-04).
  *
- * The owner is deliberately **not** appointed an org admin here. They appoint
- * org admins — that is the authority the tier carries — and appoint themselves
- * one if they mean to do ordinary org-admin work. Console access is derived
- * from ownership, which is what makes that first appointment reachable.
+ * The owner **is** appointed an org admin here (the user, 2026-12-27 — reverses
+ * 2026-08-04's "not an admin, appoints themselves one"). Only the owner appoints
+ * admins, so withholding the row bought nothing but a step. It is an ordinary
+ * row: it shows in the org-admin list and the owner may remove it.
  *
  * Nothing is emailed: invites are a database row and nothing more until a mail
  * sender exists, so the owner is told out of band (ruled 2026-08-03).
@@ -538,6 +538,7 @@ export async function registerOrg(
     .insert(users)
     .values({ orgId: input.id, email: ownerEmail, name: input.ownerName ?? null, status: 'invited' })
     .onConflictDoUpdate({ target: [users.orgId, users.email], set: { name: input.ownerName ?? null } });
+  await db.insert(orgAdmins).values({ orgId: input.id, email: ownerEmail }).onConflictDoNothing();
 }
 
 /** Edit the org profile — **the name, and nothing else**.

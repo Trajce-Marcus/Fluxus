@@ -421,6 +421,9 @@ export const appRouter = t.router({
       }))
       .mutation(async ({ ctx, input }) => {
         try {
+          // Org admin OF THE TARGET ORG (2026-12-27) — ungated before this, so
+          // any signed-in user could rename any org.
+          await requireOrgAdmin(ctx, input.orgId);
           await putOrgProfile(ctx.db, input.orgId, { name: input.name });
           return { ok: true as const };
         } catch (err) {

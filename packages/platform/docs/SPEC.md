@@ -58,13 +58,14 @@ allowlist ⇒ nobody, always.
 They cannot be two steps. After step 1 alone the org admits nobody — including
 whoever would perform step 2.
 
-The owner is deliberately **not** appointed an org admin here (rewritten
-2026-08-04, see root [USERS.md](../../../docs/archive/USERS.md)): they *appoint* org
-admins, and appoint themselves one if they mean to do ordinary org-admin work.
-Console access is derived from ownership, which is what makes that first
-appointment reachable on an org where nobody holds a grant yet. This is the same
-obligation RBAC_COMPACT states for the first admin, discharged in the request
-path at last.
+The owner **is** appointed an org admin here (2026-12-27, reversing 2026-08-04's
+"not an admin, appoints themselves one" — see root
+[USERS.md](../../../docs/archive/USERS.md)). Only the owner appoints org admins,
+so withholding the row bought nothing but a step. It is an ordinary
+`org_admins` row: it shows in the org-admin list and the owner may remove it.
+Console access is still derived from ownership, so an owner who removed it can
+re-appoint themselves. This is the same obligation RBAC_COMPACT states for the
+first admin, discharged in the request path at last.
 
 **The owner is a real thing on the org row** (`orgs.owner_email`, migration
 0016 — superseding the 2026-08-03 ruling that it was merely the org's first

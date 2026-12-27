@@ -1,9 +1,9 @@
 // The organisation tier (USERS.md §3): its owner, and its admins.
 //
 // The owner is the root of authority and lives on the org row — appointed by
-// the platform tier at registration, which also writes their `users` row. They
-// are NOT implicitly an org admin: they appoint org admins, and appoint
-// themselves one if they mean to do ordinary org-admin work. What the owner
+// the platform tier at registration, which also writes their `users` row and
+// their `org_admins` row (2026-12-27). Ownership itself is NOT an admin grant —
+// the row is, an ordinary one the owner may remove. What the owner
 // alone may do is appoint and remove org admins, which is the rule this whole
 // tier exists to express — no administrator appoints another at their own level.
 

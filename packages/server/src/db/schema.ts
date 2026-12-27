@@ -73,11 +73,11 @@ export const orgs = pgTable('orgs', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   /** The root of authority (USERS.md §3, migration 0016). Named at registration,
-   *  which also writes their `users` row — the org's first user. The owner is
-   *  NOT implicitly an org admin: they appoint org admins, and appoint
-   *  themselves one if they mean to do ordinary org-admin work. Console access
-   *  is derived from this column, which is what makes that first appointment
-   *  reachable on a fresh org.
+   *  which also writes their `users` row — the org's first user — and their
+   *  `org_admins` row (2026-12-27). Ownership itself is NOT an admin grant: the
+   *  row is, and the owner may remove it. Console access is derived from this
+   *  column, so an owner without the row can still reach the Console and
+   *  re-appoint themselves.
    *
    *  **Also the org's contact address.** `contact_email` was dropped in
    *  migration 0018: the two were born identical (registration set both) and

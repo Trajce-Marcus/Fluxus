@@ -354,4 +354,5 @@ Next session: go through the decisions one at a time, then fold the answers in.
 - A signed-in user opening a magic link: link mode, or as themselves? The link
   has no app, so "as themselves" doesn't work for it.
 - §5's list must be deny-by-default in code, not a list kept up to date — see
-  the `orgs.putProfile` hole (ROADMAP *Known defects*).
+  the `orgs.putProfile` hole (any signed-in user could rename any org; fixed
+  2026-12-27).

@@ -219,7 +219,8 @@ takes `operationId?` (both default `demo/sdm`):
 
 - **`orgs.get`** `{ orgId? }` → the org profile (unknown id ⇒ a synthetic row,
   so an un-onboarded workspace renders rather than errors) / **`orgs.putProfile`**
-  `{ orgId?, name }` — **the name only**. `owner_email` is deliberately not
+  `{ orgId?, name }` — **the name only**, **org admin of that org** (ungated
+  until 2026-12-27: any signed-in user could rename any org). `owner_email` is deliberately not
   writable here: changing it is ownership transfer, and this is org-admin work,
   so an org admin who could write it would promote themselves to the root that
   appoints org admins. There is
@@ -298,7 +299,7 @@ takes `operationId?` (both default `demo/sdm`):
 
   | Procedure | Tier |
   |---|---|
-  | `users.*` (lifecycle), `solutions.create`, `operations.create` | org admin |
+  | `users.*` (lifecycle), `solutions.create`, `operations.create`, `orgs.putProfile` | org admin |
   | `orgAdmins.appoint` / `remove` | **owner only** |
   | `solAdmins.*`, `opAdmins.appoint` / `remove` | org admin |
   | `opUsers.add` | op admin **or** org admin |
@@ -313,7 +314,9 @@ takes `operationId?` (both default `demo/sdm`):
   An **org admin is not implicitly an op admin**: they may not manage roles or
   the menu override until they appoint themselves one. A speed bump, not a wall
   — the point is that the grant becomes explicit and auditable rather than
-  ambient. **The owner is not implicitly an org admin** for the same reason.
+  ambient. **Ownership itself is not an org-admin grant** for the same reason:
+  the owner passes `requireOrgAdmin` through their `org_admins` row, which
+  registration writes (2026-12-27) and the owner may remove.
 
   The one read that crosses (2026-08-09): **`orgAdmins.list` answers the owner as
   well as an org admin**. The owner is that list's sole editor and deliberately
@@ -381,14 +384,17 @@ takes `operationId?` (both default `demo/sdm`):
   own people. This one guards every org from everyone, and an unconfigured dev
   machine must not be one where anyone who can reach the port registers orgs.
 
-  `registerOrg` writes three things **in one act**: the `orgs` row, its
-  `owner_email` (the root of authority), and the owner's `users` row — the
-  organisation's **first user**. Nobody invites the owner, because there is
-  nobody there to do it, so the act that creates the org creates the person
-  (2026-08-04). They are deliberately **not** appointed an org admin: they
-  appoint org admins, and appoint themselves one if they mean to do ordinary
-  org-admin work. Console access is derived from ownership, which is what makes
-  that first appointment reachable.
+  `registerOrg` writes four things **in one act**: the `orgs` row, its
+  `owner_email` (the root of authority), the owner's `users` row — the
+  organisation's **first user** — and the owner's `org_admins` row. Nobody
+  invites the owner, because there is nobody there to do it, so the act that
+  creates the org creates the person (2026-08-04). **The owner is an org admin
+  from registration** (2026-12-27, reversing 2026-08-04's "not an admin,
+  appoints themselves one"): only the owner appoints org admins, so withholding
+  the row bought nothing but a step. It is an ordinary row — listed, and
+  removable by the owner. Migration 0031 gave every existing owner the same
+  row. Console access is still derived from ownership, so an owner who removed
+  it can re-appoint themselves.
   Duplicate id ⇒ `CONFLICT`; ids are `^[a-z0-9][a-z0-9-]*$` because the id **is**
   the URL (`/o/<orgId>/…`). Nothing is emailed — an invite is a database row
   until a mail sender exists.

@@ -910,3 +910,8 @@ it went, and why. The current rule is in the section named.
   *Emails*) → reversed 2026-12-24: an email is sent once its activity is
   saved, by itself, like a file kept only once an entry holds it; `queue` on
   it is refused. *Documents and email.*
+- **The org owner is not an org admin** (USERS.md, 2026-08-04: the owner
+  appoints admins and appoints themselves one to do admin work) → reversed
+  2026-12-27: only the owner appoints org admins, so withholding the grant
+  bought nothing but a step on every new org. Registration now writes the
+  owner's `org_admins` row — ordinary, listed, removable. *Access.*
