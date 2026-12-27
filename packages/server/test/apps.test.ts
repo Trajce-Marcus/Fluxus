@@ -242,7 +242,7 @@ describe('the Runtime through apps (§2.3, §2.5, §2.7)', () => {
   it('runs a call through an app the caller may run', async () => {
     await expect(as(crew).activities.run({ operationId: USER_OP, appId: water, activityId: 'act_note_jobs', typeId: 'rt_jobs', recordId: 'J2' }))
       .resolves.toMatchObject({ status: 'done' });
-    await expect(as(crew).records.get({ operationId: USER_OP, appId: water, recordId: 'J2' })).resolves.toMatchObject({ id: 'J2' });
+    await expect(as(crew).activities.activityValues({ operationId: USER_OP, appId: water, activityId: 'act_note_jobs', recordId: 'J2' })).resolves.toMatchObject({ id: 'J2' });
     await expect(as(crew).activities.query({ operationId: USER_OP, appId: water, activityId: 'act_list_jobs' })).resolves.toBeDefined();
   });
 
@@ -251,12 +251,12 @@ describe('the Runtime through apps (§2.3, §2.5, §2.7)', () => {
       .rejects.toThrow(/may not run 'Sewer scheduler'/);
     await expect(as(crew).activities.query({ operationId: USER_OP, appId: sewer, activityId: 'act_list_jobs' }))
       .rejects.toThrow(/may not run/);
-    await expect(as(crew).records.get({ operationId: USER_OP, appId: sewer, recordId: 'J2' })).rejects.toThrow(/may not run/);
+    await expect(as(crew).activities.activityValues({ operationId: USER_OP, appId: sewer, activityId: 'act_note_jobs', recordId: 'J2' })).rejects.toThrow(/may not run/);
     await expect(as(crew).activities.run({ operationId: USER_OP, appId: 'ghost', activityId: 'act_note_jobs', typeId: 'rt_jobs', recordId: 'J2' }))
       .rejects.toThrow(/not set up for this operation/);
     // An app of another operation is not this operation's.
     const elsewhere = (await open().apps.list({ operationId: OP })).apps[0].id;
-    await expect(as(crew).records.get({ operationId: USER_OP, appId: elsewhere, recordId: 'J2' })).rejects.toThrow(/not set up for this operation/);
+    await expect(as(crew).activities.activityValues({ operationId: USER_OP, appId: elsewhere, activityId: 'act_note_jobs', recordId: 'J2' })).rejects.toThrow(/not set up for this operation/);
   });
 
   it('answers the offered actions empty for an app the caller may not run', async () => {

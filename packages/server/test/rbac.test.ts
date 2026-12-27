@@ -82,15 +82,21 @@ beforeAll(async () => {
 describe('record-type read filter (default deny, enforced when configured)', () => {
   // Access denied, not not-found, since 2026-10-12 (the user's ruling: showing
   // nothing misleads more than saying access is denied).
-  it('get refuses an unreadable record as access denied, and a missing one as not found', async () => {
-    await expect(enforced(u1).records.get({ operationId: OP, appId, recordId: 'B1' })).rejects.toThrow('Record access denied');
-    await expect(enforced(u1).records.get({ operationId: OP, appId, recordId: 'NO_SUCH' })).rejects.toThrow(/not found/i);
-    const a = await enforced(u1).records.get({ operationId: OP, appId, recordId: 'A1' });
+  // Through an app a page reads a record only as an activity's values or a
+  // GET's anchor (PAGE_RECORD_DATA); `records.get` is the workbench's.
+  it("an activity's values refuse an unreadable record as access denied, and a missing one as not found", async () => {
+    await expect(enforced(u1).activities.activityValues({ operationId: OP, appId, activityId: 'act_touch_beta', recordId: 'B1' })).rejects.toThrow('Record access denied');
+    await expect(enforced(u1).activities.activityValues({ operationId: OP, appId, activityId: 'act_touch_alpha', recordId: 'NO_SUCH' })).rejects.toThrow(/not found/i);
+    const a = await enforced(u1).activities.activityValues({ operationId: OP, appId, activityId: 'act_touch_alpha', recordId: 'A1' });
     expect(a.id).toBe('A1');
   });
 
   it('a type with no access.read is denied (default deny)', async () => {
-    await expect(enforced(u1).records.get({ operationId: OP, appId, recordId: 'G1' })).rejects.toThrow('Record access denied');
+    await expect(enforced(u1).activities.activityValues({ operationId: OP, appId, activityId: 'act_touch_gamma', recordId: 'G1' })).rejects.toThrow('Record access denied');
+  });
+
+  it('records.get naming an app is refused: a whole record is not sent through an app', async () => {
+    await expect(enforced(u1).records.get({ operationId: OP, appId, recordId: 'A1' })).rejects.toThrow(/not sent through an app/);
   });
 
   it('running an activity on an unreadable anchor is access denied (before the gate)', async () => {
@@ -105,7 +111,7 @@ describe('record-type read filter (default deny, enforced when configured)', () 
   });
 
   it('an unassigned user may run no app, so reads nothing', async () => {
-    await expect(enforced(u2).records.get({ operationId: OP, appId, recordId: 'A1' })).rejects.toThrow(/may not run/);
+    await expect(enforced(u2).activities.activityValues({ operationId: OP, appId, activityId: 'act_touch_alpha', recordId: 'A1' })).rejects.toThrow(/may not run/);
   });
 
   it('the env stub (auth unconfigured) leaves everything open', async () => {

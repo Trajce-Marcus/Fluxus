@@ -1,8 +1,7 @@
 // `records.get` sends the records a record points at (2026-10-12): two levels
-// of references, readable ones only, with those it may not read named as
-// withheld — so a page that holds only its own record can show
-// `context.record.area.name`, a form can name what a reference holds, and a
-// withheld one says "Record access denied".
+// of references. Since PAGE_RECORD_DATA (2026-12-28) it is the workbench's
+// read only — an operation admin with no app, who reads every type — and a
+// call naming an app is refused: a page reads what a GET returns.
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../src/db/client';
@@ -61,35 +60,35 @@ beforeAll(async () => {
   appId = await appFor(db, { solutionId: SOL, operationId: OP, roleIds: ['role_a'] });
 });
 
+const admin = () => appRouter.createCaller({ db }); // sign-in off: the no-app rule lets the call through
+
 describe('records.get — the records a record points at', () => {
   it('follows references two levels, and no further', async () => {
-    const got = await as().records.get({ operationId: OP, appId, recordId: 'F1' });
+    const got = await admin().records.get({ operationId: OP, recordId: 'F1' });
     expect(got.id).toBe('F1');
-    // F1 → J1 (one level) → O1 (two); O1 → R1 would be a third.
-    expect(got.references.map((r) => r.id).sort()).toEqual(['J1', 'O1']);
+    // F1 → J1, L1 (one level) → O1 (two); O1 → R1 would be a third.
+    expect(got.references.map((r) => r.id).sort()).toEqual(['J1', 'L1', 'O1']);
   });
 
-  it('names a record the caller may not read as withheld, and skips a reference to a missing one', async () => {
-    const got = await as().records.get({ operationId: OP, appId, recordId: 'F1' });
-    expect(got.references.map((r) => r.id)).not.toContain('L1');
-    expect(got.withheld).toEqual(['L1']);
+  it('skips a reference to a missing record', async () => {
+    const got = await admin().records.get({ operationId: OP, recordId: 'F1' });
     expect(got.references.map((r) => r.id)).not.toContain('NO_SUCH');
-    expect(got.withheld).not.toContain('NO_SUCH');
-  });
-
-  it('refuses a record the caller may not read as access denied', async () => {
-    await expect(as().records.get({ operationId: OP, appId, recordId: 'L1' })).rejects.toThrow('Record access denied');
+    expect(got.withheld).toEqual([]);
   });
 
   it('sends a referenced record whole, so its fields can be read', async () => {
-    const got = await as().records.get({ operationId: OP, appId, recordId: 'J1' });
+    const got = await admin().records.get({ operationId: OP, recordId: 'J1' });
     const owner = got.references.find((r) => r.id === 'O1');
     expect(owner?.customFields.name).toBe('O1');
     expect(got.references.map((r) => r.id).sort()).toEqual(['O1', 'R1']);
   });
 
   it('sends nothing for a record that points nowhere', async () => {
-    const got = await as().records.get({ operationId: OP, appId, recordId: 'R1' });
+    const got = await admin().records.get({ operationId: OP, recordId: 'R1' });
     expect(got.references).toEqual([]);
+  });
+
+  it('refuses a call naming an app — even one the caller may run', async () => {
+    await expect(as().records.get({ operationId: OP, appId, recordId: 'F1' })).rejects.toThrow(/not sent through an app/);
   });
 });

@@ -1196,10 +1196,17 @@ export const appRouter = t.router({
       .input(z.object({ operationId: operationInput, appId: appIdInput, recordId: z.string().min(1) }))
       .query(async ({ ctx, input }) => {
         try {
+          // The workbench's read, not a page's (PAGE_RECORD_DATA §2): through
+          // an app the browser gets only what a GET returns or what an
+          // activity needs to start — never a whole record, its activity
+          // history and what it points at.
+          if (input.appId !== undefined) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: 'A whole record is not sent through an app — a page reads what a GET returns' });
+          }
           const user = await resolveUser(ctx, input.operationId);
           const op = await getOperation(ctx.db, input.operationId);
           const config = await getSolutionModel(ctx.db, op.solutionId);
-          const { readable } = await callAccess(ctx, op, input.appId, user, config);
+          const { readable } = await callAccess(ctx, op, undefined, user, config);
           const rows = await ctx.db
             .select()
             .from(records)

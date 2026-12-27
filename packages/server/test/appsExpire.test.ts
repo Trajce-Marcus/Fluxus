@@ -78,8 +78,9 @@ describe('an expired app in the Runtime (§3.2)', () => {
   });
 
   it('a call naming it is refused, saying it expired; page.activities answers empty', async () => {
-    await expect(as(crew).records.get({ operationId: OP, appId: gone, recordId: 'J1' })).rejects.toThrow(/has expired/);
-    await expect(as(crew).records.get({ operationId: OP, appId: kept, recordId: 'J1' })).resolves.toBeTruthy();
+    // The app is checked before anything the call asks for.
+    await expect(as(crew).activities.run({ operationId: OP, appId: gone, activityId: 'act_any', typeId: 'rt_jobs', recordId: 'J1' })).rejects.toThrow(/has expired/);
+    await expect(as(crew).activities.run({ operationId: OP, appId: kept, activityId: 'act_any', typeId: 'rt_jobs', recordId: 'J1' })).rejects.toThrow(/Activity not found/);
     await expect(as(crew).page.activities({ operationId: OP, appId: gone, items: [{ recordId: 'J1' }] })).resolves.toEqual([[]]);
   });
 });

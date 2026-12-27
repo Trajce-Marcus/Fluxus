@@ -552,8 +552,11 @@ takes `operationId?` (both default `demo/sdm`):
   through the same lookup — `DatabaseStore.fillSubmittedFiles`, which the engine
   calls (it has no `attachments`).
 - **`records.list`** `{ operationId?, typeId, fieldKey?, value? }` /
-  **`records.get`** `{ operationId?, appId?, recordId }` (`appId` runs checks
-  1 and 2 first, 2026-10-18) — the platform data channel (RecordInstance
+  **`records.get`** `{ operationId?, appId?, recordId }` — **refused when it
+  names an app** (2026-12-28, [PAGE_RECORD_DATA](../../../docs/PAGE_RECORD_DATA.md)
+  §2: "A whole record is not sent through an app — a page reads what a GET
+  returns"), so it is the workbench's read only, by an operation admin under
+  the no-app rule — the platform data channel (RecordInstance
   shape). records.* is infrastructure, not the app API: app-level reads are
   GET activities. *`records.partition` — the whole operation in one round
   trip, what the Console loaded at connect and after every activity run — was

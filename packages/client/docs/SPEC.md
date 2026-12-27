@@ -76,13 +76,15 @@ One class, `FluxusClient`, owning the movements every remote host makes:
 1c. **`fetchRecord(recordId)` / `releaseRecord(recordId)`** — one record by id
    (`records.get`), held until released. A record the caller may not read is
    refused ("Record access denied" since 2026-10-12, not-found before) — the
-   fetch is the authorisation check as well as the load. What a page's anchor,
-   a component's callback and the workbench's record view reach for. It brings
+   fetch is the authorisation check as well as the load. **The workbench's
+   record view's only** since 2026-12-28 (PAGE_RECORD_DATA): it never names
+   an app — the server refuses one that does — and pages reach their record
+   through its record GET and an activity's record through
+   `activityValues`. It brings
    the records it points at — `records.get`'s `references`, two levels,
    readable ones only (2026-10-12) — so a page's expressions and a form's
    reference labels can follow a reference; the references it may not read
-   (`withheld`) make following one throw `RecordAccessDeniedError`. The
-   Runtime never releases: its pages hold their records for the session.
+   (`withheld`) make following one throw `RecordAccessDeniedError`.
    **`isRecordFetched(recordId)`** says whether a record is held by id, in
    full, as opposed to only as a list row or a reference — what the workbench
    waits on before it opens a form.

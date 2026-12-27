@@ -1041,7 +1041,9 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   }
 
   private async readRecord(recordId: string): Promise<RecordRead> {
-    const read = (await this.trpc.records.get.query({ operationId: this.operationId, ...this.viaApp, recordId })) as
+    // Never through an app (PAGE_RECORD_DATA §2): a whole record is the
+    // workbench's, which calls with none; the server refuses one naming an app.
+    const read = (await this.trpc.records.get.query({ operationId: this.operationId, recordId })) as
       RecordInstance & { references?: RecordInstance[]; withheld?: string[] };
     return { ...read, references: read.references ?? [], withheld: read.withheld ?? [] };
   }
