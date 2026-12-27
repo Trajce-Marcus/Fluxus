@@ -17,6 +17,11 @@
 //    `SnsRefused` (403) means only a bad signature or another topic.
 //
 // The check and the confirmation can be swapped for tests (`SnsDeps`).
+//
+// The reference below loads the validator's types wherever this file is
+// compiled — packages that reach server code through imports (page-runtime,
+// the apps) do not include the server's `src/types`.
+/// <reference path="../types/sns-validator.d.ts" />
 
 import MessageValidator from 'sns-validator';
 
