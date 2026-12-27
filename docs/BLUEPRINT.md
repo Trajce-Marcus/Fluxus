@@ -156,22 +156,24 @@ limits and counts come out right, unless the author marks the GET to read all
 (e.g. free booking slots). Hooks stay outside it. Who may open an app stays its roles alone (a condition on opening a
 page was dropped 2026-11-08 — not needed).
 
-**Direction — public access** (agreed 2026-12-26, spec
+**Direction — public access** (agreed 2026-12-26/27, spec
 [PUBLIC_ACCESS](PUBLIC_ACCESS.md), not built). The one exception to "No role,
 no access": a built-in role, **Public user**. An app in an operation's apps
-list whose only role is Public user is a **public app**, run by anyone without
-signing in — proposed through a fourth browser app, the **Public Runtime**,
-so the Runtime keeps no bypass in its sign-in; whether that app is needed is
-to be confirmed (the user leans to not, 2026-12-27). Pages, activities
-and hooks are the ordinary ones. A Public user session may make only a fixed
-list of calls. A visitor's submission is held until they confirm their email
-with a one-time code; then the activity runs, recorded as that email. They
-come back through a **magic link** — a random secret that is both the
-identifier and the password for one record, stored only as a hash, confirmed
-by a fresh one-time code on each use, naming records only by its key. Public
-user may go on a read list (the author's choice); every GET a public page
-uses must be cleared for it before anything goes live. Becoming a real user
-(inspections: on accepting a quote) moves them to the Runtime.
+list whose only role is Public user is a **public app**, which the Runtime
+opens without sign-in (a separate app was proposed and dropped, 2026-12-27).
+Pages, activities and hooks are the ordinary ones. A **visitor** session may
+make only a fixed list of calls and never takes roles from an email. A
+visitor's submission runs only after they confirm their email with a one-time
+code (checked against a sealed note, no table); it is recorded as
+`visitor:<email>`; an email that belongs to a user is told to log in and the
+submission discarded. The platform then puts a **magic link** key on the
+record the activity created — new platform columns on `records`, hash only —
+and emails it. The link opens **one page about that record** in link mode:
+no menu, and the server answers only calls naming that page and record; a
+fresh code on each use; 30 days from its last use. A visitor may stay
+anonymous; a hook turns them into a user through a platform service when the
+author chooses, and they then use a **sign-in link**. Files allowed, with the
+real size checked and only the visitor's own uploads attachable.
 
 ## Apps — *Built* (2026-10-10 to 2026-11-03)
 
@@ -896,8 +898,9 @@ it went, and why. The current rule is in the section named.
   through the Runtime or the Console; server "no anonymous mode") → amended
   2026-12-26, direction, not built: customers must enquire on a public web
   page with no account (the inspections pitch). One built-in role, Public
-  user, and a fourth app, the Public Runtime; everything else stays strict.
-  *Access.*
+  user, whose public apps the Runtime opens without sign-in (a separate
+  Public Runtime app, proposed 2026-12-26, was dropped 2026-12-27);
+  everything else stays strict. *Access.*
 - **GETs stay outside read conditions** (RECORD_READ_CONDITIONS, 2026-10-11)
   → reversed 2026-12-27, direction, not built: an author who forgets a GET's
   filter leaks every record, and a public page's dropdowns would leak to
