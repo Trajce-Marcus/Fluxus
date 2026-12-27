@@ -16,6 +16,9 @@
 //   geopoint's `lat`) is returned whole;
 // - **the GET added** to the activity pool, the page's record type's workflow
 //   and the page's list, and named as the page's record GET;
+// - **a field the record type does not have** (a list activity's form reading
+//   `context.page.record.project_id` on a page whose record has none) left
+//   out: it always read null, and the model refuses a GET naming it;
 // - **a reference read whole and also read through** (`context.record.quote`
 //   handed to a component as an id) rewritten in the page to read the id
 //   (`context.record.quote.id`), since it is now an object. One in an
@@ -79,14 +82,18 @@ function readsIn(texts: string[], pattern: RegExp, root: Node): void {
  * The record GET's `returns`, and the paths that became objects — references
  * read through, whose whole reads must now say `.id`.
  */
-function buildReturns(root: Node, model: SolutionModel, typeId: string): { returns: string; objects: string[][] } {
+function buildReturns(root: Node, model: SolutionModel, typeId: string): { returns: string; objects: string[][]; dropped: string[] } {
   const objects: string[][] = [];
+  const dropped: string[] = [];
   const build = (n: Node, expr: string, type: string | undefined, path: string[], indent: string): string => {
     const fields = model.recordTypes.find((rt) => rt.id === type)?.custom_fields ?? [];
     const lines: string[] = [];
     for (const [key, child] of [...n.children.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       if (key === 'id' && path.length > 0) continue; // the nested object's own id, added below
       const field = fields.find((f) => f.key === key);
+      // A field the type does not have always read null; the model refuses a
+      // GET naming one, so it is left out and still reads null.
+      if (!field) { dropped.push([...path, key].join('.')); continue; }
       const at = `${expr}.${key}`;
       if (child.children.size > 0 && field?.type === 'fk_ref' && field.fk_record_type) {
         objects.push([...path, key]);
@@ -98,7 +105,7 @@ function buildReturns(root: Node, model: SolutionModel, typeId: string): { retur
     }
     return lines.join(',\n');
   };
-  return { returns: `{\n${build(root, 'context.record', typeId, [], '')}\n}`, objects };
+  return { returns: `{\n${build(root, 'context.record', typeId, [], '')}\n}`, objects, dropped };
 }
 
 /** A whole read of `path` — not followed by a member — now reads its id. */
@@ -120,6 +127,8 @@ interface PagePlan {
   listId: string;
   get: ActivityRawDef;
   objects: string[][];
+  /** Fields read that the type does not have — left out, still null. */
+  dropped: string[];
   /** The objects some page string reads whole — rewritten to `.id`. */
   rewritten: string[][];
   published: { version: number; def: StoredPage } | null;
@@ -179,7 +188,7 @@ async function plan(db: Db): Promise<{ plans: PagePlan[]; unresolved: string[] }
         continue;
       }
 
-      const { returns, objects } = buildReturns(root, model, typeId);
+      const { returns, objects, dropped } = buildReturns(root, model, typeId);
       try {
         parseExpression(returns);
       } catch (err) {
@@ -195,15 +204,17 @@ async function plan(db: Db): Promise<{ plans: PagePlan[]; unresolved: string[] }
       const slug = path.replace(/^pages\//, '').replace(/[^A-Za-z0-9]+/g, '_').toLowerCase();
       const getId = `act_get_${slug}_page`;
       const name = `Get ${slug.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')} Page`;
+      const description = `What the ${path} page shows of its record (PAGE_RECORD_DATA step 4).`;
       const existing = model.activities.find((a) => a.id === getId);
-      if (existing && (existing.record_map !== 'GET' || (existing as { returns?: string }).returns !== returns)) {
+      // One this script wrote before (same description) is rewritten.
+      if (existing && existing.description !== description && (existing.record_map !== 'GET' || (existing as { returns?: string }).returns !== returns)) {
         unresolved.push(`${solutionId} · ${path}: an activity '${getId}' exists already and is not this record GET — give it one by hand`);
         continue;
       }
       plans.push({
-        solutionId, path, typeId, listId, objects, rewritten,
+        solutionId, path, typeId, listId, objects, rewritten, dropped,
         get: {
-          id: getId, name, description: `What the ${path} page shows of its record (PAGE_RECORD_DATA step 4).`,
+          id: getId, name, description,
           record_map: 'GET', attributes: [], before_hook: null, after_hook: null, returns,
         } as ActivityRawDef,
         published: needs(pub) ? { version: versionOf.get(path) ?? 0, def: rewriteDef(pub, objects, getId) } : null,
@@ -225,7 +236,8 @@ async function withActivity(db: Db, solutionId: string, workflowId: string, acti
 async function apply(db: Db, p: PagePlan): Promise<string[]> {
   const written: string[] = [];
   const model = await getSolutionModel(db, p.solutionId);
-  if (!model.activities.some((a) => a.id === p.get.id)) {
+  const held = model.activities.find((a) => a.id === p.get.id) as { returns?: string } | undefined;
+  if (!held || held.returns !== (p.get as { returns?: string }).returns) {
     await putModelEntity(db, p.solutionId, modelCollections.activities, p.get, undefined, 'migration');
     written.push(`activity ${p.get.id}`);
   }
@@ -258,6 +270,7 @@ for (const p of plans) {
   console.log(`── ${p.solutionId} · ${p.path}  (${p.typeId}, list ${p.listId})`);
   console.log(`   record GET ${p.get.id} "${p.get.name}" — returns:`);
   console.log((p.get as { returns: string }).returns.split('\n').map((l) => `     ${l}`).join('\n'));
+  if (p.dropped.length > 0) console.log(`   left out (not fields of ${p.typeId}, always null): ${p.dropped.join(', ')}`);
   if (p.rewritten.length > 0) console.log(`   whole reads rewritten to read .id: ${p.rewritten.map((o) => `context.record.${o.join('.')}`).join(', ')}`);
   console.log(`   ${p.published ? `published v${p.published.version} → v${p.published.version + 1}` : 'no published version to change'}; ${p.draft ? 'draft rewritten' : 'draft unchanged'}`);
   if (applying) console.log(`   written: ${(await apply(db, p)).join(', ')}`);
