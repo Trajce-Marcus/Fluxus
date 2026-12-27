@@ -1,5 +1,6 @@
 // A page's record GET (PAGE_RECORD_DATA §3), checked when the page is
-// published: it exists, is a GET, is on the page's list, and takes no
+// published: it exists, is a GET, is on the page's list and in the record
+// type's workflow, and takes no
 // required parameters — the page runs it with none when it opens.
 
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -32,10 +33,11 @@ const config: SolutionModel = {
     act('act_get_by_region', 'GET', [{ attribute_ref: 'region', required: true }]),
     act('act_get_elsewhere', 'GET'),
     act('act_start_jobs', 'UPDATE'),
+    act('act_get_unowned', 'GET'),
   ],
   workflows: [
     wf('wf_jobs', ['act_get_job', 'act_get_by_region', 'act_get_elsewhere', 'act_start_jobs']),
-    wf('wf_app_job', ['act_get_job', 'act_get_by_region', 'act_start_jobs']),
+    wf('wf_app_job', ['act_get_job', 'act_get_by_region', 'act_start_jobs', 'act_get_unowned']),
   ],
 };
 
@@ -64,6 +66,10 @@ describe("publishing a page's record GET", () => {
 
   it("refuses one not on the page's list", async () => {
     await expect(publishWith('act_get_elsewhere')).rejects.toThrow(/not on the page's list/);
+  });
+
+  it("refuses one not in the page's record type's workflow — it would be the app's own, refused a record", async () => {
+    await expect(publishWith('act_get_unowned')).rejects.toThrow(/not in rt_jobs's workflow/);
   });
 
   it('refuses one with a required parameter', async () => {

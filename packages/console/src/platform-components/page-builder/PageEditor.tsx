@@ -362,8 +362,9 @@ function ArrayPropertyButton({ prop, value, onEdit }: { prop: PropSchema; value:
 function PageRecordSection({ pageRecord, pageWorkflow, pagePath }: { pageRecord: PageRecordDef | null; pageWorkflow: string | null; pagePath: string }) {
   const recordTypes = solutionRecordTypes();
   // The record GET (PAGE_RECORD_DATA §3): what the page knows of its record.
-  // Only GETs on the page's list can be it; publishing checks the rest.
-  const gets = recordGetCandidates(pageWorkflow);
+  // Only GETs on the page's list and in the type's workflow can be it;
+  // publishing checks the rest.
+  const gets = recordGetCandidates(pageWorkflow, pageRecord?.type ?? null);
   const getId = pageRecord?.recordGetActivityId;
   const known = !getId || gets.some((g) => g.id === getId);
 
@@ -392,7 +393,7 @@ function PageRecordSection({ pageRecord, pageWorkflow, pagePath }: { pageRecord:
             }}
           >
             <option value="">(no record GET — the id only)</option>
-            {!known && <option value={getId}>{getId} (not a GET on the page's list)</option>}
+            {!known && <option value={getId}>{getId} (not a GET on the page's list and the type's workflow)</option>}
             {gets.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </div>

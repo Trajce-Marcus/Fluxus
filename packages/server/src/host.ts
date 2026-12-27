@@ -361,8 +361,9 @@ async function checkPageList(db: Db, solutionId: string, path: string, def: unkn
 
 /**
  * A page's record GET (PAGE_RECORD_DATA §3), checked when it is published: a
- * GET, on the page's list, taking no required parameters — the page runs it
- * with none, on its record, when it opens.
+ * GET, on the page's list and in the page's record type's workflow, taking no
+ * required parameters — the page runs it with none, on its record, when it
+ * opens.
  */
 function checkRecordGet(config: SolutionModel, path: string, def: unknown, workflowId: string): void {
   const getId = (def as { record?: { recordGetActivityId?: unknown } } | null)?.record?.recordGetActivityId;
@@ -373,6 +374,14 @@ function checkRecordGet(config: SolutionModel, path: string, def: unknown, workf
   const list = config.workflows.find((w) => w.id === workflowId);
   if (!list?.activities.some((u) => u.activity_ref === activity.id)) {
     throw new PageListError(`'${path}' names '${activity.id}' as its record GET, but it is not on the page's list`);
+  }
+  // In the record type's workflow too: a GET no record type lists is an
+  // app's own, which runs on its app and is refused a record (§2.4).
+  const typeId = (def as { record?: { type?: unknown } }).record?.type;
+  const type = config.recordTypes.find((rt) => rt.id === typeId);
+  const typeFlow = type ? config.workflows.find((w) => w.id === type.workflow_ref) : undefined;
+  if (!typeFlow?.activities.some((u) => u.activity_ref === activity.id)) {
+    throw new PageListError(`'${path}' names '${activity.id}' as its record GET, but it is not in ${String(typeId)}'s workflow — a record GET runs on a record of the page's type`);
   }
   const pool = new Map(config.attributes.map((a) => [a.key, a]));
   const required = activity.attributes

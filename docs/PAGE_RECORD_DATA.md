@@ -42,8 +42,10 @@ A page still names the record type it is opened on (`PageRecordDef`,
 
 - The page's **Page Record** setting names a **record GET** as well as the
   type (`recordGetActivityId`). The GET lives in the activity pool like every
-  activity, must be a GET, must be on the page's list, and must take no
-  required parameters — the page calls it with none, and `activities.query`
+  activity, must be a GET, must be on the page's list **and in the page's
+  record type's workflow** (found building step 4: a GET no record type lists
+  is an app's own, which the server refuses a record, `router.ts`
+  `assertAppsOwnCall`), and must take no required parameters — the page calls it with none, and `activities.query`
   would refuse it (`router.ts:1566-1569`). **Publishing checks all three**
   (`checkPageList`, `console/.../host.ts:350-359`); `validatePage` cannot see
   the page's list and never blocks a save (`validatePage.ts:20-36`,

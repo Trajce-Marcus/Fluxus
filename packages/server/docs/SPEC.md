@@ -836,7 +836,8 @@ naming the page (`editModel` reads the workflows before the write). **At
 publish** (`publishPage`), a page naming a list must name a workflow that
 exists and that no record type points to (`PageListError`); a page naming a
 **record GET** (`record.recordGetActivityId`, PAGE_RECORD_DATA §3, 2026-12-28)
-must name a GET on that list taking no required parameters (`checkRecordGet`,
+must name a GET on that list and in the page's record type's workflow — else it
+is an app's own GET, refused a record — taking no required parameters (`checkRecordGet`,
 same error). **A page rollback**
 to a version from before lists carries the current list forward.
 

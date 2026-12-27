@@ -155,16 +155,19 @@ export function pageListCandidates(): { id: string; name: string }[] {
   return (config.workflows ?? []).filter((w) => !typed.has(w.id));
 }
 
-/** The GETs a page's record GET may be — those on the page's list
- *  (PAGE_RECORD_DATA §3). Publishing checks the rest. */
-export function recordGetCandidates(workflowId: string | null): { id: string; name: string }[] {
-  if (!workflowId) return [];
+/** The GETs a page's record GET may be — those on the page's list and in its
+ *  record type's workflow (PAGE_RECORD_DATA §3). Publishing checks the rest. */
+export function recordGetCandidates(workflowId: string | null, typeId: string | null): { id: string; name: string }[] {
+  if (!workflowId || !typeId) return [];
   const config = sdmClient.model as {
     workflows?: { id: string; activities: { activity_ref: string }[] }[];
     activities?: { id: string; name: string; record_map?: string }[];
+    recordTypes?: { id: string; workflow_ref: string }[];
   };
-  const listed = new Set(config.workflows?.find((w) => w.id === workflowId)?.activities.map((u) => u.activity_ref) ?? []);
-  return (config.activities ?? []).filter((a) => a.record_map === 'GET' && listed.has(a.id));
+  const refs = (id: string | undefined) => new Set(config.workflows?.find((w) => w.id === id)?.activities.map((u) => u.activity_ref) ?? []);
+  const listed = refs(workflowId);
+  const typed = refs(config.recordTypes?.find((rt) => rt.id === typeId)?.workflow_ref);
+  return (config.activities ?? []).filter((a) => a.record_map === 'GET' && listed.has(a.id) && typed.has(a.id));
 }
 
 /** The record types a page may be about — every type in the solution's model. */
