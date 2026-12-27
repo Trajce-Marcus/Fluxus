@@ -507,8 +507,9 @@ a report as a PDF, emailed to a customer who never signs in. Spec:
   enough for now): the call and the send are built (not yet sent for real);
   delivery reports and AWS setup wait — Australian carriers require the
   sending number to be registered first.
-- **A page component that opens a file saved on a record** — a platform
-  component, like `Photos`.
+- **A page component that opens a file saved on a record** — built
+  2026-12-26: `Files`, like `Photos`; a click opens the file in a new tab,
+  where the browser's own viewer shows a PDF (the user's choice).
 - **Later:** a cleanup of stored files nothing points to (*Files*).
 
 *Considered and not chosen:* Chrome inside our server functions (does not fit

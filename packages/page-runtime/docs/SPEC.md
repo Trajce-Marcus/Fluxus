@@ -174,7 +174,7 @@ The reference check is the only part that knows **which surface** a source came 
 
 The five demo components (`AppHeader`, `InventorList`, `InventorProfile`, `Map`, `WorkOrderList`) and `componentManifests` moved here with the cluster. **`Map` is no longer one of them** — it was replaced 2026-09-22 (below).
 
-**`Text`** joins these 2026-09-13, and **`Contributions`**, **`Photos`** and **`PageHeader`** 2026-09-23, and **`Tabs`** 2026-09-24 — see below. A new component goes in **four** places, not one: `componentManifests`, the Console's two separate palette lists, and this package's exports. **Model-blind building blocks (2026-08-27).** `RecordList` (and `RecordTree`, since deleted) are the first components meant for real solutions rather than the demo, and they are named for what they do, not for whoever uses them first — the demo components' names (`WorkOrderList`, `InventorProfile`) are the drift to avoid, since a platform must not grow one solution's vocabulary.
+**`Text`** joins these 2026-09-13, and **`Contributions`**, **`Photos`** and **`PageHeader`** 2026-09-23, and **`Tabs`** 2026-09-24, and **`Files`** 2026-12-26 — see below. A new component goes in **four** places, not one: `componentManifests`, the Console's two separate palette lists, and this package's exports. **Model-blind building blocks (2026-08-27).** `RecordList` (and `RecordTree`, since deleted) are the first components meant for real solutions rather than the demo, and they are named for what they do, not for whoever uses them first — the demo components' names (`WorkOrderList`, `InventorProfile`) are the drift to avoid, since a platform must not grow one solution's vocabulary.
 
 - **`RecordList`** — rows in, declared columns, `onSelect(record)` / `onNew(null)` out. Deliberately not the workbench grid: that one is the generic face of a *whole model* (every record type, every activity, import/export, schema navigation) and belongs inside the workbench, where the audience is an implementer. A page wants one list, the columns its author chose, and the two or three acts the page is about.
 - **`RecordTree`** — **deleted 2026-09-22.** It was superseded 2026-09-13 by `RecordList`'s `parentKey` (design §4.11) — the same table built a second time with none of the column types, action columns, selection, search, sort or filters — and stayed registered only because published versions of `projects · pages/cbs` still named it, since the runtime renders the published version. That page was deleted, versions and all, on 2026-09-22, no page def in the database named the component any more, and it went: the file, the manifest entry, the export, and the page builder's palette entry. Its two safeguards live on in `components/tree.ts`, where the comments say where they came from: a row whose parent is missing from the answer is a root, and a cycle is broken rather than hung.
@@ -353,6 +353,13 @@ Shift reports carry photos of the shift and defects carry photos of the defect; 
 - **No new mechanism, and no fourth kind of property.** The container's `services` prop is the channel this SPEC already named for it; the set of host verbs widened by one (`resolveUrl`), kept out of every service module the way `listActivities` is.
 - **It takes the field's value, not a record and a field name**, so it never has to know which record type it is looking at. A dynamic-data array needs no declared item shape.
 - **Not built:** a gallery (previous/next, arrow keys, a caption); reordering or removing photos from the page — photos arrive through an activity and change through one.
+
+### `Files` — a record's files, opened in a new tab (2026-12-26)
+
+Inspections Part 2 keeps its report as a PDF on the job, and the Job page has to open it. The twin of `Photos`: it takes the file field's value (one file or several) and shows each as a row — name and size — drawn by `FileChips`, the widget the workbench already uses. **Clicking a row opens the file in a new tab** (the user's choice, 2026-12-26 — not a download, not a preview inside the page): `resolveUrl` hands over a short-lived address, and because files are stored with their type, the browser's own viewer shows a PDF there.
+
+- Same channel as `Photos` — the container's `services` prop, `resolveUrl` only. No new mechanism.
+- **Not built:** a preview inside the page; adding or removing files from the page — files arrive through an activity or a hook and change through one.
 
 ### `PageHeader` — back, and the page's title (2026-09-23)
 

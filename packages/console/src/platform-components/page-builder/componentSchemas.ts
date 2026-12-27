@@ -5,6 +5,7 @@
 import {
   AppHeader,
   Contributions,
+  Files,
   InventorList,
   InventorProfile,
   Map,
@@ -23,6 +24,7 @@ import {
 export const componentSchemas: Record<string, PropSchema[]> = {
   AppHeader: AppHeader.schema ?? [],
   Contributions: Contributions.schema ?? [],
+  Files: Files.schema ?? [],
   InventorList: InventorList.schema ?? [],
   InventorProfile: InventorProfile.schema ?? [],
   Map: Map.schema ?? [],

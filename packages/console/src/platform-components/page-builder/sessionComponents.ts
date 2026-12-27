@@ -10,6 +10,7 @@ export const SESSION_COMPONENTS = [
   { name: 'RecordList', version: '1.0.0' },
   { name: 'Contributions', version: '1.0.0' },
   { name: 'Photos', version: '1.0.0' },
+  { name: 'Files', version: '1.0.0' },
   { name: 'Text', version: '1.0.0' },
   { name: 'PageHeader', version: '1.0.0' },
   { name: 'Tabs', version: '1.0.0' },

@@ -38,6 +38,7 @@ export { OpenApp, RunActivity } from './components/actionComponents';
 export { AppHeader } from './components/AppHeader';
 export { Contributions } from './components/Contributions';
 export type { ContributionCell, ContributionRow, ContributionState } from './components/Contributions';
+export { Files } from './components/Files';
 export { Photos } from './components/Photos';
 export { InventorList } from './components/InventorList';
 export { InventorProfile } from './components/InventorProfile';
