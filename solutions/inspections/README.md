@@ -16,4 +16,5 @@ Independent Stage Inspection. Pre-Purchase comes first.
 - [docs/DEMO.md](docs/DEMO.md) — marketing demo notes and the voice-only hook
   script
 
-**Status:** spec drafted 2026-10-04, awaiting cold review. Nothing built.
+**Status:** Part 1 built 2026-10-10; public enquiries built 2026-12-29. Part 2
+(the report, payment) is specced, not built.
