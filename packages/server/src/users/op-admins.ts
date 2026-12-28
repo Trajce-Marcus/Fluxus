@@ -9,7 +9,7 @@
 // than a wall, and the point is that the grant is explicit and auditable.
 
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, DbOrTx } from '../db/client';
 import { opAdmins, operations } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type Grant } from './types';
 import { assertInPool } from './org-admins';
@@ -56,7 +56,7 @@ export async function removeOpAdmin(db: Db, input: { operationId: string; email:
 /** Suspension is re-checked against the pool, as at every tier: a suspended
  *  person is no admin anywhere, while their grant rows survive intact for
  *  reinstatement. */
-export async function isOpAdmin(db: Db, input: { operationId: string; email: string; orgId?: string }): Promise<boolean> {
+export async function isOpAdmin(db: DbOrTx, input: { operationId: string; email: string; orgId?: string }): Promise<boolean> {
   const orgId = input.orgId ?? DEFAULT_ORG_ID;
   const email = normaliseEmail(input.email);
   const [row] = await db

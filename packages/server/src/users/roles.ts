@@ -6,7 +6,7 @@
 // operation clears it there.
 
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, DbOrTx } from '../db/client';
 import { userRoles } from '../db/schema';
 import { PUBLIC_ROLE } from '@fluxus/engine';
 import { DEFAULT_ORG_ID, normaliseEmail } from './types';
@@ -32,7 +32,7 @@ export async function listUserRoles(db: Db, operationId: string): Promise<RoleGr
 /** Upsert a person's role ids in an operation; an empty list clears the row.
  *  Keyed on email, so roles can be granted to someone invited but never signed
  *  in — the invite-first flow, end to end. */
-export async function putUserRoles(db: Db, input: { operationId: string; email: string; roleIds: string[]; orgId?: string }): Promise<void> {
+export async function putUserRoles(db: DbOrTx, input: { operationId: string; email: string; roleIds: string[]; orgId?: string }): Promise<void> {
   const orgId = input.orgId ?? DEFAULT_ORG_ID;
   const email = normaliseEmail(input.email);
   if (input.roleIds.includes(PUBLIC_ROLE.id)) throw new PublicRoleGrantError();

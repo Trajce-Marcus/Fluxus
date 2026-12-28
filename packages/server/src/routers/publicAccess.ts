@@ -21,7 +21,7 @@ import { sesSender } from '../services/email';
 import { sendPlatformEmail } from '../services/messages';
 import { consoleNotifySink } from '../services/notify';
 import { turnstileVerifier } from '../services/captcha';
-import { sha256 } from '../visitors';
+import { nowUser, sha256 } from '../visitors';
 import { rethrow, t, type AppContext } from '../trpc';
 
 /** One answer for every app that cannot be opened this way — not public,
@@ -362,7 +362,7 @@ export const publicAccessRouter = t.router({
         if (row) {
           const op = await getOperation(ctx.db, row.operationId);
           if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) {
-            throw new TRPCError({ code: 'FORBIDDEN', message: `You are now a user of ${op.name} — please sign in and use your apps instead` });
+            throw nowUser(op.name);
           }
         }
         // Before the code is used: an app that cannot be opened renews nothing.

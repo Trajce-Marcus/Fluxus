@@ -166,8 +166,7 @@ limits and counts come out right, unless the author marks the GET to read all
 page was dropped 2026-11-08 — not needed).
 
 **Public access** (agreed 2026-12-26/27, spec
-[PUBLIC_ACCESS](PUBLIC_ACCESS.md); built 2026-12-28/29 except a hook turning a
-visitor into a user, Part 6). The one exception to "No role,
+[PUBLIC_ACCESS](PUBLIC_ACCESS.md); built 2026-12-28/29). The one exception to "No role,
 no access": a built-in role, **Public user**. An app in an operation's apps
 list whose only role is Public user is a **public app**, which the Runtime
 opens without sign-in (a separate app was proposed and dropped, 2026-12-27).
@@ -188,7 +187,7 @@ before, the record after): no menu, only that record reachable; a fresh code
 on each use; 30 days from its last use. Public access is for lightweight,
 one-off cases — each enquiry stands alone; anything more and the person
 becomes a user. A visitor may stay
-anonymous; a hook turns them into a user through a platform service when the
+anonymous; a hook turns them into a user (`services.users.add`) when the
 author chooses, with any declared role — no guard, an exception to the admin
 tiers (authors are trusted), and they then use a **sign-in link**. Files allowed, uploaded
 after the code, with the real size checked and only the visitor's own uploads

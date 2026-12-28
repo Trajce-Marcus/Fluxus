@@ -66,6 +66,21 @@ describe('the after hook’s handle and system_messages', () => {
     expect(adapter.getRecord(recordId)!.activityHistory[0].capturedAttributes.system_messages).toEqual(['email-1']);
   });
 
+  it('people a service adds land under system_users, and only from there', async () => {
+    const forged = setup(`attributes.system_users = { 'x@y.z': ['forged'] }`);
+    const one = forged.adapter.createRecord('rt_items', { note: '' });
+    await forged.engine.runActivity(forged.activity, { note: 'n', system_users: 'sent-by-caller' }, forged.adapter.getRecord(one.id)!);
+    expect(forged.adapter.getRecord(one.id)!.activityHistory[0].capturedAttributes).not.toHaveProperty('system_users');
+
+    const config = model(`services.notify.sms({ to: '0400000000', body: 'x' })`);
+    const adapter = new MemoryAdapter(config);
+    const sink: NotifySink = { user: () => undefined, email: () => undefined, sms: (_sms, activity) => { activity?.addUser('a@b.c', ['role_x']); } };
+    const engine = createEngine({ store: adapter, model: config, services: [buildNotifyModule(sink)] });
+    const item = adapter.createRecord('rt_items', { note: '' });
+    await engine.runActivity(adapter.getRecordTypeDef('rt_items').workflow.activities[0] as ActivityDef, { note: 'n' }, adapter.getRecord(item.id)!);
+    expect(adapter.getRecord(item.id)!.activityHistory[0].capturedAttributes.system_users).toEqual({ 'a@b.c': ['role_x'] });
+  });
+
   it('a hook writing system_messages itself is overruled; with no email the key is left off', async () => {
     const { adapter, engine, activity } = setup(`attributes.system_messages = ['forged']`);
     const item = adapter.createRecord('rt_items', { note: '' });

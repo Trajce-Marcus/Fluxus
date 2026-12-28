@@ -2,7 +2,7 @@
 
 Direction agreed with the user 2026-12-26 to 2026-12-28; rewritten as the
 build spec 2026-12-28 and folded after its cold review the same day.
-**Parts 1, 5, 2 and 3 built 2026-12-28, Part 4 on 2026-12-29; Part 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
+**All parts built: 1, 5, 2 and 3 on 2026-12-28, 4 and 6 on 2026-12-29.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
 history (996366f, 4b8a009, 25ff7b3).
 
 **Still to check before going live** (not before building): §4 C and D.
@@ -457,8 +457,10 @@ to model save's services list. It runs `inviteUser`, `addOpUser` and
 `putUserRoles` for this operation **in the run's transaction** (variants of
 those functions taking the run's connection); exactly the roles named, any
 declared role but Public user. The entry records it under `system_users`
-(§12, after `system_messages`). The person's `public_access` sessions are
-cleared; their links answer "not available to existing users" from then on.
+(§12, after `system_messages`) as `{ <email>: [role ids] }`. The person's
+`public_access` sessions end; a call in one then answers "You are now a user
+of <operation> — please sign in and use your apps instead", and their links
+answer "not available to existing users" from then on.
 Sign-in: §4 C.
 
 ## 12. Names
@@ -520,6 +522,14 @@ you last used it. If this was not you, ignore this email."; opening a link
 sends the code as soon as the Turnstile check passes, with no button; the code
 screen adds "If none arrives, this link may have expired", shown whether or
 not it has; the two behaviours listed in §9.2.
+
+Made while building Part 6 (check these): `name` may be left out, and a name
+the organisation already holds for the person is kept; someone an
+administrator has **suspended or expired** in the organisation is refused, so
+the activity fails; a create that makes its own visitor a user gets no magic
+link, which could only tell them to sign in; adding someone already a user
+replaces their roles in this operation with exactly those named; nothing is
+emailed to the new user — the hook sends its own (`services.notify.email`).
 
 After Part 4's cold test (the user OK'd fixing all six, 2026-12-29): a code
 sent before its email became an operation user says "You are now a user of

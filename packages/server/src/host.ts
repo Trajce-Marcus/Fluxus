@@ -45,6 +45,7 @@ import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
 import { buildPdfModule } from './services/pdf';
 import { buildFilesModule } from './services/files';
+import { buildUsersModule } from './services/users';
 import { docRaptorConverter, type PdfConverter } from './services/docraptor';
 import type { BlobStore } from './services/blob';
 
@@ -226,7 +227,9 @@ export async function loadOperationHost(
       user: (message) => sink.user(message),
       waitUntil: extras.waitUntil,
     }));
-    const services = [notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files];
+    // services.users (PUBLIC_ACCESS §11): written on the activity's transaction.
+    const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection });
+    const services = [notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files, people];
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,
@@ -832,12 +835,13 @@ async function validateModelGraph(
   const engine = createEngine({
     store: adapter,
     model: config,
-    // `pdf` and `files` for their manifests only — nothing runs at save.
+    // `pdf`, `files` and `users` for their manifests only — nothing runs at save.
     services: [
       buildNotifyModule({ user: (message) => sink.user(message), email: () => { throw new Error('notify.email does not run at model save'); }, sms: () => { throw new Error('notify.sms does not run at model save'); } }),
       buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
       buildPdfModule({ getTemplate: async () => null }),
       buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('files.save does not run at model save'); } }),
+      buildUsersModule({ operationId: '', orgId: '', model: config, connection: () => { throw new Error('users.add does not run at model save'); } }),
     ],
   });
   const errors = engine.validateModel({ appLists: new Set(lists.keys()) }).filter((f) => f.diagnostic.severity === 'error');

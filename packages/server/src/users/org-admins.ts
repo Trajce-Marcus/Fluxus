@@ -8,7 +8,7 @@
 // tier exists to express — no administrator appoints another at their own level.
 
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, DbOrTx } from '../db/client';
 import { orgAdmins, orgs, users } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type Grant } from './types';
 import { isActiveUser } from './pool';
@@ -66,7 +66,7 @@ export async function isOrgOwner(db: Db, input: { email: string; orgId?: string 
 }
 
 /** Shared precondition for every appointment in this module and its siblings. */
-export async function assertInPool(db: Db, email: string, orgId: string): Promise<void> {
+export async function assertInPool(db: DbOrTx, email: string, orgId: string): Promise<void> {
   const [inPool] = await db
     .select({ email: users.email })
     .from(users)

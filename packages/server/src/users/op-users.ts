@@ -7,7 +7,7 @@
 // Adding people here is the **op admin's** job, not the org admin's.
 
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, DbOrTx } from '../db/client';
 import { opUsers, userRoles, users } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type Grant } from './types';
 import { assertInPool } from './org-admins';
@@ -30,7 +30,7 @@ export async function listOpUsers(db: Db, operationId: string, orgId = DEFAULT_O
  *  The refusal is what an op admin sees when they type an address of somebody
  *  the organisation has not invited: they cannot browse the pool, so the server
  *  answers for it. */
-export async function addOpUser(db: Db, input: { operationId: string; email: string; orgId?: string }): Promise<void> {
+export async function addOpUser(db: DbOrTx, input: { operationId: string; email: string; orgId?: string }): Promise<void> {
   const orgId = input.orgId ?? DEFAULT_ORG_ID;
   const email = normaliseEmail(input.email);
   await assertInPool(db, email, orgId);
@@ -55,7 +55,7 @@ export async function removeOpUser(db: Db, input: { operationId: string; email: 
  *
  * Unauthenticated/demo posture is handled by the caller (no auth ⇒ open).
  */
-export async function isOpUser(db: Db, input: { operationId: string; email: string; orgId?: string }): Promise<boolean> {
+export async function isOpUser(db: DbOrTx, input: { operationId: string; email: string; orgId?: string }): Promise<boolean> {
   const orgId = input.orgId ?? DEFAULT_ORG_ID;
   const email = normaliseEmail(input.email);
   const [row] = await db

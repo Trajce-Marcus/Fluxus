@@ -8,7 +8,7 @@
 // who was not invited first.
 
 import { and, eq, isNull, ne } from 'drizzle-orm';
-import type { Db } from '../db/client';
+import type { Db, DbOrTx } from '../db/client';
 import { opAdmins, opUsers, orgAdmins, solAdmins, userRoles, users } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type User, type UserStatus } from './types';
 
@@ -28,7 +28,7 @@ export async function listUsers(db: Db, orgId = DEFAULT_ORG_ID): Promise<User[]>
 /** The pool row for one person, or null when they are not in it. Every tier
  *  check reads this, because a grant only counts while its holder exists and is
  *  not suspended. */
-export async function getUser(db: Db, input: { email: string; orgId?: string }): Promise<User | null> {
+export async function getUser(db: DbOrTx, input: { email: string; orgId?: string }): Promise<User | null> {
   const [row] = await db
     .select(COLUMNS)
     .from(users)
@@ -47,7 +47,7 @@ export async function getUser(db: Db, input: { email: string; orgId?: string }):
  * given, and never resets a bound auth id, an `active` status, or a name that
  * the caller simply did not supply.
  */
-export async function inviteUser(db: Db, input: { email: string; name?: string | null; orgId?: string }): Promise<void> {
+export async function inviteUser(db: DbOrTx, input: { email: string; name?: string | null; orgId?: string }): Promise<void> {
   const name = input.name ?? null;
   await db
     .insert(users)
@@ -156,7 +156,7 @@ export async function bindAuthUser(db: Db, input: { email: string; authUserId: s
  *  precondition every appointment and every gate shares. Expiry already drops
  *  every grant, so this is belt and braces for expired rows; suspension relies
  *  on it entirely, since suspended grants are deliberately left intact. */
-export async function isActiveUser(db: Db, input: { email: string; orgId?: string }): Promise<boolean> {
+export async function isActiveUser(db: DbOrTx, input: { email: string; orgId?: string }): Promise<boolean> {
   const row = await getUser(db, input);
   return row !== null && row.status !== 'suspended' && row.status !== 'expired';
 }

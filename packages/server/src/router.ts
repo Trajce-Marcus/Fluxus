@@ -68,6 +68,7 @@ import { newMagicLinkKey, publicAccessRouter, requireRuntimeUrl, sendMagicLinkEm
 import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { publicListFindings } from './publicAccess';
 import { normaliseEmail } from './users/types';
+import { isOpUser } from './users';
 import { computeReadable, projectModel } from './projection';
 import { appDefaults, appFromRow, expireApp, appListOf, appsForUser, PageNotPublishedError, getAppRecord, isAppRecord, listApps, listWorkflowOf, loadAppForCall, mayRunApp, menuSchema, putApp, readMenu, validateAppMenu, type App } from './apps';
 import { perfRouter } from './routers/perf';
@@ -1556,13 +1557,16 @@ export const appRouter = t.router({
             // are refused. Conditional, so two creates in one session cannot
             // both win.
             if (session && activity.record_map === 'CREATE' && result.status === 'done' && result.recordId) {
+              // Unless the activity made its visitor a user (§11): they sign
+              // in from now on, and a link could only tell them so.
+              const user = await isOpUser(host.store.connection, { operationId: input.operationId, email: session.email, orgId: host.orgId });
               const { key, columns } = newMagicLinkKey();
               const [gained] = await host.store.connection.update(publicAccess)
-                .set({ recordId: result.recordId, ...columns })
+                .set({ recordId: result.recordId, ...(user ? {} : columns) })
                 .where(and(eq(publicAccess.id, session.id), isNull(publicAccess.recordId)))
                 .returning({ id: publicAccess.id });
               if (!gained) throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
-              magicLink = { runtimeUrl: requireRuntimeUrl(ctx), key, recordId: result.recordId };
+              if (!user) magicLink = { runtimeUrl: requireRuntimeUrl(ctx), key, recordId: result.recordId };
             }
           } catch (err) {
             // An activity run is all or nothing (FILES_AND_AUTOMATION_ENTRIES

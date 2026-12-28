@@ -62,6 +62,9 @@ export interface RunHandle {
   recordId: string;
   /** Put a message's id on the entry, under the reserved `system_messages` key. */
   addMessage(id: string): void;
+  /** Put a person the activity added to the operation, and the roles they were
+   *  given, on the entry, under the reserved `system_users` key (PUBLIC_ACCESS §11). */
+  addUser(email: string, roleIds: string[]): void;
 }
 
 /** What a host does with a notification once the engine has checked it. */

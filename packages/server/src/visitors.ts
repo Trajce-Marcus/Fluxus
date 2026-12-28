@@ -8,7 +8,7 @@
 // way (`resolveUser`, `callAccess`).
 
 import { createHash } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { PUBLIC_ROLE, type ActivityDef, type ContextUser } from '@fluxus/engine';
 import { attachments, publicAccess } from './db/schema';
@@ -17,6 +17,7 @@ import { PLATFORM_MAX_BYTES } from './services/blob';
 import { getOperation, isPagePublished } from './host';
 import { getApp, type App } from './apps';
 import { isPublicApp } from './publicAccess';
+import { isOpUser } from './users';
 import type { AppContext } from './trpc';
 
 /** A `public_access` row as a visitor call reads it. */
@@ -29,6 +30,9 @@ export interface Visitor {
   operation: { id: string; orgId: string; solutionId: string };
   /** The tab's live session, if its token matched one: the row it is on. */
   row: PublicAccessRow | null;
+  /** The tab's session is over and its email is now a user of the operation —
+   *  what a call needing the session then says. */
+  nowUserOf: string | null;
   /** `context.user` (§2): before the code `visitor`, no email; after it the
    *  confirmed email as id and email, name empty. Roles: Public user only. */
   user: ContextUser;
@@ -39,6 +43,11 @@ export const sha256 = (text: string): string => createHash('sha256').update(text
 
 const unauthorized = (message = 'Authentication required — send Authorization: Bearer <token>') =>
   new TRPCError({ code: 'UNAUTHORIZED', message });
+
+/** What someone who confirmed their email, and has since become a user of the
+ *  operation, is told (PUBLIC_ACCESS §8.3, §11). */
+export const nowUser = (operationName: string) =>
+  new TRPCError({ code: 'FORBIDDEN', message: `You are now a user of ${operationName} — please sign in and use your apps instead` });
 
 /** What a visitor call says when the tab's session is gone (expired, ended
  *  in another tab, or never started): confirm the email again. */
@@ -70,28 +79,30 @@ export async function resolveVisitor(ctx: AppContext, operationId: string, appId
     if (ctx.anonymous) throw unauthorized();
     return null;
   }
-  const row = await sessionRow(ctx, operationId, app.id);
+  const held = await sessionRow(ctx, operationId, app.id);
+  const row = held?.sessionExpiresAt && held.sessionExpiresAt > new Date() ? held : null;
+  const nowUserOf = held && !row && (await isOpUser(ctx.db, { operationId: op.id, email: held.email, orgId: op.orgId })) ? op.name : null;
   const user: ContextUser = row
     ? { id: row.email, name: '', email: row.email, roles: [PUBLIC_ROLE.id] }
     : { id: 'visitor', name: '', email: null, roles: [PUBLIC_ROLE.id] };
-  return { app, operation: { id: op.id, orgId: op.orgId, solutionId: op.solutionId }, row, user };
+  return { app, operation: { id: op.id, orgId: op.orgId, solutionId: op.solutionId }, row, nowUserOf, user };
 }
 
 /** The tab's session (§5): the row whose session token the call carries, on
- *  this app, not expired. A token matching nothing is no session. */
+ *  this app, expired or not. A token matching nothing is no session. */
 async function sessionRow(ctx: AppContext, operationId: string, appId: string): Promise<PublicAccessRow | null> {
   if (!ctx.accessToken) return null;
   const [row] = await ctx.db.select().from(publicAccess).where(and(
     eq(publicAccess.sessionHash, sha256(ctx.accessToken)),
     eq(publicAccess.operationId, operationId),
     eq(publicAccess.appId, appId),
-    gt(publicAccess.sessionExpiresAt, new Date()),
   )).limit(1);
   return row ?? null;
 }
 
 /** A call that needs the session (§7.2): its row, or UNAUTHORIZED. */
 export function requireSession(visitor: Visitor): PublicAccessRow {
+  if (visitor.nowUserOf !== null) throw nowUser(visitor.nowUserOf);
   if (!visitor.row) throw unauthorized(SESSION_ENDED);
   return visitor.row;
 }

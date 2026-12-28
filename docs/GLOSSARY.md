@@ -70,6 +70,7 @@ DSL Editor endpoint. Everywhere else it is an ordinary name, so a field keyed
 - **App-triggered run** — *retired 2026-09-28*: it is just an **activity run**, whoever starts it. Earlier text uses it for a run started by a page's named callback rather than a workbench form; the callback contract (the anchor record and declared attributes) is unchanged.
 - **System log (`system_log`)** — reserved attribute on a history entry holding the lines hooks noted via `services.logger` during the run. The pipeline is the log; there is no separate log store. Lines are discarded if no entry commits.
 - **System messages (`system_messages`)** — reserved attribute on an activity history entry holding the ids of the messages the activity sent (rows in `messages` — emails now, text messages later), in order. Always set by the platform, never by a hook (EMAIL_SERVICE 1.3).
+- **System users (`system_users`)** — reserved attribute on an activity history entry holding the people the activity added to the operation (`services.users.add`), each email with the roles given. Set only by the platform (PUBLIC_ACCESS §11).
 
 ## Language
 

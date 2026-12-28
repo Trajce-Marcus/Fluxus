@@ -19,8 +19,8 @@ in git history.*
 - Conditions on a record type's workflow items (BLUEPRINT *Workflows — one kind*).
 - Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md),
   GETs filtered at the source since 2026-12-27.
-- Public access — [PUBLIC_ACCESS](PUBLIC_ACCESS.md): Parts 1–5 built
-  (2026-12-28/29); left: Part 6, a visitor becoming a user.
+- Public access — [PUBLIC_ACCESS](PUBLIC_ACCESS.md): built (2026-12-28/29).
+  Before it goes live: emailed sign-in links (§4 C) and rate limits (§4 D).
 - **A custom field marked `indexed` gets a database index** (the user,
   2026-12-27). Today the flag is declared (`engine/src/types.ts:36`) and does
   nothing: `records` is indexed only by operation and type, so every filter on
@@ -62,6 +62,12 @@ script. After public access.
 
 ## Known defects
 
+- **Nobody can enter an operation outside the `default` org** (found
+  2026-12-29). `resolveUser` (`server/src/router.ts`) calls `requireOpUser`
+  without the operation's org, so it looks in `default`; `bindAuthUser`
+  (`app.ts`) binds a first sign-in there too. `userRoles.put`
+  (`routers/users.ts`) also saves roles under `default`, harmless while the
+  lookup ignores the org, but `expireUser` then misses them.
 - **Uploads that never happen fill the storage limit** (found 2026-12-28,
   not fixed). Asking for upload permission records an attachment row with the
   size the browser declares (`insertPendingAttachment`), before any upload;

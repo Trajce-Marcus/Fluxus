@@ -1767,6 +1767,26 @@ DSL_SPEC §7a) that the script can only pass on to be saved.
   environment; tests pass a stub). The save check registers the module for
   its manifest only.
 
+### `users` — a hook adds a person to the operation (PUBLIC_ACCESS Part 6, built 2026-12-29)
+
+`services.users.add({ email, name?, roleIds })`, server hosts only
+(`services/users.ts`). **`effect`, `neverQueued`, `takesRun`**, its keys
+checked at save. On the activity's transaction: `inviteUser` into the
+operation's org (a name already held is kept), `addOpUser`, `putUserRoles` —
+exactly the roles named, replacing any held here. The hook fails on: a bad
+email; `roleIds` not a list of text; Public user; a role the solution does not
+declare; a person suspended or expired in the org. Which roles is the
+author's: no guard, a deliberate exception to the admin tiers.
+
+- The entry holds `system_users` — `{ <email>: [role ids] }`
+  (`RunHandle.addUser`).
+- The person's visitor sessions in the operation end (`session_expires_at` =
+  now, the hash kept); a call needing the session then answers FORBIDDEN "You
+  are now a user of …" (`Visitor.nowUserOf`, `requireSession`). A create that
+  makes its own visitor a user puts no key on the row and sends no magic link.
+- The role row is written without the org, as `userRoles.put` writes it, so a
+  person has one row (ROADMAP *Known defects*).
+
 ### `files` — the server saves a file it made (FILES_AND_AUTOMATION_ENTRIES Part 5, built 2026-12-23)
 
 `services.files.save(file, attribute, name)`, server hosts only

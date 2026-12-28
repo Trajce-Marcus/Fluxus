@@ -1,0 +1,162 @@
+// services.users.add (docs/PUBLIC_ACCESS.md §11): a hook adds a person to the
+// operation, with exactly the roles it names, in the activity's transaction —
+// and a visitor who becomes a user is a visitor no longer.
+
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { createDb, type Db } from '../src/db/client';
+import { appointOpAdmin, createOperation, ensureOrg, ensureSolution, expireUser, getUser, inviteUser, isOpUser, putModel, putUserRoles } from '../src/host';
+import { appRouter, type AppContext } from '../src/router';
+import { createDbRolesResolver } from '../src/auth';
+import { publicAccess, records, userRoles } from '../src/db/schema';
+import { sha256 } from '../src/visitors';
+import { settleMessageSends } from '../src/services/messages';
+import type { OutgoingEmail } from '../src/services/email';
+import type { ActivityHistoryEntry, ActivityRawDef, ContextUser, SolutionModel } from '@fluxus/engine';
+
+const SOL = 'test/becoming';
+const OP = 'test/becoming';
+const ORG = 'bayside';
+
+const act = (id: string, record_map: ActivityRawDef['record_map'], attrs: string[], after_hook: string | null = null): ActivityRawDef => ({
+  id, name: id, description: '', record_map, attributes: attrs.map((attribute_ref) => ({ attribute_ref })), before_hook: null, after_hook,
+});
+const ADD = `services.users.add({ email: context.record.access_email, name: 'Ann', roleIds: ['role_client'] })`;
+const activities = [
+  act('act_create', 'CREATE', ['access_email', 'note']),
+  act('act_join', 'CREATE', ['access_email', 'note'], ADD),
+  act('act_accept', 'UPDATE', ['note'], ADD),
+  act('act_fails', 'UPDATE', ['note'], `${ADD}\nfail('no')`),
+  // The role to give comes from the form, for the mistakes.
+  act('act_role', 'UPDATE', ['note'], `services.users.add({ email: context.record.access_email, roleIds: [attributes.note] })`),
+];
+const workflow = (id: string) => ({ id, name: id, description: '', activities: activities.map((a) => ({ activity_ref: a.id })) });
+const config: SolutionModel = {
+  access: { roles: [{ id: 'role_client', name: 'Client' }, { id: 'role_staff', name: 'Staff' }] },
+  attributes: ['access_email', 'note'].map((key) => ({ key, label: key, description: '', type: 'text' as const })),
+  recordTypes: [{
+    id: 'rt_enquiries', name: 'Enquiries', description: '', workflow_ref: 'wf_enquiries',
+    custom_fields: [{ key: 'note', type: 'text' }, { key: 'access_email', type: 'text' }], access: { read: ['role_staff', 'role_client'] },
+  }],
+  activities,
+  workflows: [workflow('wf_enquiries'), workflow('wf_public')],
+};
+
+let db: Db;
+let appId: string;
+let sent: OutgoingEmail[] = [];
+const boss: ContextUser = { id: 'u-boss', name: 'Boss', email: 'boss@example.com', roles: [] };
+const base = (): AppContext => ({
+  db, roles: createDbRolesResolver(db), authConfigured: true, runtimeUrl: 'https://run.example',
+  captcha: { verify: async () => true },
+  emailSender: { send: async (email) => { sent.push(email); return { messageId: `m${sent.length}`, attempts: 1 }; } },
+});
+const visitor = (accessToken?: string) => appRouter.createCaller({ ...base(), anonymous: true, accessToken: accessToken ?? null });
+const as = (user: ContextUser) => appRouter.createCaller({ ...base(), user });
+
+async function confirmed(email: string): Promise<string> {
+  const { publicAccessId } = await visitor().publicAccess.sendCode({ appId, activityId: 'act_create', attributes: { access_email: email, note: 'n' }, captchaToken: 'ok' });
+  await settleMessageSends();
+  const code = /Your code is (\d{6})/.exec(sent.at(-1)!.body)![1];
+  return (await visitor().publicAccess.openPage({ publicAccessId, code })).accessToken;
+}
+const run = (token: string, activityId: string, recordId?: string, attributes: Record<string, unknown> = { note: 'n' }) =>
+  visitor(token).activities.run({ operationId: OP, appId, activityId, typeId: 'rt_enquiries', recordId, attributes });
+/** A visitor in a session about their record. */
+async function enquired(email: string) {
+  const token = await confirmed(email);
+  const { recordId } = await run(token, 'act_create', undefined, { access_email: email, note: 'n' });
+  await settleMessageSends();
+  return { token, recordId: recordId! };
+}
+const lastEntry = async (recordId: string) =>
+  ((await db.select().from(records).where(and(eq(records.operationId, OP), eq(records.id, recordId))))[0].activityHistory as ActivityHistoryEntry[]).at(-1)!;
+const rolesOf = async (email: string) => (await db.select().from(userRoles).where(and(eq(userRoles.operationId, OP), eq(userRoles.email, email)))).map((r) => r.roleIds);
+
+beforeAll(async () => {
+  db = await createDb();
+  await ensureOrg(db, ORG, 'Bayside');
+  await ensureSolution(db, SOL, 'Becoming', ORG);
+  await putModel(db, SOL, config);
+  await createOperation(db, { id: OP, solutionId: SOL, name: 'Bayside office' });
+  await inviteUser(db, { email: 'boss@example.com', orgId: ORG });
+  await appointOpAdmin(db, { operationId: OP, email: 'boss@example.com', orgId: ORG });
+  const open = appRouter.createCaller({ db });
+  await open.pages.put({ solutionId: SOL, path: 'p', def: { workflowId: 'wf_public', record: { type: 'rt_enquiries' } } });
+  await open.pages.publish({ solutionId: SOL, path: 'p', readme: 'test' });
+  appId = (await as(boss).apps.put({ operationId: OP, pageId: 'p', label: 'Enquire', roleIds: ['sys_role_public'], definition: '{}' })).id;
+});
+beforeEach(() => { sent = []; });
+
+describe('services.users.add', () => {
+  it('adds the person to the org and the operation with the roles named, and records it on the entry', async () => {
+    const { token, recordId } = await enquired('ann@example.com');
+    await expect(run(token, 'act_accept', recordId)).resolves.toMatchObject({ status: 'done' });
+    expect(await getUser(db, { email: 'ann@example.com', orgId: ORG })).toMatchObject({ name: 'Ann', status: 'invited' });
+    expect(await isOpUser(db, { operationId: OP, email: 'ann@example.com', orgId: ORG })).toBe(true);
+    expect(await rolesOf('ann@example.com')).toEqual([['role_client']]);
+    expect((await lastEntry(recordId)).capturedAttributes.system_users).toEqual({ 'ann@example.com': ['role_client'] });
+    // What signing in then looks up.
+    expect(await createDbRolesResolver(db).runtimeRoles('ann@example.com', OP)).toEqual(['role_client']);
+  });
+
+  it('ends their visitor session, saying why, and their link says to sign in', async () => {
+    const { token, recordId } = await enquired('bea@example.com');
+    const key = /access=([A-Za-z0-9_-]+)/.exec(sent.at(-1)!.body)![1];
+    await run(token, 'act_accept', recordId);
+    await expect(run(token, 'act_accept', recordId)).rejects.toThrow(/now a user of Bayside office — please sign in/);
+    await expect(visitor(token).page.activities({ operationId: OP, appId, items: [{ recordId }] })).rejects.toThrow(/now a user/);
+    await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await settleMessageSends();
+    expect(sent.at(-1)).toMatchObject({ to: 'bea@example.com', subject: 'Please sign in instead' });
+  });
+
+  it('a create that makes its visitor a user gets no magic link', async () => {
+    const token = await confirmed('cat@example.com');
+    const { recordId } = await run(token, 'act_join', undefined, { access_email: 'cat@example.com', note: 'n' });
+    await settleMessageSends();
+    expect(await isOpUser(db, { operationId: OP, email: 'cat@example.com', orgId: ORG })).toBe(true);
+    expect(sent.at(-1)!.subject).toBe('Your code');
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.sessionHash, sha256(token)));
+    expect(row).toMatchObject({ recordId, keyHash: null });
+  });
+
+  it('a failed activity adds nobody, and leaves the session', async () => {
+    const { token, recordId } = await enquired('dan@example.com');
+    await expect(run(token, 'act_fails', recordId)).rejects.toThrow(/no/);
+    expect(await getUser(db, { email: 'dan@example.com', orgId: ORG })).toBeNull();
+    expect(await rolesOf('dan@example.com')).toEqual([]);
+    await expect(run(token, 'act_accept', recordId)).resolves.toMatchObject({ status: 'done' });
+  });
+
+  it('refuses Public user and a role the solution does not declare', async () => {
+    const { token, recordId } = await enquired('eve@example.com');
+    await expect(run(token, 'act_role', recordId, { note: 'sys_role_public' })).rejects.toThrow(/never granted to a person/);
+    await expect(run(token, 'act_role', recordId, { note: 'role_nope' })).rejects.toThrow(/declares no role 'role_nope'/);
+    expect(await getUser(db, { email: 'eve@example.com', orgId: ORG })).toBeNull();
+  });
+
+  it('someone already known keeps their name, and holds exactly the roles named, in one row', async () => {
+    await inviteUser(db, { email: 'fay@example.com', name: 'Fay Hill', orgId: ORG });
+    await putUserRoles(db, { operationId: OP, email: 'fay@example.com', roleIds: ['role_staff'] }); // as the Console saves
+    const { token, recordId } = await enquired('fay@example.com');
+    await run(token, 'act_accept', recordId);
+    expect(await getUser(db, { email: 'fay@example.com', orgId: ORG })).toMatchObject({ name: 'Fay Hill' });
+    expect(await rolesOf('fay@example.com')).toEqual([['role_client']]);
+  });
+
+  it('someone an administrator has expired is refused', async () => {
+    await inviteUser(db, { email: 'gus@example.com', orgId: ORG });
+    await expireUser(db, { email: 'gus@example.com', orgId: ORG });
+    const { token, recordId } = await enquired('gus@example.com');
+    await expect(run(token, 'act_accept', recordId)).rejects.toThrow(/is expired in this organisation/);
+  });
+
+  it('model save checks it: in the after hook, without queue, its keys', async () => {
+    const saving = (hook: string, where: 'after_hook' | 'before_hook' = 'after_hook') =>
+      putModel(db, SOL, { ...config, activities: activities.map((a) => (a.id === 'act_accept' ? { ...a, after_hook: null, [where]: hook } : a)) });
+    await expect(saving(`queue ${ADD}`)).rejects.toThrow(/without queue/);
+    await expect(saving(ADD, 'before_hook')).rejects.toThrow(/after hook/);
+    await expect(saving(`services.users.add({ email: 'a@b.c', roles: [] })`)).rejects.toThrow(/no key 'roles'|needs 'roleIds'/);
+  });
+});

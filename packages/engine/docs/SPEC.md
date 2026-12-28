@@ -376,7 +376,9 @@ An app-triggered run and a workbench run are then the same run.
   sets it**: a value under that key from a hook or a caller's payload is
   removed (a GET's light entry included), and the key is left off when
   nothing was sent. A started activity (`addActivity`) has its own entry and
-  its own handle.
+  its own handle. `addUser(email, roleIds)` (2026-12-29, PUBLIC_ACCESS Part 6)
+  puts a person the activity added to the operation under **`system_users`**,
+  `{ <email>: [role ids] }`, set only by the platform in the same way.
 - **`services.notify`** — one definition here since 2026-12-24 (EMAIL_SERVICE
   1.5), the same manifest on every host; each host passes a sink
   (`NotifySink`: `user(message)`, `email(request, handle)`).

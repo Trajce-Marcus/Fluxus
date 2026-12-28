@@ -200,6 +200,10 @@ const SYSTEM_OUTCOME = 'system_outcome';
 // value under it from anywhere else is removed, and the key is left off when
 // the activity sent nothing.
 const SYSTEM_MESSAGES = 'system_messages';
+// The people an activity added to the operation, each with the roles given:
+// `{ <email>: [role ids] }` (PUBLIC_ACCESS §11). Set only by the platform, as
+// the messages are.
+const SYSTEM_USERS = 'system_users';
 const SYSTEM_DURATION = 'system_duration_ms';
 
 /**
@@ -454,6 +458,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       if (!log || !anchorRecord) return;
       const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, {});
       delete entryAttributes[SYSTEM_MESSAGES];
+      delete entryAttributes[SYSTEM_USERS];
       entryAttributes[SYSTEM_OUTCOME] = outcome;
       entryAttributes[SYSTEM_DURATION] = Date.now() - startedAt;
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
@@ -746,8 +751,14 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       // The hook gets the handle for this activity (EMAIL_SERVICE 1.3) — made
       // here, when the record exists, even for a create.
       const messageIds: string[] = [];
+      const addedUsers: Record<string, string[]> = {};
       if (activity.after_hook) {
-        const runHandle: RunHandle = { entryId, recordId: targetRecordId, addMessage: (id) => { messageIds.push(id); } };
+        const runHandle: RunHandle = {
+          entryId,
+          recordId: targetRecordId,
+          addMessage: (id) => { messageIds.push(id); },
+          addUser: (email, roleIds) => { addedUsers[email] = [...roleIds]; },
+        };
         try {
           const result = await executeScriptAsync(
             activity.after_hook,
@@ -781,7 +792,9 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       Object.assign(entryAttributes, serializeFields(hookWritten));
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
       delete entryAttributes[SYSTEM_MESSAGES];
+      delete entryAttributes[SYSTEM_USERS];
       if (messageIds.length > 0) entryAttributes[SYSTEM_MESSAGES] = [...messageIds];
+      if (Object.keys(addedUsers).length > 0) entryAttributes[SYSTEM_USERS] = addedUsers;
 
       current.entries[place] = {
         recordId: targetRecordId,
