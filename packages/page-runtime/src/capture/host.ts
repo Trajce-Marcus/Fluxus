@@ -10,6 +10,7 @@
 // behind it. That is what lets the same form run where the browser holds a
 // record snapshot (the workbench) and where it holds none (a page).
 
+import type { PublicAccessHost } from './publicAccess';
 import { createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react';
 import type { GetQueryFn, RecordInstance, RoundInvoke } from '@fluxus/engine';
 import type { UploadService } from '@fluxus/client';
@@ -117,6 +118,12 @@ export interface CaptureHost {
    * supplied (`evaluate` and `query`).
    */
   recordPicker?: ComponentType<RecordPickerProps>;
+  /**
+   * A visitor's form on a public app (PUBLIC_ACCESS §8): the code first, files
+   * after it. Present only when the client is a visitor's; its `uploads` then
+   * holds picked files until the session (./publicAccess.ts).
+   */
+  publicAccess?: PublicAccessHost;
 }
 
 const Ctx = createContext<CaptureHost | null>(null);

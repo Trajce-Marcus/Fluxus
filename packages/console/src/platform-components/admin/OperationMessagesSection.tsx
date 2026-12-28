@@ -36,8 +36,9 @@ export function OperationMessagesSection({ operationId, solutionId }: { operatio
   }
   useEffect(() => { void load(); }, [operationId]);
 
-  const openRecord = (m: OperationMessageRow) =>
-    void openSolutionScoped(solutionId, undefined, 'workbench', { operationId, recordId: m.recordId });
+  const openRecord = (m: OperationMessageRow) => {
+    if (m.recordId !== null) void openSolutionScoped(solutionId, undefined, 'workbench', { operationId, recordId: m.recordId });
+  };
 
   const problems = rows?.filter((m) => m.problem).length ?? 0;
 
@@ -67,7 +68,7 @@ export function OperationMessagesSection({ operationId, solutionId }: { operatio
               {rows.map((m) => (
                 <tr key={m.id} className={`msgs-row${m.problem ? ' msgs-row-problem' : ''}`} onClick={() => setOpen(m)}>
                   <td>{when(m.createdAt)}</td>
-                  <td>{m.sentBy ?? <span className="admin-muted">—</span>}</td>
+                  <td>{m.sentBy ?? (m.entryId === null ? <span className="admin-muted">Fluxus</span> : <span className="admin-muted">—</span>)}</td>
                   <td>{kindLabel(m.channel)}</td>
                   <td>{m.to || <span className="admin-muted">—</span>}</td>
                   <td>{m.subject ?? m.body.slice(0, 60)}</td>
@@ -87,6 +88,8 @@ export function OperationMessagesSection({ operationId, solutionId }: { operatio
 /** The record a message was about: open it, or say why not. */
 function RecordCell({ message, onOpen }: { message: OperationMessageRow; onOpen: (m: OperationMessageRow) => void }) {
   if (message.appName !== null) return <span title="Sent by the app's own activity">App: {message.appName}</span>;
+  // A platform email about no record (PUBLIC_ACCESS §8.2): a one-time code, "not available".
+  if (message.recordId === null) return <span className="admin-muted">no record</span>;
   if (message.recordType === null) return <span className="admin-muted">record deleted</span>;
   return <button className="admin-btn msgs-open" onClick={() => onOpen(message)}>Open</button>;
 }
@@ -101,7 +104,7 @@ function MessageDialog({ message, onOpenRecord, onClose }: {
     <Dialog title={message.subject ?? kindLabel(message.channel)} onClose={onClose}>
       <table className="admin-table" style={{ marginTop: 12 }}>
         <tbody>
-          <tr><th>Sent by</th><td>{message.sentBy ?? '—'}</td></tr>
+          <tr><th>Sent by</th><td>{message.sentBy ?? (message.entryId === null ? 'Fluxus' : '—')}</td></tr>
           <tr><th>Kind</th><td>{kindLabel(message.channel)}</td></tr>
           <tr><th>To</th><td>{message.to || '—'}</td></tr>
           {message.replyTo && <tr><th>Reply to</th><td>{message.replyTo}</td></tr>}

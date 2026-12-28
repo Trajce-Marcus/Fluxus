@@ -947,9 +947,30 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     return this.access.token;
   }
 
-  /** Hold the session token a right code gave (Part 3), or drop it (null). */
+  /** Told whenever the session token changes — the Runtime keeps it for the tab. */
+  onAccessToken: ((token: string | null) => void) | null = null;
+
+  /** Hold the session token a right code gave, or drop it (null). */
   setAccessToken(token: string | null): void {
     this.access.token = token;
+    this.onAccessToken?.(token);
+  }
+
+  /**
+   * Ask for a one-time code for the open public app's form (PUBLIC_ACCESS
+   * §8.1): its create activity, the form's values without its files, and the
+   * Turnstile token. Nothing runs; the answer is the same whether or not a
+   * code went out.
+   */
+  async sendCode(input: { activityId: string; attributes: Record<string, unknown>; captchaToken: string }): Promise<{ publicAccessId: string }> {
+    if (!this.appId) throw new Error('No app is open');
+    return this.trpc.publicAccess.sendCode.mutate({ appId: this.appId, ...input });
+  }
+
+  /** Confirm the code: a right one starts the 2-hour session, held from now on. */
+  async confirmCode(publicAccessId: string, code: string): Promise<void> {
+    const { accessToken } = await this.trpc.publicAccess.openPage.mutate({ publicAccessId, code });
+    this.setAccessToken(accessToken);
   }
 
   /**

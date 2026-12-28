@@ -2,7 +2,7 @@
 
 Direction agreed with the user 2026-12-26 to 2026-12-28; rewritten as the
 build spec 2026-12-28 and folded after its cold review the same day.
-**Parts 1, 5 and 2 built 2026-12-28; Parts 3, 4 and 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
+**Parts 1, 5, 2 and 3 built 2026-12-28; Parts 4 and 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
 history (996366f, 4b8a009, 25ff7b3).
 
 **Still to check before going live** (not before building): §4 C and D.
@@ -471,6 +471,19 @@ rows; `page.activities` never offers a visitor a CREATE on their record (the
 ordinary path does); a call naming a record with no session answers "Your
 session has ended — confirm your email again" (UNAUTHORIZED); with sign-in
 off, a public app's visitor calls still go the visitor way.
+
+Made while building Part 3 (check these): **the "not available" wording
+awaits the user's OK** — subject "This form is for the public", body "This
+email address was just entered on a public form of <operation>. That form is
+not available to existing users of the operation, only to the public. Please
+sign in and use your apps instead. If this was not you, ignore this email.";
+the code is 6 digits, its email "Your code is 123456. Enter it on the page to
+confirm your email address. It works once, within 10 minutes. If you did not
+ask for it, ignore this email.", stored with the code as `••••••`; the
+session gains its record in Part 3 (the key and link email stay Part 4), so
+the one-record rule holds from Part 3; `sendCode` and `openPage` with a key
+(§8.3) are built in Part 3, tested with keys put in directly; the Console's
+Messages shows a platform email as sent by "Fluxus", record "no record".
 
 Since (check these): `context.user.id` is `visitor` before the code; a second
 tab's code ends the first tab's session; the link email has no entry id; a

@@ -45,7 +45,10 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    that app, `appId` set, `visitor = true`, `userRoles` = Public user. Null
    when the app is not available this way (the server's NOT_FOUND). The
    session token (`accessToken`, `setAccessToken`) is sent as
-   `x-fluxus-access` on every call once held.
+   `x-fluxus-access` on every call once held; `onAccessToken` is told when
+   it changes. `sendCode({ activityId, attributes, captchaToken })` and
+   `confirmCode(publicAccessId, code)` (Part 3) — the second holds the token
+   a right code gives.
 1a. **`connectSolution({url, solutionId, operationId?})`** (CONSOLE_RUNTIME_SPEC
    §3, design plane) — bind to a solution to author its model + draft pages:
    fetch `model.get` (the whole model, hooks included — authoring them is the

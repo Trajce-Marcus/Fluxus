@@ -356,6 +356,22 @@ The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.
   (`@vercel/functions`) to the app, so a send that outlasts the response is
   not cut short. `src/lambda.ts` (not deployed) passes none — its sends may be.
 
+## Cloudflare Turnstile (public forms)
+
+A visitor's form on a public app asks for a one-time code; sending one is
+behind a Turnstile check (PUBLIC_ACCESS §8.5). One Turnstile widget per
+environment, in the Cloudflare dashboard, its hostname the Runtime's.
+
+| Variable | Where | Holds |
+| --- | --- | --- |
+| `FLUXUS_TURNSTILE_SECRET_KEY` | server | the widget's secret key |
+| `VITE_FLUXUS_TURNSTILE_SITE_KEY` | Runtime build | the widget's site key |
+
+- **Not configured** (the secret unset): sending a code is refused, "The
+  CAPTCHA is not configured" — never let through unchecked. For local work,
+  Cloudflare's documented test keys (always pass) do.
+- The code emails go through Amazon SES like any other (above).
+
 ## AWS End User Messaging SMS (text messages)
 
 `services.notify.sms` sends through AWS End User Messaging SMS in Sydney

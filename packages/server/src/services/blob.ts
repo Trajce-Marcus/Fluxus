@@ -10,7 +10,7 @@
 // `configured: false` and the files router answers a clear "not configured"
 // error, so the rest of the platform builds and runs against the seam.
 
-import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 /** Platform per-file byte ceiling (§7 #2) — regardless of a type_config typo. */
@@ -50,6 +50,11 @@ export interface BlobStore {
   read(key: string, maxBytes: number): Promise<{ size: number; bytes?: Uint8Array } | null>;
   /** Store `bytes` at `key`, replacing anything there. */
   write(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** The stored object's real size, without downloading it; null when there
+   *  is none (PUBLIC_ACCESS §8.4: a visitor's file is checked when attached). */
+  sizeOf(key: string): Promise<number | null>;
+  /** Delete the object at `key`; nothing there is no error. */
+  remove(key: string): Promise<void>;
 }
 
 /** An S3 "no such object" answer — HEAD says NotFound, GET says NoSuchKey. */
@@ -111,6 +116,8 @@ export function createBlobStore(): BlobStore {
       exists: notConfigured,
       read: notConfigured,
       write: notConfigured,
+      sizeOf: notConfigured,
+      remove: notConfigured,
     };
   }
   // R2's S3 endpoint; region 'auto' (R2 ignores it but the SDK requires one).
@@ -158,6 +165,18 @@ export function createBlobStore(): BlobStore {
     },
     write: async (key, bytes, contentType) => {
       await client.send(new PutObjectCommand({ Bucket: env.bucket, Key: key, Body: bytes, ContentType: contentType }));
+    },
+    sizeOf: async (key) => {
+      try {
+        const res = await client.send(new HeadObjectCommand({ Bucket: env.bucket, Key: key }));
+        return res.ContentLength ?? null;
+      } catch (err) {
+        if (isMissing(err)) return null;
+        throw err;
+      }
+    },
+    remove: async (key) => {
+      await client.send(new DeleteObjectCommand({ Bucket: env.bucket, Key: key }));
     },
   };
 }

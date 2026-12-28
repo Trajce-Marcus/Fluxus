@@ -134,8 +134,11 @@ export async function initPublicHost(appId: string): Promise<boolean> {
   });
   if (!opened) return false;
   client = opened;
+  // The session token a right code gives is kept for this tab (§7.4).
+  client.onAccessToken = (token) => keepAccessToken(appId, token);
   pageRuntime = createPageRuntime({
     client,
+    captchaSiteKey: import.meta.env.VITE_FLUXUS_TURNSTILE_SITE_KEY ?? null,
     openApp: () => { throw new Error('Opening another app is not available here'); },
     goBack: () => window.history.back(),
     canGoBack: () => historyDepth() > 0,

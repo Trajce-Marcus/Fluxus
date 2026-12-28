@@ -13,6 +13,7 @@ import type { PdfConverter } from './services/docraptor';
 import type { UserMessageSink } from './services/notify';
 import type { EmailSender } from './services/email';
 import type { SmsSender } from './services/sms';
+import type { CaptchaVerifier } from './services/captcha';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -55,6 +56,10 @@ export interface AppContext {
   /** The sender for `services.notify.sms` (SMS_SERVICE 2.4) — AWS SMS from
    *  the environment when absent; tests pass their own, or null for none. */
   smsSender?: SmsSender | null;
+  /** The CAPTCHA check on sending a code (PUBLIC_ACCESS §8.5) — Turnstile
+   *  from the environment when absent; tests pass their own, or null for none
+   *  (sending a code is then refused). */
+  captcha?: CaptchaVerifier | null;
   /**
    * Keeps the function alive after the answer while messages are sent — the
    * request's own, copied from Hono's execution context by createApp (Vercel
@@ -194,9 +199,13 @@ function stripDbCounts(counts: Record<string, number> | null): Record<string, nu
  */
 export const VISITOR_CALLS: ReadonlySet<string> = new Set([
   'publicAccess.open',
+  'publicAccess.sendCode',
+  'publicAccess.openPage',
+  'activities.run',
   'activities.query',
   'activities.activityValues',
   'page.activities',
+  'files.presignUpload',
   'files.presignGet',
 ]);
 

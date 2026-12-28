@@ -949,7 +949,43 @@ rev 6 §0). What the server implements:
   record's actions (its list's, no CREATE), a record item with no session is
   "Your session has ended — confirm your email again" (UNAUTHORIZED);
   `files.presignGet` — any file of the operation by key, no session.
-  `activities.run` is not visitor-callable until Part 3.
+  **`activities.run`** (Part 3) needs the session: a CREATE only while the
+  session has no record yet, with `access_email` on the form and equal to
+  the session's email ("The email must be the one the code was sent to");
+  saved, the session gains the record **in the run's transaction**
+  (conditional, so two creates cannot both win — a second is "This session
+  has made its record already"); anything else only on the session's record.
+  Its files (`checkVisitorFiles`): only the visitor's own uploads (`added_by`)
+  or files already on the session's record, else "File not found"; each own
+  upload's **real size** read from storage (`BlobStore.sizeOf`) — missing,
+  over 20 MB or the field's `max_size_mb`, or not the declared size → refused,
+  a pending one's object (`BlobStore.remove`) and row deleted.
+  **`files.presignUpload`** (Part 3) needs the session; `added_by` = the email.
+- **`publicAccess.sendCode`** (Part 3) — a form `{ appId, activityId,
+  attributes, captchaToken }` or a magic link `{ key, captchaToken }`. The
+  CAPTCHA first (`ctx.captcha`, else Turnstile from
+  `FLUXUS_TURNSTILE_SECRET_KEY`; none → refused). A form: the activity is a
+  CREATE on the app's list with `access_email`; its attributes are validated
+  except file fields; the email lower-cased. An operation user (`isOpUser`,
+  op admins included) gets the "not available" email and no row; anyone
+  else a new row (code hash = SHA-256 of `<row id>:<code>`, 6 digits, 10
+  minutes) and the code email; rows with no record whose code expired over a
+  day ago are deleted first. A key: the row by key hash, key unexpired — an
+  operation user gets "not available", anyone else a fresh code in the row.
+  Always `{ publicAccessId }` — made up when nothing was found or made.
+- **`publicAccess.openPage`** (Part 3) `{ publicAccessId, code, key? }`: one
+  conditional UPDATE uses the code (matches, unexpired, under 5 tries) and
+  starts the session (32 random bytes, base64url; its hash stored; 2 hours);
+  otherwise a try counts on a real row (5 clear the code) and the answer is
+  "That code is not right, or it has expired". With a key, the row must be
+  the key's; the key is renewed for 30 days and the answer adds `opened`
+  (what `publicAccess.open` answers). Answers `{ accessToken, recordId }`.
+- **Platform emails** (`sendPlatformEmail`, `services/messages.ts`): code
+  and "not available" are `messages` rows written `ready`, `entry_id` empty,
+  `record_id` empty (or the row's record), the stored body with the code
+  blanked (`••••••`); the real body is passed to `sendReadyMessage`.
+  `messages.record_id` / `entry_id` nullable since migration 0034;
+  `MessageRow.entryId` and `OperationMessageRow.recordId` may be null.
 - **`publicAccess.open`** `{ appId }` (`routers/publicAccess.ts`): a public
   app found by its id alone (`records_apps_id`), with its operation, org /
   solution / operation names, the app, its published page (authoring parts

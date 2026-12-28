@@ -59,7 +59,8 @@ export type SentBy = (message: MessageRow) => { activityName: string; timestamp:
 export function sentByHistory(history: ActivityHistoryEntry[]): SentBy {
   const byId = new Map(history.filter((e) => e.id).map((e) => [e.id!, e]));
   return (message) => {
-    const entry = byId.get(message.entryId);
+    // A platform email (a magic link, PUBLIC_ACCESS §8.2) has no entry.
+    const entry = message.entryId ? byId.get(message.entryId) : undefined;
     return entry ? { activityName: entry.activityName, timestamp: entry.timestamp } : null;
   };
 }

@@ -108,27 +108,27 @@ export async function checkFiles(handle: DbOrTx, operationId: string, ids: Itera
 // ── Coming in (3.2) ──────────────────────────────────────────────────────────
 
 /** Each declared photo/file value in a payload: the attribute it belongs to, and how to read and replace it. */
-function* declaredFileSlots(defs: AttributeDef[], captured: Bag): Generator<{ get: () => unknown; set: (v: unknown) => void }> {
+function* declaredFileSlots(defs: AttributeDef[], captured: Bag): Generator<{ def: AttributeDef; get: () => unknown; set: (v: unknown) => void }> {
   const byKey = new Map(defs.map((d) => [d.key, d]));
   for (const [key, value] of Object.entries(captured)) {
     const dot = key.indexOf('.');
     if (dot > 0) {
       // A composite cell sent flat: `attr.sub`.
       const sub = compositeSubs(byKey.get(key.slice(0, dot)))?.find((s) => s.key === key.slice(dot + 1));
-      if (sub && isUploadType(sub.type)) yield { get: () => captured[key], set: (v) => { captured[key] = v; } };
+      if (sub && isUploadType(sub.type)) yield { def: sub as AttributeDef, get: () => captured[key], set: (v) => { captured[key] = v; } };
       continue;
     }
     const def = byKey.get(key);
     if (!def) continue;
     if (isUploadType(def.type)) {
-      yield { get: () => captured[key], set: (v) => { captured[key] = v; } };
+      yield { def, get: () => captured[key], set: (v) => { captured[key] = v; } };
       continue;
     }
     const subs = compositeSubs(def);
     if (subs && isBag(value)) {
       // A composite sent nested: attr → sub.
       for (const sub of subs) {
-        if (isUploadType(sub.type) && sub.key in value) yield { get: () => value[sub.key], set: (v) => { value[sub.key] = v; } };
+        if (isUploadType(sub.type) && sub.key in value) yield { def: sub as AttributeDef, get: () => value[sub.key], set: (v) => { value[sub.key] = v; } };
       }
     }
   }
@@ -162,6 +162,22 @@ export async function fillSubmittedFiles(
   if (missing.length > 0) throw new FileNotFoundError(missing);
   for (const slot of slots) slot.set(each(slot.get(), (item) => handedOutFile(found.get(item.id)!)));
   return captured;
+}
+
+/**
+ * The files a submitted payload names, each with the attribute it sits in —
+ * what a visitor's run checks before it runs (PUBLIC_ACCESS §8.4).
+ */
+export function submittedFiles(activity: ActivityDef, attributes: Record<string, unknown>): { id: string; def: AttributeDef }[] {
+  const captured = structuredClone(attributes) as Bag;
+  const out: { id: string; def: AttributeDef }[] = [];
+  for (const slot of declaredFileSlots(activity.attributes as AttributeDef[], captured)) {
+    const v = slot.get();
+    for (const item of Array.isArray(v) ? v : [v]) {
+      if (isBag(item) && typeof item.id === 'string') out.push({ id: item.id, def: slot.def });
+    }
+  }
+  return out;
 }
 
 // ── Written (3.2) ────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ import {
   type PageServiceHandlers,
 } from './pageHost';
 import type { CaptureHost } from './capture/host';
+import { createPublicAccess } from './capture/publicAccess';
 import { validatePage, reportPageFindings, type PageFinding } from './validatePage';
 
 export interface FoundActivity {
@@ -95,8 +96,10 @@ export interface PageRuntime {
 }
 
 export function createPageRuntime(
-  { client, openApp, goBack, canGoBack }: {
+  { client, openApp, goBack, canGoBack, captchaSiteKey }: {
     client: FluxusClient;
+    /** The Turnstile site key a visitor's form shows (PUBLIC_ACCESS §8.5). */
+    captchaSiteKey?: string | null;
     openApp?: (appId: string, recordId: string | null) => void;
     goBack?: () => void;
     canGoBack?: () => boolean;
@@ -146,10 +149,13 @@ export function createPageRuntime(
   // client's upload service, and label resolution off the snapshot (which on a
   // page is empty, so a reference shows its raw id — honest, and what the
   // page's own form showed before).
+  // A visitor's client (PUBLIC_ACCESS §8): the code first, files after it.
+  const visitor = client.visitor ? createPublicAccess(client, captchaSiteKey ?? null) : null;
   const captureHost: CaptureHost = {
     evaluate: (source, script) => evaluateCapture(store, config, source, script),
     query,
-    uploads: client.uploads,
+    uploads: visitor ? visitor.uploads : client.uploads,
+    ...(visitor ? { publicAccess: visitor.host } : {}),
     resolveDisplayLabel: (fkRecordType, fkDisplayField, rawId) =>
       store.resolveDisplayLabel(fkRecordType, fkDisplayField, rawId),
     resolveAttributeDisplayField: (typeId, attrKey) => store.resolveAttributeDisplayField(typeId, attrKey),

@@ -11,6 +11,8 @@ import type { ActivityDef, AttributeDef, RecordInstance, RunActivityResult } fro
 import type { UploadService } from '@fluxus/client';
 import { DateTimeInput, FileInput, GeoPointInput, NumberInput, PhotoInput, TextAreaInput, TimeInput } from './attributeWidgets';
 import { SearchRecordPicker } from './RecordPicker';
+import { Turnstile } from './Turnstile';
+import { isSessionEnded } from './publicAccess';
 import type { RecordPickerCandidate, RecordPickerProps } from './host';
 import { attributeFieldRef } from '@fluxus/engine';
 import { contextFilledKeys, seedValue } from './seed';
@@ -89,7 +91,7 @@ function emptyValue(attr: AttributeDef): unknown {
 }
 
 export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pageRecord, onSubmit, onClose }: Props) {
-  const { evaluate, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker } = useCaptureHost();
+  const { evaluate, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker, publicAccess } = useCaptureHost();
 
   /** A `source` expression's answer, or undefined when it cannot be had. */
   const sourceValue = (source: string): unknown => {
@@ -189,6 +191,24 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
     captured: Record<string, unknown>;
     waived: Record<string, string>;
   } | null>(null);
+
+  // A visitor's form (PUBLIC_ACCESS §8.1): before the session, Submit sends a
+  // code — after the Turnstile check — and the form asks for it; the snapshot
+  // it validated is what runs once the code is right, its files uploaded
+  // first. In the session, Submit runs at once.
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const [codeStep, setCodeStep] = useState<{
+    publicAccessId: string;
+    captured: Record<string, unknown>;
+    waived: Record<string, string>;
+    options?: { acknowledgedWarnings?: boolean };
+  } | null>(null);
+  const [code, setCode] = useState('');
+  const newCaptcha = () => {
+    setCaptchaToken(null);
+    setCaptchaRound((n) => n + 1);
+  };
 
   const toggleWaive = (key: string, on: boolean) => {
     setWaived(w => {
@@ -322,9 +342,28 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
     // for the duration and the button says what is happening.
     setBusy(true);
     try {
-      const result = await onSubmit(captured, { ...options, waived: capturedWaived });
+      let payload = captured;
+      if (publicAccess) {
+        if (!publicAccess.hasSession()) {
+          if (publicAccess.captchaSiteKey && !captchaToken) {
+            setSubmitError('Please complete the check above Submit first');
+            return;
+          }
+          const publicAccessId = await publicAccess.sendCode(activity.id, publicAccess.withoutPending(captured), captchaToken ?? '');
+          newCaptcha();
+          setSubmitError(null);
+          setCode('');
+          setCodeStep({ publicAccessId, captured, waived: capturedWaived, options });
+          return;
+        }
+        // The files picked before the session upload now; the form keeps the
+        // stored ones, so sending again does not upload twice.
+        payload = await publicAccess.uploadPending(captured);
+        setValues((v) => ({ ...v, ...payload }));
+      }
+      const result = await onSubmit(payload, { ...options, waived: capturedWaived });
       if (result.status === 'needs-confirmation') {
-        setPending({ warnings: result.warnings, captured, waived: capturedWaived });
+        setPending({ warnings: result.warnings, captured: payload, waived: capturedWaived });
       } else {
         setPending(null);
       }
@@ -332,7 +371,12 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       // fail() in a hook and constraint violations (required/unique/immutable)
       // surface here; the modal stays open so the user can correct and resubmit.
       setPending(null);
-      setSubmitError(err instanceof Error ? err.message : String(err));
+      if (publicAccess && isSessionEnded(err)) {
+        publicAccess.endSession();
+        setSubmitError('Your session has ended — submit again for a new code');
+      } else {
+        setSubmitError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
       // A run that landed closes the dialog from above, so this may set state on
       // a component already gone — harmless, and the alternative (tracking
@@ -340,6 +384,22 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       // confirmation leaves the form open and usable again.
       setBusy(false);
     }
+  };
+
+  const confirmCode = async () => {
+    if (!publicAccess || !codeStep) return;
+    setBusy(true);
+    try {
+      await publicAccess.confirmCode(codeStep.publicAccessId, code.trim());
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+      return;
+    }
+    const step = codeStep;
+    setCodeStep(null);
+    setSubmitError(null);
+    await submit(step.captured, step.waived, step.options);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -394,7 +454,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       <form onSubmit={handleSubmit}>
         {/* Fields lock while a warning decision is pending — the snapshot that
             was validated is what Continue submits, so editing must wait. */}
-        <fieldset disabled={pending !== null || busy} style={{ border: 'none', padding: 0, margin: 0, minInlineSize: 'auto', opacity: pending || busy ? 0.6 : 1 }}>
+        <fieldset disabled={pending !== null || codeStep !== null || busy} style={{ border: 'none', padding: 0, margin: 0, minInlineSize: 'auto', opacity: pending || codeStep || busy ? 0.6 : 1 }}>
         {visibleAttributes.map(attr => attr.type === 'section' ? (
           <div key={attr.key} style={{ margin: '16px 0 10px' }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', borderBottom: '1px solid #e2e8f0', paddingBottom: 4 }}>
@@ -566,6 +626,32 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           </div>
         )}
 
+        {publicAccess && !codeStep && !publicAccess.hasSession() && publicAccess.captchaSiteKey && (
+          <Turnstile key={captchaRound} siteKey={publicAccess.captchaSiteKey} onToken={setCaptchaToken} />
+        )}
+
+        {codeStep ? (
+          // The code step (PUBLIC_ACCESS §8.1): the page always says a code
+          // was sent — whether one was is not the page's to tell.
+          <div style={{ marginTop: 4 }}>
+            <p style={{ fontSize: 13, color: '#374151', margin: '0 0 8px' }}>
+              We have emailed you a code. Enter it to confirm your email address — it works once, within 10 minutes.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code"
+                placeholder="Code" aria-label="Code" style={{ ...plainInputStyle, width: 140 }} />
+              <button type="button" disabled={busy || code.trim() === ''} onClick={() => void confirmCode()}
+                style={{ padding: '7px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.8 : 1, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                {busy && <span className="afm-spinner afm-spinner--light" aria-hidden="true" />}
+                {busy ? 'Working…' : 'Confirm'}
+              </button>
+              <button type="button" disabled={busy} onClick={() => { setCodeStep(null); setSubmitError(null); }}
+                style={{ padding: '7px 16px', background: '#fff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 4, fontSize: 13, cursor: 'pointer' }}>
+                Send a new code
+              </button>
+            </div>
+          </div>
+        ) : (
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           {pending ? (
             <>
@@ -608,6 +694,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
             </>
           )}
         </div>
+        )}
       </form>
 
       {openPickerFor && (() => {

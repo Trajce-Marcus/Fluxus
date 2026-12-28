@@ -542,8 +542,10 @@ export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   channel: text('channel').notNull().default('email'),
   operationId: text('operation_id').notNull(),
-  recordId: text('record_id').notNull(),
-  entryId: uuid('entry_id').notNull(),
+  /** Empty for a platform email about no record (PUBLIC_ACCESS §8.2). */
+  recordId: text('record_id'),
+  /** Empty for a platform email — no activity, no history entry. */
+  entryId: uuid('entry_id'),
   toAddress: text('to_address').notNull(),
   replyTo: text('reply_to'),
   /** An email's subject; a text message has none. */

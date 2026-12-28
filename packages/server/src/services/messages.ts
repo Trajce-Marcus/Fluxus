@@ -131,9 +131,12 @@ async function sendSms(deps: SendDeps, row: MessageRow): Promise<void> {
  * never saved, and is left alone — through the sender its `channel` names.
  * Never throws for the message's own sake: the outcome goes on the row.
  */
-export async function sendReadyMessage(deps: SendDeps, id: string): Promise<void> {
-  const [row] = await deps.db.select().from(messages).where(and(eq(messages.id, id), eq(messages.status, 'ready')));
-  if (!row) return;
+export async function sendReadyMessage(deps: SendDeps, id: string, override?: { body: string }): Promise<void> {
+  const [stored] = await deps.db.select().from(messages).where(and(eq(messages.id, id), eq(messages.status, 'ready')));
+  if (!stored) return;
+  // A platform email's real body (PUBLIC_ACCESS §8.2): the row holds it with
+  // the code or link blanked out, and the send is given the real one.
+  const row = override ? { ...stored, body: override.body } : stored;
   try {
     if (row.channel === 'sms') await sendSms(deps, row);
     else if (row.channel === 'email') await sendEmail(deps, row);
@@ -154,6 +157,40 @@ const inFlight = new Set<Promise<void>>();
 /** Wait until every send started so far has finished. */
 export async function settleMessageSends(): Promise<void> {
   while (inFlight.size > 0) await Promise.all([...inFlight]);
+}
+
+/**
+ * An email the platform sends itself, not an activity (PUBLIC_ACCESS §8.2):
+ * the one-time code, "not available", the magic link. Written `ready` — no
+ * history entry, so `entry_id` empty, and `record_id` empty unless it is
+ * about one — with `storedBody` (the code or link blanked out) on the row;
+ * the send is given `body`. Sent at once, without the caller waiting.
+ * Answers the row's id.
+ */
+export async function sendPlatformEmail(
+  deps: SendDeps & { waitUntil?: (promise: Promise<unknown>) => void },
+  email: { operationId: string; recordId: string | null; to: string; subject: string; body: string; storedBody: string },
+): Promise<string> {
+  const [row] = await deps.db
+    .insert(messages)
+    .values({
+      id: newRecordId(),
+      channel: 'email',
+      operationId: email.operationId,
+      recordId: email.recordId,
+      entryId: null,
+      toAddress: email.to,
+      subject: email.subject,
+      body: email.storedBody,
+      status: 'ready',
+      createdAt: sql`clock_timestamp()`,
+    })
+    .returning({ id: messages.id });
+  const send = sendReadyMessage(deps, row.id, { body: email.body });
+  inFlight.add(send);
+  void send.finally(() => inFlight.delete(send));
+  deps.waitUntil?.(send);
+  return row.id;
 }
 
 // ── The server's notify sink ──────────────────────────────────────────────────

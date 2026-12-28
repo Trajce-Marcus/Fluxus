@@ -1,0 +1,299 @@
+// Public access Part 3 (docs/PUBLIC_ACCESS.md §8): the one-time code, the
+// 2-hour session a right code starts, a visitor's run and files, and the
+// platform's own emails stored with the code blanked out.
+
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { createDb, type Db } from '../src/db/client';
+import { addOpUser, appointOpAdmin, ensureOperation, ensureOrg, ensureSolution, inviteUser, putModel } from '../src/host';
+import { appRouter, type AppContext } from '../src/router';
+import { createDbRolesResolver } from '../src/auth';
+import { attachments, messages, publicAccess, records } from '../src/db/schema';
+import { sha256 } from '../src/visitors';
+import { settleMessageSends } from '../src/services/messages';
+import type { BlobStore } from '../src/services/blob';
+import type { EmailSender, OutgoingEmail } from '../src/services/email';
+import type { CaptchaVerifier } from '../src/services/captcha';
+import type { ActivityHistoryEntry, ActivityRawDef, ContextUser, SolutionModel } from '@fluxus/engine';
+
+const SOL = 'test/public-code';
+const OP = 'test/public-code';
+const PUBLIC = 'sys_role_public';
+
+const act = (id: string, record_map: ActivityRawDef['record_map'], attrs: string[] = [], extra: Partial<ActivityRawDef> = {}): ActivityRawDef => ({
+  id, name: id, description: '', record_map, attributes: attrs.map((attribute_ref) => ({ attribute_ref })), before_hook: null, after_hook: null, ...extra,
+});
+
+const config: SolutionModel = {
+  access: { roles: [{ id: 'role_staff', name: 'Staff' }] },
+  attributes: [
+    { key: 'access_email', label: 'Email', description: '', type: 'text' },
+    { key: 'note', label: 'Note', description: '', type: 'text', required: true },
+    { key: 'photo', label: 'Photo', description: '', type: 'file', type_config: { max_size_mb: 1 } },
+  ],
+  recordTypes: [{
+    id: 'rt_enquiries', name: 'Enquiries', description: '', workflow_ref: 'wf_enquiries',
+    custom_fields: [{ key: 'note', type: 'text' }, { key: 'access_email', type: 'text' }, { key: 'photo', type: 'file' }],
+    access: { read: ['role_staff'] },
+  }],
+  activities: [
+    act('act_create_enquiries', 'CREATE', ['access_email', 'note', 'photo']),
+    act('act_note_enquiries', 'UPDATE', ['note', 'photo']),
+  ],
+  workflows: [
+    { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_public', name: 'Public', description: '', activities: ['act_create_enquiries', 'act_note_enquiries'].map((activity_ref) => ({ activity_ref })) },
+  ],
+};
+
+let db: Db;
+let appId: string;
+let sent: OutgoingEmail[];
+let objects: Map<string, number>;
+let captchaOk = true;
+const boss: ContextUser = { id: 'u-boss', name: 'Boss', email: 'boss@example.com', roles: [] };
+
+const emailSender: EmailSender = { send: async (email) => { sent.push(email); return { messageId: `ses-${sent.length}`, attempts: 1 }; } };
+const captcha: CaptchaVerifier = { verify: async (token) => captchaOk && token === 'ok' };
+const blob: BlobStore = {
+  configured: true,
+  presignUpload: async (key) => `https://put.example/${key}`,
+  presignGet: async (key) => `https://get.example/${key}`,
+  exists: async (key) => objects.has(key),
+  read: async () => null,
+  write: async () => {},
+  sizeOf: async (key) => objects.get(key) ?? null,
+  remove: async (key) => { objects.delete(key); },
+};
+
+const base = (): AppContext => ({ db, roles: createDbRolesResolver(db), authConfigured: true, emailSender, captcha, blob });
+const visitor = (accessToken?: string) => appRouter.createCaller({ ...base(), anonymous: true, accessToken: accessToken ?? null });
+const as = (user: ContextUser) => appRouter.createCaller({ ...base(), user });
+
+const form = (email: string, extra: Record<string, unknown> = {}) => ({ appId, activityId: 'act_create_enquiries', attributes: { access_email: email, note: 'Leaking roof', ...extra }, captchaToken: 'ok' });
+/** The code in the last email sent. */
+const lastCode = () => /Your code is (\d{6})/.exec(sent.at(-1)!.body)![1];
+
+/** Ask for a code and confirm it: the session token. */
+async function confirmed(email = 'ann@example.com'): Promise<string> {
+  const { publicAccessId } = await visitor().publicAccess.sendCode(form(email));
+  await settleMessageSends();
+  return (await visitor().publicAccess.openPage({ publicAccessId, code: lastCode() })).accessToken;
+}
+const create = (token: string, attributes: Record<string, unknown> = { access_email: 'ann@example.com', note: 'Leaking roof' }) =>
+  visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_create_enquiries', typeId: 'rt_enquiries', attributes });
+
+beforeAll(async () => {
+  db = await createDb();
+  await ensureOrg(db, 'default', 'Bayside Inspections');
+  await ensureSolution(db, SOL, 'Public code');
+  await putModel(db, SOL, config);
+  await ensureOperation(db, OP, SOL, 'Bayside office');
+  await inviteUser(db, { email: 'boss@example.com' });
+  await appointOpAdmin(db, { operationId: OP, email: 'boss@example.com' });
+  await inviteUser(db, { email: 'staff@example.com' });
+  await addOpUser(db, { operationId: OP, email: 'staff@example.com' });
+  const open = appRouter.createCaller({ db });
+  await open.pages.put({ solutionId: SOL, path: 'pages/enquire', def: { workflowId: 'wf_public', record: { type: 'rt_enquiries' } } });
+  await open.pages.publish({ solutionId: SOL, path: 'pages/enquire', readme: 'test' });
+  appId = (await as(boss).apps.put({ operationId: OP, pageId: 'pages/enquire', label: 'Enquire', roleIds: [PUBLIC], definition: '{}' })).id;
+});
+
+beforeEach(() => {
+  sent = [];
+  objects = new Map();
+  captchaOk = true;
+});
+
+describe('sendCode for a form (§8.1, §8.5)', () => {
+  it('checks the CAPTCHA first', async () => {
+    captchaOk = false;
+    await expect(visitor().publicAccess.sendCode(form('ann@example.com'))).rejects.toThrow(/not a robot/);
+    await expect(appRouter.createCaller({ ...base(), anonymous: true, captcha: null }).publicAccess.sendCode(form('ann@example.com')))
+      .rejects.toThrow(/CAPTCHA is not configured/);
+  });
+
+  it('validates the form, except its file fields, and needs an email', async () => {
+    await expect(visitor().publicAccess.sendCode({ ...form('ann@example.com'), attributes: { access_email: 'ann@example.com' } })).rejects.toThrow(/Note is required/);
+    await expect(visitor().publicAccess.sendCode(form('not-an-email'))).rejects.toThrow(/Enter your email address/);
+    // A file field's value is not checked now: its file uploads after the code.
+    await expect(visitor().publicAccess.sendCode(form('ann@example.com', { photo: { id: 'not-yet' } }))).resolves.toMatchObject({ publicAccessId: expect.any(String) });
+  });
+
+  it('emails a code and makes a row holding only its hash; the stored email has the code blanked', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('Ann@Example.com '));
+    await settleMessageSends();
+    const code = lastCode();
+    expect(sent.at(-1)).toMatchObject({ to: 'ann@example.com', subject: 'Your code', fromName: 'Bayside Inspections' });
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    expect(row).toMatchObject({ email: 'ann@example.com', appId, codeTries: 0, recordId: null, sessionHash: null });
+    expect(row.codeHash).toBe(sha256(`${publicAccessId}:${code}`));
+    const [stored] = await db.select().from(messages).where(eq(messages.toAddress, 'ann@example.com')).orderBy(messages.createdAt);
+    expect(stored).toMatchObject({ recordId: null, entryId: null, status: 'sent' });
+    expect(stored.body).toContain('••••••');
+    expect(stored.body).not.toContain(code);
+  });
+
+  it('an operation user gets "not available", no row, and the same answer', async () => {
+    const before = (await db.select().from(publicAccess)).length;
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('staff@example.com'));
+    await settleMessageSends();
+    expect(publicAccessId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await db.select().from(publicAccess)).length).toBe(before);
+    expect(sent.at(-1)).toMatchObject({ to: 'staff@example.com', subject: 'This form is for the public' });
+    expect(sent.at(-1)!.body).toContain('not available to existing users of the operation, only to the public');
+    // The made-up id answers like a wrong code.
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code: '123456' })).rejects.toThrow(/not right, or it has expired/);
+  });
+});
+
+describe('openPage — using a code (§5, §8.1)', () => {
+  it('a right code is used up at once and starts a session; reusing it fails', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
+    await settleMessageSends();
+    const code = lastCode();
+    const { accessToken, recordId } = await visitor().publicAccess.openPage({ publicAccessId, code });
+    expect(accessToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(recordId).toBeNull();
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    expect(row).toMatchObject({ codeHash: null, sessionHash: sha256(accessToken) });
+    expect(row.sessionExpiresAt!.getTime() - Date.now()).toBeGreaterThan(119 * 60 * 1000);
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code })).rejects.toThrow(/not right/);
+  });
+
+  it('wrong tries count, and five clear the code', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
+    await settleMessageSends();
+    const code = lastCode();
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) await expect(visitor().publicAccess.openPage({ publicAccessId, code: wrong })).rejects.toThrow(/not right/);
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    expect(row).toMatchObject({ codeHash: null, codeTries: 5 });
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code })).rejects.toThrow(/not right/);
+  });
+
+  it('an expired code fails', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
+    await settleMessageSends();
+    await db.update(publicAccess).set({ codeExpiresAt: new Date(Date.now() - 1000) }).where(eq(publicAccess.id, publicAccessId));
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code: lastCode() })).rejects.toThrow(/not right/);
+  });
+
+  it('two sends of one code at once: one wins', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
+    await settleMessageSends();
+    const code = lastCode();
+    const results = await Promise.allSettled([1, 2].map(() => visitor().publicAccess.openPage({ publicAccessId, code })));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  });
+});
+
+describe("a visitor's run (§7.3, §8.1)", () => {
+  it('needs the session', async () => {
+    await expect(create('no-such-token')).rejects.toThrow(/session has ended/);
+  });
+
+  it('a create saves, by the confirmed email, and the session gains its record; a second create is refused', async () => {
+    const token = await confirmed();
+    const result = await create(token);
+    expect(result.status).toBe('done');
+    const [record] = await db.select().from(records).where(and(eq(records.operationId, OP), eq(records.id, result.recordId!)));
+    expect((record.activityHistory as ActivityHistoryEntry[])[0].author).toBe('ann@example.com');
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.sessionHash, sha256(token)));
+    expect(row.recordId).toBe(result.recordId);
+    await expect(create(token)).rejects.toThrow(/made its record already/);
+    // Then it is about that record — and no other.
+    await expect(visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_note_enquiries', typeId: 'rt_enquiries', recordId: result.recordId!, attributes: { note: 'More' } }))
+      .resolves.toMatchObject({ status: 'done' });
+  });
+
+  it("refuses an access_email that is not the one the code went to", async () => {
+    const token = await confirmed();
+    await expect(create(token, { access_email: 'eve@example.com', note: 'x' })).rejects.toThrow(/must be the one the code was sent to/);
+  });
+
+  it("an update on another record is refused", async () => {
+    await db.insert(records).values({ operationId: OP, id: 'X1', typeRef: 'rt_enquiries', customFields: { note: 'theirs' }, activityHistory: [] });
+    const token = await confirmed();
+    await create(token);
+    await expect(visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_note_enquiries', typeId: 'rt_enquiries', recordId: 'X1', attributes: { note: 'x' } }))
+      .rejects.toThrow(/Record access denied/);
+  });
+});
+
+describe("a visitor's files (§8.4)", () => {
+  const presign = (token: string | undefined, size: number) => visitor(token).files.presignUpload({ solutionId: SOL, operationId: OP, appId, attributeKey: 'photo', name: 'roof.jpg', mime: 'image/jpeg', size });
+
+  it('uploads only in the session, as their email', async () => {
+    await expect(presign(undefined, 10)).rejects.toThrow(/session has ended/);
+    const token = await confirmed();
+    const { id } = await presign(token, 10);
+    const [row] = await db.select().from(attachments).where(eq(attachments.id, id));
+    expect(row.addedBy).toBe('ann@example.com');
+  });
+
+  it('a file whose real size is not what was declared is refused, and its object and row deleted', async () => {
+    const token = await confirmed();
+    const { id, storageKey } = await presign(token, 10);
+    objects.set(storageKey, 5000);
+    await expect(create(token, { access_email: 'ann@example.com', note: 'x', photo: { id } })).rejects.toThrow(/'roof.jpg' is not the size it was said to be/);
+    expect(objects.has(storageKey)).toBe(false);
+    expect(await db.select().from(attachments).where(eq(attachments.id, id))).toEqual([]);
+  });
+
+  it('a file over the field\'s limit is refused, even if declared small', async () => {
+    const token = await confirmed();
+    const { id, storageKey } = await presign(token, 10);
+    objects.set(storageKey, 2 * 1024 * 1024);
+    await expect(create(token, { access_email: 'ann@example.com', note: 'x', photo: { id } })).rejects.toThrow(/is too big/);
+  });
+
+  it('their own file at its real size is attached; someone else\'s is "File not found"', async () => {
+    const other = await confirmed('bob@example.com');
+    const theirs = await presign(other, 10);
+    objects.set(theirs.storageKey, 10);
+    const token = await confirmed();
+    await expect(create(token, { access_email: 'ann@example.com', note: 'x', photo: { id: theirs.id } })).rejects.toThrow(/File not found/);
+    const mine = await presign(token, 10);
+    objects.set(mine.storageKey, 10);
+    await expect(create(token, { access_email: 'ann@example.com', note: 'x', photo: { id: mine.id } })).resolves.toMatchObject({ status: 'done' });
+  });
+});
+
+describe('a magic link\'s key (§8.3)', () => {
+  it('sendCode with the key emails a fresh code to the row; openPage with key and code answers the page about the record', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.recordId, recordId!));
+    await db.update(publicAccess).set({ keyHash: sha256('the-key'), keyExpiresAt: new Date(Date.now() + 1000) }).where(eq(publicAccess.id, row.id));
+
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key: 'the-key', captchaToken: 'ok' });
+    await settleMessageSends();
+    expect(publicAccessId).toBe(row.id);
+    expect(sent.at(-1)!.to).toBe('ann@example.com');
+    const opened = await visitor().publicAccess.openPage({ publicAccessId, code: lastCode(), key: 'the-key' });
+    expect(opened).toMatchObject({ recordId, opened: { app: { id: appId }, operationId: OP } });
+    const [after] = await db.select().from(publicAccess).where(eq(publicAccess.id, row.id));
+    expect(after.keyExpiresAt!.getTime() - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    // The new session reaches the record.
+    await expect(visitor(opened.accessToken).activities.activityValues({ operationId: OP, appId, activityId: 'act_note_enquiries', recordId: recordId! }))
+      .resolves.toMatchObject({ id: recordId });
+  });
+
+  it('an unknown or expired key gets the same answer and no email', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key: 'nope', captchaToken: 'ok' });
+    await settleMessageSends();
+    expect(publicAccessId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('the Console lists platform emails (§8.2)', () => {
+  it('with no record and no entry', async () => {
+    await visitor().publicAccess.sendCode(form('cat@example.com'));
+    await settleMessageSends();
+    const list = await as(boss).messages.list({ operationId: OP });
+    const code = list.find((m) => m.to === 'cat@example.com');
+    expect(code).toMatchObject({ recordId: null, entryId: null, subject: 'Your code', sentBy: null });
+  });
+});

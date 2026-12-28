@@ -10,8 +10,10 @@
 import { createHash } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
-import { PUBLIC_ROLE, type ContextUser } from '@fluxus/engine';
-import { publicAccess } from './db/schema';
+import { PUBLIC_ROLE, type ActivityDef, type ContextUser } from '@fluxus/engine';
+import { attachments, publicAccess } from './db/schema';
+import { FileNotFoundError, loadFiles, storedFileIds, submittedFiles } from './files';
+import { PLATFORM_MAX_BYTES } from './services/blob';
 import { getOperation, isPagePublished } from './host';
 import { getApp, type App } from './apps';
 import { isPublicApp } from './publicAccess';
@@ -102,5 +104,47 @@ export function requireSessionRecord(visitor: Visitor, recordId: string): void {
   const row = requireSession(visitor);
   if (row.recordId === null || row.recordId !== recordId) {
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Record access denied' });
+  }
+}
+
+/**
+ * A visitor's files, before their run (§8.4). A file is accepted only if the
+ * visitor uploaded it (`added_by` is their email) or it is already on the
+ * session's record — so an update form's prefilled files go back; anything
+ * else answers "File not found", as an unknown id does. Each of their own
+ * uploads has its **real size** read from storage: missing, over the limit
+ * (20 MB, or the field's own), or not the size it was declared at → refused,
+ * and a pending one's object and row deleted.
+ */
+export async function checkVisitorFiles(
+  ctx: AppContext,
+  visitor: Visitor,
+  activity: ActivityDef,
+  attributes: Record<string, unknown>,
+  sessionRecordFields: Record<string, unknown> | null,
+): Promise<void> {
+  const named = submittedFiles(activity, attributes);
+  if (named.length === 0) return;
+  const operationId = visitor.operation.id;
+  const rows = await loadFiles(ctx.db, operationId, named.map((n) => n.id));
+  const onRecord = sessionRecordFields ? storedFileIds(sessionRecordFields) : new Set<string>();
+  for (const { id, def } of named) {
+    const row = rows.get(id);
+    if (!row) continue; // the run's own lookup says "File not found"
+    if (onRecord.has(id)) continue;
+    if (!visitor.user.email || row.addedBy !== visitor.user.email) throw new FileNotFoundError([id]);
+    const blob = ctx.blob;
+    if (!blob?.configured) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Blob storage is not configured (FLUXUS_R2_*)' });
+    const maxMb = def.type_config?.max_size_mb;
+    const limit = Math.min(PLATFORM_MAX_BYTES, typeof maxMb === 'number' ? maxMb * 1024 * 1024 : Number.POSITIVE_INFINITY);
+    const real = await blob.sizeOf(row.storageKey);
+    if (real !== null && real === row.size && real <= limit) continue;
+    if (row.status === 'pending') {
+      await blob.remove(row.storageKey).catch(() => {});
+      if (row.thumbKey) await blob.remove(row.thumbKey).catch(() => {});
+      await ctx.db.delete(attachments).where(eq(attachments.id, id));
+    }
+    const why = real === null ? 'was not uploaded' : real > limit ? 'is too big' : 'is not the size it was said to be';
+    throw new TRPCError({ code: 'BAD_REQUEST', message: `'${row.name}' ${why} — pick it again` });
   }
 }

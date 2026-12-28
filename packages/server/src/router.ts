@@ -7,11 +7,11 @@
 
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { eq, and, desc, inArray, or, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
-import { attachments, messages, records } from './db/schema';
+import { attachments, messages, publicAccess, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept } from './files';
 import {
   ModelValidationError,
@@ -65,7 +65,9 @@ import {
   usersRouter,
 } from './routers/users';
 import { publicAccessRouter } from './routers/publicAccess';
-import { requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
+import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
+import { publicListFindings } from './publicAccess';
+import { normaliseEmail } from './users/types';
 import { computeReadable, projectModel } from './projection';
 import { appDefaults, appFromRow, expireApp, appListOf, appsForUser, PageNotPublishedError, getAppRecord, isAppRecord, listApps, listWorkflowOf, loadAppForCall, mayRunApp, menuSchema, putApp, readMenu, validateAppMenu, type App } from './apps';
 import { perfRouter } from './routers/perf';
@@ -1090,7 +1092,11 @@ export const appRouter = t.router({
       )
       .mutation(async ({ ctx, input }) => {
         try {
-          const user = await fileCallAccess(ctx, input);
+          // A visitor uploads in their session (PUBLIC_ACCESS §8.4); the
+          // file's `added_by` is their email.
+          const visitor = await resolveVisitor(ctx, input.operationId, input.appId);
+          if (visitor) requireSession(visitor);
+          const user = await fileCallAccess(ctx, input, visitor);
           const blob = ctx.blob;
           if (!blob?.configured) {
             throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Blob storage is not configured (FLUXUS_R2_*)' });
@@ -1360,7 +1366,7 @@ export const appRouter = t.router({
           return rows.map((r, i) => ({
             id: String(r.id),
             channel: String(r.channel),
-            entryId: String(r.entry_id),
+            entryId: r.entry_id === null || r.entry_id === undefined ? null : String(r.entry_id),
             to: String(r.to_address),
             replyTo: (r.reply_to as string | null) ?? null,
             subject: (r.subject as string | null) ?? null,
@@ -1372,7 +1378,7 @@ export const appRouter = t.router({
             createdAt: iso(r.created_at)!,
             sentAt: iso(r.sent_at),
             outcomeAt: iso(r.outcome_at),
-            recordId: String(r.record_id),
+            recordId: r.record_id === null || r.record_id === undefined ? null : String(r.record_id),
             recordType: (r.record_type as string | null) ?? null,
             appName: (r.app_name as string | null) ?? null,
             sentBy: (r.sent_by as string | null) ?? null,
@@ -1410,10 +1416,14 @@ export const appRouter = t.router({
       .mutation(async ({ ctx, input }): Promise<RunActivityResult> => {
         try {
           // Roles resolve per operation before the engine exists — the
-          // availability gate may read context.user.roles.
-          const user = await resolveUser(ctx, input.operationId);
+          // availability gate may read context.user.roles. A visitor runs
+          // only in their session (PUBLIC_ACCESS §7.2), as Public user.
+          const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          const session = visitor ? requireSession(visitor) : null;
           const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
-          const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
+          const { readable, app } = visitor
+            ? { readable: null, app: visitor.app }
+            : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
           if (app) host.useApp(app);
 
           const activity = findActivity(host, input.activityId);
@@ -1455,6 +1465,29 @@ export const appRouter = t.router({
             if (activity.record_map !== 'CREATE' && !input.recordId) {
               throw new TRPCError({ code: 'BAD_REQUEST', message: `'${input.activityId}' needs a recordId to anchor on` });
             }
+          }
+
+          // A visitor (PUBLIC_ACCESS §7.3, §8.1, §8.4): a create only while the
+          // session has no record yet, with `access_email` on the form and
+          // equal to the email the code went to; anything else only on the
+          // session's record; files their own uploads, or already on that
+          // record, at their real size.
+          if (visitor && session) {
+            if (activity.record_map === 'CREATE') {
+              if (session.recordId !== null) {
+                throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
+              }
+              const findings = publicListFindings(host.model, { id: '', name: '', description: '', activities: [{ activity_ref: activity.id }] });
+              if (findings.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: findings.join('; ') });
+              const submitted = input.attributes[ACCESS_EMAIL];
+              if (typeof submitted !== 'string' || normaliseEmail(submitted) !== session.email) {
+                throw new TRPCError({ code: 'BAD_REQUEST', message: 'The email must be the one the code was sent to' });
+              }
+            } else if (input.recordId) {
+              requireSessionRecord(visitor, input.recordId);
+            }
+            const sessionRecord = session.recordId ? await host.store.findRecord(session.recordId) : null;
+            await checkVisitorFiles(ctx, visitor, activity, input.attributes, sessionRecord?.customFields ?? null);
           }
 
           // One transaction for the run, open before its first read
@@ -1515,6 +1548,17 @@ export const appRouter = t.router({
                 waived: input.waived,
                 condition,
               }));
+            // A visitor's create that saved: in the same transaction the
+            // session gains its record (§5 step 3) — from now on it is about
+            // that record, and creates are refused. Conditional, so two
+            // creates in one session cannot both win.
+            if (session && activity.record_map === 'CREATE' && result.status === 'done' && result.recordId) {
+              const [gained] = await host.store.connection.update(publicAccess)
+                .set({ recordId: result.recordId })
+                .where(and(eq(publicAccess.id, session.id), isNull(publicAccess.recordId)))
+                .returning({ id: publicAccess.id });
+              if (!gained) throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
+            }
           } catch (err) {
             // An activity run is all or nothing (FILES_AND_AUTOMATION_ENTRIES
             // 4.1): whatever failed — the gate, either hook, a run a hook
@@ -1934,8 +1978,9 @@ export interface MessageRow {
   id: string;
   /** 'email' (later 'sms'). */
   channel: string;
-  /** The activity history entry that holds its id. */
-  entryId: string;
+  /** The activity history entry that holds its id — empty for an email the
+   *  platform sent itself (PUBLIC_ACCESS §8.2: a code, a magic link). */
+  entryId: string | null;
   to: string;
   replyTo: string | null;
   subject: string | null;
@@ -1952,8 +1997,9 @@ export interface MessageRow {
 
 /** One message as `messages.list` answers it (EMAIL_SERVICE Part 4). */
 export interface OperationMessageRow extends MessageRow {
-  /** The record it was about. */
-  recordId: string;
+  /** The record it was about — empty for a platform email about none (a
+   *  one-time code, "not available"). */
+  recordId: string | null;
   /** That record's type — null when the record has been deleted. */
   recordType: string | null;
   /** For an app's own activity, the app's name: its record is the app's. */
