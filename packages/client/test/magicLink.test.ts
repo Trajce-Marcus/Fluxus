@@ -54,6 +54,11 @@ describe('a magic link', () => {
     expect(client.sessionHasRecord).toBe(true);
   });
 
+  it("answers null for a code when the link's record is gone", async () => {
+    answers['publicAccess.sendCode'] = () => { throw { message: 'This is no longer available', code: -32004, data: { code: 'NOT_FOUND', httpStatus: 404 } }; };
+    await expect(FluxusClient.sendMagicLinkCode({ url, key: 'k', captchaToken: 'ok' })).resolves.toBeNull();
+  });
+
   it("a new enquiry there runs in its own session, then the page is back in the link's", async () => {
     const { client } = await open();
     client.setAccessToken('own-session');

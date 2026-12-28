@@ -320,11 +320,63 @@ describe('a magic link\'s key (§8.3)', () => {
       .resolves.toMatchObject({ id: recordId });
   });
 
-  it('an unknown or expired key gets the same answer and no email', async () => {
-    const { publicAccessId } = await visitor().publicAccess.sendCode({ key: 'nope', captchaToken: 'ok' });
+  it('an expired key gets the same answer and no email; an unknown one is no longer available', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    await settleMessageSends();
+    const key = lastKey();
+    await db.update(publicAccess).set({ keyExpiresAt: new Date(Date.now() - 1000) }).where(eq(publicAccess.recordId, recordId!));
+    sent = [];
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
     await settleMessageSends();
     expect(publicAccessId).toMatch(/^[0-9a-f-]{36}$/);
+    await expect(visitor().publicAccess.sendCode({ key: 'nope', captchaToken: 'ok' })).rejects.toThrow(/no longer available/);
     expect(sent).toEqual([]);
+  });
+
+  it('a code sent before its email became a user of the operation starts no session, and says to sign in', async () => {
+    const email = 'eli@example.com';
+    const token = await confirmed(email);
+    await create(token, { access_email: email, note: 'x' });
+    await settleMessageSends();
+    const key = lastKey();
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await settleMessageSends();
+    const code = lastCode();
+    const [before] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    await inviteUser(db, { email });
+    await addOpUser(db, { operationId: OP, email });
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code, key })).rejects.toThrow(/now a user of Bayside office — please sign in/);
+    // A wrong code does not say so.
+    await expect(visitor().publicAccess.openPage({ publicAccessId, code: code === '000000' ? '111111' : '000000', key })).rejects.toThrow(/not right/);
+    const [after] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    expect(after.sessionHash).toBe(before.sessionHash);
+  });
+
+  it('a link to an app that cannot be opened sends no code, and a code already sent renews nothing', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    await settleMessageSends();
+    const key = lastKey();
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await settleMessageSends();
+    const code = lastCode();
+    const soon = new Date(Date.now() + 60_000);
+    await db.update(publicAccess).set({ keyExpiresAt: soon }).where(eq(publicAccess.recordId, recordId!));
+    const isApp = and(eq(records.operationId, OP), eq(records.id, appId));
+    const [{ customFields }] = await db.select().from(records).where(isApp);
+    await db.update(records).set({ customFields: { ...customFields, status: 'expired' } }).where(isApp);
+    try {
+      sent = [];
+      await expect(visitor().publicAccess.sendCode({ key, captchaToken: 'ok' })).resolves.toMatchObject({ publicAccessId: expect.any(String) });
+      await settleMessageSends();
+      expect(sent).toEqual([]);
+      await expect(visitor().publicAccess.openPage({ publicAccessId, code, key })).rejects.toThrow(/not available/);
+      const [row] = await db.select().from(publicAccess).where(eq(publicAccess.recordId, recordId!));
+      expect(row.keyExpiresAt).toEqual(soon);
+    } finally {
+      await db.update(records).set({ customFields }).where(isApp);
+    }
   });
 });
 
@@ -368,7 +420,7 @@ describe('making the magic link (§9.1)', () => {
     const key = lastKey();
     await db.delete(records).where(and(eq(records.operationId, OP), eq(records.id, recordId!)));
     sent = [];
-    await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await expect(visitor().publicAccess.sendCode({ key, captchaToken: 'ok' })).rejects.toThrow(/no longer available/);
     await settleMessageSends();
     expect(sent).toEqual([]);
   });
@@ -393,6 +445,12 @@ describe('making the magic link (§9.1)', () => {
     await expect(unset(token).activities.run({ operationId: OP, appId, activityId: 'act_create_enquiries', typeId: 'rt_enquiries', attributes: { access_email: 'ann@example.com', note: 'x' } }))
       .rejects.toThrow(/FLUXUS_RUNTIME_URL/);
     expect((await rowOf(token)).recordId).toBeNull();
+  });
+
+  it('a Runtime address must start with http:// or https://', async () => {
+    for (const runtimeUrl of ['localhost:5173', 'run.example']) {
+      await expect(appRouter.createCaller({ ...base(), anonymous: true, runtimeUrl }).publicAccess.sendCode(form('ann@example.com'))).rejects.toThrow(/starting with http/);
+    }
   });
 });
 

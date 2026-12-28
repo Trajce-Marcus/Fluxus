@@ -972,15 +972,18 @@ rev 6 §0). What the server implements:
   op admins included) gets the "not available" email and no row; anyone
   else a new row (code hash = SHA-256 of `<row id>:<code>`, 6 digits, 10
   minutes) and the code email; rows with no record whose code — or, once
-  used, session — expired over a day ago are deleted first. A key: the row by key hash, key unexpired — an
-  operation user gets "not available", anyone else a fresh code in the row.
+  used, session — expired over a day ago are deleted first. A key: the row by key hash — none
+  (its record deleted) → NOT_FOUND "This is no longer available"; expired, or
+  its app not openable → no email; an operation user gets "not available", anyone else a fresh code in the row.
   Always `{ publicAccessId }` — made up when nothing was found or made.
 - **`publicAccess.openPage`** (Part 3) `{ publicAccessId, code, key? }`: one
   conditional UPDATE uses the code (matches, unexpired, under 5 tries) and
   starts the session (32 random bytes, base64url; its hash stored; 2 hours);
   otherwise a try counts on a real row (5 clear the code) and the answer is
-  "That code is not right, or it has expired". With a key, the row must be
-  the key's; the key is renewed for 30 days and the answer adds `opened`
+  "That code is not right, or it has expired". A right code whose email is now
+  an operation user → FORBIDDEN "You are now a user of …", no session. With a
+  key, the row must be the key's and its app openable (checked before the code
+  is used); the key is renewed for 30 days and the answer adds `opened`
   (what `publicAccess.open` answers). Answers `{ accessToken, recordId }`.
 - **The magic link** (2026-12-29, PUBLIC_ACCESS Part 4): a visitor's create
   that saves puts on its `public_access` row, in the run's transaction, the
@@ -988,7 +991,7 @@ rev 6 §0). What the server implements:
   days (`newMagicLinkKey`). After the commit `sendMagicLinkEmail` sends
   `<FLUXUS_RUNTIME_URL>/?access=<key>` to the session's email; a failure there
   is logged, never answered. `FLUXUS_RUNTIME_URL` (`ctx.runtimeUrl`) unset or
-  not an address → `sendCode` for a form, and a visitor's create, are refused
+  not starting http(s):// → `sendCode` for a form, and a visitor's create, are refused
   first (`requireRuntimeUrl`).
 - **Platform emails** (`sendPlatformEmail`, `services/messages.ts`): code
   and "not available" are `messages` rows written `ready`, `entry_id` empty,

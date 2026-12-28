@@ -157,9 +157,10 @@ function hostPublic(opened: FluxusClient): void {
 
 interface KeptLink { appId: string; recordId: string; token: string }
 
-/** Email a fresh code for the link; answers the id the code is confirmed with. */
-export async function sendMagicLinkCode(key: string, captchaToken: string): Promise<string> {
-  return (await FluxusClient.sendMagicLinkCode({ url: import.meta.env.VITE_FLUXUS_API_URL, key, captchaToken })).publicAccessId;
+/** Email a fresh code for the link; answers the id the code is confirmed
+ *  with, or null when the link's record is gone. */
+export async function sendMagicLinkCode(key: string, captchaToken: string): Promise<string | null> {
+  return (await FluxusClient.sendMagicLinkCode({ url: import.meta.env.VITE_FLUXUS_API_URL, key, captchaToken }))?.publicAccessId ?? null;
 }
 
 /** The link's session kept from earlier in this tab: its page is opened with

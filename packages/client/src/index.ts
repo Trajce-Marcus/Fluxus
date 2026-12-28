@@ -1063,10 +1063,16 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     return FluxusClient.fromOpened(trpc, access, opened);
   }
 
-  /** Ask for a fresh code to open a magic link (PUBLIC_ACCESS §8.3). The
-   *  answer is the same whether or not the link is still good. */
-  static async sendMagicLinkCode(options: { url?: string; key: string; captchaToken: string }): Promise<{ publicAccessId: string }> {
-    return createTrpc(options.url ?? DEFAULT_URL).publicAccess.sendCode.mutate({ key: options.key, captchaToken: options.captchaToken });
+  /** Ask for a fresh code to open a magic link (PUBLIC_ACCESS §8.3). Null
+   *  when the link's record is gone; otherwise the answer is the same whether
+   *  or not a code went out. */
+  static async sendMagicLinkCode(options: { url?: string; key: string; captchaToken: string }): Promise<{ publicAccessId: string } | null> {
+    try {
+      return await createTrpc(options.url ?? DEFAULT_URL).publicAccess.sendCode.mutate({ key: options.key, captchaToken: options.captchaToken });
+    } catch (err) {
+      if (err instanceof TRPCClientError && err.data?.code === 'NOT_FOUND') return null;
+      throw err;
+    }
   }
 
   /**

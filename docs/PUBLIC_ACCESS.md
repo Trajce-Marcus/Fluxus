@@ -382,10 +382,14 @@ The session's row gives the app and, once the enquiry exists, the record.
 
 ### 8.3 A magic link
 
-`publicAccess.sendCode({ key, captchaToken })`: the row by key hash, key not
-expired; the row's email an operation user → not-available email; else a
-fresh code in the row (tries reset), code email. Same answer either way.
-`publicAccess.openPage({ key, code })`: checks and uses the code; renews
+`publicAccess.sendCode({ key, captchaToken })`: the row by key hash — none
+(the record was deleted) → NOT_FOUND, "This is no longer available"; the key
+expired, or its app cannot be opened → no email; the row's email an operation user → not-available email; else a
+fresh code in the row (tries reset), code email. The last three get the same
+answer.
+`publicAccess.openPage({ key, code })`: checks and uses the code — a right one
+whose email has since become a user of the operation starts no session and
+says so on the page, on a form's code too; renews
 `key_expires_at`; answers the session token with the app, its page, the record
 id and the trimmed model.
 
@@ -516,6 +520,15 @@ you last used it. If this was not you, ignore this email."; opening a link
 sends the code as soon as the Turnstile check passes, with no button; the code
 screen adds "If none arrives, this link may have expired", shown whether or
 not it has; the two behaviours listed in §9.2.
+
+After Part 4's cold test (the user OK'd fixing all six, 2026-12-29): a code
+sent before its email became an operation user says "You are now a user of
+<operation> — please sign in and use your apps instead"; a link whose record
+was deleted says "This is no longer available", which needed `sendCode` to
+answer an unknown key differently from an expired one; a link to an app that
+cannot be opened sends no code; a failed Turnstile check offers another try;
+the page under the code screen takes no keys or clicks; `FLUXUS_RUNTIME_URL`
+must start with http:// or https://.
 
 Since (check these): `context.user.id` is `visitor` before the code; a second
 tab's code ends the first tab's session; the link email has no entry id; a

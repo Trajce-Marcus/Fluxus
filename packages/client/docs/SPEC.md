@@ -52,7 +52,7 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    `sessionHasRecord` is true until the next token, and `onAccessToken(null)`
    stops the token being kept for the tab, though the open page still sends it.
    **A magic link** (2026-12-29, Part 4): `sendMagicLinkCode({ url, key,
-   captchaToken })`, then `openMagicLink({ url, key, publicAccessId, code })` →
+   captchaToken })` (null when the link's record is gone), then `openMagicLink({ url, key, publicAccessId, code })` →
    `{ client, recordId, accessToken }`, the client as `openPublic` gives it, in
    the link's session (`setLinkSession(token)`, also how a host restores a kept
    one). `sessionHasRecord` is true there, so a create asks for its own code;

@@ -11,7 +11,7 @@ import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { ACCESS_EMAIL, APPS_RECORD_TYPE, PUBLIC_ROLE, compositeSubs, flattenCaptured, isUploadType, validateSubmission, type ActivityDef, type ClientSolutionModel, type ContextUser } from '@fluxus/engine';
 import type { Db } from '../db/client';
 import { publicAccess, records } from '../db/schema';
-import { findActivity, getOperation, getOrgName, getSolutionModel, getSolutionName, listPublishedPages, loadOperationHost } from '../host';
+import { findActivity, getOperation, getOrgName, getSolutionModel, getSolutionName, isPagePublished, listPublishedPages, loadOperationHost } from '../host';
 import { appFromRow, appListOf, isAppRecord, listWorkflowOf, withoutAuthoring, type App } from '../apps';
 import { isPublicApp, publicListFindings } from '../publicAccess';
 import { projectPublicAppModel } from '../projection';
@@ -54,6 +54,17 @@ async function findPublicApp(db: Db, appId: string): Promise<{ app: App; operati
   if (app.status !== 'active' || !isPublicApp(app.roleIds)) throw new TRPCError({ code: 'NOT_FOUND', message: NOT_AVAILABLE });
   const op = await getOperation(db, rows[0].operationId);
   return { app, operation: { id: op.id, orgId: op.orgId, solutionId: op.solutionId, name: op.name } };
+}
+
+/** Whether a public app can be opened now: found, and its page published. */
+async function isAvailable(db: Db, appId: string): Promise<boolean> {
+  try {
+    const { app, operation } = await findPublicApp(db, appId);
+    return await isPagePublished(db, operation.solutionId, app.pageId);
+  } catch (err) {
+    if (err instanceof TRPCError && err.code === 'NOT_FOUND') return false;
+    throw err;
+  }
 }
 
 /** What the Runtime needs to show a public app's page (§7.4). */
@@ -146,7 +157,11 @@ async function sendNotAvailableEmail(ctx: AppContext, operationId: string, opera
  *  its visitor no way back to their record. */
 export function requireRuntimeUrl(ctx: AppContext): string {
   const url = ctx.runtimeUrl !== undefined ? ctx.runtimeUrl : process.env.FLUXUS_RUNTIME_URL;
-  if (!url || !URL.canParse(url)) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address is not configured (FLUXUS_RUNTIME_URL)" });
+  if (!url) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address is not configured (FLUXUS_RUNTIME_URL)" });
+  // `localhost:5173` parses as an address too, of scheme `localhost:`.
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
+    throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address (FLUXUS_RUNTIME_URL) must be a full address starting with http:// or https://" });
+  }
   return url;
 }
 
@@ -243,9 +258,14 @@ export const publicAccessRouter = t.router({
         await checkCaptcha(ctx, input.captchaToken);
         if ('key' in input) {
           const [row] = await ctx.db.select().from(publicAccess)
-            .where(and(eq(publicAccess.keyHash, sha256(input.key)), gt(publicAccess.keyExpiresAt, new Date())))
+            .where(eq(publicAccess.keyHash, sha256(input.key)))
             .limit(1);
-          if (!row) return { publicAccessId: randomUUID() };
+          // No such key: its record was deleted, and the row with it. Said
+          // plainly — a key cannot be guessed, so this tells a stranger
+          // nothing, and a visitor is not left waiting for a code.
+          if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'This is no longer available' });
+          // Expired, or its app cannot be opened: no code to send.
+          if (!row.keyExpiresAt || row.keyExpiresAt <= new Date() || !(await isAvailable(ctx.db, row.appId))) return { publicAccessId: randomUUID() };
           const op = await getOperation(ctx.db, row.operationId);
           if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) {
             const [appRow] = await ctx.db.select().from(records)
@@ -328,6 +348,25 @@ export const publicAccessRouter = t.router({
       try {
         const token = newSecret();
         const now = new Date();
+        const right = and(
+          eq(publicAccess.id, input.publicAccessId),
+          eq(publicAccess.codeHash, codeHash(input.publicAccessId, input.code)),
+          gt(publicAccess.codeExpiresAt, now),
+          lt(publicAccess.codeTries, MAX_TRIES),
+          ...(input.key ? [eq(publicAccess.keyHash, sha256(input.key)), gt(publicAccess.keyExpiresAt, now)] : []),
+        );
+        // A right code, but its email has become a user of the operation
+        // since it was sent: no session. Said on the page, not by email —
+        // whoever holds the code holds the email, so nobody else learns it.
+        const [row] = await ctx.db.select().from(publicAccess).where(right).limit(1);
+        if (row) {
+          const op = await getOperation(ctx.db, row.operationId);
+          if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: `You are now a user of ${op.name} — please sign in and use your apps instead` });
+          }
+        }
+        // Before the code is used: an app that cannot be opened renews nothing.
+        const opened = row && input.key ? await openPublicApp(ctx.db, row.appId) : undefined;
         const [used] = await ctx.db.update(publicAccess)
           .set({
             codeHash: null,
@@ -337,13 +376,7 @@ export const publicAccessRouter = t.router({
             sessionExpiresAt: new Date(now.getTime() + SESSION_MS),
             ...(input.key ? { keyExpiresAt: new Date(now.getTime() + KEY_MS) } : {}),
           })
-          .where(and(
-            eq(publicAccess.id, input.publicAccessId),
-            eq(publicAccess.codeHash, codeHash(input.publicAccessId, input.code)),
-            gt(publicAccess.codeExpiresAt, now),
-            lt(publicAccess.codeTries, MAX_TRIES),
-            ...(input.key ? [eq(publicAccess.keyHash, sha256(input.key)), gt(publicAccess.keyExpiresAt, now)] : []),
-          ))
+          .where(right)
           .returning();
         if (!used) {
           await ctx.db.update(publicAccess)
@@ -354,8 +387,7 @@ export const publicAccessRouter = t.router({
             .where(and(eq(publicAccess.id, input.publicAccessId), isNotNull(publicAccess.codeHash)));
           throw new TRPCError({ code: 'BAD_REQUEST', message: WRONG_CODE });
         }
-        if (!input.key) return { accessToken: token, recordId: used.recordId };
-        return { accessToken: token, recordId: used.recordId, opened: await openPublicApp(ctx.db, used.appId) };
+        return { accessToken: token, recordId: used.recordId, ...(opened ? { opened } : {}) };
       } catch (err) {
         rethrow(err);
       }

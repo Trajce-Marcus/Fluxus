@@ -15,6 +15,19 @@ export function MagicLink({ accessKey, openedRecordId }: { accessKey: string; op
   const [round, setRound] = useState(0);
   const pageOpen = recordId !== null;
 
+  // While the code screen is over the page, the page takes no focus or clicks,
+  // and Escape does not reach its dialogs, which listen on the document: it
+  // would close the half-filled form.
+  const page = useRef<HTMLDivElement>(null);
+  const covered = ended !== null;
+  useEffect(() => {
+    if (page.current) page.current.inert = covered;
+    if (!covered) return;
+    const stopEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') e.stopPropagation(); };
+    window.addEventListener('keydown', stopEscape, true);
+    return () => window.removeEventListener('keydown', stopEscape, true);
+  }, [covered]);
+
   useEffect(() => {
     if (!pageOpen) return;
     // A mutation outranks a query: it is a form's, and the form must stay.
@@ -33,11 +46,12 @@ export function MagicLink({ accessKey, openedRecordId }: { accessKey: string; op
   if (recordId === null) return <CodeScreen accessKey={accessKey} onCode={confirm} />;
   return (
     <>
-      <PublicApp key={round} recordId={recordId} />
-      {ended && (
-        // Above the page's own dialogs. Keys stay here: Escape would close the
-        // form underneath.
-        <div className="link-code-over" onKeyDown={(e) => e.stopPropagation()}>
+      <div ref={page} style={{ display: 'contents' }}>
+        <PublicApp key={round} recordId={recordId} />
+      </div>
+      {covered && (
+        // Above the page's own dialogs.
+        <div className="link-code-over">
           <CodeScreen accessKey={accessKey} onCode={confirm} again />
         </div>
       )}
@@ -54,6 +68,8 @@ function CodeScreen({ accessKey, onCode, again = false }: {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The link's record was deleted: there is nothing left to confirm for.
+  const [gone, setGone] = useState(false);
   // A Turnstile token is used once: each send needs a fresh check.
   const [checkRound, setCheckRound] = useState(0);
   const sending = useRef(false);
@@ -63,7 +79,9 @@ function CodeScreen({ accessKey, onCode, again = false }: {
     sending.current = true;
     setError(null);
     try {
-      setPublicAccessId(await sendMagicLinkCode(accessKey, captchaToken));
+      const id = await sendMagicLinkCode(accessKey, captchaToken);
+      if (id === null) setGone(true);
+      else setPublicAccessId(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -75,6 +93,11 @@ function CodeScreen({ accessKey, onCode, again = false }: {
   useEffect(() => {
     if (!captchaSiteKey) void send('');
   }, [send, checkRound]);
+
+  const onCheck = (token: string | null) => {
+    if (token) void send(token);
+    else if (!sending.current) setError('The check that you are not a robot did not work — try again');
+  };
 
   const sendAgain = () => {
     setPublicAccessId(null);
@@ -96,6 +119,13 @@ function CodeScreen({ accessKey, onCode, again = false }: {
     }
   };
 
+  if (gone) {
+    return (
+      <div className="link-code" role="dialog" aria-label="No longer available">
+        <h2>This is no longer available</h2>
+      </div>
+    );
+  }
   return (
     <div className="link-code" role="dialog" aria-label="Confirm your email">
       <h2>Confirm your email</h2>
@@ -103,7 +133,7 @@ function CodeScreen({ accessKey, onCode, again = false }: {
       {publicAccessId === null ? (
         <>
           <p>{error ? 'The code could not be sent.' : 'Sending a code to your email…'}</p>
-          {captchaSiteKey && <Turnstile key={checkRound} siteKey={captchaSiteKey} onToken={(token) => { if (token) void send(token); }} />}
+          {captchaSiteKey && <Turnstile key={checkRound} siteKey={captchaSiteKey} onToken={onCheck} />}
         </>
       ) : (
         <form onSubmit={(e) => void submit(e)}>

@@ -23,11 +23,13 @@ function loadTurnstile(): Promise<TurnstileApi> {
     const script = document.createElement('script');
     script.src = SCRIPT;
     script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile did not load')));
-    script.onerror = () => {
+    // A failure is forgotten, so the next check tries again.
+    const failed = () => {
       loading = null;
       reject(new Error('Turnstile did not load'));
     };
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : failed());
+    script.onerror = failed;
     document.head.appendChild(script);
   });
   return loading;
