@@ -140,8 +140,8 @@ describe('sendCode for a form (§8.1, §8.5)', () => {
     await settleMessageSends();
     expect(publicAccessId).toMatch(/^[0-9a-f-]{36}$/);
     expect((await db.select().from(publicAccess)).length).toBe(before);
-    expect(sent.at(-1)).toMatchObject({ to: 'staff@example.com', subject: 'This form is for the public' });
-    expect(sent.at(-1)!.body).toContain('not available to existing users of the operation, only to the public');
+    expect(sent.at(-1)).toMatchObject({ to: 'staff@example.com', subject: 'Please sign in instead' });
+    expect(sent.at(-1)!.body).toContain('please sign in and use your apps instead');
     // The made-up id answers like a wrong code.
     await expect(visitor().publicAccess.openPage({ publicAccessId, code: '123456' })).rejects.toThrow(/not right, or it has expired/);
   });

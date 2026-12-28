@@ -112,9 +112,10 @@ const codeEmail = (code: string) => ({
   body: (shown: string) => `Your code is ${shown}.\n\nEnter it on the page to confirm your email address. It works once, within 10 minutes.\n\nIf you did not ask for it, ignore this email.`,
   code,
 });
-const notAvailableEmail = (operationName: string) => ({
-  subject: 'This form is for the public',
-  body: `This email address was just entered on a public form of ${operationName}.\n\nThat form is not available to existing users of the operation, only to the public. Please sign in and use your apps instead.\n\nIf this was not you, ignore this email.`,
+/** `what` is the activity's name — or, from a link, the app's name. */
+const notAvailableEmail = (operationName: string, what: string) => ({
+  subject: 'Please sign in instead',
+  body: `Your email address was just entered in ${what} of ${operationName}. As a user of ${operationName}, please sign in and use your apps instead.\n\nIf this was not you, ignore this email.`,
 });
 
 function emailDeps(ctx: AppContext) {
@@ -126,8 +127,8 @@ async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, c
   await sendPlatformEmail(emailDeps(ctx), { operationId, recordId, to, subject: email.subject, body: email.body(code), storedBody: email.body('••••••') });
 }
 
-async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, to: string, recordId: string | null): Promise<void> {
-  const email = notAvailableEmail(operationName);
+async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, what: string, to: string, recordId: string | null): Promise<void> {
+  const email = notAvailableEmail(operationName, what);
   await sendPlatformEmail(emailDeps(ctx), { operationId, recordId, to, subject: email.subject, body: email.body, storedBody: email.body });
 }
 
@@ -182,7 +183,10 @@ export const publicAccessRouter = t.router({
           if (!row) return { publicAccessId: randomUUID() };
           const op = await getOperation(ctx.db, row.operationId);
           if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) {
-            await sendNotAvailableEmail(ctx, op.id, op.name, row.email, row.recordId);
+            const [appRow] = await ctx.db.select().from(records)
+              .where(and(eq(records.id, row.appId), eq(records.typeRef, APPS_RECORD_TYPE))).limit(1);
+            const appName = appRow ? appFromRow(appRow).label : 'an app';
+            await sendNotAvailableEmail(ctx, op.id, op.name, appName, row.email, row.recordId);
             return { publicAccessId: row.id };
           }
           const code = newCode();
@@ -217,7 +221,7 @@ export const publicAccessRouter = t.router({
         if (!EMAIL_SHAPE.test(email)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Enter your email address, so a code can be sent to it' });
 
         if (await isOpUser(ctx.db, { operationId: op.id, email, orgId: op.orgId })) {
-          await sendNotAvailableEmail(ctx, op.id, op.name, email, null);
+          await sendNotAvailableEmail(ctx, op.id, op.name, activity.name, email, null);
           return { publicAccessId: randomUUID() };
         }
         // No job clears old rows: the next code row in the operation does.
