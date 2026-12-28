@@ -266,9 +266,14 @@ describe('the Runtime through apps (§2.3, §2.5, §2.7)', () => {
     expect(none).toEqual([]);
   });
 
-  it('refuses a run whose reference field names a record the caller may not read', async () => {
+  // Reference fields are not read-checked, for anyone (PUBLIC_ACCESS §10):
+  // a crew member who may not read ledgers may still name one. An app's
+  // record is never a reference.
+  it("takes a reference field naming a record the caller may not read, never an app's record", async () => {
     await expect(as(crew).activities.run({ operationId: USER_OP, appId: water, activityId: 'act_link_jobs', typeId: 'rt_jobs', recordId: 'J2', attributes: { ledger: 'L2' } }))
-      .rejects.toThrow(/Ledger: Record access denied/);
+      .resolves.toMatchObject({ status: 'done' });
+    await expect(as(crew).activities.run({ operationId: USER_OP, appId: water, activityId: 'act_link_jobs', typeId: 'rt_jobs', recordId: 'J2', attributes: { ledger: water } }))
+      .rejects.toThrow(/Ledger: no ledgers record/);
     await expect(as(boss).activities.run({ operationId: USER_OP, appId: board, activityId: 'act_link_jobs', typeId: 'rt_jobs', recordId: 'J2', attributes: { ledger: 'L2' } }))
       .resolves.toMatchObject({ status: 'done' });
   });

@@ -55,9 +55,11 @@ export async function validateSubmission(
   anchorRecord: RecordInstance | null,
   waived: Record<string, string> = {},
   /**
-   * Whether the caller may read a record — given, a reference the run sends
-   * back to a record they may not read is refused (APPS_AND_INSTANCES §2.3,
-   * check 5). The server passes its read rules; a host without them omits it.
+   * Whether a reference may point at a record — given, a reference the run
+   * sends back to a record it refuses is refused ("Record access denied").
+   * The server refuses only an app's record: reference fields are not
+   * read-checked, for anyone (PUBLIC_ACCESS §10, 2026-12-28). A host without
+   * such a rule omits it.
    */
   canRead?: (record: RecordInstance) => boolean,
 ): Promise<SubmissionIssue[]> {

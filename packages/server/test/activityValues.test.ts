@@ -132,13 +132,15 @@ describe('what it sends', () => {
     expect(answer.values.shot).toMatchObject({ id: PHOTO, name: 'shot.jpg', mime: 'image/jpeg' });
   });
 
-  it('labels for single and multi-valued references, none for a record the caller may not read', async () => {
+  // Whatever the caller may read (PUBLIC_ACCESS §10): reference fields are
+  // not read-checked, for anyone.
+  it('labels for single and multi-valued references, a record the caller may not read included', async () => {
     const answer = await values('act_update_jobs', 'J1');
     const byId = Object.fromEntries(answer.labels.map((l) => [l.id, l]));
     expect(byId.C1).toEqual({ id: 'C1', typeRef: 'rt_customers', field: 'name', label: 'Ada' });
     expect(byId.C2).toEqual({ id: 'C2', typeRef: 'rt_customers', field: 'name', label: 'Grace' });
-    expect(byId.S1).toBeUndefined();
-    expect(answer.labels).toHaveLength(2);
+    expect(byId.S1).toEqual({ id: 'S1', typeRef: 'rt_secrets', field: 'name', label: 'Hush' });
+    expect(answer.labels).toHaveLength(3);
   });
 });
 

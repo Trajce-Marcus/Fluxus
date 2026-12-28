@@ -126,10 +126,10 @@ On a page, instead, the page asks the server for the **activity values**
   labels keyed by id. Built new: `referenceLabels` (`router.ts:259-270`)
   handles single ids only and checks no read access. The display field is the
   one the form uses today (from the attribute's `ref`, `AttributesForm.tsx:155-162`).
-  A referenced record of a type the person may not read gets no label.
-  (**Direction 2026-12-28**, the user, PUBLIC_ACCESS §10: the label is sent
-  whatever the person may read — the author put the field on the form. Not
-  built.)
+  *Until 2026-12-28 a referenced record of a type the person may not read got
+  no label.* Since PUBLIC_ACCESS Part 5 (built 2026-12-28, the user) the label
+  is sent whatever the person may read — the author put the field on the
+  form. An app's record never gets one.
 - **A multi-valued reference still shows its ids in the form**, not names: the
   server sends a label for each, but the form has always read the field as one
   string (`AttributesForm.tsx:148-165`). Left as it was (the user, 2026-12-28,

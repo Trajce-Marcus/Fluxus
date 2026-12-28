@@ -1457,9 +1457,10 @@ export const appRouter = t.router({
             // row's details, so no hook sees details the browser sent.
             const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
 
-            // Check 5 (§2.3) covers what the run's reference fields send back:
-            // a record the caller may not read is refused, as its anchor is.
-            const canRead = (r: { typeRef: string }) => !isAppRecord(r) && (readable === null || readable.has(r.typeRef));
+            // What the run's reference fields send back: any existing record of
+            // the field's type — reference fields are not read-checked, for
+            // anyone (PUBLIC_ACCESS §10) — but never an app's record.
+            const canRead = (r: { typeRef: string }) => !isAppRecord(r);
             const issues = await withSpan('validate', activity.id, () =>
               validateSubmission(host.engine, activity, attributes, anchorRecord, input.waived ?? {}, canRead));
             if (issues.length > 0) {
@@ -1561,8 +1562,8 @@ export const appRouter = t.router({
 
           // A label per referenced record, by the display field the form
           // looks it up with (the attribute's declared field, else the
-          // record type's field of the same key). None for a record the
-          // caller may not read.
+          // record type's field of the same key) — whatever the caller may
+          // read (PUBLIC_ACCESS §10). None for an app's record.
           const wanted: { ids: string[]; typeId: string; field: string }[] = [];
           for (const a of attrs) {
             if (a.type !== 'reference') continue;
@@ -1582,7 +1583,7 @@ export const appRouter = t.router({
           if (allIds.length > 0) {
             const targets = await ctx.db.select().from(records)
               .where(and(eq(records.operationId, input.operationId), inArray(records.id, allIds)));
-            const byId = new Map(targets.filter((r) => !isAppRecord(r) && (readable === null || readable.has(r.typeRef))).map((r) => [r.id, r]));
+            const byId = new Map(targets.filter((r) => !isAppRecord(r)).map((r) => [r.id, r]));
             const seen = new Set<string>();
             for (const w of wanted) {
               for (const id of w.ids) {

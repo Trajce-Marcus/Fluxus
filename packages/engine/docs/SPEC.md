@@ -1069,11 +1069,13 @@ datasource that reaches it. A computed id in a function no datasource reaches
 stays a run-time matter, as in hooks.
 
 **`validateSubmission`'s `canRead`** (2026-10-18, §2.3 check 5): an optional
-last argument, the caller's read rules. Given, a run's reference attribute —
-top-level, or a composite cell — naming a record the caller may not read is an
-issue, "<label>: Record access denied". The server passes it on every run; a
-GET's parameters are not checked (a GET decides what it returns), and a host
-without read rules omits it.
+last argument. Given, a run's reference attribute — top-level, or a composite
+cell — naming a record it refuses is an issue, "<label>: Record access
+denied". The server passes it on every run, refusing **only an app's
+record**: since 2026-12-28 reference fields are not read-checked, for anyone
+(PUBLIC_ACCESS Part 5 — until then it passed the caller's read rules). A
+reference must still name an existing record of the field's type. A GET's
+parameters are not checked, and a host without such a rule omits it.
 
 ## The model projected as record types (BUILT 2026-09-22)
 

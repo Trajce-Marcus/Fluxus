@@ -122,11 +122,11 @@ Runtime call names its app, and the activity, record type and record it is
 about. The server checks that the app is the operation's and the caller holds
 one of its roles; that the activity is on the app's list (a GET too, or called
 by a listed activity's form — a dropdown's datasource); that the call matches
-the model; that both conditions pass; and that the caller may read every
-record the call sends, reference fields included (direction 2026-12-28, not
-built: reference fields on an activity's form are no longer read-checked — the
-record must exist; an update form shows the referenced name whatever the
-caller may read; PUBLIC_ACCESS §10). A call with no app is
+the model; that both conditions pass; and that the caller may read the record
+the call is about. Reference fields on an activity's form are not
+read-checked (built 2026-12-28, PUBLIC_ACCESS Part 5): the record must exist
+and be of the field's type; an update form shows the referenced name whatever
+the caller may read. A call with no app is
 refused unless the caller is an **admin of that operation**, who then reads
 every record in it whatever their roles, and nothing in operations they are
 not admins of (ruled 2026-10-17). Activities run for users only through an app
@@ -959,7 +959,7 @@ it went, and why. The current rule is in the section named.
   public access.*
 - **Reference fields read-checked on submission, and no name sent for a
   referenced record the caller may not read** (built 2026-10 and
-  2026-12-28) → reversed 2026-12-28, not built: the author put the field on the
+  2026-12-28) → reversed 2026-12-28, built the same day: the author put the field on the
   form, which grants it; the record must still exist, and a wrong id is the
   hook's to stop. *Access.*
 - **A magic link opening a second page, named in the form app's definition;

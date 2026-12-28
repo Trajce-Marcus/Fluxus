@@ -439,11 +439,12 @@ takes `operationId?` (both default `demo/sdm`):
   returns `needs-confirmation` with nothing persisted; re-run with
   `acknowledgedWarnings`. A GET is refused here — it has its own door.
   **`appId`** (2026-10-18): a call from the Runtime names its app, and checks 1
-  and 2 run first (see "An operation's apps"). **Check 5 covers the run's
-  reference fields** too: `validateSubmission` is given the read rules
-  (`canRead`), so a reference — top-level, or a composite cell — to a record the
-  caller may not read is refused ("<label>: Record access denied"), as an
-  unreadable anchor is.
+  and 2 run first (see "An operation's apps"). **The run's reference fields are
+  not read-checked, for anyone** (2026-12-28, PUBLIC_ACCESS Part 5): a
+  reference — top-level, or a composite cell — may name any existing record of
+  its type; only an app's record is refused (`canRead`). *Until then check 5
+  covered them: a reference to a record the caller may not read was refused
+  ("<label>: Record access denied").*
 - **`activities.query`** `{ operationId?, appId?, activityId, recordId?, attributes }`
   → `QueryActivityResult` — the read path (DSL_SPEC §5a, built 2026-08-09). A
   tRPC **query, not a mutation**: no record data changes and there is no
@@ -472,8 +473,9 @@ takes `operationId?` (both default `demo/sdm`):
   `labels` (the `ReferenceLabel` shape) one per record its reference fields
   point to, single or multi-valued, by the display field the form looks it up
   with — the attribute's declared field's `fk_display_field`, else the record
-  type's field of the same key — and none for a record the caller may not
-  read. Nothing else: no other field, no activity history, no references.
+  type's field of the same key — whatever the caller may read (2026-12-28,
+  PUBLIC_ACCESS Part 5; until then none for an unreadable type), never for an
+  app's record. Nothing else: no other field, no activity history, no references.
   **The same checks as running the activity** (the user, 2026-12-28): checks
   1–3 through an app, read access to the record ("Record access denied"), the
   record's type's workflow listing the activity, and both conditions through
