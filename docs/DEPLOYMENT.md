@@ -366,10 +366,14 @@ environment, in the Cloudflare dashboard, its hostname the Runtime's.
 | --- | --- | --- |
 | `FLUXUS_TURNSTILE_SECRET_KEY` | server | the widget's secret key |
 | `VITE_FLUXUS_TURNSTILE_SITE_KEY` | Runtime build | the widget's site key |
+| `FLUXUS_RUNTIME_URL` | server | the Runtime's address, which a magic link starts with (`http://localhost:5173` for local work) |
 
 - **Not configured** (the secret unset): sending a code is refused, "The
   CAPTCHA is not configured" — never let through unchecked. For local work,
   Cloudflare's documented test keys (always pass) do.
+- **`FLUXUS_RUNTIME_URL` unset:** a visitor's form is refused before its code
+  is sent. Renaming the Runtime's project changes it, as it does the Console's
+  `VITE_FLUXUS_RUNTIME_URL`.
 - The code emails go through Amazon SES like any other (above).
 
 ## AWS End User Messaging SMS (text messages)

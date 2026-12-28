@@ -192,3 +192,60 @@ body {
   color: #94a3b8;
   max-width: 34em;
 }
+
+/* The code screen of a magic link (MagicLink.tsx): alone before the page
+   opens, and over it — above the page's dialogs (z-index 1000) — when the
+   session ends. */
+.link-code {
+  max-width: 360px;
+  margin: 10vh auto 0;
+  padding: 24px;
+  background: #fff;
+}
+
+.link-code h2 { margin: 0 0 8px; }
+.link-code p { color: #475569; margin: 0 0 12px; }
+.link-code p.link-code-error { color: #dc2626; margin: 12px 0 0; }
+
+.link-code input {
+  width: 140px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.link-code button[type='submit'] {
+  margin-left: 8px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-code button:disabled { opacity: 0.6; cursor: default; }
+
+.link-code-again {
+  margin-top: 12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-code-over {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.link-code-over .link-code {
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}

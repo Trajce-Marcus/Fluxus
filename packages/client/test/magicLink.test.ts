@@ -1,0 +1,98 @@
+// A page opened from a magic link (PUBLIC_ACCESS §9.2): every call goes in the
+// link's session; a new enquiry made there borrows a session of its own and
+// gives the link's back; the host is told when the link's session has ended.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FluxusClient } from '../src/index';
+
+const opened = {
+  operationId: 'op', orgId: 'org', solutionId: 'sol', orgName: 'Org', solutionName: 'Sol', operationName: 'Op',
+  app: { id: 'app-1', label: 'Enquire', pageId: 'p', definition: '{}' },
+  page: { path: 'p', def: {} },
+  model: {
+    attributes: [], recordTypes: [], workflows: [],
+    activities: [{ id: 'act_create', name: 'Create', record_map: 'CREATE', attributes: [] }, { id: 'act_note', name: 'Note', record_map: 'UPDATE', attributes: [] }],
+  },
+};
+
+/** What each call answers, by procedure; and the session token each was sent with. */
+let answers: Record<string, () => unknown>;
+let calls: { path: string; token: string | null }[];
+const ended = () => { throw { message: 'Your session has ended — confirm your email again', code: -32001, data: { code: 'UNAUTHORIZED', httpStatus: 401 } }; };
+
+beforeEach(() => {
+  calls = [];
+  answers = {
+    'publicAccess.sendCode': () => ({ publicAccessId: 'row-1' }),
+    'publicAccess.openPage': () => ({ accessToken: 'link-session', recordId: 'R1', opened }),
+    'activities.run': () => ({ status: 'done', recordId: 'R2' }),
+    'page.activities': () => [[]],
+  };
+  vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+    const paths = new URL(String(url)).pathname.split('/trpc/')[1].split(',');
+    const token = new Headers(init?.headers).get('x-fluxus-access');
+    const body = paths.map((path) => {
+      calls.push({ path, token });
+      try { return { result: { data: answers[path]() } }; } catch (error) { return { error }; }
+    });
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const url = 'http://server.test/trpc';
+const open = () => FluxusClient.openMagicLink({ url, key: 'k', publicAccessId: 'row-1', code: '123456' });
+
+describe('a magic link', () => {
+  it('opens its app about its record, in its session', async () => {
+    await expect(FluxusClient.sendMagicLinkCode({ url, key: 'k', captchaToken: 'ok' })).resolves.toEqual({ publicAccessId: 'row-1' });
+    const { client, recordId, accessToken } = await open();
+    expect({ recordId, accessToken, app: client.appId, visitor: client.visitor }).toEqual({ recordId: 'R1', accessToken: 'link-session', app: 'app-1', visitor: true });
+    await client.pageActivities([{ recordId: 'R1' }]);
+    expect(calls.at(-1)).toEqual({ path: 'page.activities', token: 'link-session' });
+    // Its session has its record: a create needs a new code.
+    expect(client.sessionHasRecord).toBe(true);
+  });
+
+  it("a new enquiry there runs in its own session, then the page is back in the link's", async () => {
+    const { client } = await open();
+    client.setAccessToken('own-session');
+    expect(client.sessionHasRecord).toBe(false);
+    await client.runActivity({ activityId: 'act_create', typeId: 'rt' });
+    expect(calls.at(-1)).toEqual({ path: 'activities.run', token: 'own-session' });
+    expect(client.accessToken).toBe('link-session');
+    expect(client.sessionHasRecord).toBe(true);
+    // Dropping the enquiry's session also goes back to it.
+    client.setAccessToken('own-session');
+    client.setAccessToken(null);
+    expect(client.accessToken).toBe('link-session');
+  });
+
+  it("tells the host when the link's session has ended, and by which kind of call — not a new enquiry's", async () => {
+    const { client } = await open();
+    const told: string[] = [];
+    client.onLinkSessionEnded = (call) => told.push(call);
+    answers['page.activities'] = ended;
+    answers['activities.run'] = ended;
+    await expect(client.pageActivities([{ recordId: 'R1' }])).rejects.toThrow(/session has ended/);
+    await expect(client.runActivity({ activityId: 'act_note', typeId: 'rt', recordId: 'R1' })).rejects.toThrow(/session has ended/);
+    expect(told).toEqual(['query', 'mutation']);
+    client.setAccessToken('own-session');
+    await expect(client.runActivity({ activityId: 'act_create', typeId: 'rt' })).rejects.toThrow(/session has ended/);
+    expect(told).toHaveLength(2);
+  });
+});
+
+describe('a form with no magic link', () => {
+  it('a create that saved is noted, and its session no longer kept for the tab', async () => {
+    answers['publicAccess.open'] = () => opened;
+    const client = (await FluxusClient.openPublic({ url, appId: 'app-1' }))!;
+    const kept: (string | null)[] = [];
+    client.onAccessToken = (token) => kept.push(token);
+    client.setAccessToken('s');
+    await client.runActivity({ activityId: 'act_create', typeId: 'rt' });
+    expect(client.sessionHasRecord).toBe(true);
+    expect(client.accessToken).toBe('s');
+    expect(kept).toEqual(['s', null]);
+  });
+});

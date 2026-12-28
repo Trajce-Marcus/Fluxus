@@ -60,6 +60,10 @@ export interface AppContext {
    *  from the environment when absent; tests pass their own, or null for none
    *  (sending a code is then refused). */
   captcha?: CaptchaVerifier | null;
+  /** The Runtime's address, which a magic link starts with (PUBLIC_ACCESS
+   *  §9.1) — `FLUXUS_RUNTIME_URL` when absent; tests pass their own, or null
+   *  for none (a visitor's form is then refused before a code is sent). */
+  runtimeUrl?: string | null;
   /**
    * Keeps the function alive after the answer while messages are sent — the
    * request's own, copied from Hono's execution context by createApp (Vercel

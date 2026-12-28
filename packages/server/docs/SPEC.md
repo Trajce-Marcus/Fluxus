@@ -982,10 +982,19 @@ rev 6 §0). What the server implements:
   "That code is not right, or it has expired". With a key, the row must be
   the key's; the key is renewed for 30 days and the answer adds `opened`
   (what `publicAccess.open` answers). Answers `{ accessToken, recordId }`.
+- **The magic link** (2026-12-29, PUBLIC_ACCESS Part 4): a visitor's create
+  that saves puts on its `public_access` row, in the run's transaction, the
+  record id, a key's hash (32 random bytes, base64url) and its expiry, 30
+  days (`newMagicLinkKey`). After the commit `sendMagicLinkEmail` sends
+  `<FLUXUS_RUNTIME_URL>/?access=<key>` to the session's email; a failure there
+  is logged, never answered. `FLUXUS_RUNTIME_URL` (`ctx.runtimeUrl`) unset or
+  not an address → `sendCode` for a form, and a visitor's create, are refused
+  first (`requireRuntimeUrl`).
 - **Platform emails** (`sendPlatformEmail`, `services/messages.ts`): code
   and "not available" are `messages` rows written `ready`, `entry_id` empty,
   `record_id` empty (a magic link's code too), the stored body with the code
-  blanked (`••••••`); the real body is passed to `sendReadyMessage`.
+  blanked (`••••••`); the real body is passed to `sendReadyMessage`. The
+  magic link email the same, its link blanked, `record_id` the record.
   `messages.record_id` / `entry_id` nullable since migration 0034;
   `MessageRow.entryId` and `OperationMessageRow.recordId` may be null.
 - **`publicAccess.open`** `{ appId }` (`routers/publicAccess.ts`): a public
@@ -1092,7 +1101,7 @@ rev 6 §0). What the server implements:
   access: `operation_id`, `app_id`, `email`, code hash / expiry / tries,
   `record_id` (FK `(operation_id, record_id)` → `records`, on delete cascade),
   `key_hash` and `session_hash` (unique), their expiries, `created_at`. Only
-  hashes are stored. Part 2 reads sessions; Part 3 writes rows.
+  hashes are stored. Part 2 reads sessions; Part 3 writes rows; Part 4 the key.
 - `records` — `(operation_id, id)` PK, `custom_fields` + `activity_history` JSONB
   (partial index `records_apps_id` on `id` where `type_ref = 'rt_sys_apps'`,
   migration 0032 — a public app found by its id alone, PUBLIC_ACCESS §6.4):

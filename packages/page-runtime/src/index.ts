@@ -12,6 +12,8 @@ export { ActivityFormModal } from './ActivityFormModal';
 // and the workbench open the same form, and each supplies its own host.
 export { AttributesForm } from './capture/AttributesForm';
 export { CaptureHostProvider, useCaptureHost } from './capture/host';
+// The check before a code is sent — also the Runtime's, for a magic link.
+export { Turnstile } from './capture/Turnstile';
 export type { CaptureHost, CaptureScript, RecordPickerCandidate, RecordPickerProps } from './capture/host';
 // Picking a reference by searching over a GET — the fill for hosts that hold no
 // record snapshot, chosen by the form whenever the attribute names a datasource.

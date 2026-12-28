@@ -75,13 +75,13 @@ columns exist today; the install path doesn't).
    every mutation, from any surface, lands in the append-only activity history.
    That history is the audit trail and the only log of working data, and the
    source reporting is projected from. Once inside an activity run, its hooks
-   may create or change records of any type. Three things sit outside:
+   may create or change records of any type. Four things sit outside:
    performance logging (timing, never working data — *Performance logging*);
    the Console's setup of an operation's apps list, which is not working
    data and is written directly, each change still leaving a history entry on
    that app's record; and the `messages` table — each email (later text message) an
    activity sends, whose status changes after the activity is saved, while the activity
-   history entry holds its id (*Documents and email*). Direction, not built
+   history entry holds its id (*Documents and email*). A fourth since 2026-12-28
    (PUBLIC_ACCESS): the `public_access` table, written by the server for a
    visitor's code and magic link, and the code and link emails, sent by no
    activity.
@@ -165,8 +165,9 @@ limits and counts come out right, unless the author marks the GET to read all
 (e.g. free booking slots). Hooks stay outside it. Who may open an app stays its roles alone (a condition on opening a
 page was dropped 2026-11-08 — not needed).
 
-**Direction — public access** (agreed 2026-12-26/27, spec
-[PUBLIC_ACCESS](PUBLIC_ACCESS.md), not built). The one exception to "No role,
+**Public access** (agreed 2026-12-26/27, spec
+[PUBLIC_ACCESS](PUBLIC_ACCESS.md); built 2026-12-28/29 except a hook turning a
+visitor into a user, Part 6). The one exception to "No role,
 no access": a built-in role, **Public user**. An app in an operation's apps
 list whose only role is Public user is a **public app**, which the Runtime
 opens without sign-in (a separate app was proposed and dropped, 2026-12-27).

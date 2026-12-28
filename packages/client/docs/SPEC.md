@@ -48,9 +48,17 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    `x-fluxus-access` on every call once held; `onAccessToken` is told when
    it changes. `sendCode({ activityId, attributes, waived?, captchaToken })` and
    `confirmCode(publicAccessId, code)` (Part 3) — the second holds the token
-   a right code gives. `markSessionRecord()` — a create has saved:
+   a right code gives. Once a visitor's create saves (`runActivity`),
    `sessionHasRecord` is true until the next token, and `onAccessToken(null)`
    stops the token being kept for the tab, though the open page still sends it.
+   **A magic link** (2026-12-29, Part 4): `sendMagicLinkCode({ url, key,
+   captchaToken })`, then `openMagicLink({ url, key, publicAccessId, code })` →
+   `{ client, recordId, accessToken }`, the client as `openPublic` gives it, in
+   the link's session (`setLinkSession(token)`, also how a host restores a kept
+   one). `sessionHasRecord` is true there, so a create asks for its own code;
+   when it saves, or its session is dropped, the client is back in the link's
+   session. `onLinkSessionEnded(call)` — the server said the link's session has
+   ended, on a `query` or a `mutation`; the host asks for a code again.
 1a. **`connectSolution({url, solutionId, operationId?})`** (CONSOLE_RUNTIME_SPEC
    §3, design plane) — bind to a solution to author its model + draft pages:
    fetch `model.get` (the whole model, hooks included — authoring them is the

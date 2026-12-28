@@ -16,7 +16,6 @@ function fakeClient() {
   const upload = vi.fn(async (_key: string, file: File): Promise<Descriptor> => ({ id: `real-${file.name}`, storage_key: `k/${file.name}`, name: file.name, mime: file.type, size: file.size, hash: 'h' }));
   const client = {
     sessionHasRecord: false,
-    markSessionRecord() { this.sessionHasRecord = true; },
     get accessToken() { return token; },
     setAccessToken: (t: string | null) => { token = t; },
     uploads: { upload, resolveUrl: async (key: string) => `https://get/${key}` },
@@ -71,7 +70,7 @@ describe('deferred uploads', () => {
     const { client } = fakeClient();
     const { host } = createPublicAccess(client, null);
     await host.confirmCode('row-1', '123456');
-    host.recordMade();
+    client.sessionHasRecord = true;
     expect(host.hasSession(true)).toBe(false);
     expect(host.hasSession(false)).toBe(true);
   });

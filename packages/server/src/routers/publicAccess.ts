@@ -1,7 +1,8 @@
 // The visitor's own calls (docs/PUBLIC_ACCESS.md §7.2): `open` (Part 2) — a
 // public app opened by its id alone, with no sign-in; `sendCode` and
 // `openPage` (Part 3) — the one-time code, and the 2-hour session a right
-// code starts.
+// code starts. And the magic link a visitor's create gets (Part 4): its key,
+// made in the run's transaction (router.ts), and its email.
 
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
@@ -102,12 +103,13 @@ const WRONG_CODE = 'That code is not right, or it has expired — ask for a new 
 /** The code's hash includes its row's id (§5). */
 const codeHash = (rowId: string, code: string) => sha256(`${rowId}:${code}`);
 /** 32 random bytes, base64url — a session token or a magic link key (§5). */
-export const newSecret = () => randomBytes(32).toString('base64url');
+const newSecret = () => randomBytes(32).toString('base64url');
 const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** The platform's standard wording (§8.2). Only the code is blanked when stored. */
+/** The platform's standard wording (§8.2, §9.1). Only the code, or the link,
+ *  is blanked when stored. */
 const codeEmail = (code: string) => ({
   subject: 'Your code',
   body: (shown: string) => `Your code is ${shown}.\n\nEnter it on the page to confirm your email address. It works once, within 10 minutes.\n\nIf you did not ask for it, ignore this email.`,
@@ -117,6 +119,12 @@ const codeEmail = (code: string) => ({
 const notAvailableEmail = (operationName: string, what: string) => ({
   subject: 'Please sign in instead',
   body: `Your email address was just entered in ${what} of ${operationName}. As a user of ${operationName}, please sign in and use your apps instead.\n\nIf this was not you, ignore this email.`,
+});
+
+/** `shown` is the link — blanked in the stored copy. */
+const magicLinkEmail = (operationName: string, activityName: string) => ({
+  subject: `Your link to ${operationName}`,
+  body: (shown: string) => `We have received what you sent in ${activityName}. Open it again at any time with this link:\n\n${shown}\n\nEach time, we will email you a code to confirm it is you. The link works until 30 days after you last used it.\n\nIf this was not you, ignore this email.`,
 });
 
 function emailDeps(ctx: AppContext) {
@@ -131,6 +139,45 @@ async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, c
 async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, what: string, to: string): Promise<void> {
   const email = notAvailableEmail(operationName, what);
   await sendPlatformEmail(emailDeps(ctx), { operationId, recordId: null, to, subject: email.subject, body: email.body, storedBody: email.body });
+}
+
+/** The Runtime's address. Checked before a form's code is sent and before a
+ *  visitor's create runs: a create whose link could not be made would leave
+ *  its visitor no way back to their record. */
+export function requireRuntimeUrl(ctx: AppContext): string {
+  const url = ctx.runtimeUrl !== undefined ? ctx.runtimeUrl : process.env.FLUXUS_RUNTIME_URL;
+  if (!url || !URL.canParse(url)) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address is not configured (FLUXUS_RUNTIME_URL)" });
+  return url;
+}
+
+/** A new magic link key (§5, §9.1), and what its row holds of it: the hash,
+ *  and 30 days. The key itself goes only in the email. */
+export function newMagicLinkKey(): { key: string; columns: { keyHash: string; keyExpiresAt: Date } } {
+  const key = newSecret();
+  return { key, columns: { keyHash: sha256(key), keyExpiresAt: new Date(Date.now() + KEY_MS) } };
+}
+
+/**
+ * Email the magic link (§9.1), after the create has committed. Never throws:
+ * the record is saved, and an answer saying otherwise would have the visitor
+ * send it again.
+ */
+export async function sendMagicLinkEmail(
+  ctx: AppContext,
+  link: { runtimeUrl: string; key: string; operationId: string; recordId: string; activityName: string; to: string },
+): Promise<void> {
+  try {
+    const url = new URL(link.runtimeUrl);
+    url.searchParams.set('access', link.key);
+    const op = await getOperation(ctx.db, link.operationId);
+    const email = magicLinkEmail(op.name, link.activityName);
+    await sendPlatformEmail(emailDeps(ctx), {
+      operationId: link.operationId, recordId: link.recordId, to: link.to,
+      subject: email.subject, body: email.body(url.toString()), storedBody: email.body('••••••'),
+    });
+  } catch (err) {
+    console.error(`[public access] the magic link email for record ${link.recordId} was not sent: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 /** The CAPTCHA, before anything else (§8.5). */
@@ -215,6 +262,7 @@ export const publicAccessRouter = t.router({
           return { publicAccessId: row.id };
         }
 
+        requireRuntimeUrl(ctx);
         const { app, operation: op } = await findPublicApp(ctx.db, input.appId);
         const host = await loadOperationHost(ctx.db, op.id, ctx.sink ?? consoleNotifySink, visitorBeforeCode, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
         host.useApp(app);

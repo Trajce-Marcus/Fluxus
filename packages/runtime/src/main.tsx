@@ -4,7 +4,8 @@ import { createHostAuth } from '@fluxus/client';
 import App from './App';
 import { SignIn } from './components/SignIn';
 import { PublicApp } from './components/PublicApp';
-import { initHost, initPublicHost } from './host';
+import { MagicLink } from './components/MagicLink';
+import { initHost, initPublicHost, openKeptMagicLink } from './host';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -18,6 +19,17 @@ async function boot(): Promise<void> {
     // A public app first (PUBLIC_ACCESS §7.4): `?app=` with no `?operation=`
     // tries the visitor's open; not available → the normal boot and sign-in.
     const params = new URLSearchParams(window.location.search);
+    // A magic link (§9.2): a code, then the app's page about its record.
+    const key = params.get('access');
+    if (key) {
+      const recordId = await openKeptMagicLink(key);
+      root.render(
+        <StrictMode>
+          <MagicLink accessKey={key} openedRecordId={recordId} />
+        </StrictMode>
+      );
+      return;
+    }
     const appId = params.get('app');
     if (appId && !params.has('operation') && (await initPublicHost(appId))) {
       root.render(

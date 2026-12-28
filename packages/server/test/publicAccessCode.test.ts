@@ -71,7 +71,7 @@ const blob: BlobStore = {
   remove: async (key) => { objects.delete(key); },
 };
 
-const base = (): AppContext => ({ db, roles: createDbRolesResolver(db), authConfigured: true, emailSender, captcha, blob });
+const base = (): AppContext => ({ db, roles: createDbRolesResolver(db), authConfigured: true, emailSender, captcha, blob, runtimeUrl: 'https://run.example' });
 const visitor = (accessToken?: string) => appRouter.createCaller({ ...base(), anonymous: true, accessToken: accessToken ?? null });
 const as = (user: ContextUser) => appRouter.createCaller({ ...base(), user });
 
@@ -85,6 +85,8 @@ async function confirmed(email = 'ann@example.com'): Promise<string> {
   await settleMessageSends();
   return (await visitor().publicAccess.openPage({ publicAccessId, code: lastCode() })).accessToken;
 }
+/** The magic link's key in the last email sent. */
+const lastKey = () => /https:\/\/run\.example\/\?access=([A-Za-z0-9_-]{43})\n/.exec(sent.at(-1)!.body)![1];
 const create = (token: string, attributes: Record<string, unknown> = { access_email: 'ann@example.com', note: 'Leaking roof' }) =>
   visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_create_enquiries', typeId: 'rt_enquiries', attributes });
 
@@ -297,16 +299,19 @@ describe('a magic link\'s key (§8.3)', () => {
   it('sendCode with the key emails a fresh code to the row; openPage with key and code answers the page about the record', async () => {
     const token = await confirmed();
     const { recordId } = await create(token);
+    await settleMessageSends();
+    const key = lastKey();
     const [row] = await db.select().from(publicAccess).where(eq(publicAccess.recordId, recordId!));
-    await db.update(publicAccess).set({ keyHash: sha256('the-key'), keyExpiresAt: new Date(Date.now() + 1000) }).where(eq(publicAccess.id, row.id));
+    await db.update(publicAccess).set({ keyExpiresAt: new Date(Date.now() + 60_000) }).where(eq(publicAccess.id, row.id));
 
-    const { publicAccessId } = await visitor().publicAccess.sendCode({ key: 'the-key', captchaToken: 'ok' });
+    const { publicAccessId } = await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
     await settleMessageSends();
     expect(publicAccessId).toBe(row.id);
     expect(sent.at(-1)!.to).toBe('ann@example.com');
-    // The code email belongs to no record, though the link is about one.
-    expect(await db.select().from(messages).where(eq(messages.recordId, recordId!))).toEqual([]);
-    const opened = await visitor().publicAccess.openPage({ publicAccessId, code: lastCode(), key: 'the-key' });
+    // The code email belongs to no record, though the link is about one:
+    // the record's only email is the link's own.
+    expect((await db.select().from(messages).where(eq(messages.recordId, recordId!))).map((m) => m.subject)).toEqual(['Your link to Bayside office']);
+    const opened = await visitor().publicAccess.openPage({ publicAccessId, code: lastCode(), key });
     expect(opened).toMatchObject({ recordId, opened: { app: { id: appId }, operationId: OP } });
     const [after] = await db.select().from(publicAccess).where(eq(publicAccess.id, row.id));
     expect(after.keyExpiresAt!.getTime() - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
@@ -320,6 +325,74 @@ describe('a magic link\'s key (§8.3)', () => {
     await settleMessageSends();
     expect(publicAccessId).toMatch(/^[0-9a-f-]{36}$/);
     expect(sent).toEqual([]);
+  });
+});
+
+describe('making the magic link (§9.1)', () => {
+  const rowOf = async (token: string) => (await db.select().from(publicAccess).where(eq(publicAccess.sessionHash, sha256(token))))[0];
+
+  it("a create that saves gives its record a key and emails the link; only the key's hash is kept, and the stored email has the link blanked", async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    await settleMessageSends();
+    expect(sent.at(-1)).toMatchObject({ to: 'ann@example.com', subject: 'Your link to Bayside office', fromName: 'Bayside Inspections' });
+    const key = lastKey();
+    const row = await rowOf(token);
+    expect(row).toMatchObject({ recordId, keyHash: sha256(key) });
+    expect(row.keyExpiresAt!.getTime() - Date.now()).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    const [stored] = await db.select().from(messages).where(eq(messages.recordId, recordId!));
+    expect(stored).toMatchObject({ entryId: null, status: 'sent' });
+    expect(stored.body).toContain('••••••');
+    expect(stored.body).not.toContain(key);
+    expect(stored.body).not.toContain('access=');
+  });
+
+  it('an activity on the record keeps the key and sends no link; a create that fails makes none', async () => {
+    const token = await confirmed();
+    await expect(create(token, { access_email: 'ann@example.com' })).rejects.toThrow(/Note is required/);
+    expect(await rowOf(token)).toMatchObject({ recordId: null, keyHash: null });
+    const { recordId } = await create(token);
+    await settleMessageSends();
+    const { keyHash } = await rowOf(token);
+    const emails = sent.length;
+    await visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_note_enquiries', typeId: 'rt_enquiries', recordId: recordId!, attributes: { note: 'More' } });
+    await settleMessageSends();
+    expect(sent.length).toBe(emails);
+    expect((await rowOf(token)).keyHash).toBe(keyHash);
+  });
+
+  it('deleting the record ends its link', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    await settleMessageSends();
+    const key = lastKey();
+    await db.delete(records).where(and(eq(records.operationId, OP), eq(records.id, recordId!)));
+    sent = [];
+    await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await settleMessageSends();
+    expect(sent).toEqual([]);
+  });
+
+  it('someone who has since become a user of the operation is told to sign in', async () => {
+    const token = await confirmed('dee@example.com');
+    await create(token, { access_email: 'dee@example.com', note: 'x' });
+    await settleMessageSends();
+    const key = lastKey();
+    await inviteUser(db, { email: 'dee@example.com' });
+    await addOpUser(db, { operationId: OP, email: 'dee@example.com' });
+    await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
+    await settleMessageSends();
+    expect(sent.at(-1)).toMatchObject({ to: 'dee@example.com', subject: 'Please sign in instead' });
+    expect(sent.at(-1)!.body).toContain('in Enquire of Bayside office');
+  });
+
+  it("with no Runtime address, a form is refused before a code is sent, and a create before it runs", async () => {
+    const token = await confirmed();
+    const unset = (accessToken: string | null) => appRouter.createCaller({ ...base(), anonymous: true, accessToken, runtimeUrl: null });
+    await expect(unset(null).publicAccess.sendCode(form('ann@example.com'))).rejects.toThrow(/FLUXUS_RUNTIME_URL/);
+    await expect(unset(token).activities.run({ operationId: OP, appId, activityId: 'act_create_enquiries', typeId: 'rt_enquiries', attributes: { access_email: 'ann@example.com', note: 'x' } }))
+      .rejects.toThrow(/FLUXUS_RUNTIME_URL/);
+    expect((await rowOf(token)).recordId).toBeNull();
   });
 });
 

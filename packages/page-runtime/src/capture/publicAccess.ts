@@ -17,8 +17,6 @@ export interface PublicAccessHost {
    *  the last 2 hours. One whose create has saved is about that record: it
    *  serves no other create, so the next enquiry asks for a new code. */
   hasSession(forCreate: boolean): boolean;
-  /** A create has saved in this session. */
-  recordMade(): void;
   /** The Turnstile site key; null when none is configured. */
   captchaSiteKey: string | null;
   /** Email a code for this form: its create activity and its values without
@@ -91,7 +89,6 @@ export function createPublicAccess(client: FluxusClient, captchaSiteKey: string 
 
   const host: PublicAccessHost = {
     hasSession: (forCreate) => client.accessToken !== null && !(forCreate && client.sessionHasRecord),
-    recordMade: () => client.markSessionRecord(),
     captchaSiteKey,
     async sendCode(activityId, values, waived, captchaToken) {
       const { publicAccessId } = await client.sendCode({ activityId, attributes: values, waived, captchaToken });

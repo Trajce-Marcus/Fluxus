@@ -7,7 +7,8 @@
 // adapter identity never changes — hosts wire their engine and subscriptions
 // to it once and refresh flows through Store.subscribe.
 
-import { createTRPCClient, httpBatchLink, TRPCClientError } from '@trpc/client';
+import { createTRPCClient, httpBatchLink, TRPCClientError, type TRPCLink } from '@trpc/client';
+import { observable } from '@trpc/server/observable';
 import { MemoryAdapter, PUBLIC_ROLE } from '@fluxus/engine';
 import type {
   ActivityHistoryEntry,
@@ -50,11 +51,40 @@ export type { AuthSession, HostAuth } from './auth';
 // inferred type stays the plain tRPC one every class here already depends on.
 const perfOf = new WeakMap<object, BrowserPerf>();
 
-function createTrpc(url: string, getToken?: () => Promise<string | null>, getAccess?: () => string | null) {
+/** A visitor's session as the client holds it (PUBLIC_ACCESS §7.4). */
+interface VisitorAccess {
+  /** What every call sends. */
+  token: string | null;
+  /** Opened from a magic link: the session about the link's record. */
+  link: string | null;
+  /** Told when the server says the link's session has ended. */
+  onLinkEnded: ((call: 'query' | 'mutation') => void) | null;
+}
+
+/** Notices the server saying a magic link's session has ended (its
+ *  `SESSION_ENDED`), whichever call it was said to. */
+function linkEndedLink(access: VisitorAccess): TRPCLink<AppRouter> {
+  return () => ({ op, next }) => observable((observer) => {
+    const sub = next(op).subscribe({
+      next: (value) => observer.next(value),
+      error: (err) => {
+        const code = (err as { data?: { code?: string } }).data?.code;
+        if (access.link !== null && access.token === access.link && op.type !== 'subscription'
+          && code === 'UNAUTHORIZED' && /session has ended/i.test(err.message)) access.onLinkEnded?.(op.type);
+        observer.error(err);
+      },
+      complete: () => observer.complete(),
+    });
+    return () => sub.unsubscribe();
+  });
+}
+
+function createTrpc(url: string, getToken?: () => Promise<string | null>, access?: VisitorAccess) {
   const perf = new BrowserPerf();
   const client = createTRPCClient<AppRouter>({
     links: [
       perfLink(perf),
+      ...(access ? [linkEndedLink(access)] : []),
       httpBatchLink({
         url,
         // Bearer JWT on every call (RBAC_DESIGN §0.1) — resolved per request
@@ -68,11 +98,10 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, getAcc
         headers: async ({ opList }) => {
           const token = await getToken?.();
           // A visitor's session token (PUBLIC_ACCESS §7.1), once it has one.
-          const access = getAccess?.();
           const trace = opList.map((o) => o.context?.fluxusTrace).find((t): t is string => typeof t === 'string');
           return {
             ...(token ? { authorization: `Bearer ${token}` } : {}),
-            ...(access ? { 'x-fluxus-access': access } : {}),
+            ...(access?.token ? { 'x-fluxus-access': access.token } : {}),
             ...(trace ? { 'x-fluxus-trace': trace } : {}),
           };
         },
@@ -941,7 +970,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    */
   visitor = false;
   /** A visitor's session token, sent as `x-fluxus-access` on every call. */
-  private access: { token: string | null } = { token: null };
+  private access: VisitorAccess = { token: null, link: null, onLinkEnded: null };
 
   get accessToken(): string | null {
     return this.access.token;
@@ -950,11 +979,34 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   /** Told whenever the session token changes — the Runtime keeps it for the tab. */
   onAccessToken: ((token: string | null) => void) | null = null;
 
-  /** Hold the session token a right code gave, or drop it (null). */
+  /** Hold the session token a right code gave, or drop it (null). On a page
+   *  opened from a magic link, dropping one goes back to the link's own. */
   setAccessToken(token: string | null): void {
+    if (token === null && this.access.link !== null) {
+      this.setLinkSession(this.access.link);
+      return;
+    }
     this.access.token = token;
     this.sessionHasRecord = false;
     this.onAccessToken?.(token);
+  }
+
+  /**
+   * This client's page is open from a magic link (PUBLIC_ACCESS §9.2), in this
+   * session: about the link's record, so a create asks for a new code. That
+   * code starts a session of its own, for the new record; once it has saved,
+   * the page goes back to this one.
+   */
+  setLinkSession(token: string): void {
+    this.access.link = token;
+    this.access.token = token;
+    this.sessionHasRecord = true;
+  }
+
+  /** Told when the magic link's session has ended, and by which kind of call:
+   *  the host asks for a fresh code, then calls `setLinkSession`. */
+  set onLinkSessionEnded(fn: ((call: 'query' | 'mutation') => void) | null) {
+    this.access.onLinkEnded = fn;
   }
 
   /** Whether a create has saved in this session: it is about that record from
@@ -962,8 +1014,13 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   sessionHasRecord = false;
 
   /** A create has saved. The session stays for the open page, but is not kept
-   *  for the tab: a reload starts afresh. */
-  markSessionRecord(): void {
+   *  for the tab: a reload starts afresh. On a page opened from a magic link,
+   *  the page goes back to the link's session. */
+  private markSessionRecord(): void {
+    if (this.access.link !== null) {
+      this.setLinkSession(this.access.link);
+      return;
+    }
     this.sessionHasRecord = true;
     this.onAccessToken?.(null);
   }
@@ -994,8 +1051,8 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    * answer); the host then boots the ordinary way.
    */
   static async openPublic(options: { url?: string; appId: string; accessToken?: string | null }): Promise<FluxusClient | null> {
-    const access = { token: options.accessToken ?? null };
-    const trpc = createTrpc(options.url ?? DEFAULT_URL, undefined, () => access.token);
+    const access: VisitorAccess = { token: options.accessToken ?? null, link: null, onLinkEnded: null };
+    const trpc = createTrpc(options.url ?? DEFAULT_URL, undefined, access);
     let opened;
     try {
       opened = await trpc.publicAccess.open.query({ appId: options.appId });
@@ -1003,6 +1060,31 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       if (err instanceof TRPCClientError && err.data?.code === 'NOT_FOUND') return null;
       throw err;
     }
+    return FluxusClient.fromOpened(trpc, access, opened);
+  }
+
+  /** Ask for a fresh code to open a magic link (PUBLIC_ACCESS §8.3). The
+   *  answer is the same whether or not the link is still good. */
+  static async sendMagicLinkCode(options: { url?: string; key: string; captchaToken: string }): Promise<{ publicAccessId: string }> {
+    return createTrpc(options.url ?? DEFAULT_URL).publicAccess.sendCode.mutate({ key: options.key, captchaToken: options.captchaToken });
+  }
+
+  /**
+   * Open a magic link with the code it sent (PUBLIC_ACCESS §8.3, §9.2): its
+   * app, as `openPublic` gives it, in a session about its record. Throws the
+   * server's message on a wrong or expired code.
+   */
+  static async openMagicLink(options: { url?: string; key: string; publicAccessId: string; code: string }): Promise<{ client: FluxusClient; recordId: string; accessToken: string }> {
+    const access: VisitorAccess = { token: null, link: null, onLinkEnded: null };
+    const trpc = createTrpc(options.url ?? DEFAULT_URL, undefined, access);
+    const { accessToken, recordId, opened } = await trpc.publicAccess.openPage.mutate({ publicAccessId: options.publicAccessId, code: options.code, key: options.key });
+    if (!opened || recordId === null) throw new Error('This link is not available');
+    const client = FluxusClient.fromOpened(trpc, access, opened);
+    client.setLinkSession(accessToken);
+    return { client, recordId, accessToken };
+  }
+
+  private static fromOpened(trpc: Trpc, access: VisitorAccess, opened: Awaited<ReturnType<Trpc['publicAccess']['open']['query']>>): FluxusClient {
     const model = opened.model;
     const client = new FluxusClient(
       trpc, opened.operationId, opened.solutionId, model, new MemoryAdapter(model),
@@ -1245,7 +1327,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    */
   async runActivity(input: RunInput): Promise<RunActivityResult> {
     try {
-      return (await this.trpc.activities.run.mutate({
+      const result = (await this.trpc.activities.run.mutate({
         operationId: this.operationId,
         ...this.viaApp,
         activityId: input.activityId,
@@ -1255,6 +1337,12 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
         waived: input.waived,
         acknowledgedWarnings: input.acknowledgedWarnings,
       })) as RunActivityResult;
+      // Here, not in the form: the page reads again as soon as this answers,
+      // and on a magic link's page it must read in the link's session.
+      if (this.visitor && result.status === 'done' && this.model.activities.find((a) => a.id === input.activityId)?.record_map === 'CREATE') {
+        this.markSessionRecord();
+      }
+      return result;
     } finally {
       await this.refresh();
     }

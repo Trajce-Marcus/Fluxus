@@ -366,7 +366,6 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         setPending({ warnings: result.warnings, captured: payload, waived: capturedWaived });
       } else {
         setPending(null);
-        if (activity.record_map === 'CREATE') publicAccess?.recordMade();
       }
     } catch (err) {
       // fail() in a hook and constraint violations (required/unique/immutable)
@@ -374,7 +373,11 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       setPending(null);
       if (publicAccess && isSessionEnded(err)) {
         publicAccess.endSession();
-        setSubmitError('Please confirm your email again — submit for a new code');
+        // Only a create is confirmed by this form; for anything else the page
+        // was opened from a magic link, and the host asks for the code.
+        setSubmitError(activity.record_map === 'CREATE'
+          ? 'Please confirm your email again — submit for a new code'
+          : 'Your session had ended — once your email is confirmed, submit again');
       } else {
         setSubmitError(err instanceof Error ? err.message : String(err));
       }

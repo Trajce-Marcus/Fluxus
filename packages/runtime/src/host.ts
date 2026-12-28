@@ -100,21 +100,22 @@ export function dropScroll(): void {
   pendingScroll = null;
 }
 
-/** Where a visitor's session token is kept: this tab only (PUBLIC_ACCESS §7.4). */
-const accessKey = (appId: string) => `fluxus:runtime:access:${appId}`;
+/** Where a visitor's session is kept: this tab only (PUBLIC_ACCESS §7.4) —
+ *  the token by its app's id, or a magic link's session by its key. */
+const accessKey = (of: string) => `fluxus:runtime:access:${of}`;
 
-export function keptAccessToken(appId: string): string | null {
+export function keptAccessToken(of: string): string | null {
   try {
-    return window.sessionStorage.getItem(accessKey(appId));
+    return window.sessionStorage.getItem(accessKey(of));
   } catch {
     return null;
   }
 }
 
-export function keepAccessToken(appId: string, token: string | null): void {
+export function keepAccessToken(of: string, token: string | null): void {
   try {
-    if (token) window.sessionStorage.setItem(accessKey(appId), token);
-    else window.sessionStorage.removeItem(accessKey(appId));
+    if (token) window.sessionStorage.setItem(accessKey(of), token);
+    else window.sessionStorage.removeItem(accessKey(of));
   } catch {
     // No storage (a private window): the session lasts as long as the page.
   }
@@ -133,17 +134,63 @@ export async function initPublicHost(appId: string): Promise<boolean> {
     accessToken: keptAccessToken(appId),
   });
   if (!opened) return false;
-  client = opened;
   // The session token a right code gives is kept for this tab (§7.4).
-  client.onAccessToken = (token) => keepAccessToken(appId, token);
+  opened.onAccessToken = (token) => keepAccessToken(appId, token);
+  hostPublic(opened);
+  return true;
+}
+
+export const captchaSiteKey: string | null = import.meta.env.VITE_FLUXUS_TURNSTILE_SITE_KEY ?? null;
+
+function hostPublic(opened: FluxusClient): void {
+  client = opened;
   pageRuntime = createPageRuntime({
     client,
-    captchaSiteKey: import.meta.env.VITE_FLUXUS_TURNSTILE_SITE_KEY ?? null,
+    captchaSiteKey,
     openApp: () => { throw new Error('Opening another app is not available here'); },
     goBack: () => window.history.back(),
     canGoBack: () => historyDepth() > 0,
   });
-  return true;
+}
+
+// ── A magic link (PUBLIC_ACCESS §9.2) ────────────────────────────────────────
+
+interface KeptLink { appId: string; recordId: string; token: string }
+
+/** Email a fresh code for the link; answers the id the code is confirmed with. */
+export async function sendMagicLinkCode(key: string, captchaToken: string): Promise<string> {
+  return (await FluxusClient.sendMagicLinkCode({ url: import.meta.env.VITE_FLUXUS_API_URL, key, captchaToken })).publicAccessId;
+}
+
+/** The link's session kept from earlier in this tab: its page is opened with
+ *  no new code, and its record's id answered. Null when there is none. Whether
+ *  it has ended is the server's to say, on the page's first call. */
+export async function openKeptMagicLink(key: string): Promise<string | null> {
+  let kept: KeptLink;
+  try {
+    kept = JSON.parse(keptAccessToken(key) ?? 'null') as KeptLink;
+  } catch {
+    return null;
+  }
+  if (!kept) return null;
+  const opened = await FluxusClient.openPublic({ url: import.meta.env.VITE_FLUXUS_API_URL, appId: kept.appId });
+  if (!opened) return null;
+  opened.setLinkSession(kept.token);
+  hostPublic(opened);
+  return kept.recordId;
+}
+
+/**
+ * Confirm the link's code: its record's id. The first time this opens the
+ * page's client; when the page is already open (its session had ended), the
+ * open client carries on in the new session, so a half-filled form stays.
+ */
+export async function confirmMagicLink(key: string, publicAccessId: string, code: string, pageOpen: boolean): Promise<string> {
+  const link = await FluxusClient.openMagicLink({ url: import.meta.env.VITE_FLUXUS_API_URL, key, publicAccessId, code });
+  keepAccessToken(key, JSON.stringify({ appId: link.client.apps[0].id, recordId: link.recordId, token: link.accessToken } satisfies KeptLink));
+  if (pageOpen) client.setLinkSession(link.accessToken);
+  else hostPublic(link.client);
+  return link.recordId;
 }
 
 export async function initHost(auth?: HostAuth): Promise<void> {

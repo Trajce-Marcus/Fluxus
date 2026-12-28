@@ -2,7 +2,7 @@
 
 Direction agreed with the user 2026-12-26 to 2026-12-28; rewritten as the
 build spec 2026-12-28 and folded after its cold review the same day.
-**Parts 1, 5, 2 and 3 built 2026-12-28; Parts 4 and 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
+**Parts 1, 5, 2 and 3 built 2026-12-28, Part 4 on 2026-12-29; Part 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
 history (996366f, 4b8a009, 25ff7b3).
 
 **Still to check before going live** (not before building): §4 C and D.
@@ -418,11 +418,24 @@ key; the row gains `record_id` (the run's `recordId`), `key_hash`,
 standard wording with `?access=<key>`, a `messages` row with the record id and
 no entry id, the link blanked in the stored body.
 
+The link starts with the Runtime's address, which the server is told by
+`FLUXUS_RUNTIME_URL` (§13). Unset, a form is refused before its code is sent,
+and a visitor's create before it runs. A failure sending the email after the
+commit is logged, never answered: the record is saved.
+
 ### 9.2 The page
 
 The app's ordinary page, opened about the row's record, through 7.3's rules.
 Its forms and actions are the ordinary ones; the code screen before it is the
 Runtime's.
+
+- **The session ends while the page is open:** the code screen comes back over
+  the page. If sending was refused, the page and its half-filled form stay; if
+  reading was, the page is opened again.
+- **A create form on this page** (a new enquiry) asks for its own code and runs
+  in its own session; once saved, the page is back in the link's session. Left
+  unfinished after its code, the page answers "Record access denied" until it
+  is reloaded.
 
 ## 10. Part 5 — Reference fields not read-checked
 
@@ -492,6 +505,17 @@ session gains its record in Part 3 (the key and link email stay Part 4), so
 the one-record rule holds from Part 3; `sendCode` and `openPage` with a key
 (§8.3) are built in Part 3, tested with keys put in directly; the Console's
 Messages shows a platform email as sent by "Fluxus", record "no record".
+
+Made while building Part 4 (check these): **`FLUXUS_RUNTIME_URL`**, a new
+setting on the server — nothing told it the Runtime's address, and the link
+needs it (named after the Console's `VITE_FLUXUS_RUNTIME_URL`); the link email
+— subject "Your link to <operation>", body "We have received what you sent in
+<activity name>. Open it again at any time with this link: … Each time, we
+will email you a code to confirm it is you. The link works until 30 days after
+you last used it. If this was not you, ignore this email."; opening a link
+sends the code as soon as the Turnstile check passes, with no button; the code
+screen adds "If none arrives, this link may have expired", shown whether or
+not it has; the two behaviours listed in §9.2.
 
 Since (check these): `context.user.id` is `visitor` before the code; a second
 tab's code ends the first tab's session; the link email has no entry id; a

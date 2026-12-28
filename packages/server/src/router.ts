@@ -64,7 +64,7 @@ import {
   userRolesRouter,
   usersRouter,
 } from './routers/users';
-import { publicAccessRouter } from './routers/publicAccess';
+import { newMagicLinkKey, publicAccessRouter, requireRuntimeUrl, sendMagicLinkEmail } from './routers/publicAccess';
 import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { publicListFindings } from './publicAccess';
 import { normaliseEmail } from './users/types';
@@ -1472,8 +1472,10 @@ export const appRouter = t.router({
           // equal to the email the code went to; anything else only on the
           // session's record; files their own uploads, or already on that
           // record, at their real size.
+          let magicLink: { runtimeUrl: string; key: string; recordId: string } | null = null;
           if (visitor && session) {
             if (activity.record_map === 'CREATE') {
+              requireRuntimeUrl(ctx);
               if (session.recordId !== null) {
                 throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
               }
@@ -1549,15 +1551,18 @@ export const appRouter = t.router({
                 condition,
               }));
             // A visitor's create that saved: in the same transaction the
-            // session gains its record (§5 step 3) — from now on it is about
-            // that record, and creates are refused. Conditional, so two
-            // creates in one session cannot both win.
+            // session gains its record and the record its magic link key (§5
+            // step 3, §9.1) — from now on it is about that record, and creates
+            // are refused. Conditional, so two creates in one session cannot
+            // both win.
             if (session && activity.record_map === 'CREATE' && result.status === 'done' && result.recordId) {
+              const { key, columns } = newMagicLinkKey();
               const [gained] = await host.store.connection.update(publicAccess)
-                .set({ recordId: result.recordId })
+                .set({ recordId: result.recordId, ...columns })
                 .where(and(eq(publicAccess.id, session.id), isNull(publicAccess.recordId)))
                 .returning({ id: publicAccess.id });
               if (!gained) throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
+              magicLink = { runtimeUrl: requireRuntimeUrl(ctx), key, recordId: result.recordId };
             }
           } catch (err) {
             // An activity run is all or nothing (FILES_AND_AUTOMATION_ENTRIES
@@ -1574,6 +1579,9 @@ export const appRouter = t.router({
             return result;
           }
           await withSpan('write_back', activity.id, () => host.store.commit(), (counts) => ({ ...counts }));
+          if (magicLink && session) {
+            await sendMagicLinkEmail(ctx, { ...magicLink, operationId: input.operationId, activityName: activity.name, to: session.email });
+          }
           return result;
         } catch (err) {
           rethrow(err);
