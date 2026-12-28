@@ -48,6 +48,13 @@ connectors and machine credentials, components over their own backend, the
 Catalogue and the commercial layer, building by AI assistance. Each is in the
 blueprint with what it waits for.
 
+**Configuration change management** (raised by the user, 2026-12-28; not yet
+discussed): a review-then-deploy process for configuration changes — what
+applies to orgs, people and operations (adding or removing roles, grants, how
+things are set up) — as code changes have for the platform. Releases and
+pinning (blueprint *Versioning and upgrades*) cover a solution's model and
+pages, not these settings.
+
 ## Built, in order
 
 | When | What | Record |

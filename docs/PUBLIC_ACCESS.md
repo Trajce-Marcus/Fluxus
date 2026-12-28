@@ -30,10 +30,11 @@ author's, from a hook, when it suits.
   anyone.
 - **A page may carry it as its default role**, so an app made from the page
   starts public.
-- **It may go on a record type's read list** — the author's choice (2026-12-26).
-  On its own it lets anyone read every record of the type, e.g. a published
-  price list; for a magic link's record, §6's built-in rule narrows it. The
-  Console warns when it is added.
+- **It can never go on a record type's read list** (the user, 2026-12-28 —
+  reverses "the author's choice", 2026-12-26). The server refuses the grant,
+  so a mistake cannot open a type to the internet. A visitor gets a record only
+  two ways: the one record a magic link points to (§6), or a GET marked
+  **Reads all records** (e.g. a price list, §7).
 - **Never granted to a person.** Role grants refuse it.
 - **A solution may not declare its own role with that id.**
 - **Menus are authoring.** A menu item pointing at a public app shows to every
@@ -51,8 +52,14 @@ declares no roles (`projection.ts:50`); `mayRunApp` and the menu
 - The **Runtime** opens public apps without sign-in. No separate app — one
   place, no redirects, no confusion between addresses. The server stays the
   real gate.
-- **A signed-in user opening a public page** uses it as themselves, as
-  authored — nothing special: no code, no magic link.
+- **Signed in or not makes no difference on a public app** (the user,
+  2026-12-28 — reverses "a signed-in user uses it as themselves, as
+  authored", 2026-12-27). Everyone there is a visitor holding Public user;
+  the caller's own roles are never used. Reading works for everyone;
+  submitting goes through the code email, where an email that belongs to a
+  user of this operation gets "not available to existing users" instead of a
+  code (§6). Magic links work the same way.
+  One path, nothing extra to build.
 - **The links show no operation id.** A public app's link carries only the
   app's id (unique across operations); a magic link carries only its key. The
   server works out the operation from either.
@@ -75,8 +82,8 @@ build spec:
    confirmed.
 4. **Call the page's GETs**, filtered by read conditions (§7).
 5. **Upload files**, only after the email is confirmed (§8).
-6. **In link mode** (§6): only calls naming the link's page and the link's
-   record.
+6. **On a public page opened from a magic link** (§6): only calls naming the
+   link's page and the link's record.
 
 - The session's sign-in setting stays "configured": with it off, every check
   falls open (`gates.ts:21-24`, `apps.ts:223`, `projection.ts:46`).
@@ -91,20 +98,25 @@ build spec:
 
 1. The visitor opens the page from its link, e.g. on the business's home page,
    fills it in and submits.
-2. **Nothing is saved.** The server emails a one-time code to the address they
-   gave and answers with a **sealed note**: the code scrambled, the email, an
-   expiry of 10 minutes, and a seal so it cannot be altered. The browser keeps
-   the filled-in form. The page shows "enter the 6-digit code we emailed you".
-   No table (the user, 2026-12-27).
-3. They enter the code. The browser sends the code, the note and the form
-   again; the server checks the seal and the expiry, scrambles the typed code
-   the same way and compares. The email is now confirmed, and the activity
-   runs.
+2. **The submission is not saved.** The server emails a one-time code to the
+   address in the form's `access_email` field and adds a row to the **`public_access` table** (below):
+   the email, the app, the code's hash, an expiry of 10 minutes, and a count of
+   wrong tries. The browser keeps the filled-in form. The page shows "enter the
+   6-digit code we emailed you" (the user, 2026-12-28 — reverses "a sealed
+   note, no table", 2026-12-27).
+3. They enter the code. The browser sends the code and the form again; the
+   server finds the row, checks the expiry and the tries, hashes the typed code
+   and compares. A wrong code adds a try; too many locks the row. A right code
+   is cleared from the row, so it works once. The email is now confirmed, and
+   the activity runs.
 4. **An existing user gives nothing away and gets nothing** (the user,
    2026-12-27). The page always says a code has been sent. If the email belongs
-   to a user, the email says they already have an account and to log in — no
-   code — and the submission is discarded. Irritating the first time, but
-   right.
+   to a user **of this operation** (the user, 2026-12-28 — not this org, not
+   any Fluxus user), the email says this function is not available to existing
+   users of the operation, only to the public — no code — and the submission
+   is discarded. Exact wording: build spec (the user, 2026-12-28 — replaces
+   "log in"). Anyone else, including a Fluxus user elsewhere or an org user
+   outside this operation, is an ordinary visitor and gets the code.
 
 **The code email holds only the code** — none of the visitor's text — so an
 unconfirmed address can never carry content through the platform's sender.
@@ -120,46 +132,104 @@ both the identifier and the password for one record.
   create activity, the platform makes the key and fills it on **the record that
   activity created** — not on records its hooks create. No authoring (the user,
   2026-12-27).
-- **Stored in new platform columns on `records`**, beside `custom_fields`:
-  the key's hash, the confirmed email, and the key's expiry. Empty on every
-  other record; never shown in the Console or on pages; only the server reads
-  them, to find the record when a link is used (the user, 2026-12-27; new
-  schema, approved).
+- **Stored in the `public_access` table, not on `records`** (the user,
+  2026-12-28 — reverses "new platform columns on `records`", 2026-12-27): the
+  row made when the code was asked for gains the record id, the key's hash and
+  the key's expiry. Nothing about the link sits on a record row, so no record
+  read can carry it; only the server reads the table, to find the record when
+  a link is used.
+- **The link knows its app** (the user, 2026-12-28): the row holds the id of
+  the app the link opens. The form app's definition names that app (a public
+  app whose start page is about the created record); its id is copied into the
+  row when the key is made, so a link keeps opening what it was made for even
+  if the form app is later changed. App ids are unique across operations, so
+  the server gets the operation from it too.
 - **Emailed by the platform**, automatically, in standard wording — no
   authoring (the user, 2026-12-27).
-- **Each use asks for a fresh one-time code** (the same sealed note) emailed to
-  the record's email. A forwarded or leaked link is useless without the inbox.
-  If that email now belongs to a user, the email says to log in instead.
+- **Each use asks for a fresh one-time code**, written into the same row
+  (tries reset) and emailed to the row's email. A forwarded or leaked link is useless without the inbox.
+  If that email now belongs to a user of this operation, the email says the
+  link is not available to existing users instead.
 - **Expires 30 days** after it was last emailed or used — renewed each time —
   so an active visitor keeps access and a forgotten link dies (the user,
   2026-12-27).
 - **The hook is free afterwards** — keep the record, create a job from it, or
-  delete it. If the record carrying the key is deleted, the link dies with it;
+  delete it. If the record carrying the key is deleted, its row goes with it
+  (the record id is a foreign key) and the link dies;
   an author who wants the link to live keeps that record. A way for a hook to
   move the key can come when a real case needs it.
 
-**Link mode** — the special mode a magic link opens (the user, 2026-12-27):
+**The `public_access` table** (the user, 2026-12-28; name approved — its
+columns need the user's OK in the build spec). One row is one visitor's
+access, from the moment they ask for a code:
+
+1. **Code asked for:** the email, the app, the code's hash, its expiry, the
+   wrong-tries count. No record id yet.
+2. **Code confirmed:** the activity runs; the code is cleared; the row gains
+   the record id, the key's hash and the key's expiry — it is now the magic
+   link.
+3. **Each later use of the link:** a fresh code in the same row, tries reset.
+
+**Columns** (the user, 2026-12-28): `id`, `operation_id`, `app_id`, `email`,
+`code_hash` (empty once used), `code_expires_at`, `code_tries`, `record_id`
+(empty until confirmed), `key_hash` (unique index), `key_expires_at`,
+`created_at`.
+
+The record id is empty until step 2, then a foreign key to `records` (deleting
+the record deletes the row). The key's hash has a unique index. Rows whose code
+expired unconfirmed are deleted. The code hash never leaves the server, so the
+cold review's sealed-note gaps (offline cracking, replay, nothing binding the
+code to the form or email) do not arise.
+
+**The visitor's email is the author's** (the user, 2026-12-28). The platform
+supplies no email field and marks none: the author adds an attribute named
+**`access_email`** to the form, and the platform reads it by that name. Not
+plain `email`, because attributes are shared across a solution's activities and
+a contact's or conveyancer's `email` would silently become the address the
+code goes to.
+
+- **Checked when the public app is saved:** every activity on a public app's
+  list must have `access_email`, unless that app is a form app's named link
+  app — on a page opened from a magic link the email is already confirmed and held in the link's
+  row. The server checks again when the activity runs.
+- **Only forms need it.** A page a visitor only reads (e.g. a price list) runs
+  nothing: no code, no email, no `public_access` row. It reads through the
+  page's GETs (§5, §7).
+- Public access is for lightweight cases; anything more is done as a user,
+  through the app in the ordinary way (the user).
+
+**A public page opened from a magic link** (the user, 2026-12-27; no name of
+its own — it is a public page, 2026-12-28, the user):
 
 - **One page about one record**, nothing else: no menu, no navigation. The link
   names its page and its record; a visitor with several links opens each
   separately.
 - **The server answers only calls naming the link's page and the link's
-  record.** Every Runtime call already names both; in link mode any other
+  record.** Every Runtime call already names both; any other
   value is refused. That is the check — record ids are not secret (they appear
   in page links, references and emails), so they cannot be trusted alone.
-- **Reading:** what that page shows of its record, including records it points
-  to (e.g. its quote). Built in — the author writes no read condition. Public
-  user goes on the record type's read list so the page may show it at all.
+- **Reading:** the page's record, through the page's record GET
+  (PAGE_RECORD_DATA). Built in — the author writes no read condition and grants
+  Public user nothing (§3): the link's key is what allows that one record.
+  Records it points to (e.g. its quote) come through the same GET marked
+  Reads all records; the server still allows only the link's record id.
 - **Running:** the activities on that page's list, on that record, with their
   conditions. Who may do what is authoring: e.g. inspections' Accept Quote is
   Admin-only today and is changed in the inspections spec when needed.
 
-**Staying anonymous, or becoming a user** (the user, 2026-12-27). Visitor mode
+**Staying anonymous, or becoming a user** (the user, 2026-12-27). Visitor access
 is general, not tied to quotes: a visitor may be tracked all the way through
 anonymously. Turning one into a user is the author's, at the point they
 choose, from a hook, through a **platform service** called like any other: it
-adds the person to this operation with the role the hook names, and the
-activity history records it. Their magic links stop working; from then on they
+adds the person to this operation with the roles the hook names — any
+declared role (not Public user, which is never granted to a person, §3) — and
+the activity history records it. **No guard on which roles** (the user,
+2026-12-28): the author decides how much is automatic — create the user at
+once, or after a further registration form whose hook completes it, or leave
+it to an operation admin. Authors are trusted; guarding each such power would
+add up to a great deal of complexity. This is a deliberate exception to the
+admin tiers (`gates.ts:1-15`: org admins decide who gets in, operation admins
+what they may do): a solution's hooks may do both. Their magic links stop working; from then on they
 sign in with a **sign-in link** (an emailed link, no password) — the name kept
 apart from "magic link" (the user, 2026-12-27). Whether our sign-in provider
 supports sign-in links: not checked.
@@ -167,15 +237,24 @@ supports sign-in links: not checked.
 ## 7. GETs on public pages
 
 GETs are filtered at the source by read conditions (RECORD_READ_CONDITIONS
-§4a): a public page's GET returns only what Public user may read — nothing of
-a type not on its read list — and in link mode only the link's record. A GET
-marked **Reads all records** is not filtered; on a public page it should return
+§4a). Public user reads no record type (§3), so a public page's GET returns
+nothing unless it is marked **Reads all records** — or, on a page opened from a
+magic link, it is the page's record GET for the link's record (§6). A GET
+marked Reads all records is not filtered; on a public page it should return
 only the fields it needs (e.g. free booking times), and those are the GETs to
 review.
 
-A submission referencing a record type Public user cannot read is refused
-(`router.ts:1452`); a record picker on a public form needs Public user on that
-type's read list, or a GET marked to read all.
+**Reference fields are not read-checked** (the user, 2026-12-28, for everyone,
+not only visitors): a reference on an activity's form may name any existing
+record of its type, and an update form shows the referenced record's name
+whatever the caller may read. The author put the field on the form; that
+grants it. A record picker on a public form takes its choices from its GET (a
+Reads-all-records one on a public page); the server re-runs that GET at
+submission and refuses a value not among its choices. A reference with no GET
+is a typed id, and stopping a wrong one is the hook's job — as for record-level
+reads today (RECORD_READ_CONDITIONS §4 "Records named in an action's
+answers"). Changes `router.ts:1453-1457` (the type check goes) and
+`activities.activityValues`' labels (PAGE_RECORD_DATA §4). Not built.
 
 ## 8. Files (the user, 2026-12-27)
 
@@ -203,11 +282,12 @@ person; the id lives in the page's code.
   allows is not checked) — on asking for a code, confirming one, uploads and
   public calls generally. A counter table in the server only if the plan can't
   (the user, 2026-12-27).
-- **Guessing a code:** with no table, wrong tries cannot be counted per code;
-  the 10-minute expiry and the rate limit cap them (about 100 tries in a
-  million). A codes table, which could count tries and also hold a record of
-  who asked, when and for which email, can come later if needed (the user,
-  2026-12-27).
+- **Guessing a code:** wrong tries are counted on the code's row in the
+  `public_access` table (§6), and too many lock it; the 10-minute expiry and the
+  rate limit cap them further. The row also records who asked, when and for
+  which email (the user, 2026-12-28). Guessing a magic link's key is not
+  practical (long and random); a wrong key matches no row, and the rate limit
+  covers it.
 - **CAPTCHA** (e.g. Cloudflare Turnstile) on asking for a code and on running
   an activity; tokens are single-use, and `activities.run` takes a fixed input
   shape (`router.ts:1338-1356`) — how it travels: build spec.
@@ -228,14 +308,21 @@ email (who, when, outcome). `messages` today requires a record and an activity
 history entry (`schema.ts:542-543`); a code email is sent before any record
 exists, so `messages` allows an email with no record (the user, 2026-12-27).
 
+**The code and the link are blanked out of what is stored** (the user,
+2026-12-28): admins see who was emailed, when, and whether it was delivered
+(`messages.forRecord`, `messages.list`), never a usable code or link — an admin
+must not be able to sign in as a visitor. Not storing them was not chosen:
+nobody could then check that a code or link email went out.
+
 ## 11. Left for the build spec
 
 1. The exact list of calls a visitor session may make (§5), and the
    anonymous connect path (`FluxusClient.connect`'s five calls,
    `client/src/index.ts:909-921`).
-2. The sealed note's format and signing key; the CAPTCHA's mechanics.
-3. Column names for the key's hash, email and expiry; `messages` columns made
-   optional.
+2. How many wrong tries lock a code's row, and for how long; when expired
+   rows are deleted; the CAPTCHA's mechanics.
+3. ~~The `public_access` table's column names~~ — approved 2026-12-28 (§6);
+   `messages` columns made optional.
 4. Whether our Vercel plan's firewall covers the rate limits.
 5. Whether our sign-in provider supports sign-in links.
 6. The platform service that turns a visitor into a user — its name, and how
@@ -274,13 +361,36 @@ exists, so `messages` allows an email with no record (the user, 2026-12-27).
   hand the record to someone else.
 - **Telling a visitor "please log in" on the page, before any code:** would let
   anyone test which emails have accounts.
-- **Holding the waiting submission and code in a table:** the browser keeps
-  the form and a sealed note carries the code.
+- **Holding the waiting submission in a table:** the browser keeps the form.
+- **A sealed note instead of a table for the code** (chosen 2026-12-27,
+  reversed 2026-12-28 — the user): the note needed a server-secret keyed hash,
+  could be replayed for many submissions, bound nothing to the form or email,
+  and could not count wrong tries. The table fixes all four.
+- **Operation admins choosing which roles a hook may give** (Claude's
+  suggestion, 2026-12-28): not chosen — authors are trusted, and a guard per
+  power adds up.
+- **Public user on a record type's read list** (chosen 2026-12-26, reversed
+  2026-12-28 — the user): one grant opened the type on every public page; a
+  mistake would put every record on the internet.
+- **A signed-in user using a public page as themselves** (chosen 2026-12-27,
+  reversed 2026-12-28 — the user): two paths where one does; being a visitor
+  for everyone, with the code email's "not available to existing users",
+  needs nothing extra.
+- **The key's hash, email, expiry and app as columns on `records`** (chosen
+  2026-12-27, reversed 2026-12-28 — the user): every record row would carry
+  them, so any path sending a whole row could leak them, and they would sit
+  empty on almost every row.
+- **The link's app set on the record type, or by a platform rule:** the model
+  should not know apps; a rule ("the public app whose page is about this
+  type") is ambiguous once there are two.
+- **The platform supplying the visitor's email field, or a mark on an
+  attribute** (2026-12-28 — the user): public access is the author's to set
+  up; automating it makes the platform more complicated for no gain.
 - **The key and email as ordinary fields on the record:** they belong to the
   platform, must never show, and the server looks records up by the key.
 - **The hook sending the link email:** the user wants it fully automatic.
-- **A read condition written by the author for the link's record:** link mode
-  builds it in, so an author cannot forget it.
+- **A read condition written by the author for the link's record:** the
+  platform builds it in, so an author cannot forget it.
 - **No file fields in visitor activities:** an enquiry may need photos; the two
   fixes in §8 close the gaps instead.
 - **Visitor GETs leaving no history entry:** nothing different from everyone
@@ -294,49 +404,49 @@ Next session: go through the decisions one at a time, then fold the answers in.
 
 ### Decisions for the user
 
-1. **Which app a magic link opens, and where that is set** — on the form app,
-   on the record type, or by a platform rule. The link carries only its key and
-   the columns store no app; a page can sit in several apps.
-2. **Which form field is the visitor's email** — a mark on an attribute, or a
+1. ~~**Which app a magic link opens**~~ — **answered 2026-12-28**: the form
+   app's definition names it; its id is copied into the link's row in the
+   `public_access` table (§6), which replaces the columns on `records` and the
+   sealed note.
+2. ~~**Which form field is the visitor's email**~~ — **answered 2026-12-28**:
+   an author-added attribute named `access_email`, checked when the public app
+   is saved (§6). Was: a mark on an attribute, or a
    field the platform supplies.
-3. **Do signed-in users hold Public user?** Yes: they read every type Public
-   user reads (in inspections, every quote, against inspections SPEC line 268).
-   No: `mayRunApp` (`server/src/apps.ts:222-225`) refuses them a public app.
-4. **Scope of "belongs to a user"** — this operation, this org, or any Fluxus
-   user — and what a signed-in non-member gets. Told to log in, they then fail
-   `requireOpUser` (`server/src/gates.ts:129-132`).
-5. ~~**What link mode sends**~~ — **answered 2026-12-27** by
+3. ~~**Do signed-in users hold Public user?**~~ — **answered 2026-12-28**: on
+   a public app everyone is a visitor holding Public user, signed in or not;
+   their own roles are never used there (§4).
+4. ~~**Scope of "belongs to a user"**~~ — **answered 2026-12-28**: users of
+   this operation only; everyone else is a visitor. The email no longer says
+   "log in" — it says the function is not available to existing users (§6).
+5. ~~**What a page opened from a magic link sends**~~ — **answered 2026-12-27** by
    [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md), for every app, not only public
    ones: through an app the browser gets only what a GET returns or an
    activity's form needs; `records.get` naming an app is refused.
-6. **The visitor-to-user service** — may a hook add people and grant roles
-   (which roles?), past the org-admin invite and operation-admin grant
-   (`gates.ts:1-15`)?
-7. **Code and link emails in `messages`** — stored with the code / link blanked
-   out, or not stored. As written, admins would see both in plain text
-   (`messages.forRecord`, `messages.list`).
-8. **Naming** — the key column names (§11) and "sealed note" (not in the
-   GLOSSARY).
+6. ~~**The visitor-to-user service**~~ — **answered 2026-12-28**: yes, a hook
+   may add people to this operation with any declared role; no guard (§6).
+7. ~~**Code and link emails in `messages`**~~ — **answered 2026-12-28**:
+   stored, with the code / link blanked out (§10).
+8. ~~**Naming**~~ — **answered 2026-12-28**: table and columns approved (§6). ("Sealed
+   note" is gone with the note.)
 
 ### Gaps the build spec must close (no decision needed, or follows from one)
 
-- **Link mode check rests on a wrong premise.** §4/§6 say every Runtime call
+- **The magic-link page check rests on a wrong premise.** §4/§6 say every Runtime call
   names a page and a record. Calls name `appId`; several name no record
   (a CREATE run, `activities.query`, `page.activities` items, `files.presignGet`,
   `records.get` on a referenced id). GET parameters are not read-checked
   (`router.ts:1498`).
-- **No credential after the code.** The note expires in 10 minutes; link mode
-  keeps making calls. What the browser sends, and for how long, is unsaid.
-- **Sealed note** must use a server-secret keyed hash (a plain hash of 6 digits
-  is cracked offline in milliseconds); one note can be replayed for many
-  submissions; nothing binds it to the form, its purpose, or the record's email.
+- **No credential after the code.** The code expires in 10 minutes; a page
+  opened from a magic link keeps making calls. What the browser sends, and for how long, is unsaid.
+- ~~**Sealed note** must use a server-secret keyed hash…~~ — closed
+  2026-12-28: the note is replaced by the `public_access` table (§6).
 - **Files have no moment to upload.** Widgets upload when a file is picked
   (`page-runtime/src/capture/attributeWidgets.tsx:179-190`), before the code;
   "same session" is undefined. The real-size check doesn't close the storage
   attack: the fuse sums declared sizes of pending rows (`server/src/host.ts:250-255`),
   so the fuse itself must change.
-- **Visitors outside link mode**: once Public user is on a read list for link
-  mode, any GET on any public app returns every record of that type.
+- ~~**Visitors elsewhere**~~ — closed 2026-12-28: Public user can never be
+  on a read list (§3).
 - **BLUEPRINT rule 1 not amended**: key columns written directly, and emails
   sent by no activity, are outside the three listed exceptions.
 - **`messages`**: `entry_id` is NOT NULL too, and a row becomes `ready` only
@@ -346,13 +456,13 @@ Next session: go through the decisions one at a time, then fold the answers in.
   author, `added_by`).
 - "Records it points to" doesn't cover child records pointing at the link
   record, and has no slot in read conditions' one function.
-- A CREATE in link mode would mint another key.
+- A CREATE on a page opened from a magic link would mint another key.
 - App id / key-hash lookups across operations need new indexes.
 - §9 contradicts §6: the code email does go to a typed-in address.
 - §12 misses: Runtime SPEC line 3, the client's connect, BLUEPRINT rule 1,
   BLUEPRINT *Files* `added_by` values.
-- A signed-in user opening a magic link: link mode, or as themselves? The link
-  has no app, so "as themselves" doesn't work for it.
+- ~~A signed-in user opening a magic link~~ — closed 2026-12-28: treated as a
+  visitor, like everyone on a public app (§4).
 - §5's list must be deny-by-default in code, not a list kept up to date — see
   the `orgs.putProfile` hole (any signed-in user could rename any org; fixed
   2026-12-27).

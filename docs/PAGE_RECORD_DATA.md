@@ -127,13 +127,17 @@ On a page, instead, the page asks the server for the **activity values**
   handles single ids only and checks no read access. The display field is the
   one the form uses today (from the attribute's `ref`, `AttributesForm.tsx:155-162`).
   A referenced record of a type the person may not read gets no label.
+  (**Direction 2026-12-28**, the user, PUBLIC_ACCESS §7: the label is sent
+  whatever the person may read — the author put the field on the form. Not
+  built.)
 - **A multi-valued reference still shows its ids in the form**, not names: the
   server sends a label for each, but the form has always read the field as one
   string (`AttributesForm.tsx:148-165`). Left as it was (the user, 2026-12-28,
   cold test).
 - **On submission only the id goes back**, as today; the server already
   refuses a reference to a record the person may not read
-  (`router.ts:1453-1457`).
+  (`router.ts:1453-1457`). (**Direction 2026-12-28**, the user, PUBLIC_ACCESS
+  §7: that read check goes; the record must still exist. Not built.)
 - **The form's `context.record` is that limited record**, for every kind but
   CREATE (which has none, as today). An expression reading another field, or
   following a reference from it (`context.record.area.name`), gets null.

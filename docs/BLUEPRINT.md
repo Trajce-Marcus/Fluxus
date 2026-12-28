@@ -120,7 +120,10 @@ about. The server checks that the app is the operation's and the caller holds
 one of its roles; that the activity is on the app's list (a GET too, or called
 by a listed activity's form — a dropdown's datasource); that the call matches
 the model; that both conditions pass; and that the caller may read every
-record the call sends, reference fields included. A call with no app is
+record the call sends, reference fields included (direction 2026-12-28, not
+built: reference fields on an activity's form are no longer read-checked — the
+record must exist; an update form shows the referenced name whatever the
+caller may read; PUBLIC_ACCESS §7). A call with no app is
 refused unless the caller is an **admin of that operation**, who then reads
 every record in it whatever their roles, and nothing in operations they are
 not admins of (ruled 2026-10-17). Activities run for users only through an app
@@ -165,17 +168,22 @@ no access": a built-in role, **Public user**. An app in an operation's apps
 list whose only role is Public user is a **public app**, which the Runtime
 opens without sign-in (a separate app was proposed and dropped, 2026-12-27).
 Pages, activities and hooks are the ordinary ones. A **visitor** session may
-make only a fixed list of calls and never takes roles from an email. A
+make only a fixed list of calls and never takes roles from an email; on a
+public app everyone is a visitor, signed in or not. Public user can never be
+granted read on a record type: a visitor gets a record only as the one a magic
+link points to, or through a GET marked Reads all records. A
 visitor's submission runs only after they confirm their email with a one-time
-code (checked against a sealed note, no table); it is recorded as
-`visitor:<email>`; an email that belongs to a user is told to log in and the
-submission discarded. The platform then puts a **magic link** key on the
-record the activity created — new platform columns on `records`, hash only —
-and emails it. The link opens **one page about that record** in link mode:
-no menu, and the server answers only calls naming that page and record; a
+code (held hashed in a `public_access` table, with a wrong-tries count); it is recorded as
+`visitor:<email>`; an email that belongs to a user of this operation is told
+the function is not available to existing users, and the submission
+discarded. The platform then puts a **magic link** key on the
+record the activity created — in the same `public_access` table row, hash
+only, with the id of the app the link opens (named by the form app) — and
+emails it. The link opens **one public page about that record**: no menu, and the server answers only calls naming that page and record; a
 fresh code on each use; 30 days from its last use. A visitor may stay
 anonymous; a hook turns them into a user through a platform service when the
-author chooses, and they then use a **sign-in link**. Files allowed, with the
+author chooses, with any declared role — no guard, an exception to the admin
+tiers (authors are trusted), and they then use a **sign-in link**. Files allowed, with the
 real size checked and only the visitor's own uploads attachable.
 
 ## Apps — *Built* (2026-10-10 to 2026-11-03)
@@ -932,3 +940,18 @@ it went, and why. The current rule is in the section named.
   history included. Through an app the browser gets only what a GET returns or
   an activity's form needs; the workbench keeps the whole record.
   *Apps*, [PAGE_RECORD_DATA](PAGE_RECORD_DATA.md).
+- **A sealed note for a visitor's one-time code, no table; the magic link key
+  in new columns on `records`** (PUBLIC_ACCESS, 2026-12-27) → reversed
+  2026-12-28: one `public_access` table holds both. The note needed a keyed
+  secret, could be replayed and counted no tries; columns on `records` would
+  ride along on every record read. *Direction — public access.*
+- **Public user on a record type's read list, the author's choice**
+  (PUBLIC_ACCESS, 2026-12-26) → reversed 2026-12-28: one grant opened the type
+  on every public page. Public user can never be granted read; a magic link's
+  record and GETs marked Reads all records are the only ways in. *Direction —
+  public access.*
+- **Reference fields read-checked on submission, and no name sent for a
+  referenced record the caller may not read** (built 2026-10 and
+  2026-12-28) → reversed 2026-12-28, not built: the author put the field on the
+  form, which grants it; the record must still exist, and a wrong id is the
+  hook's to stop. *Access.*
