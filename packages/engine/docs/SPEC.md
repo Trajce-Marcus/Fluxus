@@ -257,7 +257,13 @@ anything that slipped past config-save throws rather than writing.
 
 `validateModel` also enforces the shape: a GET **needs** a `returns`, may
 **not** have an after hook (nothing persisted, so there is nothing to react
-to), and `returns` on a non-GET is rejected.
+to), and `returns` on a non-GET is rejected. So is **`reads_all_records`** on
+a non-GET (2026-12-28, PUBLIC_ACCESS §6.3): the server-grade mark that a GET
+reads every record it names whatever the caller's read conditions — the only
+GETs a public page's visitor may run (beyond ones on their magic link's
+record). It has no effect yet for signed-in users and never reaches the
+browser. `PUBLIC_ROLE` (`sys_role_public`, "Public user") and `ACCESS_EMAIL`
+are exported from `platformApps.ts`.
 
 **"Needs a `returns`" is a server-grade rule** (fixed 2026-09-12). `returns` is
 deliberately absent from the client's copy of the config — the query never

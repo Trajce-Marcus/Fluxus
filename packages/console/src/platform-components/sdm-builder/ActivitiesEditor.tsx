@@ -85,7 +85,7 @@ export function ActivitiesEditor() {
     editAct(
       record_map === 'GET'
         ? { record_map, after_hook: null }
-        : { record_map, returns: undefined },
+        : { record_map, returns: undefined, reads_all_records: undefined },
     );
   }
   /** `discarded`: the draft was just reset, so build on what is stored. */
@@ -227,6 +227,13 @@ export function ActivitiesEditor() {
               <label className="admin-field"><span>Returns (FluxScript expression — what it answers with)</span>
                 <textarea className="sdm-code" value={hookText(act.returns)} onChange={(e) => editAct({ returns: e.target.value || undefined })}
                   placeholder="records.work_orders.where(status = attributes.status).select(id, location, status)" /></label>
+            )}
+            {/* PUBLIC_ACCESS §6.3: a visitor may run only GETs so marked (or
+                ones on their magic link's record). No effect for signed-in
+                users until read conditions are built. */}
+            {act.record_map === 'GET' && (
+              <label className="admin-check"><input type="checkbox" checked={!!act.reads_all_records}
+                onChange={(e) => editAct({ reads_all_records: e.target.checked || undefined })} /> Reads all records — whatever the caller's read conditions; the only GETs a public page's visitor may run</label>
             )}
 
             <label className="admin-field"><span>Before hook (FluxScript — validate)</span>

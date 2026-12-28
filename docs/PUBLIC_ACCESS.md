@@ -1,8 +1,8 @@
 # Public access — build spec
 
 Direction agreed with the user 2026-12-26 to 2026-12-28; rewritten as the
-build spec 2026-12-28 and folded after its cold review the same day. **Not
-built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
+build spec 2026-12-28 and folded after its cold review the same day.
+**Part 1 built 2026-12-28; Parts 2–6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
 history (996366f, 4b8a009, 25ff7b3).
 
 **Still to check before going live** (not before building): §4 C and D.

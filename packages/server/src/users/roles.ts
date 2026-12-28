@@ -8,7 +8,13 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { userRoles } from '../db/schema';
+import { PUBLIC_ROLE } from '@fluxus/engine';
 import { DEFAULT_ORG_ID, normaliseEmail } from './types';
+
+/** A grant of Public user — never given to a person (PUBLIC_ACCESS §2). */
+export class PublicRoleGrantError extends Error {
+  constructor() { super(`${PUBLIC_ROLE.name} is never granted to a person`); }
+}
 
 export interface RoleGrant {
   email: string;
@@ -29,6 +35,7 @@ export async function listUserRoles(db: Db, operationId: string): Promise<RoleGr
 export async function putUserRoles(db: Db, input: { operationId: string; email: string; roleIds: string[]; orgId?: string }): Promise<void> {
   const orgId = input.orgId ?? DEFAULT_ORG_ID;
   const email = normaliseEmail(input.email);
+  if (input.roleIds.includes(PUBLIC_ROLE.id)) throw new PublicRoleGrantError();
   if (input.roleIds.length === 0) {
     await db.delete(userRoles).where(and(eq(userRoles.operationId, input.operationId), eq(userRoles.email, email)));
     return;

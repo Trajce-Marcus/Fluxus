@@ -366,7 +366,7 @@ export async function applySolutionPlan(db: Db, plan: SolutionPlan): Promise<str
     const publishedPages = new Set((await listPublishedPages(db, plan.solutionId)).map((p) => p.path));
     for (const d of plan.definitions) {
       try {
-        await putApp(db, d.operationId, { ...d.app, definition: d.after }, { publishedPages, config }, 'migration', MIGRATION_EDIT);
+        await putApp(db, d.operationId, { ...d.app, definition: d.after }, { id: plan.solutionId, publishedPages, config }, 'migration', MIGRATION_EDIT);
         written.push(`definition: ${d.operationId} · "${d.app.label}"`);
       } catch (err) {
         if (!(err instanceof AppValidationError)) throw err;

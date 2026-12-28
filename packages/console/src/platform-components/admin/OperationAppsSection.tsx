@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import type { App, AppInput } from '@fluxus/client';
-import type { ActivityHistoryEntry } from '@fluxus/engine';
+import { PUBLIC_ROLE, type ActivityHistoryEntry } from '@fluxus/engine';
 import { consoleClient } from '../../sdm-runtime/engine';
 import { Dialog } from '../users/dialogs/Dialog';
 import { StatusPill } from '../users/shared/UserTabs';
@@ -33,7 +33,9 @@ export function OperationAppsSection({ operationId, solutionId }: { operationId:
         consoleClient.listPublishedPaths(solutionId),
       ]);
       setApps(list.apps);
-      setRoles(r);
+      // Public user is built in (PUBLIC_ACCESS §6.1): every solution has it
+      // undeclared, and an app carrying it alone is a public app.
+      setRoles([...r, PUBLIC_ROLE]);
       setPaths(p);
     } catch (e) {
       setError(message(e));

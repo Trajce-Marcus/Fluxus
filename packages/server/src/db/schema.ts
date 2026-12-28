@@ -18,6 +18,7 @@
 // links to exactly one solution, so a runtime call resolves operation →
 // solution to read the config while its data stays operation-partitioned.
 
+import { sql } from 'drizzle-orm';
 import { pgTable, text, jsonb, timestamp, bigserial, bigint, integer, doublePrecision, foreignKey, index, primaryKey, uuid } from 'drizzle-orm/pg-core';
 import type {
   ActivityHistoryEntry,
@@ -472,6 +473,8 @@ export const records = pgTable('records', {
 }, (t) => [
   primaryKey({ columns: [t.operationId, t.id] }),
   index('records_operation_type').on(t.operationId, t.typeRef),
+  // An app found by its id alone (PUBLIC_ACCESS §6.4) — migration 0032.
+  index('records_apps_id').on(t.id).where(sql`${t.typeRef} = 'rt_sys_apps'`),
 ]);
 
 export const rptActivities = pgTable('rpt_activities', {

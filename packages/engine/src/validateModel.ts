@@ -498,6 +498,9 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
     } else if (returns) {
       note(activity.id, `'returns' belongs to GET activities; this one is ${activity.record_map ?? 'log-only'}`);
     }
+    if (activity.record_map !== 'GET' && (activity as { reads_all_records?: boolean }).reads_all_records) {
+      note(activity.id, `'Reads all records' belongs to GET activities; this one is ${activity.record_map ?? 'log-only'}`);
+    }
   }
 
   return findings;

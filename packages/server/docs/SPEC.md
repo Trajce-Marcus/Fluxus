@@ -726,8 +726,19 @@ added more than once — a water scheduler and a sewer scheduler.
   `{ operationId, appId }` → `{ ok }` (2026-11-03, §3.2). All four are **op
   admin** (sign-in off: open); an app of another operation is not found.
 - **Checked at save** (`putApp`): the page is a published page of the
-  solution; every role exists in it; the name is not blank; the definition is
-  JSON (blank is `{}`).
+  solution; every role exists in it or is the built-in **Public user**
+  (`sys_role_public`, PUBLIC_ACCESS §6); the name is not blank; the
+  definition is JSON (blank is `{}`).
+- **A public app** (2026-12-28, PUBLIC_ACCESS Part 1): an app carrying Public
+  user carries no other role, and every CREATE activity on its page's list
+  captures the attribute `access_email`. Publishing (or rolling back) a page
+  checks the same for every active public app made from it, in every
+  operation of the solution (`publicAccess.ts`). Public user is never granted
+  to a person (`putUserRoles` refuses it), is never declared by a solution and
+  is never on a record type's `access.read` (both refused at model save);
+  `userRoles.roles` does not list it. `pages.appDefaults` keeps it among a
+  page's default roles. A signed-in user never holds it, so `menuFor` already
+  leaves public apps out of menus. Visitors themselves are Part 2 — not built.
 - **Written directly, never through activities** — setting up an app is not
   working data (BLUEPRINT rule 1's one exception) — **and every change leaves a
   history entry** on the app: `sys_console_edit` / "Changed in the Console", the
@@ -1005,7 +1016,9 @@ rev 6 §0). What the server implements:
   first request, and an email that was never invited matches nothing — showing
   up authenticated does not make you an org user. There is **no signup**; entry is
   invite-only, pending a company user-directory integration long term.
-- `records` — `(operation_id, id)` PK, `custom_fields` + `activity_history` JSONB:
+- `records` — `(operation_id, id)` PK, `custom_fields` + `activity_history` JSONB
+  (partial index `records_apps_id` on `id` where `type_ref = 'rt_sys_apps'`,
+  migration 0032 — a public app found by its id alone, PUBLIC_ACCESS §6.4):
   the RecordInstance shape verbatim. SDM edits never touch physical schema.
   Every activity history entry carries an `id` (since 2026-12-21; migration
   0026 gave stored entries one — FILES_AND_AUTOMATION_ENTRIES Part 1).

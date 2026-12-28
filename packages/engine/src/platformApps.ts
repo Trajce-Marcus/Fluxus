@@ -18,6 +18,16 @@ export const CONSOLE_EDIT = { id: 'sys_console_edit', name: 'Changed in the Cons
 /** The history entry the step 2 migration leaves on each app it creates. */
 export const MIGRATION_EDIT = { id: 'sys_migration', name: 'Created by the migration' } as const;
 
+/**
+ * The built-in role Public user (PUBLIC_ACCESS §2): known to every solution
+ * without being declared. An app whose only role it is is a public app. Never
+ * granted to a person, never on a record type's read list.
+ */
+export const PUBLIC_ROLE = { id: 'sys_role_public', name: 'Public user' } as const;
+/** The attribute a create activity on a public app captures the visitor's
+ *  email in — where the one-time code is sent (PUBLIC_ACCESS §2). */
+export const ACCESS_EMAIL = 'access_email';
+
 /** Ids no solution may give a record type, workflow or activity. */
 export const RESERVED_IDS: ReadonlySet<string> = new Set([APPS_RECORD_TYPE, APPS_WORKFLOW, CONSOLE_EDIT.id, MIGRATION_EDIT.id]);
 

@@ -12,11 +12,12 @@
 
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { APPS_RECORD_TYPE, CONSOLE_EDIT, formGetIds, newEntryId, newRecordId, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, CONSOLE_EDIT, PUBLIC_ROLE, formGetIds, newEntryId, newRecordId, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
 import type { DbOrTx } from './db/client';
 import { pageVersions, records, type MenuGroup, type MenuItem, type MenuLeaf } from './db/schema';
 import { appendHistoryEntry } from './databaseStore';
 import { MenuValidationError, isPagePublished, listPublishedPages } from './host';
+import { isPublicApp, publicListFindings } from './publicAccess';
 
 /** One app in an operation's apps list, as calls carry it. */
 export interface App {
@@ -138,7 +139,7 @@ export async function putApp(
   db: DbOrTx,
   operationId: string,
   input: AppInput,
-  solution: { publishedPages: ReadonlySet<string>; config: SolutionModel },
+  solution: { id: string; publishedPages: ReadonlySet<string>; config: SolutionModel },
   author: string,
   /** The history entry's activity: a Console change, or the step 2 migration. */
   edit: { id: string; name: string } = CONSOLE_EDIT,
@@ -147,9 +148,17 @@ export async function putApp(
   const label = input.label.trim();
   if (!label) findings.push('give the app a name');
   if (!solution.publishedPages.has(input.pageId)) findings.push(`no published page '${input.pageId}'`);
-  const known = new Set((solution.config.access?.roles ?? []).map((r) => r.id));
+  const known = new Set([PUBLIC_ROLE.id, ...(solution.config.access?.roles ?? []).map((r) => r.id)]);
   const roleIds = [...new Set(input.roleIds)];
   for (const r of roleIds) if (!known.has(r)) findings.push(`unknown role '${r}'`);
+  // A public app (PUBLIC_ACCESS §6.2): Public user is its only role, and every
+  // create activity on its list captures `access_email`.
+  if (isPublicApp(roleIds)) {
+    if (roleIds.length > 1) findings.push(`${PUBLIC_ROLE.name} is an app's only role — remove the others`);
+    if (solution.publishedPages.has(input.pageId)) {
+      findings.push(...publicListFindings(solution.config, await listWorkflowOf(db, solution.id, input.pageId, solution.config)));
+    }
+  }
   const definition = input.definition.trim() === '' ? '{}' : input.definition;
   try {
     JSON.parse(definition);
@@ -360,7 +369,7 @@ export async function appDefaults(db: DbOrTx, solutionId: string, path: string, 
   if (!page) throw new PageNotPublishedError(`no published page '${path}'`);
   const def = (page.def ?? {}) as { exampleDefinition?: unknown; roleIds?: unknown };
   const definition = typeof def.exampleDefinition === 'string' && def.exampleDefinition.trim() !== '' ? def.exampleDefinition : null;
-  const known = new Set((config.access?.roles ?? []).map((r) => r.id));
+  const known = new Set([PUBLIC_ROLE.id, ...(config.access?.roles ?? []).map((r) => r.id)]);
   const roleIds = Array.isArray(def.roleIds) ? def.roleIds.filter((r): r is string => typeof r === 'string' && known.has(r)) : [];
   return { definition, roleIds };
 }

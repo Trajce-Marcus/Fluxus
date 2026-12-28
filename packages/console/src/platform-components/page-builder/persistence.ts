@@ -7,6 +7,7 @@ import type {
   PageRecordDef,
   SlotConfig,
 } from '@fluxus/page-runtime';
+import { PUBLIC_ROLE } from '@fluxus/engine';
 import { sdmClient, pageRuntime } from '../../sdm-runtime/engine';
 import { shellStore } from '../shell/store';
 
@@ -127,9 +128,11 @@ export function savePageExample(path: string, example: string): void {
   savePage(path, { ...existing, exampleDefinition: example.trim() === '' ? undefined : example });
 }
 
-/** The roles the solution declares — what a page's default roles may be. */
+/** What a page's default roles may be: the roles the solution declares, and
+ *  the built-in Public user (PUBLIC_ACCESS §6.1). */
 export function solutionRoles(): { id: string; name: string }[] {
-  return (sdmClient.model as { access?: { roles?: { id: string; name: string }[] } }).access?.roles ?? [];
+  const declared = (sdmClient.model as { access?: { roles?: { id: string; name: string }[] } }).access?.roles ?? [];
+  return [...declared, PUBLIC_ROLE];
 }
 
 /**

@@ -652,7 +652,7 @@ export const appRouter = t.router({
             getSolutionModel(ctx.db, op.solutionId),
           ]);
           const { operationId, ...app } = input;
-          return await putApp(ctx.db, operationId, app, { publishedPages: new Set(published.map((p) => p.path)), config }, (ctx.user ?? DEMO_USER).id);
+          return await putApp(ctx.db, operationId, app, { id: op.solutionId, publishedPages: new Set(published.map((p) => p.path)), config }, (ctx.user ?? DEMO_USER).id);
         } catch (err) {
           rethrow(err);
         }

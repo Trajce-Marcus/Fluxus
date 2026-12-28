@@ -18,6 +18,7 @@ import {
   buildMathModule,
   toActivityPool,
   ActivityPoolConflictError,
+  PUBLIC_ROLE,
   type ActivityDef,
   type AppScope,
   type ActivityRawDef,
@@ -39,6 +40,7 @@ import { sesSender, type EmailSender } from './services/email';
 import { serverNotifySink } from './services/messages';
 import { awsSmsSender, type SmsSender } from './services/sms';
 import { withSpan } from './perf';
+import { publicAppsOfPage, publicListFindings } from './publicAccess';
 import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
 import { buildPdfModule } from './services/pdf';
@@ -425,6 +427,7 @@ export async function publishPage(db: Db, solutionId: string, path: string, read
   if (draft.length === 0) throw new PageDraftNotFoundError(path);
   checkPageExample(path, draft[0].def);
   await checkPageList(db, solutionId, path, draft[0].def);
+  await checkPublicApps(db, solutionId, path, draft[0].def);
   return appendVersion(db, solutionId, path, draft[0].def, readme, publishedBy);
 }
 
@@ -442,7 +445,25 @@ export async function rollbackPage(db: Db, solutionId: string, path: string, ver
     def = { ...(def as object), workflowId: current.workflowId };
   }
   await checkPageList(db, solutionId, path, def);
+  await checkPublicApps(db, solutionId, path, def);
   return appendVersion(db, solutionId, path, def, readme, publishedBy);
+}
+
+/**
+ * The public apps made from a page (PUBLIC_ACCESS §6.2), checked when it is
+ * published: the list it is about to give them still has `access_email` on
+ * every create activity.
+ */
+async function checkPublicApps(db: Db, solutionId: string, path: string, def: unknown): Promise<void> {
+  const workflowId = (def as { workflowId?: unknown } | null)?.workflowId;
+  if (typeof workflowId !== 'string') return;
+  const apps = await publicAppsOfPage(db, solutionId, path);
+  if (apps.length === 0) return;
+  const config = await getSolutionModel(db, solutionId);
+  const findings = publicListFindings(config, config.workflows.find((w) => w.id === workflowId));
+  if (findings.length === 0) return;
+  const names = [...new Set(apps.map((a) => `"${a.label}"`))].join(', ');
+  throw new PageListError(`'${path}' is the page of the public app ${names}: ${findings.join('; ')}`);
 }
 
 /** Version history for one page, newest first (readme + who/when). */
@@ -789,6 +810,16 @@ async function validateModelGraph(
     .filter((usage) => !poolIds.has(usage.activity_ref))
     .map((usage) => `workflow '${wf.id}': activity '${usage.activity_ref}' is not in the activity pool`));
   if (dangling.length > 0) throw new ModelValidationError(dangling);
+  // Public user is built in (PUBLIC_ACCESS §6.1): no solution declares it, and
+  // no record type's read list names it — a visitor reads only through a
+  // magic link's record or a GET marked Reads all records.
+  const publicFindings = [
+    ...(config.access?.roles ?? []).filter((r) => r.id === PUBLIC_ROLE.id)
+      .map(() => `role '${PUBLIC_ROLE.id}': it is the platform's ${PUBLIC_ROLE.name}, built in — a solution does not declare it`),
+    ...config.recordTypes.filter((rt) => rt.access?.read?.includes(PUBLIC_ROLE.id))
+      .map((rt) => `record type '${rt.id}': ${PUBLIC_ROLE.name} is never on a read list`),
+  ];
+  if (publicFindings.length > 0) throw new ModelValidationError(publicFindings);
   // Structural check next — MemoryAdapter resolves every attribute_ref,
   // activity_ref and workflow_ref, throwing on danglers…
   const adapter = new MemoryAdapter(config);

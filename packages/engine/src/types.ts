@@ -231,6 +231,14 @@ export interface ActivityRawDef extends ClientActivityRawDef {
    * (DATA_THROUGH_ACTIVITIES).
    */
   returns?: string | string[];
+  /**
+   * GET activities only (PUBLIC_ACCESS §6.3, RECORD_READ_CONDITIONS §4a): the
+   * GET reads every record it names, whatever the caller's read conditions.
+   * A visitor may run only GETs so marked (or ones on the magic link's
+   * record). No effect for signed-in users until read conditions are built.
+   * Server grade: the browser is never told.
+   */
+  reads_all_records?: boolean;
 }
 
 /** One action offered on a record, in the order its workflow lists it — what
