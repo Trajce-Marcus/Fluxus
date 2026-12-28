@@ -953,16 +953,28 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   /** Hold the session token a right code gave, or drop it (null). */
   setAccessToken(token: string | null): void {
     this.access.token = token;
+    this.sessionHasRecord = false;
     this.onAccessToken?.(token);
+  }
+
+  /** Whether a create has saved in this session: it is about that record from
+   *  then on, and another create needs a new code (PUBLIC_ACCESS §7.3). */
+  sessionHasRecord = false;
+
+  /** A create has saved. The session stays for the open page, but is not kept
+   *  for the tab: a reload starts afresh. */
+  markSessionRecord(): void {
+    this.sessionHasRecord = true;
+    this.onAccessToken?.(null);
   }
 
   /**
    * Ask for a one-time code for the open public app's form (PUBLIC_ACCESS
-   * §8.1): its create activity, the form's values without its files, and the
-   * Turnstile token. Nothing runs; the answer is the same whether or not a
+   * §8.1): its create activity, the form's values without its files, the
+   * reasons for waived attributes, and the Turnstile token. Nothing runs; the answer is the same whether or not a
    * code went out.
    */
-  async sendCode(input: { activityId: string; attributes: Record<string, unknown>; captchaToken: string }): Promise<{ publicAccessId: string }> {
+  async sendCode(input: { activityId: string; attributes: Record<string, unknown>; waived?: Record<string, string>; captchaToken: string }): Promise<{ publicAccessId: string }> {
     if (!this.appId) throw new Error('No app is open');
     return this.trpc.publicAccess.sendCode.mutate({ appId: this.appId, ...input });
   }

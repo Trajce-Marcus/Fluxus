@@ -344,12 +344,12 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
     try {
       let payload = captured;
       if (publicAccess) {
-        if (!publicAccess.hasSession()) {
+        if (!publicAccess.hasSession(activity.record_map === 'CREATE')) {
           if (publicAccess.captchaSiteKey && !captchaToken) {
             setSubmitError('Please complete the check above Submit first');
             return;
           }
-          const publicAccessId = await publicAccess.sendCode(activity.id, publicAccess.withoutPending(captured), captchaToken ?? '');
+          const publicAccessId = await publicAccess.sendCode(activity.id, publicAccess.withoutPending(captured), capturedWaived, captchaToken ?? '');
           newCaptcha();
           setSubmitError(null);
           setCode('');
@@ -366,6 +366,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         setPending({ warnings: result.warnings, captured: payload, waived: capturedWaived });
       } else {
         setPending(null);
+        if (activity.record_map === 'CREATE') publicAccess?.recordMade();
       }
     } catch (err) {
       // fail() in a hook and constraint violations (required/unique/immutable)
@@ -373,7 +374,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       setPending(null);
       if (publicAccess && isSessionEnded(err)) {
         publicAccess.endSession();
-        setSubmitError('Your session has ended — submit again for a new code');
+        setSubmitError('Please confirm your email again — submit for a new code');
       } else {
         setSubmitError(err instanceof Error ? err.message : String(err));
       }
@@ -626,7 +627,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           </div>
         )}
 
-        {publicAccess && !codeStep && !publicAccess.hasSession() && publicAccess.captchaSiteKey && (
+        {publicAccess && !codeStep && !publicAccess.hasSession(activity.record_map === 'CREATE') && publicAccess.captchaSiteKey && (
           <Turnstile key={captchaRound} siteKey={publicAccess.captchaSiteKey} onToken={setCaptchaToken} />
         )}
 

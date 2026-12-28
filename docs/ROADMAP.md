@@ -72,6 +72,12 @@ script. After public access.
   reached") until cleared by hand. Reachable by any signed-in user today; by
   anyone once public forms exist (PUBLIC_ACCESS §8).
 
+- **A file can be swapped after its size is checked** (found 2026-12-28, not
+  fixed; from reading the code, not tried on R2). An upload address works for
+  5 minutes (`services/blob.ts`), so a visitor can upload again over a file
+  already checked and attached (`checkVisitorFiles`), at any size; a photo's
+  thumbnail is never size-checked. It costs storage, not anyone's data.
+
 ## Built, in order
 
 | When | What | Record |

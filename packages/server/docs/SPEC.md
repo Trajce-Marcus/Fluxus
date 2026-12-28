@@ -944,7 +944,8 @@ rev 6 §0). What the server implements:
   **`x-fluxus-access`** and is checked against `public_access.session_hash`
   (SHA-256) for that operation and app, unexpired. What a visitor reaches:
   `activities.query` — a GET marked `reads_all_records` with no session, any
-  other GET only anchored on the session's record; `activityValues` — the
+  other GET only anchored on the session's record **and in that record's
+  type's workflow**; `activityValues` — the
   session's record; `page.activities` — empty with no record, the session's
   record's actions (its list's, no CREATE), a record item with no session is
   "Your session has ended — confirm your email again" (UNAUTHORIZED);
@@ -962,15 +963,16 @@ rev 6 §0). What the server implements:
   a pending one's object (`BlobStore.remove`) and row deleted.
   **`files.presignUpload`** (Part 3) needs the session; `added_by` = the email.
 - **`publicAccess.sendCode`** (Part 3) — a form `{ appId, activityId,
-  attributes, captchaToken }` or a magic link `{ key, captchaToken }`. The
+  attributes, waived?, captchaToken }` or a magic link `{ key, captchaToken }`. The
   CAPTCHA first (`ctx.captcha`, else Turnstile from
   `FLUXUS_TURNSTILE_SECRET_KEY`; none → refused). A form: the activity is a
   CREATE on the app's list with `access_email`; its attributes are validated
-  except file fields; the email lower-cased. An operation user (`isOpUser`,
+  except file fields (composite cells included), waived ones by their
+  reason; the email lower-cased. An operation user (`isOpUser`,
   op admins included) gets the "not available" email and no row; anyone
   else a new row (code hash = SHA-256 of `<row id>:<code>`, 6 digits, 10
-  minutes) and the code email; rows with no record whose code expired over a
-  day ago are deleted first. A key: the row by key hash, key unexpired — an
+  minutes) and the code email; rows with no record whose code — or, once
+  used, session — expired over a day ago are deleted first. A key: the row by key hash, key unexpired — an
   operation user gets "not available", anyone else a fresh code in the row.
   Always `{ publicAccessId }` — made up when nothing was found or made.
 - **`publicAccess.openPage`** (Part 3) `{ publicAccessId, code, key? }`: one
@@ -982,7 +984,7 @@ rev 6 §0). What the server implements:
   (what `publicAccess.open` answers). Answers `{ accessToken, recordId }`.
 - **Platform emails** (`sendPlatformEmail`, `services/messages.ts`): code
   and "not available" are `messages` rows written `ready`, `entry_id` empty,
-  `record_id` empty (or the row's record), the stored body with the code
+  `record_id` empty (a magic link's code too), the stored body with the code
   blanked (`••••••`); the real body is passed to `sendReadyMessage`.
   `messages.record_id` / `entry_id` nullable since migration 0034;
   `MessageRow.entryId` and `OperationMessageRow.recordId` may be null.

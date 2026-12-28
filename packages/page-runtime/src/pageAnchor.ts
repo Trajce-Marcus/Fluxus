@@ -15,6 +15,8 @@ import type { PageRuntime } from './runtime';
  * Resolve the page's record:
  *
  * - no declaration ⇒ null: a pure view, whose reads stay untraced;
+ * - on a public app, no id ⇒ null too: a visitor's page shows what needs no
+ *   record, e.g. the enquiry form (PUBLIC_ACCESS §2, One page);
  * - a record type ⇒ the id supplied by the host (the URL's `record` param).
  *   With a record GET, the GET runs on that record and its answer is the
  *   record's data; without one, the record is its id alone. Nothing is
@@ -39,6 +41,7 @@ export async function resolvePageAnchor(
     throw new Error(`This page is about '${declared.type}', which is not a record type in this model`);
   }
   if (!recordId) {
+    if (runtime.client.visitor) return null;
     throw new Error('This page is about a record — open it with a record id');
   }
   let data: Record<string, unknown> = {};

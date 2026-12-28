@@ -43,11 +43,12 @@ const config: SolutionModel = {
     { ...act('act_get_enquiry', 'GET'), returns: 'context.record.note' },
     { ...act('act_list_prices', 'GET'), returns: 'records.prices.count', reads_all_records: true },
     { ...act('act_count_enquiries', 'GET'), returns: 'records.enquiries.count' },
+    { ...act('act_costs_prices', 'GET'), returns: 'records.prices.count' },
   ],
   workflows: [
     { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_staff_enquiries', 'act_get_enquiry', 'act_count_enquiries'].map((activity_ref) => ({ activity_ref })) },
-    { id: 'wf_prices', name: 'Prices', description: '', activities: [{ activity_ref: 'act_list_prices' }] },
-    { id: 'wf_public', name: 'Public list', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_get_enquiry', 'act_list_prices', 'act_count_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_prices', name: 'Prices', description: '', activities: ['act_list_prices', 'act_costs_prices'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_public', name: 'Public list', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_get_enquiry', 'act_list_prices', 'act_costs_prices', 'act_count_enquiries'].map((activity_ref) => ({ activity_ref })) },
     { id: 'wf_staff', name: 'Staff list', description: '', activities: ['act_staff_enquiries', 'act_count_enquiries'].map((activity_ref) => ({ activity_ref })) },
   ],
 };
@@ -124,7 +125,7 @@ describe('publicAccess.open (§7.2, §4 B)', () => {
     expect(opened.page.def).not.toHaveProperty('exampleDefinition');
     expect(opened.page.def).not.toHaveProperty('roleIds');
     const model = opened.model;
-    expect(model.activities.map((a) => a.id).sort()).toEqual(['act_count_enquiries', 'act_create_enquiries', 'act_get_enquiry', 'act_list_prices', 'act_note_enquiries']);
+    expect(model.activities.map((a) => a.id).sort()).toEqual(['act_costs_prices', 'act_count_enquiries', 'act_create_enquiries', 'act_get_enquiry', 'act_list_prices', 'act_note_enquiries']);
     // Workflows trimmed to the list; fields trimmed to those used; no hooks, no access.
     expect(model.workflows.find((w) => w.id === 'wf_enquiries')?.activities.map((u) => u.activity_ref)).not.toContain('act_staff_enquiries');
     const enquiries = model.recordTypes.find((rt) => rt.id === 'rt_enquiries')!;
@@ -160,6 +161,12 @@ describe('GETs for visitors (§4 A, §7.3)', () => {
     await expect(q(visitor(token), 'act_get_enquiry', 'E1')).resolves.toMatchObject({ data: 'mine' });
     await expect(q(visitor(token), 'act_get_enquiry', 'E2')).rejects.toThrow(/Record access denied/);
     await expect(q(visitor(), 'act_get_enquiry', 'E1')).rejects.toThrow(/session has ended/);
+  });
+
+  it("an unmarked GET of another record type is refused, even naming the session's record", async () => {
+    const token = await session({ recordId: 'E1' });
+    await expect(q(visitor(token), 'act_costs_prices', 'E1')).rejects.toThrow(/not in rt_enquiries's workflow/);
+    await expect(q(visitor(token), 'act_list_prices', 'E1')).resolves.toMatchObject({ data: 1 });
   });
 
   it('a session before the enquiry exists reaches no record', async () => {

@@ -15,6 +15,8 @@ function fakeClient() {
   let token: string | null = null;
   const upload = vi.fn(async (_key: string, file: File): Promise<Descriptor> => ({ id: `real-${file.name}`, storage_key: `k/${file.name}`, name: file.name, mime: file.type, size: file.size, hash: 'h' }));
   const client = {
+    sessionHasRecord: false,
+    markSessionRecord() { this.sessionHasRecord = true; },
     get accessToken() { return token; },
     setAccessToken: (t: string | null) => { token = t; },
     uploads: { upload, resolveUrl: async (key: string) => `https://get/${key}` },
@@ -40,19 +42,43 @@ describe('deferred uploads', () => {
     const { client, upload } = fakeClient();
     const { uploads, host } = createPublicAccess(client, 'site-key');
     const d = await uploads.upload('photo', new File(['x'], 'roof.pdf', { type: 'application/pdf' }));
-    expect(host.hasSession()).toBe(false);
+    expect(host.hasSession(true)).toBe(false);
     await host.confirmCode('row-1', '123456');
-    expect(host.hasSession()).toBe(true);
+    expect(host.hasSession(true)).toBe(true);
     const values = await host.uploadPending({ note: 'hi', photo: d });
     expect(upload).toHaveBeenCalledWith('photo', expect.any(File));
     expect(values).toMatchObject({ note: 'hi', photo: { id: 'real-roof.pdf' } });
-    // In the session a pick uploads at once.
-    await uploads.upload('photo', new File(['y'], 'more.pdf'));
-    expect(upload).toHaveBeenCalledTimes(2);
+    // In the session too, a pick waits for the submit.
+    expect((await uploads.upload('photo', new File(['y'], 'more.pdf'))).id).toMatch(/^pending:/);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('when one fails, trying again uploads only the rest', async () => {
+    const { client, upload } = fakeClient();
+    const { uploads, host } = createPublicAccess(client, null);
+    const a = await uploads.upload('photo', new File(['a'], 'a.pdf'));
+    const b = await uploads.upload('photo', new File(['b'], 'b.pdf'));
+    await host.confirmCode('row-1', '123456');
+    const ok = upload.getMockImplementation()!;
+    upload.mockImplementation(async (key, file) => { if (file.name === 'b.pdf') throw new Error('network'); return ok(key, file); });
+    await expect(host.uploadPending({ many: [a, b] })).rejects.toThrow('network');
+    upload.mockImplementation(ok);
+    await expect(host.uploadPending({ many: [a, b] })).resolves.toMatchObject({ many: [{ id: 'real-a.pdf' }, { id: 'real-b.pdf' }] });
+    expect(upload.mock.calls.map(([, f]) => f.name)).toEqual(['a.pdf', 'b.pdf', 'b.pdf']);
+  });
+
+  it('once a create has saved, the next create needs a new code; other activities do not', async () => {
+    const { client } = fakeClient();
+    const { host } = createPublicAccess(client, null);
+    await host.confirmCode('row-1', '123456');
+    host.recordMade();
+    expect(host.hasSession(true)).toBe(false);
+    expect(host.hasSession(false)).toBe(true);
   });
 
   it('knows the server saying the session has ended', () => {
     expect(isSessionEnded(new Error('Your session has ended — confirm your email again'))).toBe(true);
+    expect(isSessionEnded(new Error('This session has made its record already — a new one needs a new code'))).toBe(true);
     expect(isSessionEnded(new Error('Note is required'))).toBe(false);
   });
 });

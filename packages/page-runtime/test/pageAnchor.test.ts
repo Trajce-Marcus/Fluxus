@@ -131,6 +131,15 @@ describe('resolvePageAnchor', () => {
     expect(runActivity).not.toHaveBeenCalled();
   });
 
+  it('on a public app, opens with no record when none is named (PUBLIC_ACCESS §2)', async () => {
+    const { runtime, query } = harness();
+    (runtime.client as { visitor: boolean }).visitor = true;
+    const def = { record: { ...BOARD, recordGetActivityId: 'act_get_board' } };
+    expect(await resolvePageAnchor(runtime, def)).toBeNull();
+    expect(query).not.toHaveBeenCalled();
+    expect(await resolvePageAnchor(runtime, def, 'B1')).toMatchObject({ id: 'B1' });
+  });
+
   it('refuses a record type the model does not have', async () => {
     const { runtime } = harness();
     await expect(resolvePageAnchor(runtime, { record: { type: 'rt_gone' } }, 'x'))

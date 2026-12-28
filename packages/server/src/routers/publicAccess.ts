@@ -6,8 +6,8 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { and, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm';
-import { ACCESS_EMAIL, APPS_RECORD_TYPE, PUBLIC_ROLE, isUploadType, validateSubmission, type ClientSolutionModel, type ContextUser } from '@fluxus/engine';
+import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, PUBLIC_ROLE, compositeSubs, flattenCaptured, isUploadType, validateSubmission, type ActivityDef, type ClientSolutionModel, type ContextUser } from '@fluxus/engine';
 import type { Db } from '../db/client';
 import { publicAccess, records } from '../db/schema';
 import { findActivity, getOperation, getOrgName, getSolutionModel, getSolutionName, listPublishedPages, loadOperationHost } from '../host';
@@ -92,7 +92,8 @@ const CODE_MS = 10 * 60 * 1000;
 const SESSION_MS = 2 * 60 * 60 * 1000;
 const KEY_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TRIES = 5;
-/** Rows with no record whose code expired this long ago are deleted (§5). */
+/** Rows with no record whose code — or, once it is used, session — expired
+ *  this long ago are deleted (§5). */
 const CLEAN_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /** One answer for a wrong code, an expired one and a made-up id (§8.1). */
@@ -122,14 +123,14 @@ function emailDeps(ctx: AppContext) {
   return { db: ctx.db, blob: ctx.blob, emailSender: ctx.emailSender !== undefined ? ctx.emailSender : sesSender(), smsSender: null, waitUntil: ctx.waitUntil };
 }
 
-async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, code: string, recordId: string | null): Promise<void> {
+async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, code: string): Promise<void> {
   const email = codeEmail(code);
-  await sendPlatformEmail(emailDeps(ctx), { operationId, recordId, to, subject: email.subject, body: email.body(code), storedBody: email.body('••••••') });
+  await sendPlatformEmail(emailDeps(ctx), { operationId, recordId: null, to, subject: email.subject, body: email.body(code), storedBody: email.body('••••••') });
 }
 
-async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, what: string, to: string, recordId: string | null): Promise<void> {
+async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, what: string, to: string): Promise<void> {
   const email = notAvailableEmail(operationName, what);
-  await sendPlatformEmail(emailDeps(ctx), { operationId, recordId, to, subject: email.subject, body: email.body, storedBody: email.body });
+  await sendPlatformEmail(emailDeps(ctx), { operationId, recordId: null, to, subject: email.subject, body: email.body, storedBody: email.body });
 }
 
 /** The CAPTCHA, before anything else (§8.5). */
@@ -137,6 +138,23 @@ async function checkCaptcha(ctx: AppContext, token: string): Promise<void> {
   const verifier = ctx.captcha !== undefined ? ctx.captcha : turnstileVerifier();
   if (!verifier) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'The CAPTCHA is not configured (FLUXUS_TURNSTILE_SECRET_KEY)' });
   if (!(await verifier.verify(token))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'The check that you are not a robot failed — try again' });
+}
+
+/** An activity without its file fields — composite cells included — and their
+ *  keys, a cell's as `attr.sub`. */
+function withoutFileFields(activity: ActivityDef): { form: ActivityDef; fileKeys: Set<string> } {
+  const fileKeys = new Set<string>();
+  const attributes = activity.attributes.flatMap((attr) => {
+    if (isUploadType(attr.type)) {
+      fileKeys.add(attr.key);
+      return [];
+    }
+    const subs = compositeSubs(attr);
+    if (!subs) return [attr];
+    for (const sub of subs) if (isUploadType(sub.type)) fileKeys.add(`${attr.key}.${sub.key}`);
+    return [{ ...attr, sub_attributes: subs.filter((sub) => !isUploadType(sub.type)) }];
+  });
+  return { form: { ...activity, attributes }, fileKeys };
 }
 
 const visitorBeforeCode: ContextUser = { id: 'visitor', name: '', email: null, roles: [PUBLIC_ROLE.id] };
@@ -170,7 +188,7 @@ export const publicAccessRouter = t.router({
    */
   sendCode: t.procedure
     .input(z.union([
-      z.object({ appId: z.string().min(1), activityId: z.string().min(1), attributes: z.record(z.string(), z.unknown()).default({}), captchaToken: z.string() }),
+      z.object({ appId: z.string().min(1), activityId: z.string().min(1), attributes: z.record(z.string(), z.unknown()).default({}), waived: z.record(z.string(), z.string()).default({}), captchaToken: z.string() }),
       z.object({ key: z.string().min(1), captchaToken: z.string() }),
     ]))
     .mutation(async ({ ctx, input }): Promise<{ publicAccessId: string }> => {
@@ -186,14 +204,14 @@ export const publicAccessRouter = t.router({
             const [appRow] = await ctx.db.select().from(records)
               .where(and(eq(records.id, row.appId), eq(records.typeRef, APPS_RECORD_TYPE))).limit(1);
             const appName = appRow ? appFromRow(appRow).label : 'an app';
-            await sendNotAvailableEmail(ctx, op.id, op.name, appName, row.email, row.recordId);
+            await sendNotAvailableEmail(ctx, op.id, op.name, appName, row.email);
             return { publicAccessId: row.id };
           }
           const code = newCode();
           await ctx.db.update(publicAccess)
             .set({ codeHash: codeHash(row.id, code), codeExpiresAt: new Date(Date.now() + CODE_MS), codeTries: 0 })
             .where(eq(publicAccess.id, row.id));
-          await sendCodeEmail(ctx, op.id, row.email, code, row.recordId);
+          await sendCodeEmail(ctx, op.id, row.email, code);
           return { publicAccessId: row.id };
         }
 
@@ -212,23 +230,27 @@ export const publicAccessRouter = t.router({
         if (findings.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: findings.join('; ') });
 
         // Everything but the file fields — their files are not uploaded yet.
-        const withoutFiles = { ...activity, attributes: activity.attributes.filter((a) => !isUploadType(a.type)) };
-        const fileKeys = new Set(activity.attributes.filter((a) => isUploadType(a.type)).map((a) => a.key));
-        const attributes = Object.fromEntries(Object.entries(input.attributes).filter(([k]) => !fileKeys.has(k)));
-        const issues = await validateSubmission(host.engine, withoutFiles, attributes, null, {}, (r) => !isAppRecord(r));
+        const { form, fileKeys } = withoutFileFields(activity);
+        const notFiles = <T,>(bag: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(bag).filter(([k]) => !fileKeys.has(k)));
+        const attributes = notFiles(flattenCaptured(activity.attributes, input.attributes));
+        const issues = await validateSubmission(host.engine, form, attributes, null, notFiles(input.waived), (r) => !isAppRecord(r));
         if (issues.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: issues.map((i) => i.message).join(' · ') });
         const email = normaliseEmail(String(attributes[ACCESS_EMAIL] ?? ''));
         if (!EMAIL_SHAPE.test(email)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Enter your email address, so a code can be sent to it' });
 
         if (await isOpUser(ctx.db, { operationId: op.id, email, orgId: op.orgId })) {
-          await sendNotAvailableEmail(ctx, op.id, op.name, activity.name, email, null);
+          await sendNotAvailableEmail(ctx, op.id, op.name, activity.name, email);
           return { publicAccessId: randomUUID() };
         }
         // No job clears old rows: the next code row in the operation does.
+        const longAgo = new Date(Date.now() - CLEAN_AFTER_MS);
         await ctx.db.delete(publicAccess).where(and(
           eq(publicAccess.operationId, op.id),
           isNull(publicAccess.recordId),
-          lt(publicAccess.codeExpiresAt, new Date(Date.now() - CLEAN_AFTER_MS)),
+          or(
+            lt(publicAccess.codeExpiresAt, longAgo),
+            and(isNull(publicAccess.codeExpiresAt), lt(publicAccess.sessionExpiresAt, longAgo)),
+          ),
         ));
         const id = randomUUID();
         const code = newCode();
@@ -236,7 +258,7 @@ export const publicAccessRouter = t.router({
           id, operationId: op.id, appId: app.id, email,
           codeHash: codeHash(id, code), codeExpiresAt: new Date(Date.now() + CODE_MS), codeTries: 0,
         });
-        await sendCodeEmail(ctx, op.id, email, code, null);
+        await sendCodeEmail(ctx, op.id, email, code);
         return { publicAccessId: id };
       } catch (err) {
         rethrow(err);

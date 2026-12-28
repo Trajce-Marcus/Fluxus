@@ -30,6 +30,10 @@ const config: SolutionModel = {
     { key: 'access_email', label: 'Email', description: '', type: 'text' },
     { key: 'note', label: 'Note', description: '', type: 'text', required: true },
     { key: 'photo', label: 'Photo', description: '', type: 'file', type_config: { max_size_mb: 1 } },
+    { key: 'plan', label: 'Plan', description: '', type: 'file', required: true },
+    { key: 'place', label: 'Place', description: '', type: 'text', required: true },
+    { key: 'site', label: 'Site', description: '', type: 'composite', type_config: { attributes: [{ attribute_ref: 'place' }, { attribute_ref: 'plan' }] } },
+    { key: 'phone', label: 'Phone', description: '', type: 'text', required: true, can_waive: true },
   ],
   recordTypes: [{
     id: 'rt_enquiries', name: 'Enquiries', description: '', workflow_ref: 'wf_enquiries',
@@ -39,10 +43,11 @@ const config: SolutionModel = {
   activities: [
     act('act_create_enquiries', 'CREATE', ['access_email', 'note', 'photo']),
     act('act_note_enquiries', 'UPDATE', ['note', 'photo']),
+    act('act_site_enquiries', 'CREATE', ['access_email', 'site', 'phone']),
   ],
   workflows: [
-    { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries'].map((activity_ref) => ({ activity_ref })) },
-    { id: 'wf_public', name: 'Public', description: '', activities: ['act_create_enquiries', 'act_note_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_public', name: 'Public', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries'].map((activity_ref) => ({ activity_ref })) },
   ],
 };
 
@@ -118,6 +123,34 @@ describe('sendCode for a form (§8.1, §8.5)', () => {
     await expect(visitor().publicAccess.sendCode(form('not-an-email'))).rejects.toThrow(/Enter your email address/);
     // A file field's value is not checked now: its file uploads after the code.
     await expect(visitor().publicAccess.sendCode(form('ann@example.com', { photo: { id: 'not-yet' } }))).resolves.toMatchObject({ publicAccessId: expect.any(String) });
+  });
+
+  it("leaves out a composite's file cells, and takes a waived attribute's reason", async () => {
+    const send = (attributes: Record<string, unknown>, waived?: Record<string, string>) =>
+      visitor().publicAccess.sendCode({ appId, activityId: 'act_site_enquiries', attributes: { access_email: 'ann@example.com', ...attributes }, waived, captchaToken: 'ok' });
+    const sentOne = { publicAccessId: expect.any(String) };
+    await expect(send({ 'site.place': 'Kew', phone: '1' })).resolves.toMatchObject(sentOne);
+    await expect(send({ site: { place: 'Kew', plan: { id: 'not-yet' } } }, { phone: 'No phone' })).resolves.toMatchObject(sentOne);
+    // Everything else is still checked.
+    await expect(send({ phone: '1' })).rejects.toThrow(/Place is required/);
+    await expect(send({ 'site.place': 'Kew' })).rejects.toThrow(/Phone is required/);
+    await expect(send({ 'site.place': 'Kew' }, { phone: ' ' })).rejects.toThrow(/reason/);
+  });
+
+  it('deletes rows with no record a day after the code, or the session it started, expired', async () => {
+    const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    const live = new Date(Date.now() + 60 * 60 * 1000);
+    await db.insert(records).values({ operationId: OP, id: 'KEEP', typeRef: 'rt_enquiries', customFields: {}, activityHistory: [] });
+    const row = (email: string, extra: Partial<typeof publicAccess.$inferInsert>) => ({ operationId: OP, appId, email, ...extra });
+    await db.insert(publicAccess).values([
+      row('lapsed@x.com', { codeExpiresAt: old }),
+      row('confirmed@x.com', { sessionHash: 'h1', sessionExpiresAt: old }),
+      row('live@x.com', { sessionHash: 'h2', sessionExpiresAt: live }),
+      row('made@x.com', { sessionHash: 'h3', sessionExpiresAt: old, recordId: 'KEEP' }),
+    ]);
+    await visitor().publicAccess.sendCode(form('ann@example.com'));
+    const left = (await db.select().from(publicAccess)).map((r) => r.email).filter((e) => e.endsWith('@x.com'));
+    expect(left.sort()).toEqual(['live@x.com', 'made@x.com']);
   });
 
   it('emails a code and makes a row holding only its hash; the stored email has the code blanked', async () => {
@@ -271,6 +304,8 @@ describe('a magic link\'s key (§8.3)', () => {
     await settleMessageSends();
     expect(publicAccessId).toBe(row.id);
     expect(sent.at(-1)!.to).toBe('ann@example.com');
+    // The code email belongs to no record, though the link is about one.
+    expect(await db.select().from(messages).where(eq(messages.recordId, recordId!))).toEqual([]);
     const opened = await visitor().publicAccess.openPage({ publicAccessId, code: lastCode(), key: 'the-key' });
     expect(opened).toMatchObject({ recordId, opened: { app: { id: appId }, operationId: OP } });
     const [after] = await db.select().from(publicAccess).where(eq(publicAccess.id, row.id));

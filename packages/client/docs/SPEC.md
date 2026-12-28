@@ -46,9 +46,11 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    when the app is not available this way (the server's NOT_FOUND). The
    session token (`accessToken`, `setAccessToken`) is sent as
    `x-fluxus-access` on every call once held; `onAccessToken` is told when
-   it changes. `sendCode({ activityId, attributes, captchaToken })` and
+   it changes. `sendCode({ activityId, attributes, waived?, captchaToken })` and
    `confirmCode(publicAccessId, code)` (Part 3) — the second holds the token
-   a right code gives.
+   a right code gives. `markSessionRecord()` — a create has saved:
+   `sessionHasRecord` is true until the next token, and `onAccessToken(null)`
+   stops the token being kept for the tab, though the open page still sends it.
 1a. **`connectSolution({url, solutionId, operationId?})`** (CONSOLE_RUNTIME_SPEC
    §3, design plane) — bind to a solution to author its model + draft pages:
    fetch `model.get` (the whole model, hooks included — authoring them is the

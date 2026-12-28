@@ -1755,8 +1755,10 @@ export const appRouter = t.router({
           }
           // A visitor runs only GETs marked Reads all records, or ones on the
           // session's record (PUBLIC_ACCESS §4 A, §7.3) — the anchor was
-          // checked above.
-          if (visitor && !input.recordId && host.model.activities.find((a) => a.id === activity.id)?.reads_all_records !== true) {
+          // checked above; that the GET belongs to its type is checked below,
+          // once the record is read.
+          const readsAll = host.model.activities.find((a) => a.id === activity.id)?.reads_all_records === true;
+          if (visitor && !input.recordId && !readsAll) {
             throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' does not read all records — a visitor may run it only on their own record` });
           }
           // Check 4: a GET in some record type's workflow names no type — with
@@ -1775,6 +1777,12 @@ export const appRouter = t.router({
           if (input.recordId) {
             anchorRecord = await host.store.getRecord(input.recordId);
             if (isAppRecord(anchorRecord) || (readable !== null && !readable.has(anchorRecord.typeRef))) throw accessDenied();
+            // Naming their own record is not enough: an unmarked GET must be
+            // in that record's type's workflow, or any GET on the app's list
+            // would answer (PUBLIC_ACCESS §7.3).
+            if (visitor && !readsAll && !typesListing(host.model, activity.id).includes(anchorRecord.typeRef)) {
+              throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' does not read all records and is not in ${anchorRecord.typeRef}'s workflow — a visitor may not run it` });
+            }
           }
 
           // A GET's files come in as a run's do (FILES_AND_AUTOMATION_ENTRIES 3.2).

@@ -45,8 +45,8 @@ Anything more and the person becomes a user (the user, 2026-12-28).
   what needs no record — e.g. the enquiry form, or a price list.
 - Opened from a magic link it is **the same page, about the visitor's
   record** — e.g. their enquiry, its quote, Accept Quote, becoming a user.
-  What shows in each case is the author's (pages already run with or without
-  a record).
+  What shows in each case is the author's: with no record, `context.record`
+  is null (public apps only; elsewhere such a page is still an error).
 - No second page, no setting naming one.
 
 **Visitors**
@@ -92,13 +92,16 @@ Anything more and the person becomes a user (the user, 2026-12-28).
   available to existing users).
 - **A page about a record needs a magic link.** Only the link's record can be
   reached (§7.3). Once the enquiry exists, the session belongs to it: creates
-  are refused, so a second enquiry needs a new code. Deleting the record
+  are refused, so a second enquiry needs a new code — the form asks for one.
+  A visitor may make as many enquiries as they like, each with its own link.
+  Deleting the record
   deletes the row: the link dies.
 - No menu, no navigation.
 
 **Reading**
 - A public page's GETs return nothing to a visitor unless marked Reads all
-  records — or the GET is anchored on the session's record. A GET marked
+  records — or the GET is anchored on the session's record and is in that
+  record's type's workflow. A GET marked
   Reads all records should return only the fields it needs; what it returns is
   the author's (authors are trusted).
 - **Files:** after the code, the visitor can open every file on the page — a
@@ -206,7 +209,7 @@ Anything more and the person becomes a user (the user, 2026-12-28).
 **A. GETs for visitors (settled 2026-12-28).** GET filtering by read
 conditions is not built. This build adds only the `reads_all_records` mark;
 for a visitor an unmarked GET is refused unless it is anchored on the
-session's record. Signed-in users unchanged until RECORD_READ_CONDITIONS.
+session's record and in that record's type's workflow. Signed-in users unchanged until RECORD_READ_CONDITIONS.
 
 **B. The model a visitor receives (settled 2026-12-28).** Only what the public
 app needs: its list's activities with their attributes, those workflows
@@ -255,7 +258,8 @@ One row per visitor access, from the moment a code is asked for.
 - **One session per row:** confirming in a second tab ends the first tab's.
 - **Hashes:** SHA-256. Key and session token: 32 random bytes, base64url. The
   code's hash includes the row id; the code never leaves the server.
-- **Clean-up:** rows with no record whose code expired over a day ago are
+- **Clean-up:** rows with no record whose code — or, once it is used, session —
+  expired over a day ago are
   deleted when the next code row is made in that operation — no job.
 - New migration (hand-written, auto-applied on connect).
 
@@ -321,6 +325,8 @@ The session's row gives the app and, once the enquiry exists, the record.
 | Any | names the row's app |
 | Any call naming a record (run, GET anchor, `page.activities`, `activityValues`) | it is the row's record — which passes the anchor read check (`router.ts:1433`, `1676`) for that record only |
 | A create activity | refused once the row has a record |
+| An unmarked GET | also in the workflow of the record's type |
+| `page.activities` on another record | answers empty, as for anyone who may not read it |
 | Other GETs | marked Reads all records |
 
 ### 7.4 The client and the Runtime
@@ -341,7 +347,8 @@ The session's row gives the app and, once the enquiry exists, the record.
 
 1. The visitor submits. The browser calls `publicAccess.sendCode` with the app,
    activity, attributes and CAPTCHA token. The server checks the CAPTCHA,
-   validates the attributes **except file fields** (their files are not
+   validates the attributes, waived ones by their reason, **except file
+   fields**, composite cells included (their files are not
    uploaded yet; the form checks a required one has a file picked), reads
    `access_email`, and either emails a code and makes a row, or — the email is
    an operation user — emails "not available" and makes none. It always
@@ -384,8 +391,8 @@ id and the trimmed model.
 
 ### 8.4 Files
 
-- On a public app the upload widget keeps picked files and uploads them after
-  the code (`attributeWidgets.tsx:179-195` gains a deferred mode).
+- On a public app the upload widget keeps picked files and uploads them at
+  submit, after the code (one that fails is retried without the rest) (`attributeWidgets.tsx:179-195` gains a deferred mode).
 - `files.presignUpload` from a visitor: in a session; the size limits as
   today; `added_by` = the visitor's email.
 - **Real size:** when a visitor's run attaches a file, the server reads the
