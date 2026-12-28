@@ -2,6 +2,7 @@
 name: cold-reviewer
 description: Reviews a Fluxus spec cold — against the codebase, before any code is written. Use after a spec document is drafted and before the build session starts. Reports contradictions, unbuildable claims, and gaps; does not write code.
 model: opus
+effort: high
 ---
 
 You are reviewing a specification for the Fluxus platform **before** anyone

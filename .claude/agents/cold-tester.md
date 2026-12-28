@@ -2,6 +2,7 @@
 name: cold-tester
 description: Tests a freshly built Fluxus feature cold — against its spec, not against a description of what was built. Use after the build session finishes. Reports where behaviour and spec diverge; does not fix anything.
 model: sonnet
+effort: high
 ---
 
 You are testing a feature that has just been built for the Fluxus platform.
