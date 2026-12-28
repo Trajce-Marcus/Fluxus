@@ -85,6 +85,11 @@ build spec:
 6. **On a public page opened from a magic link** (§6): only calls naming the
    link's page and the link's record.
 
+- **Refused unless listed, in code** (the user, 2026-12-28): a visitor call
+  that is not on the list is refused by default — never a list of forbidden
+  calls kept up to date (cf. the `orgs.putProfile` hole, fixed 2026-12-27).
+- **A signed-in user's sign-in is ignored on a public app** (§4): their calls
+  there are visitor calls.
 - The session's sign-in setting stays "configured": with it off, every check
   falls open (`gates.ts:21-24`, `apps.ts:223`, `projection.ts:46`).
 - It never falls back to the demo user (`router.ts:109`).
@@ -121,9 +126,18 @@ build spec:
 **The code email holds only the code** — none of the visitor's text — so an
 unconfirmed address can never carry content through the platform's sender.
 
-**Who is recorded:** `visitor:<email>` as who ran the activity, shown in the
-Console as "Visitor (jane@example.com)" (the user, 2026-12-27). Before the
-code, nothing is saved, so nothing is recorded.
+**Who the visitor is — `context.user`** (the user, 2026-12-28). After the
+code the visitor is identified by their email, like a user who signed in
+another way: `id` and `email` both hold the confirmed email (a signed-in
+user's `id` is their sign-in account's, which a visitor has none of), `name`
+is empty, `roles` is Public user only. Before the code (e.g. reading a price
+list) there is no email — only the Public user role. Roles are never looked up
+by the visitor's email (`router.ts:118`; §5).
+
+**Who is recorded:** the email, as who ran the activity and as `added_by` on
+their files; the Console shows "Visitor (jane@example.com)", from the Public
+user role (the user, 2026-12-28 — replaces `visitor:<email>`, 2026-12-27).
+Before the code, nothing is saved, so nothing is recorded.
 
 **The magic link** — a long, cryptographically random secret in a URL that is
 both the identifier and the password for one record.
@@ -170,14 +184,25 @@ access, from the moment they ask for a code:
    link.
 3. **Each later use of the link:** a fresh code in the same row, tries reset.
 
+**After the code, a session token** (the user, 2026-12-28): on a page opened
+from a magic link, a right code gives the browser a random token; its hash goes
+on the row. Every later call sends it; the server finds the row by the hash,
+and from it the record and app (the one-record rule below). It lasts **2
+hours**, then a fresh code; the browser holds it for that tab only, so closing
+the tab ends it; clearing the column ends it at once (e.g. when the visitor
+becomes a user). The enquiry form needs none: after the code it submits once.
+Not chosen: a signed token holding the row id — needs a server secret, and
+cannot be cancelled before it expires.
+
 **Columns** (the user, 2026-12-28): `id`, `operation_id`, `app_id`, `email`,
 `code_hash` (empty once used), `code_expires_at`, `code_tries`, `record_id`
 (empty until confirmed), `key_hash` (unique index), `key_expires_at`,
-`created_at`.
+`session_hash` (unique index), `session_expires_at`, `created_at`.
 
 The record id is empty until step 2, then a foreign key to `records` (deleting
 the record deletes the row). The key's hash has a unique index. Rows whose code
-expired unconfirmed are deleted. The code hash never leaves the server, so the
+expired unconfirmed are deleted. Finding a public app by its id alone (its link
+carries no operation, §4) needs an index across operations. The code hash never leaves the server, so the
 cold review's sealed-note gaps (offline cracking, replay, nothing binding the
 code to the form or email) do not arise.
 
@@ -204,10 +229,21 @@ its own — it is a public page, 2026-12-28, the user):
 - **One page about one record**, nothing else: no menu, no navigation. The link
   names its page and its record; a visitor with several links opens each
   separately.
-- **The server answers only calls naming the link's page and the link's
-  record.** Every Runtime call already names both; any other
-  value is refused. That is the check — record ids are not secret (they appear
-  in page links, references and emails), so they cannot be trusted alone.
+- **Only the record in the link's `public_access` row can be reached** (the
+  user, 2026-12-28 — replaces "calls naming the link's page and record", whose
+  premise was wrong: calls name the app, and several name no record). Record
+  ids are not secret (they appear in page links, references and emails), so
+  the row, not the id, is the check. Applied per call:
+
+  | Call | Rule |
+  | --- | --- |
+  | Any call | names the row's app |
+  | Running an activity on a record; the actions a record offers (`page.activities`) | the record is the row's record |
+  | The page's record GET | its record is the row's record — GET inputs are not checked today (`router.ts:1498`), so this check is new |
+  | Other GETs | allowed: Public user reads nothing, so they return only what is marked Reads all records |
+  | Opening a file (`files.presignGet`) | only files on the row's record |
+  | A create activity | refused in the first version — it would make a record that is not the row's |
+  | `records.get` | already refused through any app (PAGE_RECORD_DATA) |
 - **Reading:** the page's record, through the page's record GET
   (PAGE_RECORD_DATA). Built in — the author writes no read condition and grants
   Public user nothing (§3): the link's key is what allows that one record.
@@ -260,16 +296,24 @@ answers"). Changes `router.ts:1453-1457` (the type check goes) and
 
 Allowed in visitor activities — an enquiry may need photos — with two fixes:
 
-- **Uploading:** today the server trusts the size the browser declares, and
-  every org shares one 8 GB limit (`services/blob.ts:124-128`,
-  `host.ts:250-255`); ~410 fake calls would turn uploads off for everyone. The
-  server checks the real size, and accepts uploads from a visitor only after
-  the email is confirmed.
+- **Uploading — after the code** (the user, 2026-12-28). On a public form,
+  picked files stay in the browser (today they upload when picked,
+  `page-runtime/src/capture/attributeWidgets.tsx:179-190`). The sequence:
+  fill in and pick files → submit → code emailed → enter the code → the
+  browser uploads the files straight to storage, then sends the form. Both
+  carry the same code: the server checks it when giving upload permission and
+  again when the activity runs, and clears it once the activity runs (within
+  its 10 minutes). No session token on forms — that belongs to a page opened
+  from a magic link (§6).
+- **The storage limit:** uploads that never happen fill the shared 8 GB limit
+  today — a platform defect, logged in ROADMAP *Known defects*, fixed there,
+  not here. The server checks the real size of a visitor's file.
 - **Attaching:** a file field's value is a file id, and the server accepts any
   existing file in the operation (`files.ts:158-163`). From a visitor it
-  accepts only files uploaded in that same session — otherwise a tampered
-  request could attach another customer's report and read it back through the
-  link.
+  accepts only files that visitor uploaded (`added_by` = their email,
+  set when upload permission is given under their code or session token) —
+  otherwise a tampered request could
+  attach another customer's report and read it back through the link.
 
 Why ids at all: a file goes from the browser straight to storage under a
 one-time upload permission, not through the server (server functions take
@@ -294,7 +338,9 @@ person; the id lives in the page's code.
 - **Emails a hook sends** from a visitor activity are authoring (the user,
   2026-12-27): e.g. a form field "your conveyancer's email" whose hook emails
   the visitor's notes there could carry a stranger's scam from the platform's
-  shared sender. The platform never emails a typed-in address by itself. The
+  shared sender. The platform by itself emails a typed-in address only with a
+code — the `access_email`, before it is confirmed (§6) — and never with any of
+the visitor's text. The
   Console may warn on such a hook (Claude's suggestion).
 - **Activity history:** visitor GETs record their light entries like everyone
   else's — nothing different (the user, 2026-12-27). Rate limits bound them.
@@ -306,7 +352,12 @@ person; the id lives in the page's code.
 Code emails and magic link emails are recorded in `messages` like every other
 email (who, when, outcome). `messages` today requires a record and an activity
 history entry (`schema.ts:542-543`); a code email is sent before any record
-exists, so `messages` allows an email with no record (the user, 2026-12-27).
+exists, so `messages` allows an email with no record (the user, 2026-12-27)
+and no activity history entry — `entry_id` becomes optional too (NOT NULL
+today, and a row becomes `ready` only when its entry saves; a code email is
+sent at once). The link email is sent by the server after the activity, so the
+server attaches that activity history entry's id itself (`RunActivityResult`
+carries none to the browser, and need not).
 
 **The code and the link are blanked out of what is stored** (the user,
 2026-12-28): admins see who was emailed, when, and whether it was delivered
@@ -336,6 +387,14 @@ nobody could then check that a code or link email went out.
   user role; "only people listed on an operation enter it" and "activities run
   only through an app in the Runtime, or in the Console" gain visitor sessions
   in the Runtime. Recorded in the Reversals log.
+- **BLUEPRINT rule 1:** gains `public_access` (written by the server, not by
+  an activity) and the code and link emails (sent by no activity) as
+  exceptions.
+- **BLUEPRINT *Files*:** `added_by` gains a visitor's value.
+- **Runtime SPEC** line 3 ("the app end users sign into") — the Runtime also
+  opens public apps without sign-in.
+- **The client's connect** (`FluxusClient.connect`, `client/src/index.ts:909-921`)
+  gains an anonymous path (§11).
 - **Server SPEC** "no anonymous mode" and "Invite-only" — when built.
 - **Inspections SPEC:** "Requests for quote are out" and "Clients never sign
   in" — replaced by a later part built on this; Accept Quote's condition is
@@ -369,6 +428,9 @@ nobody could then check that a code or link email went out.
 - **Operation admins choosing which roles a hook may give** (Claude's
   suggestion, 2026-12-28): not chosen — authors are trusted, and a guard per
   power adds up.
+- **`visitor:<email>` as who ran the activity** (chosen 2026-12-27, replaced
+  2026-12-28 — the user): the visitor is identified by the email itself; the
+  Public user role marks them as a visitor.
 - **Public user on a record type's read list** (chosen 2026-12-26, reversed
   2026-12-28 — the user): one grant opened the type on every public page; a
   mistake would put every record on the internet.
@@ -431,38 +493,31 @@ Next session: go through the decisions one at a time, then fold the answers in.
 
 ### Gaps the build spec must close (no decision needed, or follows from one)
 
-- **The magic-link page check rests on a wrong premise.** §4/§6 say every Runtime call
-  names a page and a record. Calls name `appId`; several name no record
-  (a CREATE run, `activities.query`, `page.activities` items, `files.presignGet`,
-  `records.get` on a referenced id). GET parameters are not read-checked
-  (`router.ts:1498`).
-- **No credential after the code.** The code expires in 10 minutes; a page
-  opened from a magic link keeps making calls. What the browser sends, and for how long, is unsaid.
+- ~~**The magic-link page check rests on a wrong premise.**~~ — closed
+  2026-12-28: only the row's record can be reached, applied per call (§6).
+- ~~**No credential after the code.**~~ — closed 2026-12-28: a session token
+  on the row, 2 hours, this tab only (§6).
 - ~~**Sealed note** must use a server-secret keyed hash…~~ — closed
   2026-12-28: the note is replaced by the `public_access` table (§6).
-- **Files have no moment to upload.** Widgets upload when a file is picked
-  (`page-runtime/src/capture/attributeWidgets.tsx:179-190`), before the code;
-  "same session" is undefined. The real-size check doesn't close the storage
-  attack: the fuse sums declared sizes of pending rows (`server/src/host.ts:250-255`),
-  so the fuse itself must change.
+- ~~**Files have no moment to upload.**~~ — closed 2026-12-28: after the code,
+  with the same code (§8); the storage-limit flaw is a platform defect
+  (ROADMAP *Known defects*).
 - ~~**Visitors elsewhere**~~ — closed 2026-12-28: Public user can never be
   on a read list (§3).
-- **BLUEPRINT rule 1 not amended**: key columns written directly, and emails
-  sent by no activity, are outside the three listed exceptions.
-- **`messages`**: `entry_id` is NOT NULL too, and a row becomes `ready` only
-  when its entry saves; the link email can't reach the entry
-  (`RunActivityResult` has no `entryId`).
-- A visitor's `context.user` is undefined (conditions, hooks, activity history
-  author, `added_by`).
-- "Records it points to" doesn't cover child records pointing at the link
-  record, and has no slot in read conditions' one function.
-- A CREATE on a page opened from a magic link would mint another key.
-- App id / key-hash lookups across operations need new indexes.
-- §9 contradicts §6: the code email does go to a typed-in address.
-- §12 misses: Runtime SPEC line 3, the client's connect, BLUEPRINT rule 1,
-  BLUEPRINT *Files* `added_by` values.
+- ~~**BLUEPRINT rule 1 not amended**~~ — closed 2026-12-28 (BLUEPRINT rule 1,
+  §12).
+- ~~**`messages`**: `entry_id` is NOT NULL too…~~ — closed 2026-12-28 (§10).
+- ~~A visitor's `context.user` is undefined~~ — closed 2026-12-28: the
+  confirmed email, roles Public user (§6).
+- ~~"Records it points to" doesn't cover child records…~~ — closed
+  2026-12-28: the page's record GET, marked Reads all records, fetches them;
+  Public user has no read grants, so read conditions need no slot (§3, §6).
+- ~~A CREATE on a page opened from a magic link would mint another key.~~ —
+  closed 2026-12-28: creates are refused there in the first version (§6).
+- ~~App id / key-hash lookups across operations need new indexes.~~ — closed
+  2026-12-28 (§6).
+- ~~§9 contradicts §6~~ — closed 2026-12-28 (§9 reworded).
+- ~~§12 misses…~~ — closed 2026-12-28 (§12).
 - ~~A signed-in user opening a magic link~~ — closed 2026-12-28: treated as a
   visitor, like everyone on a public app (§4).
-- §5's list must be deny-by-default in code, not a list kept up to date — see
-  the `orgs.putProfile` hole (any signed-in user could rename any org; fixed
-  2026-12-27).
+- ~~§5's list must be deny-by-default in code~~ — closed 2026-12-28 (§5).

@@ -81,7 +81,10 @@ columns exist today; the install path doesn't).
    data and is written directly, each change still leaving a history entry on
    that app's record; and the `messages` table — each email (later text message) an
    activity sends, whose status changes after the activity is saved, while the activity
-   history entry holds its id (*Documents and email*).
+   history entry holds its id (*Documents and email*). Direction, not built
+   (PUBLIC_ACCESS): the `public_access` table, written by the server for a
+   visitor's code and magic link, and the code and link emails, sent by no
+   activity.
 2. **One language everywhere.** A query written for a page binding is the same
    language as a hook or a headless call.
 3. **Scripts are scope-blind.** A script never names its org or operation;
@@ -173,8 +176,8 @@ public app everyone is a visitor, signed in or not. Public user can never be
 granted read on a record type: a visitor gets a record only as the one a magic
 link points to, or through a GET marked Reads all records. A
 visitor's submission runs only after they confirm their email with a one-time
-code (held hashed in a `public_access` table, with a wrong-tries count); it is recorded as
-`visitor:<email>`; an email that belongs to a user of this operation is told
+code (held hashed in a `public_access` table, with a wrong-tries count); the visitor is then
+identified by that email (`context.user`, roles Public user only); an email that belongs to a user of this operation is told
 the function is not available to existing users, and the submission
 discarded. The platform then puts a **magic link** key on the
 record the activity created — in the same `public_access` table row, hash

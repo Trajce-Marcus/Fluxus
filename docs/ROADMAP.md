@@ -55,6 +55,18 @@ things are set up) — as code changes have for the platform. Releases and
 pinning (blueprint *Versioning and upgrades*) cover a solution's model and
 pages, not these settings.
 
+## Known defects
+
+- **Uploads that never happen fill the storage limit** (found 2026-12-28,
+  not fixed). Asking for upload permission records an attachment row with the
+  size the browser declares (`insertPendingAttachment`), before any upload;
+  the platform-wide 8 GB limit sums every row's size (`usedStorageBytes`,
+  `host.ts:250`; checked at `router.ts:1085`, `services/files.ts:103`), and
+  nothing removes rows whose upload never came. ~410 permissions declaring
+  20 MB and never used refuse uploads for every org ("storage limit
+  reached") until cleared by hand. Reachable by any signed-in user today; by
+  anyone once public forms exist (PUBLIC_ACCESS §8).
+
 ## Built, in order
 
 | When | What | Record |
