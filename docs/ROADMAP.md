@@ -55,6 +55,11 @@ things are set up) — as code changes have for the platform. Releases and
 pinning (blueprint *Versioning and upgrades*) cover a solution's model and
 pages, not these settings.
 
+**Rename `rt_sys_apps` / `wf_sys_apps` → `sys_rt_apps` / `sys_wf_apps`**
+(the user, 2026-12-28, after the `sys_` first rule): 9 code files, a migration
+for stored app records, and a check that no model on dev names them in a
+script. After public access.
+
 ## Known defects
 
 - **Uploads that never happen fill the storage limit** (found 2026-12-28,

@@ -119,7 +119,7 @@ Every place the server hands records to a caller directly:
 | Where | Today | With read conditions |
 | --- | --- | --- |
 | `records.get` — **the workbench only** since 2026-12-28 (refused through an app, PAGE_RECORD_DATA): one record and the records it points at (`references`, two levels) | operation admins with no app read every type | unchanged — no app, no read rule |
-| `activities.activityValues` — what an activity needs to start on a record, on a page (PAGE_RECORD_DATA §4, 2026-12-28) | access denied if the type is unreadable; no label for a referenced record of an unreadable type | also access denied if no held role lets the record through; no label for a referenced record not let through — **direction 2026-12-28 (the user, PUBLIC_ACCESS §7): reference labels sent whatever the caller may read; not built** |
+| `activities.activityValues` — what an activity needs to start on a record, on a page (PAGE_RECORD_DATA §4, 2026-12-28) | access denied if the type is unreadable; no label for a referenced record of an unreadable type | also access denied if no held role lets the record through; no label for a referenced record not let through — **direction 2026-12-28 (the user, PUBLIC_ACCESS §10): reference labels sent whatever the caller may read; not built** |
 | `records.list` — one type's records | empty if the type is unreadable | only the records let through |
 | `activities.run` with a record | access denied if unreadable, checked before the availability gate | also access denied if the record is not let through |
 | `activities.query` (a GET) with a record | the same | the same |
@@ -176,8 +176,10 @@ every place and no record is evaluated in memory.
   (the user, 2026-12-27, from PAGE_RECORD_DATA's cold review). Built with
   this section.
 - **Open:** a GET called by a hook (`invoke` in a hook) — filtered as the
-  user whose activity it is, or reading all like the hook; a Public user
-  session (PUBLIC_ACCESS), which has no `context.user` to compare.
+  user whose activity it is, or reading all like the hook. (A visitor on a
+  public app reads only GETs marked Reads all records or anchored on their
+  magic link's record — PUBLIC_ACCESS §4 A; their `context.user` is their
+  confirmed email.)
 - **Several logins for one record** (a subcontractor firm with several staff)
   is covered by lookups (§3), e.g. through a subcontractor-users mapping table.
 
@@ -188,7 +190,7 @@ every place and no record is evaluated in memory.
 - **Records named in an action's answers.** An action checks only that a
   referenced record exists (`validateSubmission`), not that the user may read
   it. (Its *type* is still checked today, `router.ts:1453-1457`; that check
-  goes too — direction 2026-12-28, the user, PUBLIC_ACCESS §7; not built.) Add Finding naming another inspector's job is stopped by the inspections
+  goes too — direction 2026-12-28, the user, PUBLIC_ACCESS §10; not built.) Add Finding naming another inspector's job is stopped by the inspections
   hook, not by this.
 - **`scripts.query`** — the Console's DSL editor. Designers only; reads
   everything, by design.

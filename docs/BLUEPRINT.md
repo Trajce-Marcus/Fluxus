@@ -126,7 +126,7 @@ the model; that both conditions pass; and that the caller may read every
 record the call sends, reference fields included (direction 2026-12-28, not
 built: reference fields on an activity's form are no longer read-checked — the
 record must exist; an update form shows the referenced name whatever the
-caller may read; PUBLIC_ACCESS §7). A call with no app is
+caller may read; PUBLIC_ACCESS §10). A call with no app is
 refused unless the caller is an **admin of that operation**, who then reads
 every record in it whatever their roles, and nothing in operations they are
 not admins of (ruled 2026-10-17). Activities run for users only through an app
@@ -174,20 +174,24 @@ Pages, activities and hooks are the ordinary ones. A **visitor** session may
 make only a fixed list of calls and never takes roles from an email; on a
 public app everyone is a visitor, signed in or not. Public user can never be
 granted read on a record type: a visitor gets a record only as the one a magic
-link points to, or through a GET marked Reads all records. A
-visitor's submission runs only after they confirm their email with a one-time
-code (held hashed in a `public_access` table, with a wrong-tries count); the visitor is then
-identified by that email (`context.user`, roles Public user only); an email that belongs to a user of this operation is told
-the function is not available to existing users, and the submission
-discarded. The platform then puts a **magic link** key on the
-record the activity created — in the same `public_access` table row, hash
-only, with the id of the app the link opens (named by the form app) — and
-emails it. The link opens **one public page about that record**: no menu, and the server answers only calls naming that page and record; a
-fresh code on each use; 30 days from its last use. A visitor may stay
+link points to, or through a GET marked Reads all records. Public apps never
+appear in a signed-in user's menu. A visitor confirms their email with a
+one-time code (10 minutes, held hashed in a `public_access` row), which starts
+a **2-hour session** for that tab; the visitor is then identified by that email
+(`context.user`, roles Public user only); an email that belongs to a user of
+this operation is told the function is not available to existing users. The
+platform then puts a **magic link** key on the record the visitor's create
+activity made — in the same `public_access` row, hash only — and emails it.
+The link opens **the same public page, about that record** (one page: the form
+before, the record after): no menu, only that record reachable; a fresh code
+on each use; 30 days from its last use. Public access is for lightweight,
+one-off cases — each enquiry stands alone; anything more and the person
+becomes a user. A visitor may stay
 anonymous; a hook turns them into a user through a platform service when the
 author chooses, with any declared role — no guard, an exception to the admin
-tiers (authors are trusted), and they then use a **sign-in link**. Files allowed, with the
-real size checked and only the visitor's own uploads attachable.
+tiers (authors are trusted), and they then use a **sign-in link**. Files allowed, uploaded
+after the code, with the real size checked and only the visitor's own uploads
+(or files already on their record) attachable.
 
 ## Apps — *Built* (2026-10-10 to 2026-11-03)
 
@@ -958,3 +962,8 @@ it went, and why. The current rule is in the section named.
   2026-12-28) → reversed 2026-12-28, not built: the author put the field on the
   form, which grants it; the record must still exist, and a wrong id is the
   hook's to stop. *Access.*
+- **A magic link opening a second page, named in the form app's definition;
+  public apps shown in signed-in users' menus** (PUBLIC_ACCESS, 2026-12-26/28)
+  → reversed 2026-12-28: one page shows the form before and the record after;
+  more pages or menus would build a system for people who are not users.
+  *Direction — public access.*

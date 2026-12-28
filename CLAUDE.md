@@ -53,6 +53,7 @@ packages/<name>/
 - Packages are named by **role**, not phase — never suffix with "poc"; phase status belongs in the README.
 - npm scope `@fluxus/*`; localStorage keys prefixed `fluxus:<package>:`.
 - SDM entities: record types / workflows plural (`rt_assets`, `wf_assets`, "Assets"); activity IDs `act_<verb>_<plural>`; activity display names singular. Collections are plural; actions act on one instance.
+- Platform-owned ids start with **`sys_`** (ruled 2026-12-28): `sys_<kind>_<name>`, e.g. `sys_role_public`. A solution may never use an id starting `sys_`. `rt_sys_apps` / `wf_sys_apps` predate the rule — renaming them (`sys_rt_apps`, `sys_wf_apps`; a migration for stored records) is pending.
 
 ## Domain rules that look like bugs but aren't
 

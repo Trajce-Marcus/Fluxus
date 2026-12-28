@@ -127,7 +127,7 @@ On a page, instead, the page asks the server for the **activity values**
   handles single ids only and checks no read access. The display field is the
   one the form uses today (from the attribute's `ref`, `AttributesForm.tsx:155-162`).
   A referenced record of a type the person may not read gets no label.
-  (**Direction 2026-12-28**, the user, PUBLIC_ACCESS §7: the label is sent
+  (**Direction 2026-12-28**, the user, PUBLIC_ACCESS §10: the label is sent
   whatever the person may read — the author put the field on the form. Not
   built.)
 - **A multi-valued reference still shows its ids in the form**, not names: the
