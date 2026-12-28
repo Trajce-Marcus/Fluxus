@@ -38,6 +38,7 @@ import type { RecordQuery } from '@fluxus/dsl';
 import type { Db, DbOrTx } from './db/client';
 import { records } from './db/schema';
 import { canFailOnRows, recordQuerySql } from './recordQuery';
+import { safeFailure } from './db/errors';
 import { FileNotFoundError, fillStoredFiles, fillSubmittedFiles, loadFiles, reduceFiles } from './files';
 
 /**
@@ -360,8 +361,7 @@ export class DatabaseStore implements WaitingStore {
         }
         throw new Error('Division by zero');
       }
-      this.fault ??= err;
-      throw err;
+      throw this.failed(err);
     }
     if (name) await this.run(this.handle.execute(sql.raw(`RELEASE SAVEPOINT ${name}`)));
     const rows = (result as { rows: Record<string, unknown>[] }).rows;
@@ -593,9 +593,17 @@ export class DatabaseStore implements WaitingStore {
     try {
       return await query;
     } catch (err) {
-      if (!(err instanceof FileNotFoundError)) this.fault ??= err;
-      throw err;
+      if (err instanceof FileNotFoundError) throw err;
+      throw this.failed(err);
     }
+  }
+
+  /** A database call has failed: kept as the store's fault, and passed on in
+   *  words anyone may read — a hook quotes them, an entry keeps them. */
+  private failed(err: unknown): unknown {
+    const failure = safeFailure(err);
+    this.fault ??= failure;
+    return failure;
   }
 }
 

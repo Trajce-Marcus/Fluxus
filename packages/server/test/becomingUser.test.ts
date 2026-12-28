@@ -129,6 +129,13 @@ describe('services.users.add', () => {
     await expect(run(token, 'act_accept', recordId)).resolves.toMatchObject({ status: 'done' });
   });
 
+  it('takes only a plain address', async () => {
+    const { token, recordId } = await enquired('hal@example.com');
+    await db.update(records).set({ customFields: { access_email: 'x<staff@example.com>' } }).where(and(eq(records.operationId, OP), eq(records.id, recordId)));
+    await expect(run(token, 'act_accept', recordId)).rejects.toThrow(/email/);
+    expect(await getUser(db, { email: 'x<staff@example.com>', orgId: ORG })).toBeNull();
+  });
+
   it('refuses Public user and a role the solution does not declare', async () => {
     const { token, recordId } = await enquired('eve@example.com');
     await expect(run(token, 'act_role', recordId, { note: 'sys_role_public' })).rejects.toThrow(/never granted to a person/);

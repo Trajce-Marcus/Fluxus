@@ -16,7 +16,7 @@ import { appFromRow, appListOf, isAppRecord, listWorkflowOf, withoutAuthoring, t
 import { isPublicApp, publicListFindings } from '../publicAccess';
 import { projectPublicAppModel } from '../projection';
 import { isOpUser } from '../users';
-import { normaliseEmail } from '../users/types';
+import { emailAddress, normaliseEmail } from '../users/types';
 import { sesSender } from '../services/email';
 import { sendPlatformEmail } from '../services/messages';
 import { consoleNotifySink } from '../services/notify';
@@ -116,8 +116,6 @@ const codeHash = (rowId: string, code: string) => sha256(`${rowId}:${code}`);
 /** 32 random bytes, base64url — a session token or a magic link key (§5). */
 const newSecret = () => randomBytes(32).toString('base64url');
 const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
-
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The platform's standard wording (§8.2, §9.1). Only the code, or the link,
  *  is blanked when stored. */
@@ -304,7 +302,7 @@ export const publicAccessRouter = t.router({
         const issues = await validateSubmission(host.engine, form, attributes, null, notFiles(input.waived), (r) => !isAppRecord(r));
         if (issues.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: issues.map((i) => i.message).join(' · ') });
         const email = normaliseEmail(String(attributes[ACCESS_EMAIL] ?? ''));
-        if (!EMAIL_SHAPE.test(email)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Enter your email address, so a code can be sent to it' });
+        if (!emailAddress.safeParse(email).success) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Enter your email address, so a code can be sent to it' });
 
         if (await isOpUser(ctx.db, { operationId: op.id, email, orgId: op.orgId })) {
           await sendNotAvailableEmail(ctx, op.id, op.name, activity.name, email);
@@ -334,11 +332,13 @@ export const publicAccessRouter = t.router({
     }),
 
   /**
-   * Use a code (§8.1, §8.3): one conditional UPDATE — the code matches, has
-   * not expired, fewer than 5 wrong tries — clears it and starts a 2-hour
-   * session for the tab, so two sends of one code cannot both win. A wrong
-   * code counts a try on a real row (5 clear it); wrong, expired and made-up
-   * ids get one answer. With a magic link's key the row must be the key's,
+   * Use a code (§8.1, §8.3). The try is counted **before** the code is looked
+   * at, in one UPDATE that finds a row only while tries are left — so however
+   * many arrive at once, a code is compared at most 5 times. The fifth wrong
+   * one clears it. A right one is used by a second UPDATE, conditional on the
+   * code still being there, so two sends of one code cannot both win, and
+   * starts a 2-hour session for the tab. Wrong, expired and made-up ids get
+   * one answer. With a magic link's key the row must be the key's,
    * the key is renewed for 30 days, and the answer carries what the page
    * needs about its record.
    */
@@ -348,25 +348,33 @@ export const publicAccessRouter = t.router({
       try {
         const token = newSecret();
         const now = new Date();
-        const right = and(
-          eq(publicAccess.id, input.publicAccessId),
-          eq(publicAccess.codeHash, codeHash(input.publicAccessId, input.code)),
-          gt(publicAccess.codeExpiresAt, now),
-          lt(publicAccess.codeTries, MAX_TRIES),
-          ...(input.key ? [eq(publicAccess.keyHash, sha256(input.key)), gt(publicAccess.keyExpiresAt, now)] : []),
-        );
+        const hash = codeHash(input.publicAccessId, input.code);
+        const [row] = await ctx.db.update(publicAccess)
+          .set({ codeTries: sql`${publicAccess.codeTries} + 1` })
+          .where(and(
+            eq(publicAccess.id, input.publicAccessId),
+            isNotNull(publicAccess.codeHash),
+            gt(publicAccess.codeExpiresAt, now),
+            lt(publicAccess.codeTries, MAX_TRIES),
+            ...(input.key ? [eq(publicAccess.keyHash, sha256(input.key)), gt(publicAccess.keyExpiresAt, now)] : []),
+          ))
+          .returning();
+        const wrongCode = () => new TRPCError({ code: 'BAD_REQUEST', message: WRONG_CODE });
+        if (!row) throw wrongCode();
+        if (row.codeHash !== hash) {
+          if (row.codeTries >= MAX_TRIES) {
+            await ctx.db.update(publicAccess).set({ codeHash: null })
+              .where(and(eq(publicAccess.id, row.id), eq(publicAccess.codeHash, row.codeHash!)));
+          }
+          throw wrongCode();
+        }
         // A right code, but its email has become a user of the operation
         // since it was sent: no session. Said on the page, not by email —
         // whoever holds the code holds the email, so nobody else learns it.
-        const [row] = await ctx.db.select().from(publicAccess).where(right).limit(1);
-        if (row) {
-          const op = await getOperation(ctx.db, row.operationId);
-          if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) {
-            throw nowUser(op.name);
-          }
-        }
+        const op = await getOperation(ctx.db, row.operationId);
+        if (await isOpUser(ctx.db, { operationId: op.id, email: row.email, orgId: op.orgId })) throw nowUser(op.name);
         // Before the code is used: an app that cannot be opened renews nothing.
-        const opened = row && input.key ? await openPublicApp(ctx.db, row.appId) : undefined;
+        const opened = input.key ? await openPublicApp(ctx.db, row.appId) : undefined;
         const [used] = await ctx.db.update(publicAccess)
           .set({
             codeHash: null,
@@ -376,17 +384,9 @@ export const publicAccessRouter = t.router({
             sessionExpiresAt: new Date(now.getTime() + SESSION_MS),
             ...(input.key ? { keyExpiresAt: new Date(now.getTime() + KEY_MS) } : {}),
           })
-          .where(right)
+          .where(and(eq(publicAccess.id, row.id), eq(publicAccess.codeHash, hash)))
           .returning();
-        if (!used) {
-          await ctx.db.update(publicAccess)
-            .set({
-              codeTries: sql`${publicAccess.codeTries} + 1`,
-              codeHash: sql`CASE WHEN ${publicAccess.codeTries} + 1 >= ${MAX_TRIES} THEN NULL ELSE ${publicAccess.codeHash} END`,
-            })
-            .where(and(eq(publicAccess.id, input.publicAccessId), isNotNull(publicAccess.codeHash)));
-          throw new TRPCError({ code: 'BAD_REQUEST', message: WRONG_CODE });
-        }
+        if (!used) throw wrongCode();
         return { accessToken: token, recordId: used.recordId, ...(opened ? { opened } : {}) };
       } catch (err) {
         rethrow(err);

@@ -10,20 +10,22 @@
 // stored descriptor. Always at submit, so a file is uploaded in the session
 // that sends it — never in one an earlier enquiry left behind.
 
+import { ACCESS_EMAIL } from '@fluxus/engine';
 import type { Descriptor, FluxusClient, UploadService } from '@fluxus/client';
 
 export interface PublicAccessHost {
   /** Whether the tab holds a session this form can use — a right code within
-   *  the last 2 hours. One whose create has saved is about that record: it
-   *  serves no other create, so the next enquiry asks for a new code. */
-  hasSession(forCreate: boolean): boolean;
+   *  the last 2 hours. A create needs one for the email on the form, with no
+   *  record yet: one confirmed for another address, or whose create has saved,
+   *  serves it no more, and the form asks for a new code. */
+  hasSession(forCreate: boolean, values: Record<string, unknown>): boolean;
   /** The Turnstile site key; null when none is configured. */
   captchaSiteKey: string | null;
   /** Email a code for this form: its create activity and its values without
    *  the files not yet uploaded, with the waived ones' reasons. Answers the id the code is confirmed with. */
   sendCode(activityId: string, values: Record<string, unknown>, waived: Record<string, string>, captchaToken: string): Promise<string>;
-  /** Confirm the code; a right one starts the session. */
-  confirmCode(publicAccessId: string, code: string): Promise<void>;
+  /** Confirm the code sent for these values; a right one starts the session. */
+  confirmCode(publicAccessId: string, code: string, values: Record<string, unknown>): Promise<void>;
   /** The server said the session has ended: drop it, so the next submit asks
    *  for a new code. */
   endSession(): void;
@@ -34,6 +36,9 @@ export interface PublicAccessHost {
   /** The values without the files still waiting — what `sendCode` carries. */
   withoutPending(values: Record<string, unknown>): Record<string, unknown>;
 }
+
+/** The email a create's code goes to (PUBLIC_ACCESS §2, Forms). */
+const emailOn = (values: Record<string, unknown>) => String(values[ACCESS_EMAIL] ?? '');
 
 const PENDING = 'pending:';
 const isPending = (v: unknown): v is Descriptor =>
@@ -88,14 +93,14 @@ export function createPublicAccess(client: FluxusClient, captchaSiteKey: string 
   };
 
   const host: PublicAccessHost = {
-    hasSession: (forCreate) => client.accessToken !== null && !(forCreate && client.sessionHasRecord),
+    hasSession: (forCreate, values) => (forCreate ? client.sessionServesCreate(emailOn(values)) : client.accessToken !== null),
     captchaSiteKey,
     async sendCode(activityId, values, waived, captchaToken) {
       const { publicAccessId } = await client.sendCode({ activityId, attributes: values, waived, captchaToken });
       return publicAccessId;
     },
-    confirmCode: (publicAccessId, code) => client.confirmCode(publicAccessId, code),
-    endSession: () => client.setAccessToken(null),
+    confirmCode: (publicAccessId, code, values) => client.confirmCode(publicAccessId, code, emailOn(values)),
+    endSession: () => client.setSession(null),
     async uploadPending(values) {
       const done: string[] = [];
       const out = await mapValues(values, async (d) => {

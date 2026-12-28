@@ -12,7 +12,7 @@ import { and, eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { PUBLIC_ROLE, type ActivityDef, type ContextUser } from '@fluxus/engine';
 import { attachments, publicAccess } from './db/schema';
-import { FileNotFoundError, loadFiles, storedFileIds, submittedFiles } from './files';
+import { FileNotFoundError, loadFiles, reduceFiles, submittedFiles } from './files';
 import { PLATFORM_MAX_BYTES } from './services/blob';
 import { getOperation, isPagePublished } from './host';
 import { getApp, type App } from './apps';
@@ -138,7 +138,8 @@ export async function checkVisitorFiles(
   if (named.length === 0) return;
   const operationId = visitor.operation.id;
   const rows = await loadFiles(ctx.db, operationId, named.map((n) => n.id));
-  const onRecord = sessionRecordFields ? storedFileIds(sessionRecordFields) : new Set<string>();
+  // In either form: the store hands a record out with its files' details.
+  const onRecord = reduceFiles(sessionRecordFields ?? {}).ids;
   for (const { id, def } of named) {
     const row = rows.get(id);
     if (!row) continue; // the run's own lookup says "File not found"

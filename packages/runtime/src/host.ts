@@ -14,7 +14,7 @@
 
 import { createEngine, buildGeoModule, buildTimeModule, buildMathModule, buildNotifyModule } from '@fluxus/engine';
 import type { ContextUser } from '@fluxus/engine';
-import { FluxusClient, orgFromPath, type AuthSession, type HostAuth } from '@fluxus/client';
+import { FluxusClient, orgFromPath, type AuthSession, type HostAuth, type VisitorSession } from '@fluxus/client';
 import { createPageRuntime, type PageRuntime, type PageScroll } from '@fluxus/page-runtime';
 import { NotificationLog, notifySink } from './store/NotificationLog';
 
@@ -101,20 +101,20 @@ export function dropScroll(): void {
 }
 
 /** Where a visitor's session is kept: this tab only (PUBLIC_ACCESS §7.4) —
- *  the token by its app's id, or a magic link's session by its key. */
+ *  a form's by its app's id, a magic link's by its key. */
 const accessKey = (of: string) => `fluxus:runtime:access:${of}`;
 
-export function keptAccessToken(of: string): string | null {
+function kept<T>(of: string): T | null {
   try {
-    return window.sessionStorage.getItem(accessKey(of));
+    return JSON.parse(window.sessionStorage.getItem(accessKey(of)) ?? 'null') as T | null;
   } catch {
     return null;
   }
 }
 
-export function keepAccessToken(of: string, token: string | null): void {
+function keep(of: string, session: object | null): void {
   try {
-    if (token) window.sessionStorage.setItem(accessKey(of), token);
+    if (session) window.sessionStorage.setItem(accessKey(of), JSON.stringify(session));
     else window.sessionStorage.removeItem(accessKey(of));
   } catch {
     // No storage (a private window): the session lasts as long as the page.
@@ -131,11 +131,11 @@ export async function initPublicHost(appId: string): Promise<boolean> {
   const opened = await FluxusClient.openPublic({
     url: import.meta.env.VITE_FLUXUS_API_URL,
     appId,
-    accessToken: keptAccessToken(appId),
+    session: kept<VisitorSession>(appId),
   });
   if (!opened) return false;
-  // The session token a right code gives is kept for this tab (§7.4).
-  opened.onAccessToken = (token) => keepAccessToken(appId, token);
+  // The session a right code starts is kept for this tab (§7.4).
+  opened.onSession = (session) => keep(appId, session);
   hostPublic(opened);
   return true;
 }
@@ -167,18 +167,13 @@ export async function sendMagicLinkCode(key: string, captchaToken: string): Prom
  *  no new code, and its record's id answered. Null when there is none. Whether
  *  it has ended is the server's to say, on the page's first call. */
 export async function openKeptMagicLink(key: string): Promise<string | null> {
-  let kept: KeptLink;
-  try {
-    kept = JSON.parse(keptAccessToken(key) ?? 'null') as KeptLink;
-  } catch {
-    return null;
-  }
-  if (!kept) return null;
-  const opened = await FluxusClient.openPublic({ url: import.meta.env.VITE_FLUXUS_API_URL, appId: kept.appId });
+  const link = kept<KeptLink>(key);
+  if (!link) return null;
+  const opened = await FluxusClient.openPublic({ url: import.meta.env.VITE_FLUXUS_API_URL, appId: link.appId });
   if (!opened) return null;
-  opened.setLinkSession(kept.token);
+  opened.setLinkSession(link.token);
   hostPublic(opened);
-  return kept.recordId;
+  return link.recordId;
 }
 
 /**
@@ -188,7 +183,7 @@ export async function openKeptMagicLink(key: string): Promise<string | null> {
  */
 export async function confirmMagicLink(key: string, publicAccessId: string, code: string, pageOpen: boolean): Promise<string> {
   const link = await FluxusClient.openMagicLink({ url: import.meta.env.VITE_FLUXUS_API_URL, key, publicAccessId, code });
-  keepAccessToken(key, JSON.stringify({ appId: link.client.apps[0].id, recordId: link.recordId, token: link.accessToken } satisfies KeptLink));
+  keep(key, { appId: link.client.apps[0].id, recordId: link.recordId, token: link.accessToken } satisfies KeptLink);
   if (pageOpen) client.setLinkSession(link.accessToken);
   else hostPublic(link.client);
   return link.recordId;

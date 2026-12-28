@@ -2,7 +2,7 @@
 // 2-hour session a right code starts, a visitor's run and files, and the
 // platform's own emails stored with the code blanked out.
 
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
 import { addOpUser, appointOpAdmin, ensureOperation, ensureOrg, ensureSolution, inviteUser, putModel, setUserStatus } from '../src/host';
@@ -33,6 +33,7 @@ const config: SolutionModel = {
     { key: 'plan', label: 'Plan', description: '', type: 'file', required: true },
     { key: 'place', label: 'Place', description: '', type: 'text', required: true },
     { key: 'site', label: 'Site', description: '', type: 'composite', type_config: { attributes: [{ attribute_ref: 'place' }, { attribute_ref: 'plan' }] } },
+    { key: 'contact', label: 'Contact', description: '', type: 'composite', type_config: { attributes: [{ attribute_ref: 'access_email' }] } },
     { key: 'phone', label: 'Phone', description: '', type: 'text', required: true, can_waive: true },
   ],
   recordTypes: [{
@@ -44,10 +45,11 @@ const config: SolutionModel = {
     act('act_create_enquiries', 'CREATE', ['access_email', 'note', 'photo']),
     act('act_note_enquiries', 'UPDATE', ['note', 'photo']),
     act('act_site_enquiries', 'CREATE', ['access_email', 'site', 'phone']),
+    act('act_email_enquiries', 'UPDATE', ['access_email', 'contact']),
   ],
   workflows: [
-    { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries'].map((activity_ref) => ({ activity_ref })) },
-    { id: 'wf_public', name: 'Public', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_enquiries', name: 'Enquiries', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries', 'act_email_enquiries'].map((activity_ref) => ({ activity_ref })) },
+    { id: 'wf_public', name: 'Public', description: '', activities: ['act_create_enquiries', 'act_note_enquiries', 'act_site_enquiries', 'act_email_enquiries'].map((activity_ref) => ({ activity_ref })) },
   ],
 };
 
@@ -122,7 +124,10 @@ describe('sendCode for a form (§8.1, §8.5)', () => {
 
   it('validates the form, except its file fields, and needs an email', async () => {
     await expect(visitor().publicAccess.sendCode({ ...form('ann@example.com'), attributes: { access_email: 'ann@example.com' } })).rejects.toThrow(/Note is required/);
-    await expect(visitor().publicAccess.sendCode(form('not-an-email'))).rejects.toThrow(/Enter your email address/);
+    // One a mail server could read as somebody else's is no address either.
+    for (const email of ['not-an-email', 'x<staff@example.com>', 'a@b.com,staff@example.com', '"x"@example.com']) {
+      await expect(visitor().publicAccess.sendCode(form(email))).rejects.toThrow(/Enter your email address/);
+    }
     // A file field's value is not checked now: its file uploads after the code.
     await expect(visitor().publicAccess.sendCode(form('ann@example.com', { photo: { id: 'not-yet' } }))).resolves.toMatchObject({ publicAccessId: expect.any(String) });
   });
@@ -167,6 +172,19 @@ describe('sendCode for a form (§8.1, §8.5)', () => {
     expect(stored).toMatchObject({ recordId: null, entryId: null, status: 'sent' });
     expect(stored.body).toContain('••••••');
     expect(stored.body).not.toContain(code);
+  });
+
+  it('with no email set up, the server log does not show the code', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await appRouter.createCaller({ ...base(), emailSender: null, anonymous: true }).publicAccess.sendCode(form('ann@example.com'));
+      await settleMessageSends();
+      const logged = log.mock.calls.flat().join(' ');
+      expect(logged).toMatch(/Your code is ••••••/);
+      expect(logged).not.toMatch(/\d{6}/);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('an operation user gets "not available", no row, and the same answer', async () => {
@@ -218,6 +236,17 @@ describe('openPage — using a code (§5, §8.1)', () => {
     await expect(visitor().publicAccess.openPage({ publicAccessId, code })).rejects.toThrow(/not right/);
   });
 
+  it('a code is compared five times at most, however many tries arrive at once', async () => {
+    const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
+    await settleMessageSends();
+    const code = lastCode();
+    const wrong = code === '000000' ? '111111' : '000000';
+    const results = await Promise.allSettled([...Array(7).fill(wrong), code].map((c: string) => visitor().publicAccess.openPage({ publicAccessId, code: c })));
+    expect(results.filter((r) => r.status === 'fulfilled')).toEqual([]);
+    const [row] = await db.select().from(publicAccess).where(eq(publicAccess.id, publicAccessId));
+    expect(row).toMatchObject({ codeHash: null, codeTries: 5, sessionHash: null });
+  });
+
   it('an expired code fails', async () => {
     const { publicAccessId } = await visitor().publicAccess.sendCode(form('ann@example.com'));
     await settleMessageSends();
@@ -256,6 +285,19 @@ describe("a visitor's run (§7.3, §8.1)", () => {
   it("refuses an access_email that is not the one the code went to", async () => {
     const token = await confirmed();
     await expect(create(token, { access_email: 'eve@example.com', note: 'x' })).rejects.toThrow(/must be the one the code was sent to/);
+  });
+
+  it('on any other activity too, access_email is the email the code went to, or blank', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    const change = (attributes: Record<string, unknown>) =>
+      visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_email_enquiries', typeId: 'rt_enquiries', recordId: recordId!, attributes });
+    const theirs = 'eve@example.com';
+    for (const attributes of [{ access_email: theirs }, { access_email: [theirs] }, { contact: { access_email: theirs } }, { 'contact.access_email': theirs }]) {
+      await expect(change(attributes)).rejects.toThrow(/must be the one the code was sent to/);
+    }
+    await expect(change({ access_email: 'Ann@Example.com' })).resolves.toMatchObject({ status: 'done' });
+    await expect(change({})).resolves.toMatchObject({ status: 'done' });
   });
 
   it("an update on another record is refused", async () => {
@@ -303,6 +345,42 @@ describe("a visitor's files (§8.4)", () => {
     const mine = await presign(token, 10);
     objects.set(mine.storageKey, 10);
     await expect(create(token, { access_email: 'ann@example.com', note: 'x', photo: { id: mine.id } })).resolves.toMatchObject({ status: 'done' });
+  });
+
+  /** A file staff have put on a record. */
+  const staffFile = async () => {
+    const [row] = await db.insert(attachments)
+      .values({ operationId: OP, storageKey: `k/${Math.random()}`, name: 'plan.pdf', mime: 'application/pdf', size: 10, status: 'committed', addedBy: 'staff@example.com' })
+      .returning();
+    return row;
+  };
+
+  it("a file already on their record goes back with an update, though it is not the visitor's own", async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token);
+    const file = await staffFile();
+    await db.update(records).set({ customFields: { note: 'x', photo: { id: file.id } } }).where(and(eq(records.operationId, OP), eq(records.id, recordId!)));
+    const note = (photo: unknown) =>
+      visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_note_enquiries', typeId: 'rt_enquiries', recordId: recordId!, attributes: { note: 'More', photo } });
+    await expect(note({ id: file.id })).resolves.toMatchObject({ status: 'done' });
+    // One that is not on it stays out of reach.
+    await expect(note({ id: (await staffFile()).id })).rejects.toThrow(/File not found/);
+  });
+
+  it('a file sent in an attribute that takes none is refused, for a visitor and for staff', async () => {
+    const token = await confirmed();
+    const file = await staffFile();
+    const details = { id: file.id, storage_key: file.storageKey, name: file.name, mime: file.mime, size: file.size };
+    for (const note of [{ id: file.id }, [{ id: file.id }], { deep: { id: file.id } }, details]) {
+      await expect(create(token, { access_email: 'ann@example.com', note })).rejects.toThrow(/'note' does not take a file/);
+    }
+    await expect(create(token, { access_email: 'ann@example.com', note: 'x', other: { id: file.id } })).rejects.toThrow(/'other' does not take a file/);
+    await expect(visitor(token).activities.run({
+      operationId: OP, appId, activityId: 'act_site_enquiries', typeId: 'rt_enquiries',
+      attributes: { access_email: 'ann@example.com', phone: '1', site: { place: { id: file.id } } },
+    })).rejects.toThrow(/'site' does not take a file/);
+    await expect(as(boss).activities.run({ operationId: OP, activityId: 'act_create_enquiries', typeId: 'rt_enquiries', attributes: { note: { id: file.id } } }))
+      .rejects.toThrow(/'note' does not take a file/);
   });
 });
 

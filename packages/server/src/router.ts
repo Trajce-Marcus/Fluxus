@@ -9,10 +9,10 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, messages, publicAccess, records } from './db/schema';
-import { fillStoredFiles, fillSubmittedFiles, matchesAccept } from './files';
+import { fillStoredFiles, fillSubmittedFiles, matchesAccept, refuseMisplacedFiles } from './files';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -104,6 +104,8 @@ export { DEFAULT_OPERATION, DEFAULT_ORG, DEFAULT_SOLUTION, type AppContext };
 import { consoleNotifySink } from './services/notify';
 import { isPlatformAdmin, stubRolesResolver, type AuthUser, type RolesResolver } from './auth';
 import { ENV_FUSE_BYTES, PLATFORM_MAX_BYTES, makeStorageKey, type BlobStore } from './services/blob';
+
+const wrongAccessEmail = () => new TRPCError({ code: 'BAD_REQUEST', message: 'The email must be the one the code was sent to' });
 
 /**
  * Runtime-plane identity for one call: the verified user with `roles`
@@ -1469,9 +1471,9 @@ export const appRouter = t.router({
           }
 
           // A visitor (PUBLIC_ACCESS §7.3, §8.1, §8.4): a create only while the
-          // session has no record yet, with `access_email` on the form and
-          // equal to the email the code went to; anything else only on the
-          // session's record; files their own uploads, or already on that
+          // session has no record yet, with `access_email` on the form; anything
+          // else only on the session's record; `access_email`, wherever it is
+          // sent, the email the code went to; files their own uploads, or already on that
           // record, at their real size.
           let magicLink: { runtimeUrl: string; key: string; recordId: string } | null = null;
           if (visitor && session) {
@@ -1482,12 +1484,15 @@ export const appRouter = t.router({
               }
               const findings = publicListFindings(host.model, { id: '', name: '', description: '', activities: [{ activity_ref: activity.id }] });
               if (findings.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: findings.join('; ') });
-              const submitted = input.attributes[ACCESS_EMAIL];
-              if (typeof submitted !== 'string' || normaliseEmail(submitted) !== session.email) {
-                throw new TRPCError({ code: 'BAD_REQUEST', message: 'The email must be the one the code was sent to' });
-              }
+              if (isBlank(input.attributes[ACCESS_EMAIL])) throw wrongAccessEmail();
             } else if (input.recordId) {
               requireSessionRecord(visitor, input.recordId);
+            }
+            // Whatever the activity: `access_email` means the email this visitor
+            // confirmed, and a hook may act on it — make its holder a user.
+            for (const [key, value] of Object.entries(flattenCaptured(activity.attributes, input.attributes))) {
+              if (key !== ACCESS_EMAIL && !key.endsWith(`.${ACCESS_EMAIL}`)) continue;
+              if (!isBlank(value) && (typeof value !== 'string' || normaliseEmail(value) !== session.email)) throw wrongAccessEmail();
             }
             const sessionRecord = session.recordId ? await host.store.findRecord(session.recordId) : null;
             await checkVisitorFiles(ctx, visitor, activity, input.attributes, sessionRecord?.customFields ?? null);
@@ -1533,6 +1538,7 @@ export const appRouter = t.router({
             // The run's files, before anything runs (FILES_AND_AUTOMATION_ENTRIES
             // 3.2): each is looked up in this operation and replaced with its
             // row's details, so no hook sees details the browser sent.
+            await refuseMisplacedFiles(host.store.connection, input.operationId, activity, input.attributes);
             const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
 
             // What the run's reference fields send back: any existing record of
@@ -1799,6 +1805,7 @@ export const appRouter = t.router({
           }
 
           // A GET's files come in as a run's do (FILES_AND_AUTOMATION_ENTRIES 3.2).
+          await refuseMisplacedFiles(host.store.connection, input.operationId, activity, input.attributes);
           const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
           const issues = await withSpan('validate', activity.id, () =>
             validateSubmission(host.engine, activity, attributes, anchorRecord, {}));

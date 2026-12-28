@@ -14,6 +14,8 @@ import type { UserMessageSink } from './services/notify';
 import type { EmailSender } from './services/email';
 import type { SmsSender } from './services/sms';
 import type { CaptchaVerifier } from './services/captcha';
+import { emailAddress } from './users/types';
+import { safeFailure, ServerFailureError } from './db/errors';
 import {
   ModelValidationError,
   NotImplementedError,
@@ -101,7 +103,15 @@ export interface AppContext {
   traceHeader?: string | null;
 }
 
-const baseT = initTRPC.context<AppContext>().create();
+const baseT = initTRPC.context<AppContext>().create({
+  // What a procedure without `rethrow`, or the request's own set-up, let
+  // through: tRPC would answer the error's own text.
+  errorFormatter: ({ shape, error }) => {
+    const passed = error.code === 'INTERNAL_SERVER_ERROR' && error.cause ? safeFailure(error.cause) : null;
+    // The stack, answered outside production, starts with the same text.
+    return passed instanceof ServerFailureError ? { ...shape, message: passed.message, data: { ...shape.data, stack: undefined } } : shape;
+  },
+});
 
 /**
  * Performance logging's one hook point (PERFORMANCE_LOGGING.md §10a): a
@@ -225,7 +235,7 @@ export const t = { ...baseT, procedure: baseT.procedure.use(visitorGate).use(per
 export const solutionInput = z.string().min(1).default(DEFAULT_SOLUTION);
 export const operationInput = z.string().min(1).default(DEFAULT_OPERATION);
 export const orgInput = z.string().min(1).default(DEFAULT_ORG);
-export const emailInput = z.string().email();
+export const emailInput = emailAddress;
 
 export function rethrow(err: unknown): never {
   if (err instanceof SolutionNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
@@ -237,8 +247,9 @@ export function rethrow(err: unknown): never {
   if (err instanceof ModelValidationError) throw new TRPCError({ code: 'BAD_REQUEST', message: err.message });
   if (err instanceof AppNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
   if (err instanceof TRPCError) throw err;
+  const passed = safeFailure(err);
   throw new TRPCError({
-    code: 'BAD_REQUEST',
-    message: err instanceof Error ? err.message : String(err),
+    code: passed instanceof ServerFailureError ? (passed.conflict ? 'CONFLICT' : 'INTERNAL_SERVER_ERROR') : 'BAD_REQUEST',
+    message: passed instanceof Error ? passed.message : String(passed),
   });
 }

@@ -5,6 +5,7 @@
 
 import { TRPCError } from '@trpc/server';
 import type { Outcome } from './context';
+import { safeFailure } from '../db/errors';
 
 const REFUSED_CODES = new Set([
   'BAD_REQUEST',
@@ -20,7 +21,10 @@ const REFUSED_CODES = new Set([
 
 export function classifyOutcome(err: unknown): { outcome: Outcome; message: string } {
   if (err instanceof TRPCError) {
-    return { outcome: REFUSED_CODES.has(err.code) ? 'refused' : 'error', message: err.message };
+    // One no procedure translated: tRPC wrapped it, its own text and all.
+    const passed = err.code === 'INTERNAL_SERVER_ERROR' && err.cause ? safeFailure(err.cause) : err;
+    return { outcome: REFUSED_CODES.has(err.code) ? 'refused' : 'error', message: passed instanceof Error ? passed.message : err.message };
   }
-  return { outcome: 'error', message: err instanceof Error ? err.message : String(err) };
+  const passed = safeFailure(err);
+  return { outcome: 'error', message: passed instanceof Error ? passed.message : String(passed) };
 }

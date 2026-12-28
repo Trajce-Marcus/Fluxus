@@ -180,6 +180,28 @@ export function submittedFiles(activity: ActivityDef, attributes: Record<string,
   return out;
 }
 
+/**
+ * A submission may name a file only in an attribute declared as photo or
+ * file. Whatever is written has every file in it checked and committed
+ * wherever it sits (`reduceFiles`), so one sent in another attribute would be
+ * attached with none of a file attribute's checks — its type, its size, whose
+ * it is. Only what a caller submits: a hook's own values are the author's.
+ * An `{ id }` naming no file of this operation is left alone.
+ */
+export async function refuseMisplacedFiles(
+  handle: DbOrTx,
+  operationId: string,
+  activity: ActivityDef,
+  attributes: Record<string, unknown>,
+): Promise<void> {
+  const rest = structuredClone(attributes) as Bag;
+  for (const slot of [...declaredFileSlots(activity.attributes as AttributeDef[], rest)]) slot.set(null);
+  const placed = Object.entries(rest).map(([key, value]) => ({ key, ids: reduceFiles(value).ids }));
+  const found = await loadFiles(handle, operationId, placed.flatMap(({ ids }) => [...ids]));
+  const wrong = placed.find(({ ids }) => [...ids].some((id) => found.has(id)));
+  if (wrong) throw new Error(`'${wrong.key}' does not take a file`);
+}
+
 // ── Written (3.2) ────────────────────────────────────────────────────────────
 
 /**
@@ -206,8 +228,9 @@ export function reduceFiles<T>(value: T): { value: T; ids: Set<string> } {
 
 // ── Going out (3.3) ──────────────────────────────────────────────────────────
 
-/** Every stored file's id in a value, wherever it sits. */
-export function storedFileIds(value: unknown, out: Set<string> = new Set()): Set<string> {
+/** Every file still in its stored form in a value — those to give details to.
+ *  For every file whatever its form, see `reduceFiles`. */
+function storedFileIds(value: unknown, out: Set<string> = new Set()): Set<string> {
   if (Array.isArray(value)) {
     for (const item of value) storedFileIds(item, out);
   } else if (isStoredFile(value)) {

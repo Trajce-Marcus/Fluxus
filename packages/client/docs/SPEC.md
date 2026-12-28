@@ -38,19 +38,22 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    rules, no record type they cannot read. Hence the door is keyed on the
    operation, not the solution — the trim is decided by roles *in that
    operation*. The data was always filtered this way; now the model is too.
-1a. **`FluxusClient.openPublic({ url, appId, accessToken? })`** (2026-12-28,
+1a. **`FluxusClient.openPublic({ url, appId, session? })`** (2026-12-28,
    PUBLIC_ACCESS §7.4) — a visitor's connect: one call, `publicAccess.open`,
    with no sign-in token and no perf switches; the client holds the app's
    operation, its one published page, the trimmed model, no menu, `apps` =
    that app, `appId` set, `visitor = true`, `userRoles` = Public user. Null
    when the app is not available this way (the server's NOT_FOUND). The
-   session token (`accessToken`, `setAccessToken`) is sent as
-   `x-fluxus-access` on every call once held; `onAccessToken` is told when
-   it changes. `sendCode({ activityId, attributes, waived?, captchaToken })` and
-   `confirmCode(publicAccessId, code)` (Part 3) — the second holds the token
-   a right code gives. Once a visitor's create saves (`runActivity`),
-   `sessionHasRecord` is true until the next token, and `onAccessToken(null)`
-   stops the token being kept for the tab, though the open page still sends it.
+   session (`setSession({ token, email })`, or null to drop it) is the token,
+   sent as `x-fluxus-access` on every call once held (`accessToken`), and the
+   email its code went to; `onSession` is told when it changes.
+   `sessionServesCreate(email)` — a live session, with no record yet, for that
+   email (2026-12-29: a session kept in the tab used to block a form with
+   another address). `sendCode({ activityId, attributes, waived?, captchaToken })` and
+   `confirmCode(publicAccessId, code, email)` (Part 3) — the second holds the
+   session a right code starts. Once a visitor's create saves (`runActivity`),
+   `sessionHasRecord` is true until the next session, and `onSession(null)`
+   stops it being kept for the tab, though the open page still sends it.
    **A magic link** (2026-12-29, Part 4): `sendMagicLinkCode({ url, key,
    captchaToken })` (null when the link's record is gone), then `openMagicLink({ url, key, publicAccessId, code })` →
    `{ client, recordId, accessToken }`, the client as `openPublic` gives it, in

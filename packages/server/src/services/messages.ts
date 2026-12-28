@@ -21,6 +21,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { newRecordId, type EmailRequest, type NotifySink, type RunHandle, type SmsRequest } from '@fluxus/engine';
 import type { Db, DbOrTx } from '../db/client';
+import { safeFailure } from '../db/errors';
 import { attachments, messages, operations, orgs } from '../db/schema';
 import type { DatabaseStore } from '../databaseStore';
 import type { BlobStore } from './blob';
@@ -70,8 +71,10 @@ async function sent(db: DbOrTx, id: string, out: { messageId: string; attempts: 
     .where(eq(messages.id, id));
 }
 
-/** An email: its files read from storage now, then SES. */
-async function sendEmail(deps: SendDeps, row: MessageRow): Promise<void> {
+/** An email: its files read from storage now, then SES. `body` is what is
+ *  sent; everything kept or logged is the row's own, which for a platform
+ *  email has the code or link blanked out. */
+async function sendEmail(deps: SendDeps, row: MessageRow, body: string): Promise<void> {
   const id = row.id;
   if (!deps.emailSender) {
     // Local dev without SES, and tests without a fake: the server log, as
@@ -104,7 +107,7 @@ async function sendEmail(deps: SendDeps, row: MessageRow): Promise<void> {
   const fromName = await orgNameOf(deps.db, row.operationId);
   try {
     await sent(deps.db, id, await deps.emailSender.send({
-      fromName, to: row.toAddress, replyTo: row.replyTo, subject: row.subject ?? '', body: row.body, attachments: files,
+      fromName, to: row.toAddress, replyTo: row.replyTo, subject: row.subject ?? '', body, attachments: files,
     }));
   } catch (err) {
     await fail(deps.db, id, errorText(err), attemptsOf(err));
@@ -132,19 +135,16 @@ async function sendSms(deps: SendDeps, row: MessageRow): Promise<void> {
  * Never throws for the message's own sake: the outcome goes on the row.
  */
 export async function sendReadyMessage(deps: SendDeps, id: string, override?: { body: string }): Promise<void> {
-  const [stored] = await deps.db.select().from(messages).where(and(eq(messages.id, id), eq(messages.status, 'ready')));
-  if (!stored) return;
-  // A platform email's real body (PUBLIC_ACCESS §8.2): the row holds it with
-  // the code or link blanked out, and the send is given the real one.
-  const row = override ? { ...stored, body: override.body } : stored;
+  const [row] = await deps.db.select().from(messages).where(and(eq(messages.id, id), eq(messages.status, 'ready')));
+  if (!row) return;
   try {
     if (row.channel === 'sms') await sendSms(deps, row);
-    else if (row.channel === 'email') await sendEmail(deps, row);
+    else if (row.channel === 'email') await sendEmail(deps, row, override?.body ?? row.body);
     else await fail(deps.db, id, `No sender for '${row.channel}'`);
   } catch (err) {
     // Reading a file, or the database: still the row's to show where it can be.
     try {
-      await fail(deps.db, id, errorText(err));
+      await fail(deps.db, id, errorText(safeFailure(err)));
     } catch (inner) {
       console.error(`[message ${id}] could not record the failure: ${errorText(inner)} (cause: ${errorText(err)})`);
     }

@@ -1,5 +1,7 @@
 // Shared types and the one rule every table in this module obeys (USERS.md §2).
 
+import { z } from 'zod';
+
 /** A person in the organisation. Identity alone — no level, no authority, no
  *  access. Everything else is a grant in one of the sibling modules. */
 export interface User {
@@ -29,5 +31,10 @@ export interface Grant {
 export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
+
+/** The one check of an address, everywhere one is taken: a plain
+ *  `name@domain`. Anything a mail server could read as another address
+ *  (`x<ann@example.com>`) is not one. */
+export const emailAddress = z.string().email();
 
 export const DEFAULT_ORG_ID = 'default';

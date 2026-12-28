@@ -13,7 +13,7 @@ import type { ServiceModuleDef } from '@fluxus/dsl';
 import { PUBLIC_ROLE, type RunHandle, type SolutionModel } from '@fluxus/engine';
 import type { DbOrTx } from '../db/client';
 import { publicAccess } from '../db/schema';
-import { addOpUser, getUser, inviteUser, normaliseEmail, putUserRoles } from '../users';
+import { addOpUser, emailAddress, getUser, inviteUser, normaliseEmail, putUserRoles } from '../users';
 
 export interface UsersServiceDeps {
   operationId: string;
@@ -25,7 +25,6 @@ export interface UsersServiceDeps {
 }
 
 const LABEL = 'services.users.add';
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
   return {
@@ -53,7 +52,7 @@ function check(model: SolutionModel, arg: unknown): { email: string; name: strin
   const given = new Map(Object.entries(arg).map(([k, v]) => [k.toLowerCase(), v as unknown]));
 
   const email = given.get('email');
-  if (typeof email !== 'string' || !EMAIL_SHAPE.test(email.trim())) throw new Error(`${LABEL}: 'email' must be an email address`);
+  if (typeof email !== 'string' || !emailAddress.safeParse(normaliseEmail(email)).success) throw new Error(`${LABEL}: 'email' must be an email address`);
   const name = given.get('name') ?? null;
   if (name !== null && typeof name !== 'string') throw new Error(`${LABEL}: 'name' must be text`);
   const roleIds = given.get('roleids');

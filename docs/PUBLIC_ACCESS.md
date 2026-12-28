@@ -359,9 +359,13 @@ The session's row gives the app and, once the enquiry exists, the record.
    page-runtime's.
 3. The visitor enters it: `publicAccess.openPage({ publicAccessId, code })`. A
    wrong code, an expired one or a made-up id all get the same answer; tries
-   count on real rows. Right → the session token.
+   count on real rows, each before the code is compared. Right → the session
+   token.
 4. The browser uploads the files (8.4), then `activities.run` with the session.
-   The server checks the submitted `access_email` equals the row's email.
+   The server checks the submitted `access_email` equals the row's email — on
+   any activity a visitor runs, not only the create, and in a composite too
+   (blank is allowed except on the create). A form with another email than the
+   session's asks for a new code.
    Warnings, a failed hook: the visitor sends again, in the session.
 5. A create that saves: in the same transaction the row gains the record id
    and the key; after commit the magic link email goes (9.1). From then on the
@@ -405,6 +409,8 @@ id and the trimmed model.
 - **Attaching:** from a visitor, a file id is accepted only if its `added_by`
   is that visitor's email, or it is already on the session's record (its
   current field values) — so an update form's prefilled files go back.
+- **Only in a file attribute:** a file sent in any other attribute is refused,
+  for everyone — it would be attached with none of these checks.
 - The storage fuse defect is the platform's (ROADMAP *Known defects*).
 
 ### 8.5 CAPTCHA
@@ -464,6 +470,10 @@ declared role but Public user. The entry records it under `system_users`
 of <operation> — please sign in and use your apps instead", and their links
 answer "not available to existing users" from then on.
 Sign-in: §4 C.
+
+**For authors:** the email a visitor confirmed is `context.user.email`, and
+any `access_email` they submit equals it. An email from any other attribute is
+only what they typed.
 
 ## 12. Names
 
@@ -543,6 +553,14 @@ cannot be opened sends no code; a failed Turnstile check offers another try;
 the page under the code screen takes no keys or clicks; `FLUXUS_RUNTIME_URL`
 must start with http:// or https://.
 
+After the final review (the user, 2026-12-29: fix all, at the cause):
+`access_email` is checked on every activity a visitor runs; a file is refused
+in an attribute that takes none; a file already on the visitor's record goes
+back with an update; a try is counted before the code is compared; a form with
+another email than the session's asks for a new code; one address check
+everywhere; codes and links stay out of the server's log; a database error is
+never quoted to a caller (server SPEC, *Server failures are never quoted*).
+
 Since (check these): `context.user.id` is `visitor` before the code; a second
 tab's code ends the first tab's session; the link email has no entry id; a
 visitor file's real size is checked when it is attached; `?app=` tries
@@ -582,8 +600,9 @@ visitor file's real size is checked when it is attached; `?app=` tries
   wildcard).
 - A hook moving a magic link key to another record.
 - A counter table for rate limits (only if the firewall can't, §4 D).
-- A hook deleting the record its own activity just created — untested; the
-  row cascades and the link email points at nothing.
+- A hook deleting the record its own activity just created: the create fails
+  as a whole ("Record … was deleted meanwhile — nothing was saved"), so no
+  link is made.
 
 ## 17. Considered and not chosen
 

@@ -45,6 +45,7 @@ import { DatabaseStore } from './databaseStore';
 import { checkTemplate } from './services/templates';
 import { buildPdfModule } from './services/pdf';
 import { buildFilesModule } from './services/files';
+import { withSafeFailures } from './db/errors';
 import { buildUsersModule } from './services/users';
 import { docRaptorConverter, type PdfConverter } from './services/docraptor';
 import type { BlobStore } from './services/blob';
@@ -229,7 +230,7 @@ export async function loadOperationHost(
     }));
     // services.users (PUBLIC_ACCESS §11): written on the activity's transaction.
     const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection });
-    const services = [notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files, people];
+    const services = withSafeFailures([notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files, people]);
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,

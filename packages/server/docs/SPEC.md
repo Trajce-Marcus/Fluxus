@@ -540,6 +540,12 @@ takes `operationId?` (both default `demo/sdm`):
   photo/file attribute (composite cells nested or flat included) with the
   row's details, looked up in the run's operation in one query, before
   `validateSubmission` and before any script ("File not found" otherwise).
+  **An attribute that takes no file refuses one** (`refuseMisplacedFiles`,
+  2026-12-29): a file of the operation sent anywhere else in the payload —
+  whatever its form or depth — is "'<key>' does not take a file", for everyone.
+  Every file written is committed wherever it sits, so one there would skip a
+  file attribute's checks. A hook's own values are not checked: they are the
+  author's.
   *Written:* `DatabaseStore` record create/update and `appendHistoryEntry`
   write every file — handed out (`id` + `storage_key`) or already `{ id }`
   alone, as a hook may write it — as `{ id }`, its id required to name a row of
@@ -743,7 +749,7 @@ added more than once — a water scheduler and a sewer scheduler.
   is never on a record type's `access.read` (both refused at model save);
   `userRoles.roles` does not list it. `pages.appDefaults` keeps it among a
   page's default roles. A signed-in user never holds it, so `menuFor` already
-  leaves public apps out of menus. Visitors themselves are Part 2 — not built.
+  leaves public apps out of menus. Visitors: *Visitors* under *Auth*, below.
 - **Written directly, never through activities** — setting up an app is not
   working data (BLUEPRINT rule 1's one exception) — **and every change leaves a
   history entry** on the app: `sys_console_edit` / "Changed in the Console", the
@@ -934,9 +940,22 @@ rev 6 §0). What the server implements:
   `anonymous: true`; a middleware on every procedure (`visitorGate`,
   `trpc.ts`) refuses it with UNAUTHORIZED before any work unless the
   procedure is in **`VISITOR_CALLS`** — the one list of visitor-callable
-  procedures: `publicAccess.open`, `activities.query`,
-  `activities.activityValues`, `page.activities`, `files.presignGet`. Such a
+  procedures: `publicAccess.open` / `.sendCode` / `.openPage`,
+  `activities.run`, `activities.query`, `activities.activityValues`,
+  `page.activities`, `files.presignGet`, `files.presignUpload`. Such a
   call never becomes the demo user (`resolveUser` refuses it).
+- **Server failures are never quoted** (2026-12-29, `src/db/errors.ts`). A
+  failed statement's text is the whole statement with its parameters, and an
+  error's text travels — into a hook's failure, an entry, the answer. So
+  `safeFailure` replaces it where it enters: the store (`DatabaseStore.run`,
+  `queryRecords`), the hook services (`withSafeFailures`), `rethrow` for a
+  router's own queries, tRPC's `errorFormatter` for what no procedure
+  translated, and the performance log. The caller gets "The server could not
+  complete this — try again" (INTERNAL_SERVER_ERROR), or "That already exists"
+  for a duplicate (CONFLICT); the server's log gets the cause and the
+  statement, without its parameters. Covered: Drizzle's and drivers' errors,
+  Node's own (`code`), and bugs (TypeError and the like). A message written
+  for the caller passes unchanged. Tests: `test/serverFailures.test.ts`.
 - **Visitors** (PUBLIC_ACCESS §7, `visitors.ts`): a visitor-callable call
   naming a **public app** is a visitor's, signed in or not — `resolveVisitor`
   answers the app, the operation, the tab's session row and `context.user`
@@ -954,13 +973,17 @@ rev 6 §0). What the server implements:
   "Your session has ended — confirm your email again" (UNAUTHORIZED);
   `files.presignGet` — any file of the operation by key, no session.
   **`activities.run`** (Part 3) needs the session: a CREATE only while the
-  session has no record yet, with `access_email` on the form and equal to
-  the session's email ("The email must be the one the code was sent to");
+  session has no record yet, with `access_email` on the form;
   saved, the session gains the record **in the run's transaction**
   (conditional, so two creates cannot both win — a second is "This session
   has made its record already"); anything else only on the session's record.
+  **`access_email`, whatever the activity and wherever it is sent** (a
+  composite's cell included), is the session's email or blank — "The email
+  must be the one the code was sent to" (2026-12-29; until then a create's
+  only, and a hook may make its holder a user).
   Its files (`checkVisitorFiles`): only the visitor's own uploads (`added_by`)
-  or files already on the session's record, else "File not found"; each own
+  or files already on the session's record — read in either form, `{ id }` or
+  with details — else "File not found"; each own
   upload's **real size** read from storage (`BlobStore.sizeOf`) — missing,
   over 20 MB or the field's `max_size_mb`, or not the declared size → refused,
   a pending one's object (`BlobStore.remove`) and row deleted.
@@ -979,10 +1002,13 @@ rev 6 §0). What the server implements:
   (its record deleted) → NOT_FOUND "This is no longer available"; expired, or
   its app not openable → no email; an operation user gets "not available", anyone else a fresh code in the row.
   Always `{ publicAccessId }` — made up when nothing was found or made.
-- **`publicAccess.openPage`** (Part 3) `{ publicAccessId, code, key? }`: one
-  conditional UPDATE uses the code (matches, unexpired, under 5 tries) and
-  starts the session (32 random bytes, base64url; its hash stored; 2 hours);
-  otherwise a try counts on a real row (5 clear the code) and the answer is
+- **`publicAccess.openPage`** (Part 3) `{ publicAccessId, code, key? }`: the
+  try is counted **before** the code is compared (2026-12-29), in one UPDATE
+  that finds the row only while the code is unexpired and under 5 tries — so a
+  code is compared 5 times at most, however many arrive at once; the fifth
+  wrong one clears it. A right one is used by a second UPDATE, conditional on
+  the code still being there (two sends: one wins), which starts the session
+  (32 random bytes, base64url; its hash stored; 2 hours). Anything else is
   "That code is not right, or it has expired". A right code whose email is now
   an operation user → FORBIDDEN "You are now a user of …", no session. With a
   key, the row must be the key's and its app openable (checked before the code
@@ -1000,7 +1026,11 @@ rev 6 §0). What the server implements:
   and "not available" are `messages` rows written `ready`, `entry_id` empty,
   `record_id` empty (a magic link's code too), the stored body with the code
   blanked (`••••••`); the real body is passed to `sendReadyMessage`. The
-  magic link email the same, its link blanked, `record_id` the record.
+  magic link email the same, its link blanked, `record_id` the record. With
+  no email sender set up, the server's log shows the stored body, blanked.
+- **One address check** (2026-12-29): `emailAddress` (`users/types.ts`, zod's
+  `.email()`), for every address taken — the user calls, a visitor's
+  `access_email`, `services.users.add`. `x<ann@example.com>` is not one.
   `messages.record_id` / `entry_id` nullable since migration 0034;
   `MessageRow.entryId` and `OperationMessageRow.recordId` may be null.
 - **`publicAccess.open`** `{ appId }` (`routers/publicAccess.ts`): a public

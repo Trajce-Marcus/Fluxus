@@ -11,16 +11,20 @@ beforeAll(() => {
   globalThis.URL.revokeObjectURL = () => {};
 });
 
+const ann = { access_email: 'ann@b.c' };
+
 function fakeClient() {
   let token: string | null = null;
+  let email = '';
   const upload = vi.fn(async (_key: string, file: File): Promise<Descriptor> => ({ id: `real-${file.name}`, storage_key: `k/${file.name}`, name: file.name, mime: file.type, size: file.size, hash: 'h' }));
   const client = {
     sessionHasRecord: false,
     get accessToken() { return token; },
-    setAccessToken: (t: string | null) => { token = t; },
+    setSession: (s: { token: string } | null) => { token = s?.token ?? null; },
+    sessionServesCreate(e: string) { return token !== null && !this.sessionHasRecord && e === email; },
     uploads: { upload, resolveUrl: async (key: string) => `https://get/${key}` },
     sendCode: vi.fn(async () => ({ publicAccessId: 'row-1' })),
-    confirmCode: vi.fn(async () => { token = 'session'; }),
+    confirmCode: vi.fn(async (_id: string, _code: string, e: string) => { token = 'session'; email = e; }),
   } as unknown as FluxusClient;
   return { client, upload };
 }
@@ -41,9 +45,9 @@ describe('deferred uploads', () => {
     const { client, upload } = fakeClient();
     const { uploads, host } = createPublicAccess(client, 'site-key');
     const d = await uploads.upload('photo', new File(['x'], 'roof.pdf', { type: 'application/pdf' }));
-    expect(host.hasSession(true)).toBe(false);
-    await host.confirmCode('row-1', '123456');
-    expect(host.hasSession(true)).toBe(true);
+    expect(host.hasSession(true, ann)).toBe(false);
+    await host.confirmCode('row-1', '123456', ann);
+    expect(host.hasSession(true, ann)).toBe(true);
     const values = await host.uploadPending({ note: 'hi', photo: d });
     expect(upload).toHaveBeenCalledWith('photo', expect.any(File));
     expect(values).toMatchObject({ note: 'hi', photo: { id: 'real-roof.pdf' } });
@@ -57,7 +61,7 @@ describe('deferred uploads', () => {
     const { uploads, host } = createPublicAccess(client, null);
     const a = await uploads.upload('photo', new File(['a'], 'a.pdf'));
     const b = await uploads.upload('photo', new File(['b'], 'b.pdf'));
-    await host.confirmCode('row-1', '123456');
+    await host.confirmCode('row-1', '123456', ann);
     const ok = upload.getMockImplementation()!;
     upload.mockImplementation(async (key, file) => { if (file.name === 'b.pdf') throw new Error('network'); return ok(key, file); });
     await expect(host.uploadPending({ many: [a, b] })).rejects.toThrow('network');
@@ -66,13 +70,21 @@ describe('deferred uploads', () => {
     expect(upload.mock.calls.map(([, f]) => f.name)).toEqual(['a.pdf', 'b.pdf', 'b.pdf']);
   });
 
+  it('a session is for the email its code went to: another on the form asks for a new code', async () => {
+    const { client } = fakeClient();
+    const { host } = createPublicAccess(client, null);
+    await host.confirmCode('row-1', '123456', ann);
+    expect(host.hasSession(true, ann)).toBe(true);
+    expect(host.hasSession(true, { access_email: 'bob@b.c' })).toBe(false);
+  });
+
   it('once a create has saved, the next create needs a new code; other activities do not', async () => {
     const { client } = fakeClient();
     const { host } = createPublicAccess(client, null);
-    await host.confirmCode('row-1', '123456');
+    await host.confirmCode('row-1', '123456', ann);
     client.sessionHasRecord = true;
-    expect(host.hasSession(true)).toBe(false);
-    expect(host.hasSession(false)).toBe(true);
+    expect(host.hasSession(true, ann)).toBe(false);
+    expect(host.hasSession(false, ann)).toBe(true);
   });
 
   it('knows the server saying the session has ended', () => {

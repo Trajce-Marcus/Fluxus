@@ -61,15 +61,15 @@ describe('a magic link', () => {
 
   it("a new enquiry there runs in its own session, then the page is back in the link's", async () => {
     const { client } = await open();
-    client.setAccessToken('own-session');
-    expect(client.sessionHasRecord).toBe(false);
+    client.setSession({ token: 'own-session', email: 'a@b.c' });
+    expect(client.sessionServesCreate('a@b.c')).toBe(true);
     await client.runActivity({ activityId: 'act_create', typeId: 'rt' });
     expect(calls.at(-1)).toEqual({ path: 'activities.run', token: 'own-session' });
     expect(client.accessToken).toBe('link-session');
     expect(client.sessionHasRecord).toBe(true);
     // Dropping the enquiry's session also goes back to it.
-    client.setAccessToken('own-session');
-    client.setAccessToken(null);
+    client.setSession({ token: 'own-session', email: 'a@b.c' });
+    client.setSession(null);
     expect(client.accessToken).toBe('link-session');
   });
 
@@ -82,7 +82,7 @@ describe('a magic link', () => {
     await expect(client.pageActivities([{ recordId: 'R1' }])).rejects.toThrow(/session has ended/);
     await expect(client.runActivity({ activityId: 'act_note', typeId: 'rt', recordId: 'R1' })).rejects.toThrow(/session has ended/);
     expect(told).toEqual(['query', 'mutation']);
-    client.setAccessToken('own-session');
+    client.setSession({ token: 'own-session', email: 'a@b.c' });
     await expect(client.runActivity({ activityId: 'act_create', typeId: 'rt' })).rejects.toThrow(/session has ended/);
     expect(told).toHaveLength(2);
   });
@@ -92,12 +92,19 @@ describe('a form with no magic link', () => {
   it('a create that saved is noted, and its session no longer kept for the tab', async () => {
     answers['publicAccess.open'] = () => opened;
     const client = (await FluxusClient.openPublic({ url, appId: 'app-1' }))!;
-    const kept: (string | null)[] = [];
-    client.onAccessToken = (token) => kept.push(token);
-    client.setAccessToken('s');
+    const kept: unknown[] = [];
+    client.onSession = (session) => kept.push(session);
+    await client.confirmCode('row-1', '123456', ' Ann@B.c');
+    // The session is for the email its code went to, and no other.
+    expect(client.sessionServesCreate('ann@b.c')).toBe(true);
+    expect(client.sessionServesCreate('bob@b.c')).toBe(false);
     await client.runActivity({ activityId: 'act_create', typeId: 'rt' });
     expect(client.sessionHasRecord).toBe(true);
-    expect(client.accessToken).toBe('s');
-    expect(kept).toEqual(['s', null]);
+    expect(client.sessionServesCreate('ann@b.c')).toBe(false);
+    expect(client.accessToken).toBe('link-session');
+    expect(kept).toEqual([{ token: 'link-session', email: 'ann@b.c' }, null]);
+    // One kept for the tab knows its email after a reload.
+    const again = (await FluxusClient.openPublic({ url, appId: 'app-1', session: { token: 't', email: 'ann@b.c' } }))!;
+    expect([again.accessToken, again.sessionServesCreate('ann@b.c'), again.sessionServesCreate('bob@b.c')]).toEqual(['t', true, false]);
   });
 });

@@ -2,7 +2,8 @@
 // verified per request against Neon Auth's (Managed Better Auth) JWKS.
 // Env-driven posture — NEON_AUTH_URL unset ⇒ the demo stub and everything
 // open (fresh clone, tests, local dev); set ⇒ a valid session is REQUIRED on
-// every tRPC call, no anonymous mode. The verification path is identical
+// every tRPC call but a visitor's on a public app (`VISITOR_CALLS`,
+// PUBLIC_ACCESS §7). The verification path is identical
 // either way; the stub branch can be deleted later without redesign.
 //
 // Verified against live Neon docs 2026-07-19: JWKS at

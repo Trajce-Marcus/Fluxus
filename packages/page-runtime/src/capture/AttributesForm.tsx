@@ -344,7 +344,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
     try {
       let payload = captured;
       if (publicAccess) {
-        if (!publicAccess.hasSession(activity.record_map === 'CREATE')) {
+        if (!publicAccess.hasSession(activity.record_map === 'CREATE', captured)) {
           if (publicAccess.captchaSiteKey && !captchaToken) {
             setSubmitError('Please complete the check above Submit first');
             return;
@@ -394,7 +394,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
     if (!publicAccess || !codeStep) return;
     setBusy(true);
     try {
-      await publicAccess.confirmCode(codeStep.publicAccessId, code.trim());
+      await publicAccess.confirmCode(codeStep.publicAccessId, code.trim(), codeStep.captured);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : String(err));
       setBusy(false);
@@ -630,7 +630,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           </div>
         )}
 
-        {publicAccess && !codeStep && !publicAccess.hasSession(activity.record_map === 'CREATE') && publicAccess.captchaSiteKey && (
+        {publicAccess && !codeStep && !publicAccess.hasSession(activity.record_map === 'CREATE', values) && publicAccess.captchaSiteKey && (
           <Turnstile key={captchaRound} siteKey={publicAccess.captchaSiteKey} onToken={setCaptchaToken} />
         )}
 

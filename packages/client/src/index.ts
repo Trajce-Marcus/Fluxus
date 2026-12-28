@@ -51,7 +51,14 @@ export type { AuthSession, HostAuth } from './auth';
 // inferred type stays the plain tRPC one every class here already depends on.
 const perfOf = new WeakMap<object, BrowserPerf>();
 
-/** A visitor's session as the client holds it (PUBLIC_ACCESS §7.4). */
+/** A visitor's session, as kept for the tab: its token, and the email its code
+ *  went to (PUBLIC_ACCESS §2). */
+export interface VisitorSession { token: string; email: string }
+
+/** An address as the server compares it (its `normaliseEmail`). */
+const asEmail = (email: string) => email.trim().toLowerCase();
+
+/** What a visitor's calls carry (PUBLIC_ACCESS §7.4). */
 interface VisitorAccess {
   /** What every call sends. */
   token: string | null;
@@ -976,19 +983,31 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     return this.access.token;
   }
 
-  /** Told whenever the session token changes — the Runtime keeps it for the tab. */
-  onAccessToken: ((token: string | null) => void) | null = null;
+  /** The email the session's code went to — the only one its create may carry.
+   *  Null with no session, and in a magic link's (whose create asks for its
+   *  own code whatever the email). */
+  private sessionEmail: string | null = null;
 
-  /** Hold the session token a right code gave, or drop it (null). On a page
+  /** Told whenever the session changes — the Runtime keeps it for the tab. */
+  onSession: ((session: VisitorSession | null) => void) | null = null;
+
+  /** Hold the session a right code started, or drop it (null). On a page
    *  opened from a magic link, dropping one goes back to the link's own. */
-  setAccessToken(token: string | null): void {
-    if (token === null && this.access.link !== null) {
+  setSession(session: VisitorSession | null): void {
+    if (session === null && this.access.link !== null) {
       this.setLinkSession(this.access.link);
       return;
     }
-    this.access.token = token;
+    this.access.token = session?.token ?? null;
+    this.sessionEmail = session?.email ?? null;
     this.sessionHasRecord = false;
-    this.onAccessToken?.(token);
+    this.onSession?.(session);
+  }
+
+  /** Whether the session can carry a create for this email: a live one, with
+   *  no record of its own yet, confirmed for that same email. */
+  sessionServesCreate(email: string): boolean {
+    return this.access.token !== null && !this.sessionHasRecord && this.sessionEmail === asEmail(email);
   }
 
   /**
@@ -1000,6 +1019,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   setLinkSession(token: string): void {
     this.access.link = token;
     this.access.token = token;
+    this.sessionEmail = null;
     this.sessionHasRecord = true;
   }
 
@@ -1022,7 +1042,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       return;
     }
     this.sessionHasRecord = true;
-    this.onAccessToken?.(null);
+    this.onSession?.(null);
   }
 
   /**
@@ -1036,22 +1056,23 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     return this.trpc.publicAccess.sendCode.mutate({ appId: this.appId, ...input });
   }
 
-  /** Confirm the code: a right one starts the 2-hour session, held from now on. */
-  async confirmCode(publicAccessId: string, code: string): Promise<void> {
+  /** Confirm the code sent to `email`: a right one starts the 2-hour session,
+   *  held from now on. */
+  async confirmCode(publicAccessId: string, code: string, email: string): Promise<void> {
     const { accessToken } = await this.trpc.publicAccess.openPage.mutate({ publicAccessId, code });
-    this.setAccessToken(accessToken);
+    this.setSession({ token: accessToken, email: asEmail(email) });
   }
 
   /**
    * A visitor's connect (PUBLIC_ACCESS §7.4): open a public app by its id —
    * `publicAccess.open`, which answers its operation, its published page and
    * only the model it needs. No sign-in token, no perf switches, no menu.
-   * `accessToken` is a session kept from earlier in the tab. Null when the
+   * `session` is one kept from earlier in the tab. Null when the
    * app is not available this way (not public, missing, expired — one
    * answer); the host then boots the ordinary way.
    */
-  static async openPublic(options: { url?: string; appId: string; accessToken?: string | null }): Promise<FluxusClient | null> {
-    const access: VisitorAccess = { token: options.accessToken ?? null, link: null, onLinkEnded: null };
+  static async openPublic(options: { url?: string; appId: string; session?: VisitorSession | null }): Promise<FluxusClient | null> {
+    const access: VisitorAccess = { token: options.session?.token ?? null, link: null, onLinkEnded: null };
     const trpc = createTrpc(options.url ?? DEFAULT_URL, undefined, access);
     let opened;
     try {
@@ -1060,7 +1081,9 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       if (err instanceof TRPCClientError && err.data?.code === 'NOT_FOUND') return null;
       throw err;
     }
-    return FluxusClient.fromOpened(trpc, access, opened);
+    const client = FluxusClient.fromOpened(trpc, access, opened);
+    client.sessionEmail = options.session?.email ?? null;
+    return client;
   }
 
   /** Ask for a fresh code to open a magic link (PUBLIC_ACCESS §8.3). Null

@@ -6,8 +6,9 @@
 // Auth lives at the tRPC seam (RBAC_DESIGN §0.2): createContext runs per
 // request, verifying the bearer JWT into context.user before any procedure —
 // one code path under every runtime, because they all pass headers through
-// untouched. /health stays open; when auth is configured an invalid/missing
-// token rejects the whole call (no anonymous mode).
+// untouched. /health stays open; when auth is configured an invalid token
+// rejects the whole call, and a missing one all but the calls a visitor may
+// make on a public app (`VISITOR_CALLS`, PUBLIC_ACCESS §7).
 
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
