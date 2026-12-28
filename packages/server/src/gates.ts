@@ -30,6 +30,7 @@ import type { AppContext } from './trpc';
 import { DEFAULT_ORG } from './trpc';
 import {
   administeredOperationsOf,
+  getUser,
   isAnyOpAdmin,
   isAnySolAdmin,
   isOpAdmin as isOpAdminRow,
@@ -129,7 +130,19 @@ export async function requireSolOrOpAdmin(ctx: AppContext, solutionId: string): 
 export async function requireOpUser(ctx: AppContext, operationId: string, user: AuthUser, orgId: string = DEFAULT_ORG): Promise<void> {
   if (!ctx.authConfigured) return;
   const email = user.email?.trim().toLowerCase();
-  if (email && (await isOpUserRow(ctx.db, { operationId, email, orgId }))) return;
+  if (email) {
+    const [entry, person] = await Promise.all([
+      isOpUserRow(ctx.db, { operationId, email, orgId }),
+      getUser(ctx.db, { email, orgId }),
+    ]);
+    // Suspension keeps the grant and refuses the entry (users/pool.ts). Asked
+    // here, not in `isOpUser`: a suspended user is still a user of the
+    // operation, so a public app does not take them for a visitor.
+    if (entry && person?.status === 'suspended') {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'Your access is suspended — ask an administrator of your organisation' });
+    }
+    if (entry) return;
+  }
   throw new TRPCError({
     code: 'FORBIDDEN',
     message: `You are not a user of operation '${operationId}'`,

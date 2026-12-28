@@ -244,6 +244,18 @@ describe('op admin owns authorization', () => {
   });
 });
 
+describe('a suspended person enters nothing', () => {
+  it('is refused entry to an operation they are a user of, and enters again once reinstated', async () => {
+    await addOpUser(db, { operationId: OP, email: 'worker@example.com' });
+    await expect(as(worker).me({ operationId: OP })).resolves.toBeDefined();
+    await setUserStatus(db, { email: 'worker@example.com', status: 'suspended' });
+    await expect(as(worker).me({ operationId: OP })).rejects.toThrow(/suspended/);
+    await expect(as(worker).apps.user({ operationId: OP })).rejects.toThrow(/suspended/);
+    await setUserStatus(db, { email: 'worker@example.com', status: 'active' });
+    await expect(as(worker).me({ operationId: OP })).resolves.toBeDefined();
+  });
+});
+
 describe('no tier appoints its own tier', () => {
   it('AN OP ADMIN CAN NEVER MINT AN OP ADMIN', async () => {
     await inviteUser(db, { email: 'new@example.com' });

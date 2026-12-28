@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
-import { addOpUser, appointOpAdmin, ensureOperation, ensureOrg, ensureSolution, inviteUser, putModel } from '../src/host';
+import { addOpUser, appointOpAdmin, ensureOperation, ensureOrg, ensureSolution, inviteUser, putModel, setUserStatus } from '../src/host';
 import { appRouter, type AppContext } from '../src/router';
 import { createDbRolesResolver } from '../src/auth';
 import { attachments, messages, publicAccess, records } from '../src/db/schema';
@@ -179,6 +179,17 @@ describe('sendCode for a form (§8.1, §8.5)', () => {
     expect(sent.at(-1)!.body).toContain('please sign in and use your apps instead');
     // The made-up id answers like a wrong code.
     await expect(visitor().publicAccess.openPage({ publicAccessId, code: '123456' })).rejects.toThrow(/not right, or it has expired/);
+  });
+});
+
+describe('a suspended user of the operation', () => {
+  it('is still told to sign in on a public app — never a visitor', async () => {
+    await inviteUser(db, { email: 'sus@example.com' });
+    await addOpUser(db, { operationId: OP, email: 'sus@example.com' });
+    await setUserStatus(db, { email: 'sus@example.com', status: 'suspended' });
+    await visitor().publicAccess.sendCode(form('sus@example.com'));
+    await settleMessageSends();
+    expect(sent.at(-1)).toMatchObject({ to: 'sus@example.com', subject: 'Please sign in instead' });
   });
 });
 

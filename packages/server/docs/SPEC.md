@@ -329,7 +329,10 @@ takes `operationId?` (both default `demo/sdm`):
 
   **Suspension bites every tier**: each `is*Admin` re-reads the pool row, so a
   suspended person is no admin anywhere while their grants survive intact for
-  reinstatement.
+  reinstatement. **Entry too** (fixed 2026-12-29 — until then a suspended
+  ordinary user still got in): `requireOpUser` refuses them, "Your access is
+  suspended". `isOpUser` still answers yes for one, so a public app tells them
+  to sign in rather than taking them for a visitor.
 
   **Lifecycle, and why there is no delete** (migration 0017) — `suspended` is a
   reversible pause that keeps every grant; **`expired`** is terminal and drops
