@@ -189,7 +189,8 @@ one-off cases — each enquiry stands alone; anything more and the person
 becomes a user. A visitor may stay
 anonymous; a hook turns them into a user (`services.users.add`) when the
 author chooses, with any declared role — no guard, an exception to the admin
-tiers (authors are trusted), and they then use a **sign-in link**. Files allowed, uploaded
+tiers (authors are trusted), and they then sign in the way every user does (*direction, not built:* an
+emailed **sign-in link**). Files allowed, uploaded
 after the code, with the real size checked and only the visitor's own uploads
 (or files already on their record) attachable.
 

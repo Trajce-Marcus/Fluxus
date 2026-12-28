@@ -1102,7 +1102,9 @@ rev 6 §0). What the server implements:
   `auth_user_id IS NULL`, so it is self-disarming: an indexed no-op after the
   first request, and an email that was never invited matches nothing — showing
   up authenticated does not make you an org user. There is **no signup**; entry is
-  invite-only, pending a company user-directory integration long term.
+  invite-only — by an administrator, or by a hook calling `services.users.add`
+  (PUBLIC_ACCESS Part 6), which may bring in someone from a public form —
+  pending a company user-directory integration long term.
 - `public_access` (migration 0033, PUBLIC_ACCESS §5) — one row per visitor
   access: `operation_id`, `app_id`, `email`, code hash / expiry / tries,
   `record_id` (FK `(operation_id, record_id)` → `records`, on delete cascade),

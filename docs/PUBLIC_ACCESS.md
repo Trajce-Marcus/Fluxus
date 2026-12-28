@@ -416,8 +416,10 @@ verifies the token with Turnstile before anything else. Keys by env (§12).
 
 ### 9.1 Making it
 
-In the run's transaction, after a visitor's create activity saves: a 32-byte
-key; the row gains `record_id` (the run's `recordId`), `key_hash`,
+In the run's transaction, after a visitor's create activity saves — unless the
+visitor is by then a user of the operation, whether this activity or an
+administrator made them one: the link could only tell them to sign in — a
+32-byte key; the row gains `record_id` (the run's `recordId`), `key_hash`,
 `key_expires_at` (+30 days). After commit (`waitUntil`), the link email:
 standard wording with `?access=<key>`, a `messages` row with the record id and
 no entry id, the link blanked in the stored body.
@@ -526,8 +528,9 @@ not it has; the two behaviours listed in §9.2.
 Made while building Part 6 (check these): `name` may be left out, and a name
 the organisation already holds for the person is kept; someone an
 administrator has **suspended or expired** in the organisation is refused, so
-the activity fails; a create that makes its own visitor a user gets no magic
-link, which could only tell them to sign in; adding someone already a user
+the activity fails; a create whose visitor is by then a user — made one by it, or
+by an administrator meanwhile — gets no magic link, which could only tell them
+to sign in; adding someone already a user
 replaces their roles in this operation with exactly those named; nothing is
 emailed to the new user — the hook sends its own (`services.notify.email`).
 

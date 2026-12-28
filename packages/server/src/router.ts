@@ -1557,8 +1557,9 @@ export const appRouter = t.router({
             // are refused. Conditional, so two creates in one session cannot
             // both win.
             if (session && activity.record_map === 'CREATE' && result.status === 'done' && result.recordId) {
-              // Unless the activity made its visitor a user (§11): they sign
-              // in from now on, and a link could only tell them so.
+              // Unless the visitor is a user by now — made one by this activity
+              // (§11) or by an administrator: they sign in from now on, and a
+              // link could only tell them so.
               const user = await isOpUser(host.store.connection, { operationId: input.operationId, email: session.email, orgId: host.orgId });
               const { key, columns } = newMagicLinkKey();
               const [gained] = await host.store.connection.update(publicAccess)
