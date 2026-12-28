@@ -8,7 +8,7 @@
 // to it once and refresh flows through Store.subscribe.
 
 import { createTRPCClient, httpBatchLink, TRPCClientError } from '@trpc/client';
-import { MemoryAdapter } from '@fluxus/engine';
+import { MemoryAdapter, PUBLIC_ROLE } from '@fluxus/engine';
 import type {
   ActivityHistoryEntry,
   ActivityOption,
@@ -50,7 +50,7 @@ export type { AuthSession, HostAuth } from './auth';
 // inferred type stays the plain tRPC one every class here already depends on.
 const perfOf = new WeakMap<object, BrowserPerf>();
 
-function createTrpc(url: string, getToken?: () => Promise<string | null>) {
+function createTrpc(url: string, getToken?: () => Promise<string | null>, getAccess?: () => string | null) {
   const perf = new BrowserPerf();
   const client = createTRPCClient<AppRouter>({
     links: [
@@ -67,9 +67,12 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>) {
         // procedure in it hang under that call.
         headers: async ({ opList }) => {
           const token = await getToken?.();
+          // A visitor's session token (PUBLIC_ACCESS §7.1), once it has one.
+          const access = getAccess?.();
           const trace = opList.map((o) => o.context?.fluxusTrace).find((t): t is string => typeof t === 'string');
           return {
             ...(token ? { authorization: `Bearer ${token}` } : {}),
+            ...(access ? { 'x-fluxus-access': access } : {}),
             ...(trace ? { 'x-fluxus-trace': trace } : {}),
           };
         },
@@ -929,6 +932,56 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     const orgName = (op as { orgName?: string }).orgName ?? op.orgId;
     const client = new FluxusClient(trpc, operationId, solutionId, config, adapter, pages, menu, orgName, solutionName, op.name, op.orgId, me.roles, me.authConfigured);
     client.apps = userApps.apps;
+    return client;
+  }
+
+  /**
+   * Whether this client is a visitor's on a public app (PUBLIC_ACCESS §7.4):
+   * made by `openPublic`, with no sign-in token, no menu and one app.
+   */
+  visitor = false;
+  /** A visitor's session token, sent as `x-fluxus-access` on every call. */
+  private access: { token: string | null } = { token: null };
+
+  get accessToken(): string | null {
+    return this.access.token;
+  }
+
+  /** Hold the session token a right code gave (Part 3), or drop it (null). */
+  setAccessToken(token: string | null): void {
+    this.access.token = token;
+  }
+
+  /**
+   * A visitor's connect (PUBLIC_ACCESS §7.4): open a public app by its id —
+   * `publicAccess.open`, which answers its operation, its published page and
+   * only the model it needs. No sign-in token, no perf switches, no menu.
+   * `accessToken` is a session kept from earlier in the tab. Null when the
+   * app is not available this way (not public, missing, expired — one
+   * answer); the host then boots the ordinary way.
+   */
+  static async openPublic(options: { url?: string; appId: string; accessToken?: string | null }): Promise<FluxusClient | null> {
+    const access = { token: options.accessToken ?? null };
+    const trpc = createTrpc(options.url ?? DEFAULT_URL, undefined, () => access.token);
+    let opened;
+    try {
+      opened = await trpc.publicAccess.open.query({ appId: options.appId });
+    } catch (err) {
+      if (err instanceof TRPCClientError && err.data?.code === 'NOT_FOUND') return null;
+      throw err;
+    }
+    const model = opened.model;
+    const client = new FluxusClient(
+      trpc, opened.operationId, opened.solutionId, model, new MemoryAdapter(model),
+      new Map([[opened.page.path, opened.page.def]]), [],
+      opened.orgName, opened.solutionName, opened.operationName, opened.orgId,
+      [PUBLIC_ROLE.id], true,
+    );
+    client.visitor = true;
+    client.access = access;
+    client.solutionAdmin = false;
+    client.apps = [opened.app];
+    client.appId = opened.app.id;
     return client;
   }
 

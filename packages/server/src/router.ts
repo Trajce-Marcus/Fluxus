@@ -64,6 +64,8 @@ import {
   userRolesRouter,
   usersRouter,
 } from './routers/users';
+import { publicAccessRouter } from './routers/publicAccess';
+import { requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { computeReadable, projectModel } from './projection';
 import { appDefaults, appFromRow, expireApp, appListOf, appsForUser, PageNotPublishedError, getAppRecord, isAppRecord, listApps, listWorkflowOf, loadAppForCall, mayRunApp, menuSchema, putApp, readMenu, validateAppMenu, type App } from './apps';
 import { perfRouter } from './routers/perf';
@@ -106,6 +108,9 @@ import { ENV_FUSE_BYTES, PLATFORM_MAX_BYTES, makeStorageKey, type BlobStore } fr
  * as `context.user` and entries record as `author`.
  */
 async function resolveUser(ctx: AppContext, operationId: string) {
+  // A call with no sign-in token never becomes the demo user (PUBLIC_ACCESS
+  // §7.1): it is a visitor's, or nobody's.
+  if (ctx.anonymous) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Authentication required — send Authorization: Bearer <token>' });
   const user = ctx.user ?? DEMO_USER;
   // Every operation-scoped call passes through here first, so this is where
   // the perf log learns which operation the request is about — its own
@@ -116,6 +121,18 @@ async function resolveUser(ctx: AppContext, operationId: string) {
   // Roles resolve on the EMAIL (0015), like every other grant — the auth id
   // only exists once someone has signed in, and grants precede that.
   return { ...user, roles: await roles.runtimeRoles(user.email, operationId) };
+}
+
+/**
+ * Who makes a visitor-callable call (PUBLIC_ACCESS §7): the visitor, when the
+ * app it names is public — signed in or not, their own roles unused — or else
+ * the ordinary caller, through `resolveUser`.
+ */
+async function callerOf(ctx: AppContext, operationId: string, appId: string | undefined): Promise<{ user: ContextUser; visitor: Visitor | null }> {
+  const visitor = await resolveVisitor(ctx, operationId, appId);
+  if (!visitor) return { user: await resolveUser(ctx, operationId), visitor: null };
+  setScope(operationId, visitor.user.email ?? null);
+  return { user: visitor.user, visitor };
 }
 
 /** The caller's resolved roles + the operation's linked-solution config. */
@@ -306,7 +323,13 @@ async function checkCallApp(ctx: AppContext, op: { id: string; solutionId: strin
 
 /** `files.*` (§2.3): the operation's entry gate, the operation running the
  *  solution named, and checks 1–2 — or, naming no app, an operation admin. */
-async function fileCallAccess(ctx: AppContext, input: { solutionId: string; operationId: string; appId?: string }): Promise<ContextUser> {
+async function fileCallAccess(ctx: AppContext, input: { solutionId: string; operationId: string; appId?: string }, visitor: Visitor | null = null): Promise<ContextUser> {
+  if (visitor) {
+    if (visitor.operation.solutionId !== input.solutionId) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: `Operation '${visitor.operation.id}' does not run solution '${input.solutionId}'` });
+    }
+    return visitor.user;
+  }
   const user = await resolveUser(ctx, input.operationId);
   const op = await getOperation(ctx.db, input.operationId);
   if (op.solutionId !== input.solutionId) {
@@ -851,8 +874,25 @@ export const appRouter = t.router({
       )
       .query(async ({ ctx, input }): Promise<ActivityOption[][]> => {
         try {
-          const user = await resolveUser(ctx, input.operationId);
+          const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          // A visitor (PUBLIC_ACCESS §7.2, §7.3): with no record, nothing; a
+          // record needs the session, and only its own record offers anything.
+          if (visitor && input.items.some((item) => 'recordId' in item)) requireSession(visitor);
           const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          if (visitor) {
+            host.useApp(visitor.app);
+            const list = await appListOf(ctx.db, host.solutionId, visitor.app.pageId, host.model);
+            const answers: ActivityOption[][] = [];
+            for (const item of input.items) {
+              const record = 'recordId' in item && item.recordId === visitor.row?.recordId ? await host.store.findRecord(item.recordId) : null;
+              if (!record || isAppRecord(record)) { answers.push([]); continue; }
+              let activities: ActivityDef[];
+              // No CREATE: once the session has its record, creates are refused (§7.3).
+              try { activities = host.store.getRecordTypeDef(record.typeRef).workflow.activities.filter((a) => list.ids.has(a.id) && a.record_map !== 'CREATE'); } catch { answers.push([]); continue; }
+              answers.push(await host.engine.offeredActivities(activities, record, list.conditions));
+            }
+            return answers;
+          }
           // Failing check 1 or 2 answers empty, not an error (§2.3): the
           // question is what this caller may do here. Naming no app is the
           // no-app rule's, and refused for anyone but an operation admin.
@@ -1123,7 +1163,9 @@ export const appRouter = t.router({
       .input(z.object({ solutionId: solutionInput, operationId: operationInput, appId: appIdInput, key: z.string().min(1) }))
       .query(async ({ ctx, input }) => {
         try {
-          await fileCallAccess(ctx, input);
+          // A visitor needs no session to open a file (PUBLIC_ACCESS §2): the
+          // key holds a random id, so they hold only keys their page returned.
+          await fileCallAccess(ctx, input, await resolveVisitor(ctx, input.operationId, input.appId));
           const blob = ctx.blob;
           if (!blob?.configured) {
             throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Blob storage is not configured (FLUXUS_R2_*)' });
@@ -1516,9 +1558,13 @@ export const appRouter = t.router({
       }))
       .query(async ({ ctx, input }): Promise<ActivityValues> => {
         try {
-          const user = await resolveUser(ctx, input.operationId);
+          const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          // A visitor: the session's record only (PUBLIC_ACCESS §7.3).
+          if (visitor) requireSessionRecord(visitor, input.recordId);
           const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
-          const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
+          const { readable, app } = visitor
+            ? { readable: null, app: visitor.app }
+            : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
           if (app) host.useApp(app);
 
           const activity = findActivity(host, input.activityId);
@@ -1635,9 +1681,13 @@ export const appRouter = t.router({
       )
       .query(async ({ ctx, input }): Promise<QueryActivityResult> => {
         try {
-          const user = await resolveUser(ctx, input.operationId);
+          const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          // A visitor's anchor is the session's record, or none (§7.3).
+          if (visitor && input.recordId) requireSessionRecord(visitor, input.recordId);
           const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
-          const { readable, app } = await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
+          const { readable, app } = visitor
+            ? { readable: null, app: visitor.app }
+            : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
           if (app) host.useApp(app);
 
           const activity = findActivity(host, input.activityId);
@@ -1658,6 +1708,12 @@ export const appRouter = t.router({
               throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' is not on the list of '${app.label}'` });
             }
             condition = list.conditions.get(activity.id);
+          }
+          // A visitor runs only GETs marked Reads all records, or ones on the
+          // session's record (PUBLIC_ACCESS §4 A, §7.3) — the anchor was
+          // checked above.
+          if (visitor && !input.recordId && host.model.activities.find((a) => a.id === activity.id)?.reads_all_records !== true) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' does not read all records — a visitor may run it only on their own record` });
           }
           // Check 4: a GET in some record type's workflow names no type — with
           // no record, any type that lists it will do; the record it sends is
@@ -1791,6 +1847,7 @@ export const appRouter = t.router({
 
   // Performance logging (docs/PERFORMANCE_LOGGING.md) — the browser's span
   // intake, the switches, and the Platform app's dashboard queries.
+  publicAccess: publicAccessRouter,
   perf: perfRouter,
 });
 

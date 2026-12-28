@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { createHostAuth } from '@fluxus/client';
 import App from './App';
 import { SignIn } from './components/SignIn';
-import { initHost } from './host';
+import { PublicApp } from './components/PublicApp';
+import { initHost, initPublicHost } from './host';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -14,6 +15,18 @@ const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL);
 
 async function boot(): Promise<void> {
   try {
+    // A public app first (PUBLIC_ACCESS §7.4): `?app=` with no `?operation=`
+    // tries the visitor's open; not available → the normal boot and sign-in.
+    const params = new URLSearchParams(window.location.search);
+    const appId = params.get('app');
+    if (appId && !params.has('operation') && (await initPublicHost(appId))) {
+      root.render(
+        <StrictMode>
+          <PublicApp />
+        </StrictMode>
+      );
+      return;
+    }
     if (auth.configured && !(await auth.session())) {
       root.render(<SignIn auth={auth} onSignedIn={() => void boot()} />);
       return;

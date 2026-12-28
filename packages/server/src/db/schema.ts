@@ -19,7 +19,7 @@
 // solution to read the config while its data stays operation-partitioned.
 
 import { sql } from 'drizzle-orm';
-import { pgTable, text, jsonb, timestamp, bigserial, bigint, integer, doublePrecision, foreignKey, index, primaryKey, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, jsonb, timestamp, bigserial, bigint, integer, doublePrecision, foreignKey, index, primaryKey, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type {
   ActivityHistoryEntry,
   ActivityRawDef,
@@ -562,6 +562,35 @@ export const messages = pgTable('messages', {
   index('messages_operation_created').on(t.operationId, t.createdAt),
   index('messages_record').on(t.recordId),
   index('messages_provider_message').on(t.providerMessageId),
+]);
+
+// Public access (docs/PUBLIC_ACCESS.md §5): one row per visitor access, from
+// the moment a code is asked for — the code, then the 2-hour session, then
+// (once the visitor's create saves) the record and its magic link key. Only
+// hashes are stored. Migration 0033.
+export const publicAccess = pgTable('public_access', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  operationId: text('operation_id').notNull(),
+  appId: text('app_id').notNull(),
+  /** The visitor's email, lower-cased. */
+  email: text('email').notNull(),
+  codeHash: text('code_hash'),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+  codeTries: integer('code_tries').notNull().default(0),
+  recordId: text('record_id'),
+  keyHash: text('key_hash'),
+  keyExpiresAt: timestamp('key_expires_at', { withTimezone: true }),
+  sessionHash: text('session_hash'),
+  sessionExpiresAt: timestamp('session_expires_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({
+    columns: [t.operationId, t.recordId],
+    foreignColumns: [records.operationId, records.id],
+    name: 'public_access_record_fk',
+  }).onDelete('cascade'),
+  uniqueIndex('public_access_key_hash').on(t.keyHash),
+  uniqueIndex('public_access_session_hash').on(t.sessionHash),
 ]);
 
 // Performance logging (docs/PERFORMANCE_LOGGING.md) — entirely disconnected

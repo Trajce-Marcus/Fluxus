@@ -925,8 +925,40 @@ rev 6 §0). What the server implements:
   pass headers through untouched). `/health` stays open.
 - **Env-driven posture**: `NEON_AUTH_URL` (or `NEON_AUTH_BASE_URL`) unset ⇒
   `context.user` is the engine's demo stub and everything is open — dev/tests
-  unchanged. Set ⇒ a valid session is **required**: missing/invalid token is
-  UNAUTHORIZED for the whole call; no anonymous mode.
+  unchanged. Set ⇒ a valid session is **required**: an invalid token is
+  UNAUTHORIZED for the whole call. **A missing token** (2026-12-28,
+  PUBLIC_ACCESS Part 2) passes `createContext` with no user and
+  `anonymous: true`; a middleware on every procedure (`visitorGate`,
+  `trpc.ts`) refuses it with UNAUTHORIZED before any work unless the
+  procedure is in **`VISITOR_CALLS`** — the one list of visitor-callable
+  procedures: `publicAccess.open`, `activities.query`,
+  `activities.activityValues`, `page.activities`, `files.presignGet`. Such a
+  call never becomes the demo user (`resolveUser` refuses it).
+- **Visitors** (PUBLIC_ACCESS §7, `visitors.ts`): a visitor-callable call
+  naming a **public app** is a visitor's, signed in or not — `resolveVisitor`
+  answers the app, the operation, the tab's session row and `context.user`
+  (`visitor` / no email before the code; the confirmed email as id and email
+  after; roles Public user only). It skips `resolveUser` and `callAccess`;
+  their own roles are never used. Naming no app, or an app that is not
+  public, a call with no token is refused. The session token rides in
+  **`x-fluxus-access`** and is checked against `public_access.session_hash`
+  (SHA-256) for that operation and app, unexpired. What a visitor reaches:
+  `activities.query` — a GET marked `reads_all_records` with no session, any
+  other GET only anchored on the session's record; `activityValues` — the
+  session's record; `page.activities` — empty with no record, the session's
+  record's actions (its list's, no CREATE), a record item with no session is
+  "Your session has ended — confirm your email again" (UNAUTHORIZED);
+  `files.presignGet` — any file of the operation by key, no session.
+  `activities.run` is not visitor-callable until Part 3.
+- **`publicAccess.open`** `{ appId }` (`routers/publicAccess.ts`): a public
+  app found by its id alone (`records_apps_id`), with its operation, org /
+  solution / operation names, the app, its published page (authoring parts
+  dropped) and the **trimmed model** (`projectPublicAppModel`, §4 B: its
+  list's activities and the GETs its forms call; their record types'
+  workflows trimmed to those; its list for the app's own; those record types
+  and the page record's type with only the fields used; reachable
+  functions). One answer, NOT_FOUND "This app is not available", for an app
+  not public, missing, expired or with no published page.
 - **Roles-resolver seam** (`RolesResolver`, two lookups, both **live**):
   `runtimeRoles(user, operation) → roleIds` (`createDbRolesResolver` reads
   `user_roles`) → `context.user.roles`, resolved per call before the
@@ -1018,6 +1050,11 @@ rev 6 §0). What the server implements:
   first request, and an email that was never invited matches nothing — showing
   up authenticated does not make you an org user. There is **no signup**; entry is
   invite-only, pending a company user-directory integration long term.
+- `public_access` (migration 0033, PUBLIC_ACCESS §5) — one row per visitor
+  access: `operation_id`, `app_id`, `email`, code hash / expiry / tries,
+  `record_id` (FK `(operation_id, record_id)` → `records`, on delete cascade),
+  `key_hash` and `session_hash` (unique), their expiries, `created_at`. Only
+  hashes are stored. Part 2 reads sessions; Part 3 writes rows.
 - `records` — `(operation_id, id)` PK, `custom_fields` + `activity_history` JSONB
   (partial index `records_apps_id` on `id` where `type_ref = 'rt_sys_apps'`,
   migration 0032 — a public app found by its id alone, PUBLIC_ACCESS §6.4):

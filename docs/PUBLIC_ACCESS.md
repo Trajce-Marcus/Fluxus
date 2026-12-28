@@ -2,7 +2,7 @@
 
 Direction agreed with the user 2026-12-26 to 2026-12-28; rewritten as the
 build spec 2026-12-28 and folded after its cold review the same day.
-**Parts 1 and 5 built 2026-12-28; Parts 2, 3, 4 and 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
+**Parts 1, 5 and 2 built 2026-12-28; Parts 3, 4 and 6 not built.** Reversals are in BLUEPRINT's Reversals log; earlier drafts in git
 history (996366f, 4b8a009, 25ff7b3).
 
 **Still to check before going live** (not before building): §4 C and D.
@@ -464,6 +464,13 @@ Approved by the user 2026-12-28: 5 wrong tries clear the code; unconfirmed
 rows deleted a day after expiry, on the next code request; SHA-256 hashes;
 `sendCode` answers a made-up id when no row was made; the submitted
 `access_email` must equal the row's.
+
+Made while building Part 2 (check these): the `public_access` table and the
+session check landed with Part 2, so §7.3 is enforced before Part 3 writes
+rows; `page.activities` never offers a visitor a CREATE on their record (the
+ordinary path does); a call naming a record with no session answers "Your
+session has ended — confirm your email again" (UNAUTHORIZED); with sign-in
+off, a public app's visitor calls still go the visitor way.
 
 Since (check these): `context.user.id` is `visitor` before the code; a second
 tab's code ends the first tab's session; the link email has no entry id; a

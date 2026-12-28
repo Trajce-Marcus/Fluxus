@@ -100,6 +100,49 @@ export function dropScroll(): void {
   pendingScroll = null;
 }
 
+/** Where a visitor's session token is kept: this tab only (PUBLIC_ACCESS §7.4). */
+const accessKey = (appId: string) => `fluxus:runtime:access:${appId}`;
+
+export function keptAccessToken(appId: string): string | null {
+  try {
+    return window.sessionStorage.getItem(accessKey(appId));
+  } catch {
+    return null;
+  }
+}
+
+export function keepAccessToken(appId: string, token: string | null): void {
+  try {
+    if (token) window.sessionStorage.setItem(accessKey(appId), token);
+    else window.sessionStorage.removeItem(accessKey(appId));
+  } catch {
+    // No storage (a private window): the session lasts as long as the page.
+  }
+}
+
+/**
+ * A visitor's boot (PUBLIC_ACCESS §7.4): `?app=<id>` with no `?operation=`
+ * opens the app with no sign-in when it is public. False when it is not
+ * available that way (not public, missing, expired) — the caller then boots
+ * the ordinary way, sign-in first. One app, no menu, no navigation.
+ */
+export async function initPublicHost(appId: string): Promise<boolean> {
+  const opened = await FluxusClient.openPublic({
+    url: import.meta.env.VITE_FLUXUS_API_URL,
+    appId,
+    accessToken: keptAccessToken(appId),
+  });
+  if (!opened) return false;
+  client = opened;
+  pageRuntime = createPageRuntime({
+    client,
+    openApp: () => { throw new Error('Opening another app is not available here'); },
+    goBack: () => window.history.back(),
+    canGoBack: () => historyDepth() > 0,
+  });
+  return true;
+}
+
 export async function initHost(auth?: HostAuth): Promise<void> {
   // The signed-in identity: bearer token on every tRPC call, and the local
   // engine's context.user for UI-side expression parity (roles stubbed []

@@ -22,7 +22,7 @@ import type {
   SectionMarkerDef,
   SolutionModel,
 } from '@fluxus/engine';
-import { includedActivityIds } from '@fluxus/engine';
+import { attributeFieldRef, includedActivityIds } from '@fluxus/engine';
 
 /**
  * The record-type read surface (RBAC_COMPACT: role list, default deny, server
@@ -323,4 +323,75 @@ export function projectModel(
     // Absent stays absent, as everywhere else in the model.
     ...(functions.length > 0 ? { functions } : {}),
   };
+}
+
+/**
+ * The model a visitor receives (PUBLIC_ACCESS §4 B): only what the public app
+ * needs. Its list's activities and the GETs its forms call, with their
+ * attributes; the workflows of the record types they run on, trimmed to
+ * those; its list itself, holding the app's own activities; those record
+ * types, and the page record's type, with only the fields used — a listed
+ * activity's attribute of the same key, or a field an attribute names; the
+ * functions all that reaches. No hooks, no access rules, no other record
+ * type. The app's definition comes with the app.
+ */
+export function projectPublicAppModel(
+  config: SolutionModel,
+  { listWorkflowId, formGets, pageRecordType }: { listWorkflowId: string | null; formGets: ReadonlySet<string>; pageRecordType: string | null },
+): ClientSolutionModel {
+  const list = listWorkflowId ? config.workflows.find((wf) => wf.id === listWorkflowId) : undefined;
+  const keep = new Set([...(list?.activities.map((u) => u.activity_ref) ?? []), ...formGets]);
+  const activities = config.activities.filter((act) => keep.has(act.id)).map(clientActivity);
+
+  // Attributes by reference, transitively through composites.
+  const pool = new Map(config.attributes.map((a) => [a.key, a]));
+  const referenced = new Set<string>();
+  const reach = (key: string) => {
+    if (referenced.has(key)) return;
+    const attr = pool.get(key);
+    if (!attr) return;
+    referenced.add(key);
+    for (const sub of attr.type_config?.attributes ?? []) reach(sub.attribute_ref);
+  };
+  for (const act of activities) for (const entry of act.attributes) if ('attribute_ref' in entry) reach(entry.attribute_ref);
+  const attributes = config.attributes.filter((a) => referenced.has(a.key)).map(clientAttribute);
+
+  // The fields used: a field named like a listed activity's attribute, or one
+  // an attribute names (`type_config.field`, "rt_jobs.customer").
+  const usedFields = new Map<string, Set<string>>();
+  const useField = (typeId: string, key: string) => {
+    if (!usedFields.has(typeId)) usedFields.set(typeId, new Set());
+    usedFields.get(typeId)!.add(key);
+  };
+  for (const attr of attributes) {
+    const ref = attributeFieldRef(attr.type_config as Record<string, unknown> | undefined);
+    if (ref) useField(ref.typeId, ref.fieldKey);
+  }
+
+  const typedWorkflowIds = new Set(config.recordTypes.map((rt) => rt.workflow_ref));
+  const workflows: ClientWorkflowRawDef[] = [];
+  const recordTypes: ClientRecordTypeDef[] = [];
+  for (const rt of config.recordTypes) {
+    const wf = config.workflows.find((w) => w.id === rt.workflow_ref);
+    const listed = (wf?.activities ?? []).filter((u) => keep.has(u.activity_ref));
+    const named = usedFields.has(rt.id) || rt.id === pageRecordType;
+    if (listed.length === 0 && !named) continue;
+    for (const u of listed) {
+      const act = config.activities.find((a) => a.id === u.activity_ref);
+      for (const entry of act?.attributes ?? []) if ('attribute_ref' in entry) useField(rt.id, entry.attribute_ref);
+    }
+    const fields = usedFields.get(rt.id) ?? new Set<string>();
+    recordTypes.push(clientRecordType({ ...rt, custom_fields: rt.custom_fields.filter((cf) => fields.has(cf.key)) }));
+    if (wf) workflows.push({ id: wf.id, name: wf.name, description: wf.description, activities: listed.map((u) => ({ activity_ref: u.activity_ref })) });
+  }
+  // The list itself, holding the app's own activities (those no record type's
+  // workflow lists) — how the page finds them, as for any app.
+  if (list && !typedWorkflowIds.has(list.id)) {
+    const typed = includedActivityIds({ workflows: config.workflows.filter((wf) => typedWorkflowIds.has(wf.id)) });
+    const own = list.activities.filter((u) => !typed.has(u.activity_ref));
+    if (own.length > 0) workflows.push({ id: list.id, name: list.name, description: list.description, activities: own.map((u) => ({ activity_ref: u.activity_ref })) });
+  }
+
+  const functions = reachableFunctions(config.functions ?? [], shippedExpressions(activities, attributes));
+  return { attributes, activities, recordTypes, workflows, ...(functions.length > 0 ? { functions } : {}) };
 }

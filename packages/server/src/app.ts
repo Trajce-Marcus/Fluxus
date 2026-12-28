@@ -72,7 +72,15 @@ export function createApp(options: AppOptions): Hono {
       // response for every call in the batch.
       createContext: async (): Promise<AppContext> => {
         const traceHeader = c.req.header('x-fluxus-trace');
-        const user = await auth.authenticate(c.req.header('authorization'));
+        // No token while sign-in is configured: a visitor's call, or nothing
+        // (PUBLIC_ACCESS §7.1). It carries no user — only the visitor calls
+        // accept it (`VISITOR_CALLS`); everything else answers UNAUTHORIZED
+        // as before. A token that is sent is still verified, and a bad one
+        // still fails the whole batch.
+        const authorization = c.req.header('authorization');
+        const anonymous = auth.configured && !authorization;
+        const user = anonymous ? undefined : await auth.authenticate(authorization);
+        const accessToken = c.req.header('x-fluxus-access') ?? null;
         // First sign-in binds the caller to their invited pool row (email is
         // the invite key; the auth id only exists once they authenticate) and
         // flips `invited` → `active`. Idempotent and self-disarming: the
@@ -80,7 +88,7 @@ export function createApp(options: AppOptions): Hono {
         // request it is an indexed no-op. An email that was never invited
         // matches nothing — showing up authenticated does not make you a
         // an org user, which is what keeps this invite-only.
-        if (auth.configured && user.email) {
+        if (auth.configured && user?.email) {
           await bindAuthUser(base.db, { email: user.email, authUserId: user.id }).catch(() => {});
         }
         // The runtime's waitUntil, when it passed an execution context (Vercel
@@ -93,7 +101,7 @@ export function createApp(options: AppOptions): Hono {
         } catch {
           waitUntil = undefined;
         }
-        return { ...base, roles, authConfigured: auth.configured, user, traceHeader, waitUntil };
+        return { ...base, roles, authConfigured: auth.configured, user, anonymous, accessToken, traceHeader, waitUntil };
       },
     }),
   );

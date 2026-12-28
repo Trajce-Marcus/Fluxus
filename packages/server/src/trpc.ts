@@ -75,6 +75,17 @@ export interface AppContext {
    * everything open, matching "no auth env ⇒ everything open".
    */
   authConfigured?: boolean;
+  /**
+   * A call with no `Authorization` header while sign-in is configured
+   * (PUBLIC_ACCESS §7.1) — set by createApp's createContext. Such a call has
+   * no user, and **never** falls back to the demo user: only the calls in
+   * `VISITOR_CALLS` accept it, and they treat it as a visitor's.
+   */
+  anonymous?: boolean;
+  /** The `x-fluxus-access` header — a visitor's session token, when the
+   *  caller sent one (PUBLIC_ACCESS §7.1). Checked against `public_access`,
+   *  never trusted. */
+  accessToken?: string | null;
   /** The `x-fluxus-trace` header, verbatim, when the caller sent one
    *  (docs/PERFORMANCE_LOGGING.md §5) — set by createApp's createContext.
    *  Absent for headless/test callers, which just start a fresh trace. */
@@ -173,7 +184,30 @@ function stripDbCounts(counts: Record<string, number> | null): Record<string, nu
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
-export const t = { ...baseT, procedure: baseT.procedure.use(perfMiddleware) };
+/**
+ * The calls a visitor may make (PUBLIC_ACCESS §7.2) — the one place a
+ * procedure is marked visitor-callable. Every other procedure refuses a call
+ * with no sign-in token before any work, as it always has: the list says what
+ * is allowed, never what is forbidden. A visitor is anyone on a public app,
+ * signed in or not; each of these resolves the visitor itself
+ * (`resolveVisitor`).
+ */
+export const VISITOR_CALLS: ReadonlySet<string> = new Set([
+  'publicAccess.open',
+  'activities.query',
+  'activities.activityValues',
+  'page.activities',
+  'files.presignGet',
+]);
+
+const visitorGate = baseT.middleware(({ path, ctx, next }) => {
+  if (ctx.anonymous && !VISITOR_CALLS.has(path)) {
+    throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Authentication required — send Authorization: Bearer <token>' });
+  }
+  return next();
+});
+
+export const t = { ...baseT, procedure: baseT.procedure.use(visitorGate).use(perfMiddleware) };
 
 export const solutionInput = z.string().min(1).default(DEFAULT_SOLUTION);
 export const operationInput = z.string().min(1).default(DEFAULT_OPERATION);

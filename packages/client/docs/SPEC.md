@@ -38,6 +38,14 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    rules, no record type they cannot read. Hence the door is keyed on the
    operation, not the solution — the trim is decided by roles *in that
    operation*. The data was always filtered this way; now the model is too.
+1a. **`FluxusClient.openPublic({ url, appId, accessToken? })`** (2026-12-28,
+   PUBLIC_ACCESS §7.4) — a visitor's connect: one call, `publicAccess.open`,
+   with no sign-in token and no perf switches; the client holds the app's
+   operation, its one published page, the trimmed model, no menu, `apps` =
+   that app, `appId` set, `visitor = true`, `userRoles` = Public user. Null
+   when the app is not available this way (the server's NOT_FOUND). The
+   session token (`accessToken`, `setAccessToken`) is sent as
+   `x-fluxus-access` on every call once held.
 1a. **`connectSolution({url, solutionId, operationId?})`** (CONSOLE_RUNTIME_SPEC
    §3, design plane) — bind to a solution to author its model + draft pages:
    fetch `model.get` (the whole model, hooks included — authoring them is the
