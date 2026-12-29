@@ -365,7 +365,9 @@ The session's row gives the app and, once the enquiry exists, the record.
 4. The browser uploads the files (8.4), then `activities.run` with the session.
    The server checks the submitted `access_email` equals the row's email — on
    any activity a visitor runs, not only the create, and in a composite too
-   (blank is allowed except on the create). A form with another email than the
+   (blank is allowed except on the create) — and passes the row's email on in
+   its place, so spaces and capitals typed are never saved. A form with another
+   email than the
    session's asks for a new code.
    Warnings, a failed hook: the visitor sends again, in the session.
 5. A create that saves: in the same transaction the row gains the record id

@@ -300,6 +300,22 @@ describe("a visitor's run (§7.3, §8.1)", () => {
     await expect(change({})).resolves.toMatchObject({ status: 'done' });
   });
 
+  it('saves the email the code went to, not the one typed — spaces and capitals would make it another person', async () => {
+    const token = await confirmed();
+    const { recordId } = await create(token, { access_email: ' Ann@Example.com ', note: 'x' });
+    const saved = async () => (await db.select().from(records).where(and(eq(records.operationId, OP), eq(records.id, recordId!))))[0];
+    expect((await saved()).customFields).toMatchObject({ access_email: 'ann@example.com' });
+    expect(JSON.stringify((await saved()).activityHistory)).not.toContain('Ann@Example.com');
+
+    const typed = 'ANN@example.com ';
+    for (const attributes of [{ access_email: typed }, { contact: { access_email: typed } }, { 'contact.access_email': typed }]) {
+      await visitor(token).activities.run({ operationId: OP, appId, activityId: 'act_email_enquiries', typeId: 'rt_enquiries', recordId: recordId!, attributes });
+      const { activityHistory } = await saved();
+      expect(JSON.stringify(activityHistory)).not.toContain('ANN@example.com');
+      expect(JSON.stringify(activityHistory.at(-1))).toContain('"access_email":"ann@example.com"');
+    }
+  });
+
   it("an update on another record is refused", async () => {
     await db.insert(records).values({ operationId: OP, id: 'X1', typeRef: 'rt_enquiries', customFields: { note: 'theirs' }, activityHistory: [] });
     const token = await confirmed();

@@ -987,7 +987,10 @@ rev 6 §0). What the server implements:
   **`access_email`, whatever the activity and wherever it is sent** (a
   composite's cell included), is the session's email or blank — "The email
   must be the one the code was sent to" (2026-12-29; until then a create's
-  only, and a hook may make its holder a user).
+  only, and a hook may make its holder a user). **What is saved, and what
+  hooks see, is the session's email**, not the text typed
+  (`withConfirmedEmail`, 2026-12-29): a space or a capital in it made the same
+  person look like another.
   Its files (`checkVisitorFiles`): only the visitor's own uploads (`added_by`)
   or files already on the session's record — read in either form, `{ id }` or
   with details — else "File not found"; each own

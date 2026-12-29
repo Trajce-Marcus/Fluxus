@@ -108,6 +108,19 @@ import { ENV_FUSE_BYTES, PLATFORM_MAX_BYTES, makeStorageKey, type BlobStore } fr
 const wrongAccessEmail = () => new TRPCError({ code: 'BAD_REQUEST', message: 'The email must be the one the code was sent to' });
 
 /**
+ * A visitor's attributes with every `access_email` given — on its own or as a
+ * composite's cell, nested or dotted — written as the email they confirmed. As
+ * typed, with a space or a capital, a script would take it for another person.
+ */
+function withConfirmedEmail(attributes: Record<string, unknown>, email: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(attributes).map(([key, value]) => {
+    if (key === ACCESS_EMAIL || key.endsWith(`.${ACCESS_EMAIL}`)) return [key, isBlank(value) ? value : email];
+    const cells = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+    return [key, cells && !isBlank(cells[ACCESS_EMAIL]) ? { ...cells, [ACCESS_EMAIL]: email } : value];
+  }));
+}
+
+/**
  * Runtime-plane identity for one call: the verified user with `roles`
  * resolved for the operation (stand-in: the scope key). What the engine sees
  * as `context.user` and entries record as `author`.
@@ -1489,6 +1502,7 @@ export const appRouter = t.router({
           // sent, the email the code went to; files their own uploads, or already on that
           // record, at their real size.
           let magicLink: { runtimeUrl: string; key: string; recordId: string } | null = null;
+          let submitted = input.attributes;
           if (visitor && session) {
             if (activity.record_map === 'CREATE') {
               requireRuntimeUrl(ctx);
@@ -1507,6 +1521,7 @@ export const appRouter = t.router({
               if (key !== ACCESS_EMAIL && !key.endsWith(`.${ACCESS_EMAIL}`)) continue;
               if (!isBlank(value) && (typeof value !== 'string' || normaliseEmail(value) !== session.email)) throw wrongAccessEmail();
             }
+            submitted = withConfirmedEmail(submitted, session.email);
             const sessionRecord = session.recordId ? await host.store.findRecord(session.recordId) : null;
             await checkVisitorFiles(ctx, visitor, activity, input.attributes, sessionRecord?.customFields ?? null);
           }
@@ -1552,8 +1567,8 @@ export const appRouter = t.router({
             // The run's files, before anything runs (FILES_AND_AUTOMATION_ENTRIES
             // 3.2): each is looked up in this operation and replaced with its
             // row's details, so no hook sees details the browser sent.
-            await refuseMisplacedFiles(host.store.connection, input.operationId, activity, input.attributes);
-            const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, input.attributes);
+            await refuseMisplacedFiles(host.store.connection, input.operationId, activity, submitted);
+            const attributes = await fillSubmittedFiles(host.store.connection, input.operationId, activity, submitted);
 
             // What the run's reference fields send back: any existing record of
             // the field's type — reference fields are not read-checked, for
