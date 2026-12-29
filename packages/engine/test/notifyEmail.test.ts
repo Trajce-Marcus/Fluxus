@@ -93,6 +93,8 @@ describe('the shape check', () => {
   it('reads keys without case and trims addresses; a blank to passes as blank', () => {
     expect(checkEmail({ to: '  a@b.c ', subject: 's', body: 'b', replyto: ' ' })).toEqual({ to: 'a@b.c', subject: 's', body: 'b', replyTo: null, attachmentIds: [] });
     expect(checkEmail({ to: null, subject: 's', body: 'b' }).to).toBe('');
+    // A script's text may run over several lines; a subject is one line.
+    expect(checkEmail({ to: 'a', subject: 'One\n  two', body: 'b\n\nc' })).toMatchObject({ subject: 'One two', body: 'b\n\nc' });
   });
 
   it('takes files and multi-file values as attachment ids, in order', () => {

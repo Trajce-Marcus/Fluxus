@@ -1,6 +1,6 @@
 import { lex } from './lexer';
 import { Token, TokenType } from './tokens';
-import { FluxSyntaxError } from './errors';
+import { FluxSyntaxError, syntaxError } from './errors';
 import type { Arg, Call, Expr, FunctionDecl, Ident, Member, ObjectEntry, Position, Script, Stmt } from './ast';
 
 const COMPARISON_OPS = new Set(['=', '!=', '<', '<=', '>', '>=']);
@@ -547,6 +547,6 @@ class Parser {
   }
 
   private error(token: Token, message: string): FluxSyntaxError {
-    return new FluxSyntaxError(message, token.line, token.col);
+    return syntaxError(message, token.line, token.col, this.tokens);
   }
 }

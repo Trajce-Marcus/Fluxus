@@ -390,7 +390,8 @@ An app-triggered run and a workbench run are then the same run.
   `subject` and `body` text; `to`/`replyTo` text or empty; `attachments` a
   list of files, each an object with an `id` (a multi-file value is taken as
   its files), at most 10 — each mistake fails the hook. A blank `to` passes as
-  `''` for the host to record as failed. Keys are read without case. The host
+  `''` for the host to record as failed. A line break in `subject` becomes a
+  space (2026-12-29: a script's text may run over lines). Keys are read without case. The host
   gets an `EmailRequest` (`to`, `subject`, `body`, `replyTo`,
   `attachmentIds`) and the handle, or no handle where no activity is in
   progress.

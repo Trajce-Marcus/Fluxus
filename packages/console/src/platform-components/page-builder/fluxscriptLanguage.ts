@@ -60,7 +60,7 @@ export function registerFluxscript(monaco: Monaco): void {
     tokenizer: {
       root: [
         [/\/\/.*$/, 'comment'],
-        [/'([^'\\]|\\.)*'/, 'string'],
+        [/'/, 'string', '@text'],
         [/\d+(\.\d+)?/, 'number'],
         [/[a-zA-Z_][a-zA-Z0-9_]*/, {
           cases: {
@@ -73,6 +73,13 @@ export function registerFluxscript(monaco: Monaco): void {
         [/[=<>!+\-*/%]+/, 'operator'],
         [/[{}()[\]]/, '@brackets'],
         [/[,.]/, 'delimiter'],
+      ],
+      // A text runs to its closing quote, over as many lines as it takes; a
+      // doubled quote is one of its characters, and `\` is not special.
+      text: [
+        [/[^']+/, 'string'],
+        [/''/, 'string'],
+        [/'/, 'string', '@pop'],
       ],
     },
   });

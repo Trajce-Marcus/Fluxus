@@ -1,5 +1,5 @@
 import { KEYWORDS, CONTINUATION_KEYWORDS, Token, TokenType } from './tokens';
-import { FluxSyntaxError } from './errors';
+import { syntaxError } from './errors';
 
 // Two-char operators must be tried before their one-char prefixes.
 const TWO_CHAR_OPS = ['==', '!=', '<>', '<=', '>='];
@@ -102,14 +102,15 @@ export function lex(source: string): Token[] {
     }
 
     if (ch === ';') {
-      throw new FluxSyntaxError("Statements end at the end of the line — remove the ';'", line, col);
+      throw syntaxError("Statements end at the end of the line — remove the ';'", line, col, tokens);
     }
 
     if (ch === '"') {
-      throw new FluxSyntaxError(
+      throw syntaxError(
         "Strings use single quotes — 'like this'. Escape a quote by doubling it: 'O''Brien'",
         line,
         col,
+        tokens,
       );
     }
 
@@ -119,9 +120,19 @@ export function lex(source: string): Token[] {
       let j = i + 1;
       let value = '';
       let closed = false;
+      // A text may run over several lines (2026-12-29, for emails): its line
+      // breaks are kept, `\n` however the file was saved.
+      let lastBreak = -1;
       while (j < source.length) {
         const c = source[j];
-        if (c === '\n') break;
+        if (c === '\n') {
+          line++;
+          lastBreak = j;
+        }
+        if (c === '\r' && source[j + 1] === '\n') {
+          j++;
+          continue;
+        }
         if (c === "'") {
           if (source[j + 1] === "'") {
             value += "'";
@@ -135,11 +146,11 @@ export function lex(source: string): Token[] {
         j++;
       }
       if (!closed) {
-        throw new FluxSyntaxError('Unterminated string — strings may not span lines', startLine, startCol);
+        throw syntaxError('Unterminated string — the quote opened here is never closed', startLine, startCol, tokens);
       }
       const raw = source.slice(i, j + 1);
       push(TokenType.String, value, raw, startLine, startCol);
-      col += raw.length;
+      col = lastBreak === -1 ? col + raw.length : j + 1 - lastBreak;
       i = j + 1;
       continue;
     }
@@ -221,7 +232,7 @@ export function lex(source: string): Token[] {
       continue;
     }
 
-    throw new FluxSyntaxError(`Unexpected character '${ch}'`, line, col);
+    throw syntaxError(`Unexpected character '${ch}'`, line, col, tokens);
   }
 
   push(TokenType.EOF, '', '');

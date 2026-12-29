@@ -23,6 +23,7 @@ string      = "'" { char | "''" } "'" ;
 ```
 
 - Strings are **single-quoted only**; escape a quote by doubling it, SQL style: `'O''Brien'`. ⚑ D1 (resolved)
+- **A string may run over several lines** (2026-12-29; an error before): what is typed is what it holds, spaces at the start of a line included, each line break as one `\n` however the file was saved. It was needed for an email's paragraphs. The cost: a quote never closed runs on to the next one, so the error lands later (and rarely there is none); a syntax error after such a string adds "A text starting on line N runs over several lines — is its quote closed?".
 - No date/time literal — dates are built with functions and extended with methods: `date('2026-07-01')`, `now().addDays(1)`. ⚑ D2 (resolved)
 - Comments: `//` to end of line — the only comment form. ⚑ D3 (resolved)
 
@@ -37,7 +38,7 @@ Reserved words cannot be bare identifiers, but **are valid member names after `.
 
 ### 1.4 Statements and lines
 
-**No semicolons.** A statement ends at end of line; `;` is a syntax error (with a friendly message). A line **continues** when it ends with an operator, comma, or unclosed bracket, or when the next line begins with `.` (supporting the idiomatic multi-line query chain). ⚑ D9 (resolved)
+**No semicolons.** A statement ends at end of line (a line break inside a string ends nothing); `;` is a syntax error (with a friendly message). A line **continues** when it ends with an operator, comma, or unclosed bracket, or when the next line begins with `.` (supporting the idiomatic multi-line query chain). ⚑ D9 (resolved)
 
 ```
 records.resources

@@ -130,8 +130,10 @@ export function checkEmail(arg: unknown): EmailRequest {
   const to = read(arg, 'to');
   if (to !== null && to !== undefined && typeof to !== 'string') throw new Error(`${LABEL}: 'to' must be an address, as text`);
 
-  const subject = read(arg, 'subject');
-  if (typeof subject !== 'string') throw new Error(`${LABEL}: 'subject' must be text`);
+  const given = read(arg, 'subject');
+  if (typeof given !== 'string') throw new Error(`${LABEL}: 'subject' must be text`);
+  // A subject is one line; a script's text may run over several.
+  const subject = given.replace(/\s*\n\s*/g, ' ').trim();
   const body = read(arg, 'body');
   if (typeof body !== 'string') throw new Error(`${LABEL}: 'body' must be text`);
 

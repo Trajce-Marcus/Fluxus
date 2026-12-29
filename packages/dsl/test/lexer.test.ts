@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { lex } from '../src/lexer';
+import { parseScript } from '../src/parser';
 import { TokenType } from '../src/tokens';
 import { FluxSyntaxError } from '../src/errors';
 
@@ -55,7 +56,27 @@ describe('lexer — strings (D1)', () => {
 
   it('rejects unterminated strings', () => {
     expect(() => lex("'abc")).toThrowError(/Unterminated string/);
-    expect(() => lex("'abc\ndef'")).toThrowError(/Unterminated string/);
+    expect(() => lex("a\n'abc\ndef")).toThrowError(expect.objectContaining({ line: 2, col: 1 }));
+  });
+
+  it('a string may run over several lines, its line breaks kept as \\n', () => {
+    expect(lex("'one\n\n  it''s two'")[0]).toMatchObject({ value: "one\n\n  it's two", line: 1, col: 1 });
+    expect(lex("'one\r\ntwo'")[0]).toMatchObject({ value: 'one\ntwo' });
+  });
+
+  it('an error after a string over several lines asks whether its quote is closed', () => {
+    // The quote on line 1 closes at the one opened on line 2.
+    const hint = /text starting on line 1 runs over several lines/;
+    expect(() => parseScript("fail('a)\nfail('b')")).toThrowError(hint);
+    expect(() => parseScript("fail('a)\nfail('b')\nfail('c')")).toThrowError(/Texts starting on lines 1, 2 run over/);
+    expect(() => parseScript("fail('a'\nfail('b')")).not.toThrowError(hint);
+  });
+
+  it('positions after a string over several lines are right', () => {
+    const [, plus, b, , c] = lex("'one\ntwo' + b\nc");
+    expect(plus).toMatchObject({ value: '+', line: 2, col: 6 });
+    expect(b).toMatchObject({ line: 2, col: 8 });
+    expect(c).toMatchObject({ value: 'c', line: 3, col: 1 });
   });
 });
 
