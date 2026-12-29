@@ -96,15 +96,17 @@ a new enquiry.
 **Customer** — name, email, status. One per email. Their login is that email.
 Created only by Accept Quote, as **Active**. An Admin changes the status on the
 Customers page. An **Inactive** customer sees nothing in the portal and can do
-nothing there, and nobody can enter an enquiry, quote, requote or accept for
-them: they are made Active first (the user).
+nothing there, and nobody can enter an enquiry, quote, requote, accept or
+decline for them: they are made Active first (the user). Their enquiry can still
+be cancelled.
 
 **Enquiry** — as now, with these changes:
 
 - gains the quoted amount, quote notes and decline reason, and loses the quote
   reference;
 - gains a customer reference: set from the start when the email is already a
-  customer's, otherwise by Accept Quote;
+  customer's; Accept Quote sets it on every enquiry with that email, so the
+  portal shows them all;
 - keeps the name and email typed on the form, since a new enquirer has no
   customer record yet.
 
@@ -195,9 +197,9 @@ touch to arrange a time."
    sign in and use your apps instead".
 3. **The Runtime's address for a script**, for the portal link in emails. A
    hook has no way to get it.
-4. **Line breaks and number formats in a script's text** (found 2026-12-29). A
-   script cannot write a line break, so an email is one paragraph and the
-   acceptance email above cannot be laid out; and a price shows as `$450.5`.
+4. **Line breaks in a script's text** (found 2026-12-29). A script cannot write
+   one, so an email is one paragraph and the acceptance email above cannot be
+   laid out.
 
 ### Order of building (proposed)
 

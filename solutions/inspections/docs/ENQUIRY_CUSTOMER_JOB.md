@@ -1,12 +1,11 @@
 # Enquiry, customer and job — build spec (step 1)
 
-Written 2026-12-29, for review. Not built. Step 1 of the redesign in
+Written 2026-12-29; cold-reviewed the same day, its findings folded in. Not
+built. Step 1 of the redesign in
 [SPEC](SPEC.md), *Enquiry to job — the redesign*, which holds the reasons and
 the user's rulings; this says exactly what changes. It is configuration only:
 the model, pages, apps and menu of the solution `inspections` and its operation
 `inspections-dev`. No platform code.
-
-**The ids and names here are proposals until the user approves them.**
 
 ## 1. What it does
 
@@ -49,7 +48,7 @@ emails to the office.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `source` | text | Customer (the public page) or Office; decides what the quote email tells them to do |
-| `customer` | ref → `rt_customers`, shows `name` | set when it is entered if the email is a customer's, otherwise at Accept Quote |
+| `customer` | ref → `rt_customers`, shows `name` | set when it is entered if the email is a customer's; Accept Quote sets it on **every** enquiry with that email |
 | `quoted_amount` | decimal | the latest price |
 | `quote_notes` | text | the office's; never shown to the customer |
 | `decline_reason` | text | |
@@ -60,6 +59,8 @@ emails to the office.
 **`rt_quotes`** — deleted, with `wf_quotes` and `act_update_quotes`.
 
 New attribute: `decline_reason` (text, multiline, label "Reason").
+`access_email`'s description, shown on the public form, says "a link to your
+enquiry" instead of "request".
 
 ## 4. Enquiry activities
 
@@ -82,6 +83,10 @@ customer; the public page says "We cannot take this from you online. Please
 contact us." Cancel is left open so the office can close what is outstanding.
 **A job already made is not stopped** by its customer becoming inactive.
 
+**Accept Quote links all of the customer's enquiries** to them, not only the one
+accepted (the user, 2026-12-29): they are sent to the portal, so everything they
+asked for must be there. An enquiry entered later is linked as it is entered.
+
 **The quote emails** are one paragraph, because a script's text cannot hold a
 line break:
 
@@ -90,8 +95,8 @@ line break:
 
 An enquiry the office entered ends "To accept or decline it, please contact
 us." A requote says "We have changed your quote to inspect 1 A St. It is now
-$400." A price with cents shows as `$450.5`: a script cannot format a number.
-Both limits go to step 2, before the acceptance email needs paragraphs.
+$400." Line breaks are step 2's, before the acceptance email needs paragraphs.
+A function, `price`, writes the amount: $450, or $450.50 with cents.
 
 A failed email does not undo the quote; it shows in the Console's Messages.
 
@@ -103,7 +108,9 @@ A failed email does not undo the quote; it shows in the Console's Messages.
 | `act_reactivate_customers` | Reactivate Customer | UPDATE | Admin, Inactive |
 | `act_list_customers` | List Customers | GET | the Customers page |
 
-Nothing creates a customer directly, or edits a name or email, in this step.
+Nothing creates a customer directly, or edits a name or email, in this step. A
+list draws its row buttons without asking which are available, so both show on
+every row and the wrong one is refused when clicked (accepted by the user).
 
 ## 6. Job activities
 
@@ -150,11 +157,18 @@ Start Inspection, Inspection Details, Assessment, Finish Inspection, the three
 area inspection activities and their list, `act_summarise_findings`, its GET.
 `job` — loses `act_update_quotes`.
 
+**Record types' workflows**: `wf_enquiries` lists the seven in §4,
+`act_list_enquiries`, `act_get_enquiry_page` and `act_get_submit_enquiry_page`;
+`wf_jobs` gains the two inspector GETs; `wf_customers` lists the three in §5. A
+page whose record GET is not in its record type's workflow cannot be published.
+
+Each new page's default roles are its app's roles in §8.
+
 ## 8. Apps and menu
 
 | App | Page | Roles |
 | --- | --- | --- |
-| Enquiry (public) — the existing Request a Quote app, changed, so its address stays | `pages/submit-enquiry` | Public user |
+| Online Enquiry — the existing Request a Quote app, changed, so its address stays. A customer can see this name in an email; the office's app is already Enquiry | `pages/submit-enquiry` | Public user |
 | Customers — new | `pages/customers` | Admin |
 | Jobs | `pages/jobs` | Admin (was Admin, Inspector) |
 | pages/job | `pages/job` | Admin (was Admin, Inspector) |
@@ -176,19 +190,37 @@ written. In order:
 
 1. Show the user the list of what will be deleted, and wait for a yes.
 2. Delete all findings, area inspections, jobs, quotes and enquiries of
-   `inspections-dev`, with their reporting rows and the public access rows of
-   those enquiries. Master data, inspectors, apps and users stay. Job numbers
-   start again at J-0001. The deleted records' photo files stay in storage.
-3. Write the model, pages (published), apps and menu.
-4. Remove `pages/request-quote` and the old activities and workflows.
+   `inspections-dev`, with their reporting rows; their public access rows go
+   with them. Master data, inspectors, apps and users stay. Job numbers start
+   again at J-0001. The deleted records' photo files stay in storage, and
+   emails already sent about them stay in the Console's Messages (the user). The
+   script deletes directly, outside any activity: test data, on the user's word.
+3. Publish a last version of `pages/request-quote` with no list and no record
+   GET, then delete its draft. Until then the platform refuses to drop its
+   list. The path still counts as a published page afterwards.
+4. Save the whole model in one write, removals included. Removed:
+   `rt_quotes`; `wf_quotes`, `wf_app_pages_request_quote`;
+   `act_request_enquiries`, `act_get_request_quote_page`, `act_update_quotes`.
+   A half-way model is refused, as the old activities name `rt_quotes`. Read
+   the live model just before, change only what is named here, and write that.
+5. Save and publish the pages; then the apps; then the menu. Each checks the one
+   before.
+
+Between steps 3 and 5 the public page does not work, so all of it is one
+transaction if the save functions allow it; otherwise in one sitting.
 
 ## 10. Known and accepted, or for the review to weigh
 
 - **A price that changes while the customer is looking.** If an Admin requotes
   while the customer has the page open, Accept Quote accepts the new price,
   which they have not seen. The activity history shows the order.
-- **Two acceptances at the same instant** could make two jobs, as today: the
-  condition is checked before the run, and nothing locks the enquiry.
+- **Two acceptances at the same instant** could make two jobs, as today, or two
+  customers from two enquiries with one new email: the condition is checked
+  before the run, and nothing locks the enquiry.
+- **An enquiry the office types wrongly is cancelled and entered again** (the
+  user: enquiries should come through the public page, and correcting them is
+  not to be made easy). Nothing checks the email it is given. Accepted with a
+  wrong email, its customer cannot be corrected.
 - The enquiry link lapses 30 days after its last use. After that only the
   office can record the answer.
 - An inspector still sees the customer's name and email and the office's
@@ -201,9 +233,12 @@ written. In order:
 The draft model passes the platform's model checker with no errors. On a
 throwaway in-memory database, as an Admin and as an inspector: submit, quote,
 requote, accept, decline, cancel, every refusal in §4, a second enquiry finding
-the same customer with different capitals, job numbering, and the inspector's
-GET answering for their own job and refusing another's. **Not checked**: the
-pages, the apps, and the flow as a real visitor on the public page.
+the same customer with different capitals, an earlier enquiry linked on
+acceptance and another person's left alone, prices with and without cents, job
+numbering, and the inspector's GET answering for their own job and refusing another's. The cold review
+also ran submit, code, session and accept as a visitor, the access of a visitor
+and an inspector by direct calls, and §9's order for steps 3 and 4. **Not
+checked**: the new pages, declining as a visitor, and anything in a browser.
 
 ## 12. Tests when built
 
@@ -222,6 +257,20 @@ pages, the apps, and the flow as a real visitor on the public page.
 function customerFor(enteredEmail) { return records.customers.where(lower(email) = lower(enteredEmail)).first }
 ```
 
+**price** — `fn_price`, a function
+
+```
+function price(amount) {
+  if amount is null {
+    return null
+  }
+  if amount = round(amount) {
+    return '$' + round(amount)
+  }
+  return '$' + iif(amount = round(amount, 1), round(amount, 1) + '0', '' + round(amount, 2))
+}
+```
+
 **quoteEmail** — `fn_quote_email`, a function
 
 ```
@@ -229,7 +278,7 @@ function quoteEmail(enquiry, opening) {
   let how = iif(enquiry.source = 'Customer',
     'To accept or decline it, open the link in the email we sent you when you made your enquiry.',
     'To accept or decline it, please contact us.')
-  return 'Hello ' + enquiry.customer_name + '. ' + opening + ' $' + enquiry.quoted_amount + '. ' + how
+  return 'Hello ' + enquiry.customer_name + '. ' + opening + ' ' + price(enquiry.quoted_amount) + '. ' + how
 }
 ```
 
@@ -372,7 +421,8 @@ let job = records.jobs.create({
 let seq = '' + records.jobs.count
 let padded = iif(len(seq) = 1, '000' + seq, iif(len(seq) = 2, '00' + seq, iif(len(seq) = 3, '0' + seq, seq)))
 job.update({ job_no: 'J-' + padded })
-context.record.update({ status: 'Accepted', customer: customer.id, job: job.id })
+context.record.update({ status: 'Accepted', job: job.id })
+records.enquiries.where(lower(customer_email) = lower(context.record.customer_email)).update({ customer: customer.id })
 ```
 
 **Decline Quote** — `act_decline_enquiries`
@@ -490,7 +540,7 @@ Returns:
   details: context.record.details,
   photos: context.record.photos,
   status: context.record.status,
-  quoted_amount: context.record.quoted_amount
+  price: price(context.record.quoted_amount)
 }
 ```
 
