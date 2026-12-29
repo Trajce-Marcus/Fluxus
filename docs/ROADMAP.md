@@ -13,6 +13,8 @@ in git history.*
    on the job, and emails it ([inspections SPEC](../solutions/inspections/docs/SPEC.md)).
 2. **Stop loading the whole model on every request** — committed, due straight
    after inspections Part 2 (BLUEPRINT *Loading the whole model*).
+3. **The AI assistant, workflows first** — its spec is next (BLUEPRINT *Building by
+   AI assistance*). It does not wait for test operations (the user, 2026-12-30).
 
 ## Agreed, not scheduled
 
@@ -34,8 +36,8 @@ in git history.*
   cold-tested 2026-12-30.
 - **Testing and deploying a solution** — [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md),
   guiding design agreed 2026-12-30. Next: try the three-way comparison, then two
-  specs, the test operation first. The workflow testing view follows, then the AI
-  assistant (BLUEPRINT *Building by AI assistance*), each with its own spec.
+  specs, the test operation first. The workflow testing view follows, with its own
+  spec.
 - Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
   operation settings it needs.
 - A non-local dev deployment — among other things so SES's reports

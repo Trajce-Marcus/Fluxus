@@ -408,8 +408,8 @@ It works from the model itself, not from this screen: the viewer is for a person
 to review by (the user, 2026-12-30), though the assistant may use the answers in
 §4 where that is handy. It needs its own spec.
 
-Test runs come first (agreed 2026-12-30), so that the assistant can try a change
-before proposing it.
+It comes before the test operation (the user, 2026-12-30, reversing the order agreed
+earlier that day). Trying a change before proposing it is added once that exists.
 
 ## 8. Done when
 

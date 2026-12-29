@@ -818,8 +818,9 @@ goes to the designer for approval.
 set up with instructions for the screen it is on, not a new assistant for each.
 The Workflow viewer first (*Workflows — one kind*), then the page builder. The
 person makes no edits there: it reviews and proposes, they approve. It needs its
-own spec. **Test runs are built before it** (agreed 2026-12-30), so that it can
-try a change before proposing it, and the person can judge what a workflow does.
+own spec. **It does not wait for test operations** (the user, 2026-12-30): it
+reads, finds problems and proposes without one. Once they exist it can also try a
+change before proposing it, and the person can judge what a workflow does.
 
 **Spec first — no spec, no build.** The business's intent — the process, the
 people, the rules — is a **separate stored artifact, versioned per solution**.
@@ -834,6 +835,11 @@ a human confirmed versus the assistant inferred). **Scenarios beat the score**:
 walkthroughs run against sample data in a test operation are pass/fail. **The
 interview is inverted**: the assistant proposes a full draft, the designer
 corrects. **The gate is publishing, not building.**
+
+**Idea — standard practices** (the user, 2026-12-30): a library of proven ways to
+do common things in a workflow, which the assistant draws on and solutions share.
+A general direction, not a rule: a solution may work its own way where that suits
+it. Not worked out.
 
 **Load-bearing groundwork:** the component manifest is the assistant's prompt
 (single-source the three registries); validator errors must be structured (path
@@ -1081,3 +1087,6 @@ it went, and why. The current rule is in the section named.
   and every grant is keyed on it, so an account could be made with someone
   else's. Open sign-up goes; the platform makes the account for a person who
   has been added, so they have either none or a finished one. *Access.*
+- **Test runs before the assistant** (agreed 2026-12-30) → reversed the same day
+  by the user: testing helps people first, and the assistant can read and propose
+  without it, so it should not wait. *Building by AI assistance.*
