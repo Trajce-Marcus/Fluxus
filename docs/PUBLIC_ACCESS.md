@@ -220,7 +220,8 @@ type. No hooks, no access rules. The app's definition comes with the app.
 then load each app's model when it opens, not one model at sign-in. That is
 its own short spec, after this build.
 
-**C. Sign-in links** — whether Neon Auth offers emailed sign-in links. Not
+**C. Sign-in links** — *replaced 2026-12-29 by sign-in with an emailed one-time
+code, which Neon Auth supports; not built (BLUEPRINT, Access).* Was: whether Neon Auth offers emailed sign-in links. Not
 checked. Affects Part 6 only: until then a visitor made a user signs in the
 way users do today.
 

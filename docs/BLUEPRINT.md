@@ -189,8 +189,12 @@ one-off cases — each enquiry stands alone; anything more and the person
 becomes a user. A visitor may stay
 anonymous; a hook turns them into a user (`services.users.add`) when the
 author chooses, with any declared role — no guard, an exception to the admin
-tiers (authors are trusted), and they then sign in the way every user does (*direction, not built:* an
-emailed **sign-in link**). Files allowed, uploaded
+tiers (authors are trusted), and they then sign in the way every user does. *Direction, not built (agreed
+2026-12-29):* people who use an operation rarely, such as customers, sign in
+with an emailed **one-time code** and no password, while everyone else keeps
+theirs; a password account must prove
+its email before it is let in, which nothing checks today; and the public page
+takes its new user on to the sign-in screen. Files allowed, uploaded
 after the code, with the real size checked and only the visitor's own uploads
 (or files already on their record) attachable.
 
@@ -788,6 +792,19 @@ a last resort. Philosophy only.
 - Every decision and outcome is recorded, so the checks can improve.
 - Cost is measured too, a person's against the AI's for the same work.
 
+## A status on every record type — *Idea* (the user, 2026-12-29)
+
+Every record type declares its statuses in its configuration, as a solution
+declares its roles, and every record has one: the phase it is in. One status
+only; a second, seen from another angle, would overcomplicate it. It would give
+workflows a standard shape: which activities each status allows, and which
+status each leads to. Today a status is an ordinary field that hooks set, and
+conditions compare it as text.
+
+To discuss: whether it is obligatory for simple lists too (master data has only
+an expiry date), and whether an activity declares the status it leads to or its
+hooks go on setting it.
+
 ## The commercial layer — *Direction*
 
 Orgs subscribe to the platform (the org row, profile and plan field are Built;
@@ -976,3 +993,7 @@ it went, and why. The current rule is in the section named.
   → reversed 2026-12-28: one page shows the form before and the record after;
   more pages or menus would build a system for people who are not users.
   *Direction — public access.*
+- **Emailed sign-in links for a visitor made a user** (PUBLIC_ACCESS §4 C,
+  2026-12-28, direction, never built) → replaced 2026-12-29 by an emailed
+  one-time code: the sign-in provider supports it, it proves the email at every
+  sign-in, and visitors already know it from the public form. *Access.*

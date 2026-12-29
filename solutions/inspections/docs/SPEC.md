@@ -43,6 +43,190 @@ when they come, are separate records under the job.
 | Mandatory Stage Inspection | the building surveyor | a registered inspector | later |
 | Independent Stage Inspection | the owner | a registered inspector | later |
 
+## Enquiry to job — the redesign (agreed 2026-12-29, not built)
+
+Settled with the user 2026-12-29. **Until it is built, the rest of this spec
+describes what is live**; the build brings those sections into line. It covers
+an enquiry up to an accepted job. How a customer books is a separate session;
+the inspection itself, from Start Inspection on, does not change.
+
+### What changes
+
+- The record types are **enquiry, customer and job**. `rt_quotes` goes: the
+  price and quote notes move onto the enquiry.
+- A **customer record** is new. The enquiry and the job each reference it.
+- The customer gets a **login** and a **portal**, where they see their
+  enquiries and jobs. They sign in with a one-time code, never a password.
+- The customer can **decline** a quote, and says why.
+- **Inspectors get their own job page**, as customers do. Neither the quote nor
+  any payment is ever sent to an inspector.
+- The word is **enquiry** everywhere. "Request a Quote" goes. "Quote" means the
+  price only.
+
+### Workflow
+
+An enquiry's status goes New → Quoted → Accepted or Declined. It can be
+Cancelled from New or Quoted. **Accepted, Declined and Cancelled are final** (the
+user, for the last two): a customer who declined and wants another price sends
+a new enquiry.
+
+| Step | Activity | Who | Status after |
+| --- | --- | --- | --- |
+| 1 | Submit Enquiry | the customer, on the public Enquiry page or in the portal | New |
+| 1 | Create Enquiry | an Admin, for a customer who phones or emails | New |
+| 2 | Quote | an Admin, while New | Quoted; emails the customer |
+| 3 | Requote | an Admin, while Quoted | Quoted; emails the customer |
+| 4 | Accept Quote | the customer, or an Admin for them, while Quoted | Accepted; creates the job; emails the customer |
+| 4 | Decline Quote | the customer, or an Admin for them, while Quoted; a reason is required | Declined |
+| — | Cancel Enquiry | an Admin, while New or Quoted | Cancelled |
+
+- Each quote and requote is kept in the enquiry's activity history. The
+  enquiry holds the latest price. **After acceptance the price cannot change**
+  (today Quote can be rerun then).
+- **Accept Quote**, in one activity: finds the customer with the enquiry's
+  email, ignoring case, or creates the customer and their login; creates the
+  job at Accepted; sets the enquiry's customer and job.
+- The login is added only when the customer is new. `services.users.add`
+  **replaces** the roles a person already holds, so it must not run for someone
+  who is already a user, such as an inspector.
+- Until booking is built, the office moves the job on with Schedule, as now.
+
+### Records
+
+**Customer** — name, email, status. One per email. Their login is that email.
+Created only by Accept Quote, as **Active**. An Admin changes the status on the
+Customers page. An **Inactive** customer sees nothing in the portal and can do
+nothing there, and nobody can enter an enquiry, quote, requote or accept for
+them: they are made Active first (the user).
+
+**Enquiry** — as now, with these changes:
+
+- gains the quoted amount, quote notes and decline reason, and loses the quote
+  reference;
+- gains a customer reference: set from the start when the email is already a
+  customer's, otherwise by Accept Quote;
+- keeps the name and email typed on the form, since a new enquirer has no
+  customer record yet.
+
+Read by Admins and, for their own only, customers. An inspector is never sent
+the price.
+
+**Job** — gains a customer reference; loses the customer name and email (read
+from the customer) and the quote reference. It keeps the address, which is the
+property's, not the customer's, and its enquiry reference.
+
+### The office's pages
+
+**Enquiries** and **Enquiry** as now, with the quote on the enquiry itself and
+the decline reason. **Customers** is new, Admin only: a list (name, email,
+status) with the activity that changes the status. The **Job** page stays the
+office's, showing the quote from the enquiry.
+
+### The inspector's job page
+
+Their own page and its own GET (the user, 2026-12-29), without the quote, and
+later without payments. What else it shows is what the Job page shows an
+inspector today. Their Jobs list opens it. It answers only for a job assigned
+to them.
+
+### The portal
+
+For a new **Customer** role. The portal link opens a sign-in screen that takes
+their email and a one-time code. Everyone else keeps the password screen.
+
+**After accepting on the public page they are taken to the portal**, with their
+email filled in and a code on its way. It is one more code (agreed): the one
+they entered on the public page is ours, and the sign-in provider needs its own.
+
+- **Enquiries** — their own, with Submit Enquiry. Opening one shows its status
+  and price, with Accept Quote and Decline Quote once it is quoted. The public
+  page refuses
+  anyone who has a login, so this is how an existing customer enquires again.
+- **Jobs** — their own. A row opens **the customer's job page**, which shows
+  the basics for now: job number, status, address, appointment.
+
+**The customer's pages are their own**, not the office's with parts hidden (the
+user: the two will diverge, and hiding by condition invites mistakes). Each has
+its own GET, which returns only what the customer may see, never the office's
+notes, and only when the record's customer is the person signed in. That check
+belongs in every one of them, the pages about one record included, because read
+conditions are not built.
+
+### Emails
+
+**Quote and Requote** — the price, and how to accept or decline:
+
+- they enquired on the public page: use the enquiry link already emailed to
+  them (the platform keeps no readable copy to send again);
+- an existing customer: the portal link;
+- the office entered it and they have no login: contact the office, and an
+  Admin accepts or declines for them.
+
+**Accept Quote** (the user's wording, the sign-in sentence changed for codes):
+
+> You have successfully accepted your quote, and a job has been created for
+> your inspection.
+>
+> Going forward, please use the customer portal to access your jobs and
+> enquiries. The next step is to book your inspection using the link below.
+>
+> [portal link]
+>
+> Sign in with this email address. We'll email you a code to sign in. Please
+> bookmark the link so you can come back to it.
+
+When an Admin accepted for them it opens "Your quote has been accepted, and a
+job has been created for your inspection."
+
+If this goes live before booking does, "The next step…" becomes "We will be in
+touch to arrange a time."
+
+### Platform work the portal needs
+
+1. **Sign-in with a one-time code**, opened by the portal link. The sign-in
+   provider (Neon Auth) supports it; whether it is switched on in our project is
+   not checked. Which screen opens is the only difference: the provider itself
+   would accept a code from anyone, which is harmless, since the code proves the
+   email. **A password account must also prove its email**: today "Create an
+   account" takes any email, so someone could claim an address before its owner
+   does.
+2. **From the public page to the portal** after an activity makes the visitor a
+   user. Today the page's next read answers "You are now a user of … — please
+   sign in and use your apps instead".
+3. **The Runtime's address for a script**, for the portal link in emails. A
+   hook has no way to get it.
+4. **Line breaks and number formats in a script's text** (found 2026-12-29). A
+   script cannot write a line break, so an email is one paragraph and the
+   acceptance email above cannot be laid out; and a price shows as `$450.5`.
+
+### Order of building (proposed)
+
+Each step has its own spec, cold review, build and cold test, covering only what
+changes and what that touches.
+
+1. **Enquiry, customer and job** — the records, the workflow with Requote and
+   Decline Quote, the emails for Quote and Requote, the office's pages and the
+   inspector's job page. Accept Quote creates the job and the customer record,
+   no login yet. Needs no platform work. Spec:
+   [ENQUIRY_CUSTOMER_JOB](ENQUIRY_CUSTOMER_JOB.md).
+2. **The platform work** above.
+3. **The portal** — the Customer role and pages, the login at Accept Quote, the
+   move to the portal and the acceptance email.
+4. **Booking by the customer** — designed in its own session first.
+
+In step 1 **all test jobs, area inspections, findings, enquiries and quotes are
+deleted** (the user), after showing him the list; new ones are made through the
+enquiry. The master data and inspectors stay. Part 2's payment fields, meant
+for `rt_quotes`, can go on the job once inspectors have their own page.
+
+### Not in this
+
+- **Emailing the office** about new enquiries and accepted or declined quotes.
+  Wanted, at least at first, but parked (the user, 2026-12-29): where the
+  address is kept is not settled. Until then the office watches the Enquiries
+  list.
+- Changing a customer's email, which is also their login.
+
 ## The enquiry
 
 Built 2026-12-29. **A job starts only once the quote is accepted** (the user's
