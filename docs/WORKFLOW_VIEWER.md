@@ -402,8 +402,8 @@ rather than a new one per screen (the user, 2026-12-29). This screen is first,
 then the page builder. The person makes no edits; it proposes and they approve.
 It is given the answers in §4, checks included. It needs its own spec.
 
-Suggested order (Claude): test runs first, so that the assistant can try a
-change before proposing it.
+Test runs come first (agreed 2026-12-30), so that the assistant can try a change
+before proposing it.
 
 ## 8. Done when
 

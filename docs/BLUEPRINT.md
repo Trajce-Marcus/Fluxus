@@ -759,6 +759,19 @@ Hand-crafting a solution takes too long to be the way solutions get made.
 **The end goal: a designer describes a process to an AI assistant and the
 platform is built from that description.** None of it is built.
 
+**The AI writes; the person specifies, reads and tests** (the user, 2026-12-30).
+A workflow that does real work has too much detail for most people to write
+without mistakes, and one simplified until they can is not a real workflow.
+Reading is different: once someone knows the few starting points
+(`context.record`, `attributes`, `records`, functions), a script reads almost as
+pseudocode, coder or not. So a person reviews what the AI wrote, in the Workflow
+viewer and by test runs. Reading shows whether what is there is right; trying it
+shows what is missing.
+
+**So scripts are written to be read by someone who does not code:** clear names,
+short hooks, and a plain description on every activity and function. This goes in
+the assistant's instructions.
+
 The platform suits it: the assistant generates over a closed, validated
 vocabulary — a fixed component catalogue, one language, one pipeline — and
 emits stored, validated definitions rather than code (rules 5 and 6). It saves
@@ -772,7 +785,8 @@ operation to try things in, and every save goes to the designer for approval.
 set up with instructions for the screen it is on, not a new assistant for each.
 The Workflow viewer first (*Workflows — one kind*), then the page builder. The
 person makes no edits there: it reviews and proposes, they approve. It needs its
-own spec.
+own spec. **Test runs are built before it** (agreed 2026-12-30), so that it can
+try a change before proposing it, and the person can judge what a workflow does.
 
 **Spec first — no spec, no build.** The business's intent — the process, the
 people, the rules — is a **separate stored artifact, versioned per solution**.
