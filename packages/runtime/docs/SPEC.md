@@ -126,6 +126,17 @@ The app is `main.tsx` → `App.tsx`: the operation's apps and nothing else. The 
 surface is [`@fluxus/workbench`](../../workbench/docs/SPEC.md), mounted by the
 Console — not by this app (M15).
 
+**One app means no menu (2026-12-30).** When the caller's menu holds a single app
+(one inside a group counts; `onlyMenuApp`, `src/onlyApp.ts`), it opens by itself
+and there is no side panel, no ☰ and so no "Powered by Fluxus" line. It goes by
+the person, not the app: a customer whose menu is their portal, an inspector
+whose menu is My Jobs. An address naming an app they may run still opens it (a
+record's page, say); one naming none, or one they may not run, opens the only
+app. That **rewrites** the address (`landedApp`), so Back does not return to an
+empty screen. The solution's name in the top bar opens the only app: without a
+menu, it is the way there from a page opened from a bookmark. An empty menu, or
+two apps or more, is as before.
+
 ```
 Runtime app — src/App.tsx
 Header (identity line, notification bell, user menu)

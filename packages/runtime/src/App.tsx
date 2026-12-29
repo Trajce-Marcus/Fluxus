@@ -80,7 +80,7 @@ function Nav() {
 }
 
 function Shell() {
-  const { orgName, solutionName, operationName } = useRuntime();
+  const { orgName, solutionName, operationName, onlyAppId, selectApp } = useRuntime();
   const [navOpen, setNavOpen] = useState(() => localStorage.getItem(NAV_PREF_KEY) !== 'closed');
   const toggleNav = () => {
     setNavOpen((open) => {
@@ -91,14 +91,20 @@ function Shell() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <button className="nav-toggle" onClick={toggleNav} aria-label="Toggle navigation" title="Toggle navigation">
-          ☰
-        </button>
+      <header className={onlyAppId === null ? 'app-header' : 'app-header app-header--no-menu'}>
+        {/* One app means no menu (2026-12-30), and nothing to toggle. */}
+        {onlyAppId === null && (
+          <button className="nav-toggle" onClick={toggleNav} aria-label="Toggle navigation" title="Toggle navigation">
+            ☰
+          </button>
+        )}
         {/* Identity line: who you work for, then which app you are in. */}
         <span className="app-org">{orgName}</span>
         <span className="app-header-sep">·</span>
-        <span className="app-title">{solutionName}</span>
+        {/* With no menu, the way back to their app from any page it opens. */}
+        {onlyAppId === null
+          ? <span className="app-title">{solutionName}</span>
+          : <button className="app-title app-home" onClick={() => selectApp(onlyAppId)}>{solutionName}</button>}
         <span style={{ flex: 1 }} />
         {/* Which business unit's data this app is running on. Not switchable
             yet — one operation per session until an op-user picker lands. */}
@@ -107,7 +113,7 @@ function Shell() {
         <UserMenu />
       </header>
       <div className="app-body">
-        {navOpen && <Nav />}
+        {onlyAppId === null && navOpen && <Nav />}
         <main className="content">
           <ContentArea />
         </main>

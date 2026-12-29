@@ -188,7 +188,7 @@ on each use; 30 days from its last use. Public access is for lightweight,
 one-off cases — each enquiry stands alone; anything more and the person
 becomes a user. A visitor may stay
 anonymous; a hook turns them into a user (`services.users.add`) when the
-author chooses, with any declared role — no guard, an exception to the admin
+author chooses, with any declared role, added to those they hold — no guard, an exception to the admin
 tiers (authors are trusted), and the public page takes them straight on to
 sign in. **Nobody creates an account themselves** (2026-12-29,
 [CODE_SIGN_IN](CODE_SIGN_IN.md)): the platform makes one for a person who has
@@ -233,6 +233,8 @@ Spec: [APPS_AND_INSTANCES](archive/APPS_AND_INSTANCES.md).
   target differs per operation, the page reads the id from its app's
   definition (`context.app.definition.jobLinkId`). Making links correct is the
   author's job.
+- **One app means no menu** (2026-12-30): a person whose menu holds a single app
+  gets it opened by itself, with no menu around it.
 - **An app is never removed, it is expired** — "let's not delete anything"
   (the user's, 2026-11-03). An expired app no longer runs and leaves the menu,
   but stays in the apps list with its history, read-only. The same idea is
@@ -753,6 +755,14 @@ a scrolling bottom panel. **Errors are a page feature**, drawn at the foot of
 every page, reworded for end users; a refused action is always shown in full.
 The page's own control over its actions is to be specified separately.
 
+## Phone and desktop — *Direction* (agreed 2026-12-30)
+
+A page is built once. Each standard component knows how to show itself on a
+phone and on a desktop, and chooses by screen width; there are no separate
+phone pages or phone components. Done component by component, as pages need
+them, starting with what the inspections customer portal uses, which is for
+phones first. Today nothing is set up for a phone. Not specced.
+
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)
 
 Hand-crafting a solution takes too long to be the way solutions get made.
@@ -837,6 +847,17 @@ conditions compare it as text.
 To discuss: whether it is obligatory for simple lists too (master data has only
 an expiry date), and whether an activity declares the status it leads to or its
 hooks go on setting it.
+
+## An app that opens on its own — *Idea* (the user, 2026-12-30)
+
+An app such as a customer portal may need nothing around it: no menu, only
+itself. The first version is a rule, built 2026-12-30: a person whose menu holds
+one app sees that app and no menu. A public app already opens this way.
+
+To discuss: a setting on the app in the operation's apps list, so that it opens
+on its own whoever opens it. The rule goes by the person, so it cannot do that
+for someone who has other apps too, such as a member of staff who is also a
+customer.
 
 ## The commercial layer — *Direction*
 

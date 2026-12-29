@@ -70,10 +70,7 @@ export function ActivityFormModal({ activity, anchorRecord, recordTypeId, host, 
     >
       <div style={{ background: '#fff', borderRadius: 8, padding: 20, minWidth: 340, maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 12px 40px rgba(0,0,0,0.2)' }}>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{activity.name}</div>
-        <div style={{ color: '#64748b', fontSize: 12, marginBottom: 12 }}>
-          {activity.description}
-          {anchorRecord ? ` — ${anchorRecord.id}` : ''}
-        </div>
+        <div style={{ color: '#64748b', fontSize: 12, marginBottom: 12 }}>{activity.description}</div>
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 2px 6px', color: '#64748b', fontSize: 13 }}>
             <span className="afm-spinner" aria-hidden="true" />

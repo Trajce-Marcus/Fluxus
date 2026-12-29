@@ -34,6 +34,25 @@ body {
   text-overflow: ellipsis;
 }
 
+/* One app and no menu: no ☰ to sit against, and the solution's name opens it. */
+.app-header--no-menu {
+  padding-left: 16px;
+}
+
+.app-home {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app-home:hover {
+  text-decoration: underline;
+}
+
 .app-header-sub {
   font-size: 12px;
   font-weight: 400;
