@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePhone } from '@fluxus/page-runtime';
 import { RuntimeProvider, useRuntime } from './context/RuntimeContext';
 import { MenuNav } from './components/MenuNav';
 import { PageView } from './components/PageView';
@@ -45,12 +46,12 @@ function ContentArea() {
 
 // Signed-in identity + sign-out; absent entirely in the demo (auth
 // unconfigured) posture. Sign-out reloads so boot re-runs the sign-in gate.
-function UserMenu() {
+function UserMenu({ phone }: { phone: boolean }) {
   const { session, auth } = useRuntime();
   if (!session) return null;
   return (
     <span className="user-menu">
-      <span className="user-name" title={session.email}>{session.name}</span>
+      {!phone && <span className="user-name" title={session.email}>{session.name}</span>}
       <button
         className="user-signout"
         onClick={() => void auth?.signOut().then(({ error }) => { if (error) window.alert(error); else window.location.reload(); })}
@@ -66,11 +67,11 @@ function UserMenu() {
 // driven by the caller's app menu, and the content area. No fallback: the list
 // of every openable page an operation with no menu used to show went with apps
 // Part 2 step 2 — an empty menu says nothing is set up.
-function Nav() {
+function Nav({ onPick }: { onPick?: () => void }) {
   return (
     <aside className="side-panel">
       <div className="side-panel-nav">
-        <MenuNav />
+        <MenuNav onPick={onPick} />
       </div>
       {/* Platform attribution sits at the edge, under the tenant's own nav —
           the header is the solution's branding, not ours. */}
@@ -80,7 +81,8 @@ function Nav() {
 }
 
 function Shell() {
-  const { orgName, solutionName, operationName, onlyAppId, selectApp } = useRuntime();
+  const { orgName, solutionName, operationName, onlyAppId, selectedAppId, selectApp } = useRuntime();
+  const phone = usePhone();
   const [navOpen, setNavOpen] = useState(() => localStorage.getItem(NAV_PREF_KEY) !== 'closed');
   const toggleNav = () => {
     setNavOpen((open) => {
@@ -88,6 +90,53 @@ function Shell() {
       return !open;
     });
   };
+
+  // On a phone the menu lies over the page (docs/PHONE_VIEW.md §7). It starts
+  // open only when no app is, since the screen then says to choose one, and
+  // whether it is open is not remembered: that is the desktop's own choice.
+  const [phoneNavOpen, setPhoneNavOpen] = useState(selectedAppId === null && client.menu.length > 0);
+  const phoneNav = phone && onlyAppId === null && phoneNavOpen;
+  // An app opened any other way, such as from the desktop's menu before the
+  // window was narrowed, closes it too, or it would lie over that app.
+  useEffect(() => { if (selectedAppId !== null) setPhoneNavOpen(false); }, [selectedAppId]);
+  useEffect(() => {
+    if (!phoneNav) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPhoneNavOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [phoneNav]);
+
+  if (phone) {
+    return (
+      <div className="app">
+        {/* A tap on the bar is a tap outside the menu. */}
+        <header className={onlyAppId === null ? 'app-header' : 'app-header app-header--no-menu'} onClick={() => setPhoneNavOpen(false)}>
+          {onlyAppId === null && (
+            <button className="nav-toggle" onClick={(e) => { e.stopPropagation(); setPhoneNavOpen((open) => !open); }} aria-label="Menu" aria-expanded={phoneNav}>
+              ☰
+            </button>
+          )}
+          {/* The business and nothing else, and the way back to their only app. */}
+          {onlyAppId === null
+            ? <span className="app-org">{orgName}</span>
+            : <button className="app-org app-home" onClick={() => selectApp(onlyAppId)}>{orgName}</button>}
+          <span style={{ flex: 1 }} />
+          <UserMenu phone />
+        </header>
+        <div className="app-body">
+          {phoneNav && (
+            <>
+              <div className="nav-backdrop" onClick={() => setPhoneNavOpen(false)} />
+              <Nav onPick={() => setPhoneNavOpen(false)} />
+            </>
+          )}
+          <main className="content">
+            <ContentArea />
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -110,7 +159,7 @@ function Shell() {
             yet — one operation per session until an op-user picker lands. */}
         <span className="op-chip" title="Operation">{operationName}</span>
         <NotificationCentre />
-        <UserMenu />
+        <UserMenu phone={false} />
       </header>
       <div className="app-body">
         {onlyAppId === null && navOpen && <Nav />}

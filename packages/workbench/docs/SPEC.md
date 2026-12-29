@@ -106,6 +106,17 @@ grid, record view and history card.
   (`-37.9003, 144.6614`) — same reason, same one-line treatment (2026-09-22). Custom fields stay dumb storage — a photo maps
   to a field only by exact-key, else it lives in history alone.
 
+**Since 2026-12-30 ([PHONE_VIEW](../../../docs/PHONE_VIEW.md) §6)**, from the shared widgets:
+
+- **Opening a photo or file** opens the tab on the click and gives it the address
+  when that arrives, so an empty tab shows for a moment. If the address fails, the
+  tab closes and a line says it could not be opened; if the browser refuses the
+  tab, a link shows instead.
+- **On a touch screen** the form's `PhotoInput` has two buttons, "Take photo" and
+  "Choose photos". With a mouse it keeps the one tile.
+- The form's **phone sizes do not apply here**, however narrow the window: they are
+  for `ActivityFormModal`'s box, and this package has a dialog of its own.
+
 ## Services (DSL Phase 3)
 
 `WorkbenchContext` composes two service modules (DSL_SPEC §7a) into its engine, registered with both the evaluator and the validator:

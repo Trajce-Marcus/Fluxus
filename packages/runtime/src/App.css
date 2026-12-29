@@ -12,6 +12,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
 }
 
 .app-header {
@@ -273,4 +274,70 @@ body {
 .link-code-over .link-code {
   border-radius: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* The menu (MenuNav.tsx). */
+.menu-heading {
+  padding: 12px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.menu-item,
+.menu-group {
+  display: block;
+  width: 100%;
+  padding: 7px 16px;
+  border: none;
+  border-left: 3px solid transparent;
+  background: none;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.menu-item { cursor: pointer; }
+.menu-item--in-group { padding-left: 30px; }
+.menu-item--open { background: #eff6ff; border-left-color: #2563eb; color: #1d4ed8; font-weight: 600; }
+.menu-group { color: #475569; font-weight: 600; }
+
+/* The password sign-in (SignIn.tsx). */
+.sign-in { max-width: 360px; margin: 10vh auto 0; padding: 32px; font-family: system-ui, sans-serif; }
+.sign-in-field { display: block; width: 100%; margin: 4px 0 12px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+.sign-in-submit { width: 100%; padding: 8px 10px; border: none; border-radius: 6px; background: #0f172a; color: #fff; font: inherit; cursor: pointer; }
+.sign-in-submit:disabled { cursor: wait; }
+.sign-in-link { display: block; margin-top: 12px; padding: 0; border: none; background: none; color: #2563eb; font: inherit; cursor: pointer; }
+
+/* A phone (docs/PHONE_VIEW.md §2, §7). This line is `PHONE` in
+   packages/page-runtime/src/phone.ts, which a plain stylesheet cannot read:
+   change both. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) and (max-width: 960px) {
+  .app-header { height: 56px; font-size: 17px; }
+  .app-org { min-width: 0; }
+  .app-home { min-height: 44px; }
+  .nav-toggle { min-width: 44px; min-height: 44px; font-size: 20px; }
+  .user-menu { padding-left: 0; border-left: none; }
+  .user-signout { min-height: 44px; padding: 0 14px; font: inherit; font-size: 15px; font-weight: 500; }
+
+  /* Over the page (whose own layers stop at 20) and under its forms (1000). */
+  .app-body { position: relative; }
+  .side-panel { position: absolute; z-index: 101; top: 0; bottom: 0; left: 0; width: min(300px, 85%); }
+  .nav-backdrop { position: absolute; z-index: 100; inset: 0; background: rgba(15, 23, 42, 0.45); }
+  .menu-item { min-height: 44px; font-size: 16px; }
+  .menu-group { padding-top: 12px; font-size: 14px; }
+
+  .content-empty-title { font-size: 17px; }
+  .content-empty-hint { font-size: 16px; }
+
+  /* 16px boxes: an iPhone zooms the page in on anything smaller. */
+  .link-code, .sign-in { max-width: 480px; margin-top: 16px; padding: 24px; font-size: 16px; line-height: 1.45; }
+  .link-code input, .link-code input.link-code-email, .sign-in-field { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 16px; }
+  .link-code button[type='submit'], .link-code input.link-code-email + button[type='submit'], .sign-in-submit { width: 100%; min-height: 48px; margin: 12px 0 0; font-size: 16px; font-weight: 600; }
+  .link-code-again, .link-code-again + .link-code-again, .sign-in-link { display: block; min-height: 44px; margin: 4px 0 0; font-size: 16px; text-align: left; }
+  .link-code-over .link-code { margin: 16px; max-width: none; }
 }

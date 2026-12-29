@@ -17,6 +17,7 @@
 // model-blind like every other component.
 
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 
 /** How loud the text is. Anything unknown reads as body, never as an error. */
 export type TextStyle = 'title' | 'heading' | 'subheading' | 'body' | 'caption';
@@ -74,6 +75,10 @@ const css = `
   .tx-left { text-align: left; }
   .tx-center { text-align: center; }
   .tx-right { text-align: right; }
+  @media ${PHONE} {
+    .tx-subheading, .tx-body { font-size: 1rem; }
+    .tx-caption { font-size: 0.85rem; }
+  }
 `;
 
 const schema: PropSchema[] = [

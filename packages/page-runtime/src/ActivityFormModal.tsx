@@ -5,7 +5,7 @@
 // page-runtime became a library, so this is now chrome only: the standard
 // capture form (./capture) does the work, exactly as it does in the workbench.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ActivityDef, RecordInstance, RunActivityResult } from '@fluxus/engine';
 import { AttributesForm } from './capture/AttributesForm';
 import { CaptureHostProvider, type CaptureHost } from './capture/host';
@@ -44,6 +44,9 @@ interface Props {
 }
 
 export function ActivityFormModal({ activity, anchorRecord, recordTypeId, host, seed, pageRecord, loading, onSubmit, onClose }: Props) {
+  // While it is being submitted the × does nothing, as Cancel does nothing.
+  const [busy, setBusy] = useState(false);
+
   // Escape closes it (2026-09-21). Cancelling capture is free — nothing has run
   // and nothing is staged — so the cheap way out should be the obvious one,
   // including while the anchor is still loading, which is exactly when someone
@@ -66,11 +69,17 @@ export function ActivityFormModal({ activity, anchorRecord, recordTypeId, host, 
       role="dialog"
       aria-modal="true"
       aria-label={activity.name}
+      className="afm-back"
       style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
     >
-      <div style={{ background: '#fff', borderRadius: 8, padding: 20, minWidth: 340, maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 12px 40px rgba(0,0,0,0.2)' }}>
-        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{activity.name}</div>
-        <div style={{ color: '#64748b', fontSize: 12, marginBottom: 12 }}>{activity.description}</div>
+      {/* On a phone it fills the screen: the rules are with the page's css
+          (PageRenderer), under `.afm-box`, so the workbench's own dialog around
+          the same form is not touched. */}
+      <div className="afm-box" style={{ background: '#fff', borderRadius: 8, padding: 20, minWidth: 340, maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 12px 40px rgba(0,0,0,0.2)' }}>
+        {/* A phone's only: `display` is overridden there. */}
+        <button type="button" className="afm-close" aria-label="Close" disabled={busy} onClick={onClose} style={{ display: 'none' }}>×</button>
+        <div className="afm-title" style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{activity.name}</div>
+        <div className="afm-note" style={{ color: '#64748b', fontSize: 12, marginBottom: 12 }}>{activity.description}</div>
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 2px 6px', color: '#64748b', fontSize: 13 }}>
             <span className="afm-spinner" aria-hidden="true" />
@@ -86,6 +95,7 @@ export function ActivityFormModal({ activity, anchorRecord, recordTypeId, host, 
               seed={seed}
               onSubmit={onSubmit}
               onClose={onClose}
+              onBusy={setBusy}
             />
           </CaptureHostProvider>
         )}

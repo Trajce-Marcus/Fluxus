@@ -17,6 +17,7 @@
 
 import { FileChips } from '../capture/attributeWidgets';
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 import type { PageServiceHandlers } from '../pageHost';
 
 interface FilesProps {
@@ -54,6 +55,11 @@ const css = `
   .fl-root { font-family: system-ui, sans-serif; box-sizing: border-box; height: 100%; overflow: auto; color: #1e293b; }
   .fl-title { font-size: 1rem; margin: 0 0 0.75rem; }
   .fl-empty { color: #94a3b8; font-size: 0.8rem; }
+  @media ${PHONE} {
+    .fl-title { font-size: 1.125rem; }
+    .fl-empty { font-size: 1rem; }
+    .fl-root .fx-file button { min-height: 44px; font-size: 1rem !important; }
+  }
 `;
 
 const schema: PropSchema[] = [

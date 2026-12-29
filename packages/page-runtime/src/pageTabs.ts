@@ -76,7 +76,8 @@ export function hiddenBySwitch(
 const tabElements = (pageRoot: HTMLElement): HTMLElement[] =>
   [...pageRoot.querySelectorAll<HTMLElement>('[data-tab-name]')];
 
-const canScroll = (el: HTMLElement): boolean => {
+/** Set to scroll, whether or not there is anything to scroll right now. */
+export const canScroll = (el: HTMLElement): boolean => {
   const overflowY = getComputedStyle(el).overflowY;
   return overflowY === 'auto' || overflowY === 'scroll';
 };

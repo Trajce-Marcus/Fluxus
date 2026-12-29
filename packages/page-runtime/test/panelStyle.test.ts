@@ -2,7 +2,7 @@
 // Pure style rules, so no DOM is needed to hold them still.
 
 import { describe, it, expect } from 'vitest';
-import { panelStyle } from '../src/PageRenderer';
+import { panelStyle, phonePanelStyle } from '../src/PageRenderer';
 import type { Panel } from '../src/layout';
 
 const panel = (over: Partial<Panel>): Panel => ({
@@ -36,5 +36,30 @@ describe('what happens to content that does not fit', () => {
 
   it("'scroll' means scrollbars when there is something to scroll, not before", () => {
     expect(panelStyle(panel({ overflow: 'scroll', children: [panel({ id: 'c' })] })).overflow).toBe('auto');
+  });
+});
+
+describe('on a phone (docs/PHONE_VIEW.md §3)', () => {
+  it('the root scrolls and fills the screen, whatever it says', () => {
+    const style = phonePanelStyle(panel({ size: { type: 'fixed', value: 300 }, overflow: 'hidden' }), true);
+    expect(style).toMatchObject({ flex: '1 1 0', overflow: 'auto', flexDirection: 'column' });
+    expect(style).not.toHaveProperty('flexBasis');
+  });
+
+  it('every other panel is as tall as its content, stacked, and never scrolls', () => {
+    for (const over of [
+      { direction: 'horizontal', children: [panel({ id: 'c' })] },
+      { size: { type: 'fixed', value: 150 } },
+      { overflow: 'scroll' },
+    ] as Partial<Panel>[]) {
+      const style = phonePanelStyle(panel(over), false);
+      expect(style).toMatchObject({ flex: '0 0 auto', overflow: 'visible', flexDirection: 'column' });
+      expect(style).not.toHaveProperty('flexBasis');
+    }
+  });
+
+  it('keeps padding, gap and background', () => {
+    const style = phonePanelStyle(panel({ gap: 8, background: '#fff', padding: { top: 1, right: 2, bottom: 3, left: 4 } }), false);
+    expect(style).toMatchObject({ gap: 8, background: '#fff', padding: '1px 2px 3px 4px' });
   });
 });

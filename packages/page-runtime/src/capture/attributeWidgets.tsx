@@ -8,6 +8,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Descriptor, FileDescriptor, PhotoDescriptor, UploadService } from '@fluxus/client';
 import { geoPoint, type AttributeTypeConfig } from '@fluxus/engine';
+import { usePhone, useTouch } from '../phone';
+import { openStored } from './openStored';
 
 // ── shared helpers ───────────────────────────────────────────────────────────
 
@@ -54,6 +56,44 @@ function useResolvedUrl(uploads: UrlResolver, key: string | undefined): string |
     return () => { live = false; };
   }, [uploads, key]);
   return url;
+}
+
+/** Shown when the browser gave no tab: a link, which none refuses. */
+function OpenLink({ address, name, onOpened }: { address: string; name: string; onOpened: () => void }) {
+  const phone = usePhone();
+  return (
+    <a
+      href={address}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onOpened}
+      style={phone ? { display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16 } : undefined}
+    >
+      Open {name}
+    </a>
+  );
+}
+
+/** Opening one stored photo or file, and what to say when it did not open. */
+function useOpen(uploads: UrlResolver, key: string, name: string) {
+  const [problem, setProblem] = useState<{ address?: string } | null>(null);
+  const open = async () => {
+    setProblem(null);
+    try {
+      const opened = await openStored(() => uploads.resolveUrl(key));
+      if (opened.status === 'blocked') setProblem({ address: opened.address });
+    } catch {
+      setProblem({});
+    }
+  };
+  const note = problem && (
+    <div role="alert" style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 13, color: '#b91c1c', overflowWrap: 'anywhere' }}>
+      {problem.address
+        ? <OpenLink address={problem.address} name={name} onOpened={() => setProblem(null)} />
+        : `${name} could not be opened. Please try again.`}
+    </div>
+  );
+  return { open, note };
 }
 
 // ── scalar capture widgets ───────────────────────────────────────────────────
@@ -202,9 +242,13 @@ function usePicker({ value, onChange, attributeKey, config, uploads }: CapturePr
   return { multi, current, uploading, pick, remove, canAdd };
 }
 
+const PHOTO_TYPES = 'image/jpeg,image/png,image/webp';
+
 export function PhotoInput(props: CaptureProps) {
   const { multi, current, uploading, pick, remove, canAdd } = usePicker(props);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const touch = useTouch();
   const showAdd = canAdd && !props.disabled && (multi || current.length === 0);
 
   return (
@@ -215,21 +259,36 @@ export function PhotoInput(props: CaptureProps) {
             onRemove={props.disabled ? undefined : () => remove(i)} />
         ))}
         {uploading.map((u) => (
-          <div key={u.id} style={tileStyle}>
+          <div key={u.id} className="fx-tile" style={tileStyle}>
             <div style={{ fontSize: 10, color: u.error ? '#b91c1c' : '#64748b', textAlign: 'center', padding: 4 }}>
               {u.error ? '⚠' : `${Math.round(u.progress * 100)}%`}
             </div>
           </div>
         ))}
-        {showAdd && (
-          <button type="button" onClick={() => inputRef.current?.click()}
+        {showAdd && (touch ? (
+          // Asking for the camera leaves no way to send a picture already taken,
+          // so a touch screen gets a button for each (docs/PHONE_VIEW.md §6).
+          <>
+            <button type="button" className="fx-tile" onClick={() => cameraRef.current?.click()} style={addPhotoStyle}>
+              <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>📷</span>Take photo
+            </button>
+            <button type="button" className="fx-tile" onClick={() => inputRef.current?.click()} style={addPhotoStyle}>
+              <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>🖼</span>{multi ? 'Choose photos' : 'Choose photo'}
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => inputRef.current?.click()} aria-label="Add photo"
             style={{ ...tileStyle, cursor: 'pointer', color: '#94a3b8', fontSize: 28, background: '#f8fafc' }}>
             +
           </button>
-        )}
+        ))}
       </div>
-      {/* JPEG, PNG, WebP only — the server refuses the rest (HEIC), PDF_SERVICE §4.1. */}
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple={multi}
+      {/* JPEG, PNG, WebP only — the server refuses the rest (HEIC), PDF_SERVICE §4.1.
+          Both pickers are always here, whatever buttons show: one that went away
+          while the camera was open would lose the picture. */}
+      <input ref={inputRef} type="file" accept={PHOTO_TYPES} multiple={multi}
+        style={{ display: 'none' }} onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} />
+      <input ref={cameraRef} type="file" accept={PHOTO_TYPES} capture="environment"
         style={{ display: 'none' }} onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} />
     </div>
   );
@@ -271,38 +330,41 @@ const tileStyle: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: 0,
 };
 
+const addPhotoStyle: React.CSSProperties = {
+  ...tileStyle, width: 'auto', minWidth: 72, padding: '0 8px', flexDirection: 'column', gap: 4,
+  cursor: 'pointer', color: '#475569', fontSize: 12, fontFamily: 'inherit', background: '#f8fafc',
+};
+
 function Thumb({ descriptor, uploads, onRemove }: { descriptor: PhotoDescriptor; uploads: UrlResolver; onRemove?: () => void }) {
   const url = useResolvedUrl(uploads, descriptor.thumb_key ?? descriptor.storage_key);
-  const open = async () => {
-    const full = await uploads.resolveUrl(descriptor.storage_key);
-    window.open(full, '_blank', 'noopener');
-  };
+  const { open, note } = useOpen(uploads, descriptor.storage_key, descriptor.name);
   return (
-    <div style={{ ...tileStyle, position: 'relative', cursor: url ? 'pointer' : 'default' }}>
+    <>
+    <div className="fx-tile" style={{ ...tileStyle, position: 'relative', cursor: url ? 'pointer' : 'default' }}>
       {url ? (
         <img src={url} alt={descriptor.name} onClick={open} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       ) : (
         <span style={{ fontSize: 10, color: '#94a3b8' }}>…</span>
       )}
       {onRemove && (
-        <button type="button" onClick={onRemove} title="Remove"
+        <button type="button" onClick={onRemove} title="Remove" className="fx-tile-remove"
           style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, borderRadius: '50%', border: 'none', background: 'rgba(15,23,42,0.7)', color: '#fff', fontSize: 12, lineHeight: '18px', cursor: 'pointer', padding: 0 }}>
           ×
         </button>
       )}
     </div>
+    {note}
+    </>
   );
 }
 
 function FileRow({ descriptor, uploads, onRemove }: { descriptor: FileDescriptor; uploads: UrlResolver; onRemove?: () => void }) {
-  const download = async () => {
-    const url = await uploads.resolveUrl(descriptor.storage_key);
-    window.open(url, '_blank', 'noopener');
-  };
+  const { open, note } = useOpen(uploads, descriptor.storage_key, descriptor.name);
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', border: '1px solid #e2e8f0', borderRadius: 4, marginBottom: 4, fontSize: 13 }}>
+    <>
+    <div className="fx-file" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', border: '1px solid #e2e8f0', borderRadius: 4, marginBottom: 4, fontSize: 13 }}>
       <span aria-hidden>📎</span>
-      <button type="button" onClick={download} style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', padding: 0, fontSize: 13, flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <button type="button" onClick={open} style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', padding: 0, fontSize: 13, flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {descriptor.name}
       </button>
       <span style={{ color: '#94a3b8', fontSize: 12 }}>{humanSize(descriptor.size)}</span>
@@ -310,6 +372,8 @@ function FileRow({ descriptor, uploads, onRemove }: { descriptor: FileDescriptor
         <button type="button" onClick={onRemove} title="Remove" style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
       )}
     </div>
+    {note}
+    </>
   );
 }
 
@@ -318,7 +382,7 @@ export function PhotoThumbs({ value, uploads }: { value: unknown; uploads: UrlRe
   const list = asList(value);
   if (list.length === 0) return <span style={{ color: '#94a3b8', fontSize: 12 }}>—</span>;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+    <div className="fx-thumbs" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
       {list.map((d, i) => <Thumb key={`${d.storage_key}-${i}`} descriptor={d as PhotoDescriptor} uploads={uploads} />)}
     </div>
   );

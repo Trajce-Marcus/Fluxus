@@ -39,6 +39,12 @@ interface Props {
    */
   slotId?: string;
   onLoadingChange?: (slotId: string, loading: boolean) => void;
+  /**
+   * On a phone only: the slot's height now, kept while the component loads
+   * again. The whole page is as tall as its content there, so a slot shrinking
+   * to "Loading…" would move the reader (docs/PHONE_VIEW.md §3).
+   */
+  slotHeight?: () => number;
 }
 
 interface PendingForm {
@@ -61,12 +67,13 @@ interface PendingForm {
   loading?: boolean;
 }
 
-export function ComponentContainer({ runtime, manifest, config, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs = NO_TABS, slotId = '', onLoadingChange }: Props) {
+export function ComponentContainer({ runtime, manifest, config, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs = NO_TABS, slotId = '', onLoadingChange, slotHeight }: Props) {
   const [dynamicData, setDynamicData] = useState<Record<string, unknown>>({});
   // Typed-in text with `{{ }}` holes in it, filled. Kept apart from the static
   // config it came from so the author's own words are never overwritten.
   const [filledText, setFilledText] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [heldHeight, setHeldHeight] = useState(0);
   const [hidden, setHidden] = useState(false);
   // The section's content follows a reference to a record this person may not
   // read (2026-10-12). It says so in its own place, rather than drawing a blank
@@ -310,6 +317,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   // discards the stale answer rather than painting it.
   useEffect(() => {
     let cancelled = false;
+    setHeldHeight(slotHeight?.() ?? 0); // before "Loading…" replaces what is drawn
     setLoading(true);
     void (async () => {
       try {
@@ -365,7 +373,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', color: '#999', fontSize: '0.75rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', minHeight: heldHeight || undefined, color: '#999', fontSize: '0.75rem' }}>
         Loading…
       </div>
     );
@@ -413,13 +421,16 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     };
   }
 
-  // The one prop the host supplies rather than the author (step 2): the same
+  // What the host supplies rather than the author. `services` (step 2): the same
   // four verbs already handed to callback scripts. It adds no capability — a
   // script could always call all four, and the server authorises every run
   // whatever the browser asked for — but it lets a component *be* an act
   // (RunActivity, OpenApp) instead of needing a script wired behind it.
   // Assigned last so nothing declared can shadow it.
   resolvedProps.services = serviceHandlers;
+  // For a component that asks the server for more once it is drawn
+  // (RecordActivities), which is empty again until the answer comes. 0 on a desktop.
+  resolvedProps.heldHeight = heldHeight;
 
   return (
     <>

@@ -11,20 +11,6 @@
 import { useState, type FormEvent } from 'react';
 import { PASSWORD_MAX, PASSWORD_MIN, type AuthAnswer, type HostAuth } from '@fluxus/client';
 
-const field: React.CSSProperties = {
-  display: 'block',
-  width: '100%',
-  boxSizing: 'border-box',
-  margin: '4px 0 12px',
-  padding: '8px 10px',
-  border: '1px solid #cbd5e1',
-  borderRadius: 6,
-  font: 'inherit',
-};
-const link: React.CSSProperties = {
-  display: 'block', marginTop: 12, border: 'none', background: 'none', color: '#2563eb', font: 'inherit', cursor: 'pointer', padding: 0,
-};
-
 /** `code`: setting a password, the code sent. */
 type Step = 'sign-in' | 'email' | 'code';
 const INTRO: Record<Step, string> = {
@@ -68,7 +54,7 @@ export function SignIn({ auth, operationId, onSignedIn }: { auth: HostAuth; oper
   };
 
   return (
-    <div style={{ fontFamily: 'system-ui, sans-serif', padding: 32, maxWidth: 360, margin: '10vh auto 0' }}>
+    <div className="sign-in">
       <h2 style={{ margin: '0 0 4px' }}>Fluxus Runtime</h2>
       <p style={{ color: '#64748b', margin: '0 0 20px' }}>
         {step === 'code'
@@ -83,20 +69,20 @@ export function SignIn({ auth, operationId, onSignedIn }: { auth: HostAuth; oper
         {step !== 'code' && (
           <label>
             Email
-            <input style={field} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <input className="sign-in-field" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
           </label>
         )}
         {step === 'code' && (
           <label>
             Code
-            <input style={field} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+            <input className="sign-in-field" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
           </label>
         )}
         {step !== 'email' && (
           <label>
             {step === 'code' ? 'New password' : 'Password'}
             <input
-              style={field}
+              className="sign-in-field"
               type="password"
               autoComplete={step === 'code' ? 'new-password' : 'current-password'}
               value={password}
@@ -111,23 +97,14 @@ export function SignIn({ auth, operationId, onSignedIn }: { auth: HostAuth; oper
         <button
           type="submit"
           disabled={busy}
-          style={{
-            width: '100%',
-            padding: '8px 10px',
-            border: 'none',
-            borderRadius: 6,
-            background: '#0f172a',
-            color: '#fff',
-            font: 'inherit',
-            cursor: busy ? 'wait' : 'pointer',
-          }}
+          className="sign-in-submit"
         >
           {busy ? 'Working…' : SUBMIT[step]}
         </button>
       </form>
-      {step === 'sign-in' && <button type="button" style={link} onClick={() => go('email')}>First time here, or forgot your password? Set your password</button>}
-      {step === 'code' && <button type="button" style={link} disabled={busy} onClick={() => void sendCode()}>Send a new code</button>}
-      {step !== 'sign-in' && <button type="button" style={link} disabled={busy} onClick={() => go('sign-in')}>Back to sign in</button>}
+      {step === 'sign-in' && <button type="button" className="sign-in-link" onClick={() => go('email')}>First time here, or forgot your password? Set your password</button>}
+      {step === 'code' && <button type="button" className="sign-in-link" disabled={busy} onClick={() => void sendCode()}>Send a new code</button>}
+      {step !== 'sign-in' && <button type="button" className="sign-in-link" disabled={busy} onClick={() => go('sign-in')}>Back to sign in</button>}
     </div>
   );
 }

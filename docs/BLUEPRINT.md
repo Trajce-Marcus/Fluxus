@@ -37,7 +37,7 @@ one language. Apps come and go; the model accumulates.
 | Domain | Component | What it does | Runs as |
 |---|---|---|---|
 | **User interface** | **Console** | The builder's app: author the SDM, build pages, run the workbench (raw record tooling), administer operations, roles, apps, publishing. | Browser app — `@fluxus/console` |
-| | **Runtime** | The end user's app: sign in, see your operation's app menu, run its apps. Shows the solution's identity, not the platform's. | Browser app — `@fluxus/runtime` |
+| | **Runtime** | The end user's app: sign in, see your operation's app menu, run its apps. Shows the solution's identity (on a phone, the organisation's), not the platform's. | Browser app — `@fluxus/runtime` |
 | | **Platform** | Our own app, above every org: register an organisation and its owner; the performance screen. Usage, billing and cross-org entitlement land here. | Browser app — `@fluxus/platform` |
 | | **Page runtime** | Turns a stored page definition into working UI against live records; embedded by both apps. | Browser library — `@fluxus/page-runtime` |
 | **Model** | **SDM** | A solution's definition of its data and behaviour: record types, workflows, the activity pool, hooks, functions, roles, document templates. Validated at save; versioned in the database. | Database tables (`sdm_*`), one per collection |
@@ -776,14 +776,16 @@ a scrolling bottom panel. **Errors are a page feature**, drawn at the foot of
 every page, reworded for end users; a refused action is always shown in full.
 The page's own control over its actions is to be specified separately.
 
-## Phone and desktop — *Direction* (agreed 2026-12-30)
+## Phone and desktop — *Built* (2026-12-30)
 
 A page is built once. Each standard component knows how to show itself on a
-phone and on a desktop, and chooses by the screen's size, so a phone turned on its
-side keeps the phone view; there are no separate
-phone pages or phone components. Done component by component, as pages need
-them, starting with what the inspections customer portal uses, which is for
-phones first. Today nothing is set up for a phone. Not specced.
+phone and on a desktop, and chooses by the screen's size; there are no separate
+phone pages or phone components. A phone turned on its side keeps the phone view.
+On a phone the page is one scrolling column, a list's rows are cards that open on
+a tap, and an activity's form fills the screen. Spec:
+[PHONE_VIEW](PHONE_VIEW.md). Tried so far in Chrome's phone mode, not on a real
+phone. Made for what the inspections customer portal uses; **staff pages get it
+too, but are not yet designed for a phone** — *Direction*, as pages need it.
 
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)
 

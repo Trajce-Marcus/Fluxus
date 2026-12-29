@@ -48,6 +48,8 @@
 
 import { createElement, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { PropSchema } from '../manifest';
+import { PHONE, usePhone } from '../phone';
+import { openingColumn, rowCard, staysTable } from './cards';
 import type { PageServiceHandlers } from '../pageHost';
 import { actionComponents, actionCss } from './actionComponents';
 import { PhotoCountCell } from '../capture/attributeWidgets';
@@ -420,6 +422,74 @@ function SelectAllBox({ state, onToggle }: { state: 'none' | 'some' | 'all'; onT
   );
 }
 
+/**
+ * The rows as cards, on a phone. Tapping one opens its record when the list has
+ * one Open column; the heading is a real button then, whose press reaches the
+ * card, so a keyboard opens it too. With no Open column a tap selects, as a
+ * click on the desktop's row does.
+ */
+function Cards({ rows, columns, services, noMatch, selected, onSelect }: {
+  rows: RecordListRow[];
+  columns: RecordListColumn[];
+  services: PageServiceHandlers | undefined;
+  noMatch: string;
+  selected: string[];
+  onSelect?: (id: string) => void;
+}) {
+  if (rows.length === 0) return <p className="rl-empty">{noMatch}</p>;
+  const opening = openingColumn(columns);
+  const opens = opening !== null;
+  const target = opens ? columns[opening].target : undefined;
+  const selects = !!onSelect && !columns.some((col) => col.component === 'OpenApp');
+  const tap = (id: string) => {
+    if (opens) { if (target) services?.openAppByKey(target, id); }
+    else if (selects) onSelect?.(id);
+  };
+  const draw = (row: RecordListRow, col: RecordListColumn) => photoCell(row, col, services) ?? cell(row, col);
+  return (
+    <div className="rl-cards">
+      {rows.map((row) => {
+        const card = rowCard(row, columns);
+        const heading = card.heading === null ? (opens ? 'Open' : null) : draw(row, columns[card.heading]);
+        return (
+          <div
+            key={row.id}
+            className={[
+              'rl-card',
+              opens ? 'rl-card--opens' : '',
+              opens || selects ? 'rl-card--taps' : '',
+              selects && selected.includes(row.id) ? 'rl-card--selected' : '',
+            ].filter(Boolean).join(' ')}
+            onClick={() => tap(row.id)}
+          >
+            {heading !== null && (opens
+              ? <button type="button" className="rl-card-heading">{heading}</button>
+              : <div className="rl-card-heading">{heading}</div>)}
+            {card.lines.map((i) => {
+              const label = columns[i].label ?? columns[i].key ?? '';
+              return (
+                <div key={columnKey(columns[i], i)} className="rl-card-line">
+                  {label.trim() !== '' && <span className="rl-card-label">{label}</span>}
+                  <span className="rl-card-value">{draw(row, columns[i])}</span>
+                </div>
+              );
+            })}
+            {card.buttons.length > 0 && (
+              // Pressing one acts; it does not also open the card. The space
+              // beside them is the card's, and does.
+              <div className="rl-card-buttons">
+                {card.buttons.map((i) => (
+                  <span key={columnKey(columns[i], i)} onClick={(e) => e.stopPropagation()}>{renderAction(columns[i], row, services)}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function RecordListComponent({
   title,
   rows = [],
@@ -441,6 +511,13 @@ function RecordListComponent({
   // `many` the click toggles rather than replaces, so the row works as its own
   // checkbox and the boxes are the visible half of the same thing.
   const mode: SelectionMode = selectionMode(selection);
+  const boxes = mode === 'many';
+  const nested = !!parentKey?.trim();
+  // A phone (docs/PHONE_VIEW.md §4): rows are cards, except in a list that fits
+  // as a table (`fits`) or needs to be one.
+  const phone = usePhone();
+  const cards = phone && !staysTable(columns, nested, boxes);
+  const fits = phone && !cards && !nested && !boxes;
   const [selected, setSelected] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort | null>(null);
   const [term, setTerm] = useState('');
@@ -456,19 +533,25 @@ function RecordListComponent({
   // viewport, so it needs the button's place on screen rather than a parent.
   const [open, setOpen] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   const closeFilter = useCallback(() => setOpen(null), []);
+  // The open filter hangs off a button in the headings, which cards do not have.
+  useEffect(() => { if (cards) setOpen(null); }, [cards]);
 
   // Filtered, then searched, then sorted, then drawn — narrowing before
   // ordering, because ordering what was kept is cheaper than keeping what was
   // ordered, and the answer is the same. The three narrow together (AND).
-  const filtering = columnFilters ? filterCount(filters) : 0;
-  const kept = columnFilters ? filterRows(rows, columns, filters) : rows;
+  //
+  // On cards there are no headings, so nothing to sort or filter by, and a sort
+  // or filter set before the view switched does not apply either: nothing on
+  // screen would say it did.
+  const offersFilters = columnFilters && !cards;
+  const filtering = offersFilters ? filterCount(filters) : 0;
+  const kept = offersFilters ? filterRows(rows, columns, filters) : rows;
   const found = searchRows(kept, columns, term);
 
   // Nesting is the last of the row-order steps, and it agrees with the others
   // rather than overriding them: a narrowing keeps the ancestors that lead to
   // what it kept, so the path to a hit is still on screen, and the sort orders
   // **siblings under their parent** with the flat table's own comparison.
-  const nested = !!parentKey?.trim();
   const shownRows: TreeRow[] = nested
     ? treeRows(
         withAncestors(found, rows, parentKey as string),
@@ -481,7 +564,7 @@ function RecordListComponent({
           : collapsed,
         rowComparator(columns, sort),
       )
-    : flatRows(sortRows(found, columns, sort));
+    : flatRows(cards ? found : sortRows(found, columns, sort));
 
   // The first column holding a value: where the indent and the expander go.
   const labelColumn = columns.findIndex((col) => !isAction(col));
@@ -495,7 +578,6 @@ function RecordListComponent({
   // drawn as selected.
   const shown = inRowOrder(allIds, selected);
   const offscreen = hiddenCount(visibleIds, selected);
-  const boxes = mode === 'many';
 
   const apply = (next: string[]) => {
     setSelected(next);
@@ -543,7 +625,7 @@ function RecordListComponent({
             ))}
           </>
         )}
-        {columnFilters && (
+        {offersFilters && (
           // The reader's switch. It says how many columns are filtering, so
           // turning the row off hides the controls without hiding the fact —
           // the one thing a toggle over filters must never do.
@@ -555,7 +637,7 @@ function RecordListComponent({
             Filters{filtering > 0 ? ` (${filtering})` : ''}
           </button>
         )}
-        {columnFilters && filtering > 0 && (
+        {offersFilters && filtering > 0 && (
           <button
             className="rl-filters-clear"
             onClick={() => { setFilters(clearAll()); setOpen(null); }}
@@ -584,16 +666,28 @@ function RecordListComponent({
 
       {rows.length === 0 ? (
         <p className="rl-empty">{emptyMessage}</p>
+      ) : cards ? (
+        <Cards
+          rows={shownRows.map(({ row }) => row)}
+          columns={columns}
+          services={services}
+          noMatch={noMatchMessage(term, filtering)}
+          selected={shown}
+          onSelect={mode === 'none' ? undefined : clickRow}
+        />
       ) : (
-        <table className="rl-table">
-          <thead>
+        <table className={fits ? 'rl-table rl-table--fits' : 'rl-table'}>
+          {/* A details table's headings are often blank: on a phone, no empty line for them. */}
+          {!(fits && columns.every((col) => (col.label ?? col.key ?? '').trim() === '')) && <thead>
             <tr>
               {boxes && (
                 <th className="rl-check">
-                  <SelectAllBox
-                    state={headerState(visibleIds, selected)}
-                    onToggle={() => apply(selectAll(visibleIds, allIds, selected))}
-                  />
+                  <label className="rl-tick">
+                    <SelectAllBox
+                      state={headerState(visibleIds, selected)}
+                      onToggle={() => apply(selectAll(visibleIds, allIds, selected))}
+                    />
+                  </label>
                 </th>
               )}
               {columns.map((col, i) => (
@@ -606,7 +700,7 @@ function RecordListComponent({
                   // that states one, and an unconstrained heading let the
                   // leftover space land here instead of on the columns that
                   // could use it.
-                  style={{ width: columnWidth(col.width) ?? (isAction(col) ? '1%' : undefined) }}
+                  style={{ width: (fits ? undefined : columnWidth(col.width)) ?? (isAction(col) ? '1%' : undefined) }}
                   onClick={sortable && hasSortableValue(col)
                     ? () => setSort(nextSort(sort, col.key as string))
                     : undefined}
@@ -653,7 +747,7 @@ function RecordListComponent({
                 ))}
               </tr>
             )}
-          </thead>
+          </thead>}
           <tbody>
             {/* Told apart from an empty list on purpose: "nothing here" and
                 "nothing matches what you asked for" are different facts, and
@@ -679,12 +773,14 @@ function RecordListComponent({
                   // The box does the toggling; the row underneath must not do
                   // it a second time on the way up.
                   <td className="rl-check" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.id}`}
-                      checked={shown.includes(row.id)}
-                      onChange={() => clickRow(row.id)}
-                    />
+                    <label className="rl-tick">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${row.id}`}
+                        checked={shown.includes(row.id)}
+                        onChange={() => clickRow(row.id)}
+                      />
+                    </label>
                   </td>
                 )}
                 {columns.map((col, i) => (isAction(col) ? (
@@ -801,6 +897,32 @@ const css = `
   .rl-num { text-align: right; font-variant-numeric: tabular-nums; }
   .rl-action { white-space: nowrap; text-align: right; width: 1%; }
   .rl-unknown { color: #b45309; font-size: 0.7rem; }
+  .rl-card { position: relative; border: 1px solid #dbe2ea; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .rl-card--taps { cursor: pointer; }
+  .rl-card--opens { padding-right: 40px; }
+  .rl-card--opens::after { content: '›'; position: absolute; right: 15px; top: 50%; transform: translateY(-54%); font-size: 28px; line-height: 1; color: #94a3b8; }
+  .rl-card--taps:active { background: #f1f5f9; }
+  .rl-card--selected { background: #dbeafe; border-color: #93c5fd; }
+  .rl-card-heading { display: block; width: 100%; margin: 0 0 4px; padding: 0; border: none; background: none; color: inherit; font: 700 1rem/1.4 system-ui, sans-serif; text-align: left; cursor: inherit; overflow-wrap: anywhere; }
+  .rl-card-line { display: flex; gap: 10px; font-size: 0.95rem; line-height: 1.55; }
+  .rl-card-label { flex: none; width: 34%; max-width: 160px; color: #64748b; overflow-wrap: anywhere; }
+  .rl-card-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .rl-card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  @media ${PHONE} {
+    .rl-head { flex-wrap: wrap; gap: 8px 12px; }
+    .rl-head:empty, .rl-empty:empty { display: none; }
+    .rl-title { font-size: 1.125rem; }
+    .rl-new { min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 1rem; font-weight: 600; font-family: inherit; }
+    .rl-search { order: 1; width: 100%; min-height: 44px; margin-left: 0; padding: 0 12px; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+    .rl-empty, .rl-table, .rl-nomatch { font-size: 1rem; }
+    .rl-table--fits th, .rl-table--fits td { padding: 10px 10px 10px 0; vertical-align: top; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+    .rl-table--fits th:first-child:not(:last-child), .rl-table--fits td:first-child:not(:last-child) { width: 38%; color: #64748b; }
+    /* A list that stays a table: room for a finger on what is tapped in it. */
+    .rl-tick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+    .rl-tick input, .rl-pop input[type='checkbox'] { width: 20px; height: 20px; }
+    .rl-expander { width: 44px; height: 44px; font-size: 1rem; text-align: center; }
+    .rl-filters, .rl-filters-clear, .rl-filter, .rl-pop-find, .rl-pop-all, .rl-pop-choice, .rl-pop-clear, .rl-pop-done { min-height: 44px; font-size: 1rem; }
+  }
 ${actionCss}`;
 
 // One column, described the way any property is, so the page builder can edit

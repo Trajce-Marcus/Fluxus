@@ -25,6 +25,7 @@
 
 import { PhotoThumbs } from '../capture/attributeWidgets';
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 import type { PageServiceHandlers } from '../pageHost';
 
 interface PhotosProps {
@@ -68,6 +69,14 @@ const css = `
   .ph-root { font-family: system-ui, sans-serif; box-sizing: border-box; height: 100%; overflow: auto; color: #1e293b; }
   .ph-title { font-size: 1rem; margin: 0 0 0.75rem; }
   .ph-empty { color: #94a3b8; font-size: 0.8rem; }
+  /* Three across. The widget's own sizes are written on its elements. */
+  @media ${PHONE} {
+    .ph-title { font-size: 1.125rem; }
+    .ph-empty { font-size: 1rem; }
+    .ph-empty:empty { display: none; }
+    .ph-root .fx-thumbs { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px !important; }
+    .ph-root .fx-tile { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+  }
 `;
 
 const schema: PropSchema[] = [

@@ -146,6 +146,16 @@ Header (identity line, notification bell, user menu)
       "This app is not set up for this operation" for an id the caller may not run
 ```
 
+**On a phone (2026-12-30, [PHONE_VIEW](../../../docs/PHONE_VIEW.md) §7).** The top
+bar holds the **organisation's** name and Sign out: no solution name, operation,
+bell or person's name. That name opens a person's only app, as the solution's does
+on the desktop; a public page shows it too. The menu lies over the page: open at
+first only when no app is, closed by a tap on an app, ☰, a tap outside (the top bar
+included) or Escape, and whenever another app opens by any other way,
+and not remembered, so `fluxus:sdm:nav-open` stays the desktop's. What a phone is
+comes from page-runtime (`usePhone`); `App.css`, a plain file, repeats the line.
+`index.html` has the viewport line, without which a phone shows the desktop shrunk.
+
 **Apps, since 2026-10-18 (APPS_AND_INSTANCES Part 2 step 2, §2.7).** At
 connect the client fetches `apps.user`: the apps the caller may run (each with
 its id, name, page and definition), their published pages, the app menu built

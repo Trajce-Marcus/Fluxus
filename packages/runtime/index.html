@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Fluxus — Runtime</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -14,6 +15,8 @@
     #root {
       width: 100%;
       height: 100vh;
+      /* On a phone, 100vh counts what the browser's address bar covers. */
+      height: 100dvh;
     }
   </style>
 </head>

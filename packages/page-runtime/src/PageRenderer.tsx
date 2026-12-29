@@ -7,7 +7,8 @@ import { componentManifests } from './componentManifests';
 import { ComponentContainer } from './ComponentContainer';
 import type { PageAppContext, PageContext } from './pageHost';
 import { resolvePageAnchor } from './pageAnchor';
-import { collectTabNames, hiddenBySwitch, scrollToTab, watchTabs, type PageTabs } from './pageTabs';
+import { PHONE, usePhone } from './phone';
+import { canScroll, collectTabNames, hiddenBySwitch, scrollToTab, watchTabs, type PageTabs } from './pageTabs';
 import { createPageReadiness, type PageReadiness } from './pageReady';
 import { readScroll, restoreScroll, type PageScroll } from './pageScroll';
 
@@ -53,7 +54,34 @@ export function panelStyle(panel: Panel): React.CSSProperties {
   return style;
 }
 
+/**
+ * A panel on a phone (docs/PHONE_VIEW.md §3): the page is one column that
+ * scrolls as a whole. The root panel fills the screen and scrolls; every panel
+ * inside it is as tall as its content, one under the other, whatever its
+ * direction, size or overflow says. Only the root may scroll: scroll restoring
+ * and the tab strip look for the panel that does.
+ */
+export function phonePanelStyle(panel: Panel, isRoot: boolean): React.CSSProperties {
+  const { flexBasis: _basis, ...style } = panelStyle(panel);
+  return {
+    ...style,
+    flexDirection: 'column',
+    ...(isRoot
+      ? { flex: '1 1 0', minWidth: 0, overflow: 'auto' }
+      : { flex: '0 0 auto', minWidth: 0, overflow: 'visible' }),
+  };
+}
+
+/** The room a slot's component has, without the slot's own padding. */
+function innerHeight(el: HTMLElement): number {
+  const { paddingTop, paddingBottom } = getComputedStyle(el);
+  return el.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+}
+
 interface PanelNodeProps {
+  /** Drawn for a phone: see phonePanelStyle. */
+  phone: boolean;
+  isRoot?: boolean;
   runtime: PageRuntime;
   panel: Panel;
   slotConfigs: Record<string, SlotConfig | null>;
@@ -72,15 +100,22 @@ interface PanelNodeProps {
   registerPanel: (panelId: string, el: HTMLDivElement | null) => void;
 }
 
-function PanelNode({ runtime, panel, slotConfigs, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs, hidden, onLoadingChange, registerPanel }: PanelNodeProps) {
-  const ref = useCallback((el: HTMLDivElement | null) => registerPanel(panel.id, el), [registerPanel, panel.id]);
+function PanelNode({ phone, isRoot = false, runtime, panel, slotConfigs, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs, hidden, onLoadingChange, registerPanel }: PanelNodeProps) {
+  const slot = useRef<HTMLDivElement | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    slot.current = el;
+    registerPanel(panel.id, el);
+  }, [registerPanel, panel.id]);
+  const slotHeight = useCallback(() => (slot.current ? innerHeight(slot.current) : 0), []);
+  const style = phone ? phonePanelStyle(panel, isRoot) : panelStyle(panel);
   if (hidden.has(panel.id)) return null;
   if (panel.children.length > 0) {
     return (
-      <div style={panelStyle(panel)} ref={ref}>
+      <div style={style} ref={ref}>
         {panel.children.map((child) => (
           <PanelNode
             key={child.id}
+            phone={phone}
             runtime={runtime}
             panel={child}
             slotConfigs={slotConfigs}
@@ -105,7 +140,7 @@ function PanelNode({ runtime, panel, slotConfigs, pageCtx, onContextChange, onEr
   const tabName = config?.tabName?.trim() || undefined;
 
   return (
-    <div style={{ ...panelStyle(panel), position: 'relative' }} data-tab-name={tabName} ref={ref}>
+    <div style={{ ...style, position: 'relative' }} data-tab-name={tabName} ref={ref}>
       {manifest && config ? (
         <ComponentContainer
           runtime={runtime}
@@ -119,6 +154,7 @@ function PanelNode({ runtime, panel, slotConfigs, pageCtx, onContextChange, onEr
           tabs={tabs}
           slotId={panel.id}
           onLoadingChange={onLoadingChange}
+          slotHeight={phone ? slotHeight : undefined}
         />
       ) : (
         <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: '0.75rem', fontStyle: 'italic' }}>
@@ -161,6 +197,7 @@ interface Props {
 }
 
 export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, recordId, app, debug, savedScroll, onScroll }: Props) {
+  const phone = usePhone();
   const [pageState, setPageState] = useState<Record<string, unknown>>({});
   // Which page, about which record. The anchor and the errors are each held
   // against the key they belong to (2026-09-23): the renderer is not remounted
@@ -228,6 +265,8 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
     () => (activeTab === null ? new Set<string>() : hiddenBySwitch(layout?.root, slotConfigs, activeTab)),
     [layout, slotConfigs, activeTab],
   );
+  // Made again when the view switches to or from a phone's: another panel does
+  // the scrolling, and the strip looks for it once, when it starts watching.
   const tabs = useMemo<PageTabs>(
     () => ({
       names: tabNames,
@@ -241,7 +280,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
         if (Date.now() >= clickScrollUntil.current) onEnter(name);
       }),
     }),
-    [tabNames, activeTab, switching],
+    [tabNames, activeTab, switching, phone],
   );
 
   useEffect(() => {
@@ -294,9 +333,15 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
   // while a restore is still placing them.
   const restoring = useRef(false);
   useLayoutEffect(() => {
-    const saved = savedRef.current?.panels;
     const root = rootRef.current;
-    if (anchorStatus !== 'ready' || !root || !saved || Object.keys(saved).length === 0) return;
+    if (anchorStatus !== 'ready' || !root) return;
+    // A place kept in the other view (phone or desktop) names a panel that does
+    // not scroll in this one: skipped, or the restore would wait for it.
+    const saved = Object.fromEntries(Object.entries(savedRef.current?.panels ?? {}).filter(([id]) => {
+      const el = panelEls.current.get(id);
+      return !el || canScroll(el);
+    }));
+    if (Object.keys(saved).length === 0) return;
     restoring.current = true;
     return restoreScroll(root, panelEls.current, saved, () => stillLoading.current.size === 0, () => {
       restoring.current = false;
@@ -416,6 +461,8 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
       */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
         <PanelNode
+          phone={phone}
+          isRoot
           runtime={runtime}
           panel={layout.root}
           slotConfigs={slotConfigs}
@@ -470,6 +517,24 @@ export const css = `
   @keyframes afm-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .afm-spinner { animation-duration: 2.4s; } }
 
+  /* An activity's form on a phone (docs/PHONE_VIEW.md §5): it fills the screen
+     and scrolls, its buttons at its end, where the keyboard does not cover them.
+     !important because the desktop's sizes are written on the elements. Boxes
+     have 16px text: an iPhone zooms the page in on anything smaller. */
+  @media ${PHONE} {
+    .afm-box, .afm-box .afm-picker { position: fixed; inset: 0; width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: none !important; padding: 16px !important; border-radius: 0 !important; box-sizing: border-box; overscroll-behavior: contain; }
+    .afm-box .afm-title { min-height: 44px; margin: 0 44px 0 0 !important; font-size: 1.25rem !important; display: flex; align-items: center; }
+    .afm-box .afm-note { font-size: 0.95rem !important; line-height: 1.45; }
+    .afm-box .afm-close { display: block !important; position: absolute; top: 16px; right: 8px; width: 44px; height: 44px; padding: 0; border: none; background: none; color: #64748b; font-size: 28px !important; line-height: 1; }
+    .afm-box label { font-size: 0.95rem !important; }
+    .afm-box .afm-waive { display: inline-flex; align-items: center; min-height: 44px; }
+    .afm-box input:not([type='checkbox']):not([type='file']), .afm-box select, .afm-box textarea { min-height: 46px; padding: 10px 12px !important; border-radius: 8px !important; font-size: 16px !important; }
+    .afm-box button { min-width: 44px; min-height: 44px; font-size: 1rem !important; }
+    .afm-box .afm-actions > button { flex: 1; justify-content: center; border-radius: 8px !important; }
+    .afm-box .fx-tile { width: 104px !important; height: 104px !important; padding: 0 !important; font-size: 0.85rem !important; }
+    .afm-box .fx-tile-remove { top: 0 !important; right: 0 !important; width: 44px !important; height: 44px !important; border-radius: 0 0 0 12px !important; font-size: 22px !important; }
+  }
+
   .pr-root {
     width: 100%;
     height: 100%;
@@ -501,6 +566,10 @@ export const css = `
     font-size: 0.65rem;
     padding: 0 2px;
     margin-left: auto;
+  }
+  @media ${PHONE} {
+    .pr-error-item { font-size: 0.95rem; }
+    .pr-error-item button { flex: none; width: 44px; height: 44px; font-size: 1.1rem; }
   }
   .pr-debug {
     font-size: 0.7rem; font-family: monospace;

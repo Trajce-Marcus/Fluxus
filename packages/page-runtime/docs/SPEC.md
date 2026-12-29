@@ -48,6 +48,14 @@ Activity runs round-trip the server through `client.runActivity` exactly as befo
 
 **A page's open is timed (2026-09-25, [PERFORMANCE_LOGGING](../../../docs/archive/PERFORMANCE_LOGGING.md) §3).** `PageRenderer` asks `runtime.client.pageOpen(pagePath)` when it starts resolving the page's record, and the calls the page makes until it is ready carry that trace. "Ready" is `pageReady.ts`: the record has resolved **and** every component has finished loading. Each `ComponentContainer` reports its own `loading` through `onLoadingChange(slotId, loading)`; the page counts those still loading and records the open (`components`, `calls`) at zero. The record-resolved signal is an effect keyed on the anchor status, deliberately *after* the commit that mounts the components — children's mount effects run first, so their first "loading" reports are already counted (calling it straight from the async resolution would find nothing pending and end the open with zero components). Only the first ready counts: a reload after an activity run is not the page opening again. A page that fails to resolve is recorded as failed; one that goes away first, or is replaced, is never recorded. Slots a "switch" Tabs strip hides are not drawn, so not counted. With logging off the handle is null and all of it is inert.
 
+### On a phone (2026-12-30, [PHONE_VIEW](../../../docs/PHONE_VIEW.md))
+
+A page is built once; the components show themselves differently on a phone. `phone.ts` says what one is: `PHONE`, a window 640 pixels wide or less, or a touch screen 480 high or less and 960 wide or less — a phone on its side, so a phone keeps the phone view however it is held. Component css uses it in `@media`; `usePhone()` answers it where the drawing itself differs. The Runtime's `App.css` repeats the line.
+
+- **The page is one column that scrolls as a whole** (`phonePanelStyle`): the root panel scrolls, every other is as tall as its content, stacked, whatever its layout says. Only the root may scroll, because scroll restoring and `watchTabs` look for the panel that does. A slot keeps its height while its component loads again (`slotHeight`), or the page would jump after every activity. `RecordActivities` is drawn empty and then asks the server for its buttons, so the host hands it that height too (`heldHeight`), kept until the answer comes.
+- **When the view switches in use** nothing is unmounted, so a half-filled form survives. The tabs are made again, to find the panel that scrolls now; a place saved in the other view is skipped.
+- **An activity's form fills the screen**, with a `×` only a phone shows, inert while it is submitting (`AttributesForm.onBusy`). Every rule in the renderer's css sits under `.afm-box`, `ActivityFormModal`'s own box: the Console carries this css too, and a rule without it changes the workbench's dialog around the same form in a narrow window; `!important`, because the desktop's sizes are on the elements. Boxes have 16px text, or an iPhone zooms in.
+
 ## The capture form (`capture/`, shared 2026-08-16)
 
 One form runs a UI activity everywhere: every attribute type, `show_condition`, `required`, `validation`, `can_waive` waivers, composites and section markers, and the before-hook warning decision. The semantics are specified in the [workbench SPEC](../../workbench/docs/SPEC.md) (where the form was built and where its rules are still described); what belongs here is the seam.
@@ -212,6 +220,10 @@ A column is `{ key, label?, width?, type?, format?, currency? }`. **`key` is the
 
 **A `photo` column draws the first thumbnail with a count badge** (2026-09-23), now that `services.resolveUrl` exists — and **no page changed a line**, because the column shape was already the final one. One correction to how it landed: the formatter returns a string and the table renders it as text, so a thumbnail cannot come out of one. **The branch is in the table, before the formatter** — which keeps `columnFormat` pure and string-testable, and means the change is in `RecordList`. Without the host's `resolveUrl`, and for a `file` (which is not an image), the formatter's honest file name still stands. `file` is drawn alongside `photo` for the same cost: both are descriptor bags, and leaving `file` out of the type list would have rendered `[object Object]`.
 
+### Cards on a phone (2026-12-30, [PHONE_VIEW](../../../docs/PHONE_VIEW.md) §4)
+
+Each row is a card (`cards.ts`, pure): headed by the first column with a value, photos aside, then a line for each other column with one. The list's only `OpenApp` column becomes a tap on the card, its heading a real button; other actions are buttons at the foot, and the space beside them is still the card. A tap selects only in a list with no `OpenApp` column. **Sorting and column filters do not apply on cards**, a sort or filter already set included, since nothing on screen would say so. Search stays. Nested rows and tick boxes stay a table, as does a list of one or two columns with no action, which is how pages show a record's details. In those, tick boxes, expanders and the filter controls are 44 pixels to the finger.
+
 ### Row actions are columns (2026-09-08, design step 2)
 
 The design's `actions: [{ label, callback }]` was **not built as written**, and the reason is worth keeping: a callback reaches a component only through a *statically declared* prop — the builder lists wireable callbacks by filtering `manifest.schema`, `validatePage` errors on an entry in `config.callbacks` that no schema declares, and `ComponentContainer` wires by walking the schema. So an array can carry a label but never behaviour, and honouring that shape would have meant a new prop kind for "a set of callbacks named at runtime".
@@ -369,6 +381,11 @@ Shift reports carry photos of the shift and defects carry photos of the defect; 
 - **No new mechanism, and no fourth kind of property.** The container's `services` prop is the channel this SPEC already named for it; the set of host verbs widened by one (`resolveUrl`), kept out of every service module the way `listActivities` is.
 - **It takes the field's value, not a record and a field name**, so it never has to know which record type it is looking at. A dynamic-data array needs no declared item shape.
 - **Not built:** a gallery (previous/next, arrow keys, a caption); reordering or removing photos from the page — photos arrive through an activity and change through one.
+- **On a phone** they are three across.
+
+**Opening a photo or file** (2026-12-30, `capture/openStored.ts`, `Photos`, `Files`, the form and the workbench alike): the tab is opened on the tap, before its address is fetched, since an iPhone may block one opened after a wait. It is cut off from the page at once (`opener = null`); `noopener` cannot be asked for, as it gives back no tab to fill. A failure is said beside the photo or file; when the browser gives no tab, a link shows there instead.
+
+**Taking or choosing a photo** (2026-12-30): on a touch screen the form has two buttons, since asking for the camera leaves no way to send a picture already taken. Both file pickers stay mounted whatever shows: one that went away while the camera was open would lose the picture.
 
 ### `Files` — a record's files, opened in a new tab (2026-12-26)
 
@@ -382,7 +399,7 @@ Inspections Part 2 keeps its report as a PDF on the job, and the Job page has to
 A page opened from a page had no way back but the browser's. The user asked for one on the page, beside its title — so it is a component an author places, not something the app draws around every page. It shows **← , the title, and an optional subtitle** beneath; both take `{{ }}` holes, and they are drawn as `Text`'s `title` and `subheading`, so a page that swaps its two Text blocks for this reads the same.
 
 - **Back is the host's history**, reached through the container's `services` exactly as the Open button reached `openPage` (now `openApp`): two more verbs, `goBack` and `canGoBack`, kept out of every service module as `listActivities` is — no script asked for them. `PageRuntime` carries them as optional seams beside `openPage`.
-- **In the Runtime app it is the browser's Back** — the same step, so the two cannot disagree. On the first page opened there is nothing to go back to, and the arrow shows **greyed** rather than vanishing, so the header does not shift. A host with no history (the Console's preview) supplies neither seam and the arrow stays greyed.
+- **In the Runtime app it is the browser's Back** — the same step, so the two cannot disagree. On the first page opened there is nothing to go back to, and the arrow shows **greyed** rather than vanishing, so the header does not shift — on a phone it is left out (2026-12-30), where its room is worth more. A host with no history (the Console's preview) supplies neither seam and the arrow stays greyed.
 - **Not built:** a trail of the pages behind this one — it needs a readable name for each record, which nothing resolves yet.
 
 ### `Tabs` — a strip that scrolls to the page's sections (2026-09-24)

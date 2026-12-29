@@ -27,6 +27,7 @@ import type { PropSchema } from '../manifest';
 import type { PageServiceHandlers } from '../pageHost';
 import type { ActivityOption } from '@fluxus/engine';
 import { actionCss } from './actionComponents';
+import { PHONE } from '../phone';
 
 interface Props {
   /** Heading above the buttons. Blank draws none. */
@@ -37,6 +38,9 @@ interface Props {
   emptyMessage?: string;
   /** Supplied by the host, not by the author (see ComponentContainer). */
   services?: PageServiceHandlers;
+  /** Supplied by the host, on a phone: the height the slot had before the page
+   *  loaded again, kept until the buttons are known or the page would jump. */
+  heldHeight?: number;
 }
 
 const css = `
@@ -48,9 +52,16 @@ const css = `
   .ra-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .ra-btn { padding: 5px 14px; font-size: 0.78rem; }
   .ra-empty { font-size: 0.75rem; color: #94a3b8; font-style: italic; }
+  /* Sharing a line while they fit, then one under the other. */
+  @media ${PHONE} {
+    .ra-row { flex: 1 1 100%; }
+    .ra-btn { flex: 1 1 auto; padding: 0 14px; font-size: 1rem; }
+    .ra-title { font-size: 0.85rem; }
+    .ra-empty { font-size: 1rem; }
+  }
 `;
 
-function RecordActivitiesComponent({ title, record, emptyMessage, services }: Props) {
+function RecordActivitiesComponent({ title, record, emptyMessage, services, heldHeight }: Props) {
   const [activities, setActivities] = useState<ActivityOption[]>([]);
   const [asked, setAsked] = useState(false);
 
@@ -70,7 +81,7 @@ function RecordActivitiesComponent({ title, record, emptyMessage, services }: Pr
   const id = record === null || record === undefined || record === '' ? null : String(record);
 
   return (
-    <div className="ra-root">
+    <div className="ra-root" style={asked || !heldHeight ? undefined : { minHeight: heldHeight, alignContent: 'flex-start' }}>
       {title ? <div className="ra-title">{title}</div> : null}
       {activities.length > 0 ? (
         <div className="ra-row">

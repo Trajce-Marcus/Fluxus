@@ -16,6 +16,7 @@
 
 import type { FunctionComponent } from 'react';
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 import type { PageServiceHandlers } from '../pageHost';
 
 export interface ActionProps {
@@ -37,7 +38,12 @@ export interface ActionProps {
   attribute?: string;
   /** Supplied by the host, not by the author (see ComponentContainer). */
   services?: PageServiceHandlers;
+  /** Placed on a page by itself: full width on a phone. */
+  alone?: boolean;
 }
+
+const buttonClass = (alone: boolean | undefined): string =>
+  alone ? 'fx-action-btn fx-action-btn--alone' : 'fx-action-btn';
 
 const anchor = (record: string | null | undefined): string | null =>
   record === null || record === undefined || record === '' ? null : String(record);
@@ -53,6 +59,11 @@ export const actionCss = `
      it is not a flex item and this is simply ignored. */
   .fx-action-btn { align-self: flex-start; padding: 2px 10px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #334155; cursor: pointer; font-size: 0.7rem; font-family: inherit; white-space: nowrap; }
   .fx-action-btn:hover { background: #f1f5f9; }
+  @media ${PHONE} {
+    .fx-action-btn { min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 1rem; font-weight: 500; }
+    /* On its own on a page, not in a list or a row of actions. */
+    .fx-action-btn--alone { align-self: stretch; }
+  }
 `;
 
 // Shown whether or not it has a target (ruled 2026-08-26): a control that
@@ -75,7 +86,7 @@ const runSchema: PropSchema[] = [
   { name: 'onDone', kind: 'callback', type: 'function', required: false, silentUnwired: true, description: 'The activity is done — emits its id' },
 ];
 
-function RunActivityComponent({ label = 'Run', target, record, attribute, services }: ActionProps) {
+function RunActivityComponent({ label = 'Run', target, record, attribute, services, alone }: ActionProps) {
   const run = () => {
     if (!target) return;
     const id = anchor(record);
@@ -88,7 +99,7 @@ function RunActivityComponent({ label = 'Run', target, record, attribute, servic
   // button away, e.g. from a form already sent.
   if (label.trim() === '') return null;
   return (
-    <button className="fx-action-btn" title={target} onClick={run}>{label}</button>
+    <button className={buttonClass(alone)} title={target} onClick={run}>{label}</button>
   );
 }
 
@@ -96,18 +107,19 @@ function RunActivityComponent({ label = 'Run', target, record, attribute, servic
 // page is shared by every operation's apps made from it, and each operation's
 // apps have their own ids, so the button names the key and each operation's
 // definition says which app (APPS_AND_INSTANCES §2.7, step 6).
-function OpenAppComponent({ label = 'Open', target, record, services }: ActionProps) {
+function OpenAppComponent({ label = 'Open', target, record, services, alone }: ActionProps) {
   return (
-    <button className="fx-action-btn" title={target}
+    <button className={buttonClass(alone)} title={target}
       onClick={() => { if (target) services?.openAppByKey(target, anchor(record)); }}>
       {label}
     </button>
   );
 }
 
-export const RunActivity = Object.assign(RunActivityComponent, { css, schema: runSchema });
+// As a page places them; a list draws the plain ones below.
+export const RunActivity = Object.assign((props: ActionProps) => <RunActivityComponent {...props} alone />, { css, schema: runSchema });
 
-export const OpenApp = Object.assign(OpenAppComponent, {
+export const OpenApp = Object.assign((props: ActionProps) => <OpenAppComponent {...props} alone />, {
   css,
   schema: schema("Key in this app's definition holding the id of the app to open — the record goes with it"),
 });

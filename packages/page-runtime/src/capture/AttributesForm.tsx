@@ -81,6 +81,8 @@ interface Props {
     options?: { acknowledgedWarnings?: boolean; waived?: Record<string, string> }
   ) => Promise<RunActivityResult>;
   onClose: () => void;
+  /** Being submitted, or no longer: for a dialog with a close button of its own. */
+  onBusy?: (busy: boolean) => void;
 }
 
 /** Initial capture value for an attribute: multi → array, file/photo → its
@@ -90,7 +92,7 @@ function emptyValue(attr: AttributeDef): unknown {
   return '';
 }
 
-export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pageRecord, onSubmit, onClose }: Props) {
+export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pageRecord, onSubmit, onClose, onBusy }: Props) {
   const { evaluate, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker, publicAccess } = useCaptureHost();
 
   /** A `source` expression's answer, or undefined when it cannot be had. */
@@ -173,6 +175,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
   // failed run does rather than being dropped on the way in.
   /** A run is in flight — the form is inert until it answers. */
   const [busy, setBusy] = useState(false);
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
   const [submitError, setSubmitError] = useState<string | null>(() => {
     if (!seed) return null;
     const attr = activity.attributes.find((a) => a.key === seed.attribute);
@@ -465,7 +468,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
               {attr.label}
             </div>
             {attr.description && (
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{attr.description}</div>
+              <div className="afm-note" style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{attr.description}</div>
             )}
           </div>
         ) : attr.type === 'composite' ? (
@@ -491,7 +494,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
                 {attr.required && <span style={{ color: '#b91c1c' }}> *</span>}
               </label>
               {attr.can_waive && (
-                <label style={{ fontSize: 12, color: '#64748b', cursor: 'pointer', userSelect: 'none' }}>
+                <label className="afm-waive" style={{ fontSize: 12, color: '#64748b', cursor: 'pointer', userSelect: 'none' }}>
                   <input
                     type="checkbox"
                     checked={attr.key in waived}
@@ -635,7 +638,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         )}
 
         {!codeStep && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <div className="afm-actions" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           {pending ? (
             <>
               <button
@@ -814,7 +817,7 @@ function CodeDialog({ email, code, onCode, busy, error, onConfirm, onBack }: {
             {error}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        <div className="afm-actions" style={{ display: 'flex', gap: 8, marginTop: 14 }}>
           <button type="submit" disabled={busy || code.trim() === ''}
             style={{ padding: '8px 18px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy || code.trim() === '' ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {busy && <span className="afm-spinner afm-spinner--light" aria-hidden="true" />}
@@ -1091,7 +1094,7 @@ function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activi
     <div style={{ margin: '10px 0 14px', paddingLeft: 10, borderLeft: '2px solid #e2e8f0' }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: '#1f2937', marginBottom: 6 }}>{attr.label}</div>
       {attr.description && (
-        <div style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>{attr.description}</div>
+        <div className="afm-note" style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>{attr.description}</div>
       )}
       {subs.filter(isSubVisible).map(sub => {
         const key = `${attr.key}.${sub.key}`;
@@ -1103,7 +1106,7 @@ function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activi
                 {sub.required && <span style={{ color: '#b91c1c' }}> *</span>}
               </label>
               {sub.can_waive && (
-                <label style={{ fontSize: 12, color: '#64748b', cursor: 'pointer', userSelect: 'none' }}>
+                <label className="afm-waive" style={{ fontSize: 12, color: '#64748b', cursor: 'pointer', userSelect: 'none' }}>
                   <input
                     type="checkbox"
                     checked={key in waived}

@@ -28,10 +28,11 @@ It is the only item in a customer's menu, so they see the portal and no menu
 this shape; the portal is the customer's own version of it.
 
 **It is for phones first** (the user, 2026-12-30). That comes from the standard
-components learning a phone view, chosen by screen width, not from a one-off for
+components learning a phone view, chosen by the screen's size, not from a one-off for
 the portal: a separate session with its own spec, next after this step and
 **before a real customer uses the portal**. This step builds the pages from the
-components as they are, and they take the phone view when it lands.
+components as they are. **The phone view was built 2026-12-30**, with no change to
+these pages: [PHONE_VIEW](../../../docs/PHONE_VIEW.md).
 
 Not in this step: the phone view, booking (its own design session), emails to the office, a
 customer changing their name or email, the report and payment.
@@ -51,7 +52,8 @@ solution.
      since the message there says to choose from the menu.
    - Opening by itself **replaces** the address instead of adding to the
      browser's history, so Back does not land on an empty screen.
-   - **The solution's name at the top opens their one app** (agreed). Without a
+   - **The solution's name at the top opens their one app** (agreed); on a phone, the
+     organisation's. Without a
      menu, someone who opens an enquiry from a bookmark has no way to the portal:
      the page's back arrow is grey when nothing came before it.
    - "Powered by Fluxus" sits in the side panel and goes with it, as on public
@@ -222,7 +224,7 @@ role. The other two are not in the menu; the portal's lists open them.
   The inspector is still an inspector, and now a customer too.
 - Someone who is only an inspector: My Jobs opens by itself, with no menu. An
   Admin sees the menu they saw before, and nothing opens by itself.
-- From a bookmarked enquiry, the solution's name leads to the portal; the
+- From a bookmarked enquiry, the solution's name (on a phone, the organisation's) leads to the portal; the
   browser's Back never lands on an empty screen.
 - A customer whose access was removed enquires publicly and accepts: they are
   signed in to the portal again.

@@ -5,6 +5,7 @@
 
 export { createPageRuntime, type PageRuntime, type FoundActivity } from './runtime';
 export { PageRenderer, css as pageRendererCss } from './PageRenderer';
+export { PHONE, usePhone } from './phone';
 export { ComponentContainer } from './ComponentContainer';
 export { ActivityFormModal } from './ActivityFormModal';
 

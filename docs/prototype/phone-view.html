@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!-- The picture for docs/PHONE_VIEW.md: a drawing, not the app. Colours, words
+     and page contents are the real ones; the enquiries and jobs are made up. -->
+<html lang="en"><head><meta charset="utf-8"><title>Phone view — drawing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:36px 40px 44px;background:#e8ecf1;font-family:system-ui,-apple-system,sans-serif;color:#1e293b;width:1370px}
+h1{font-size:26px;margin:0 0 4px} .sub{margin:0 0 26px;color:#475569;font-size:16px}
+.row{display:flex;gap:50px;margin-bottom:40px}
+figure{margin:0;width:390px} figcaption{font-size:16px;font-weight:600;margin-bottom:10px} figcaption span{font-weight:400;color:#475569}
+.ph{position:relative;width:390px;height:720px;background:#fff;border:1px solid #94a3b8;border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.top{flex:none;height:56px;background:#1e293b;color:#f8fafc;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:17px;font-weight:600}
+.top button{height:36px;padding:0 14px;border:1px solid #475569;border-radius:6px;background:none;color:#cbd5e1;font:500 15px system-ui}
+.pg{padding:16px}
+.hd{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}
+.bk{flex:none;width:44px;height:44px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:20px;color:#334155}
+.t{font-size:24px;font-weight:700;line-height:1.25} .st{font-size:16px;font-weight:600;color:#475569;margin-top:2px}
+.lh{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px;min-height:44px} h2{font-size:18px;margin:0}
+.b{height:44px;padding:0 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:500 16px system-ui}
+.p{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}
+.c{position:relative;border:1px solid #dbe2ea;border-radius:10px;padding:12px 40px 12px 14px;margin-bottom:10px;background:#fff}
+.c.n{padding-right:14px} .c b{display:block;font-size:16px;margin-bottom:4px}
+.c div{display:flex;gap:10px;font-size:15px;line-height:1.55} .c i{font-style:normal;color:#64748b;flex:none;width:102px}
+.c::after{content:"›";position:absolute;right:15px;top:50%;transform:translateY(-54%);font-size:28px;color:#94a3b8} .c.n::after{content:none}
+.acts{display:flex;gap:10px;margin-bottom:18px} .acts .b{flex:1}
+table{width:100%;border-collapse:collapse;font-size:16px;margin-bottom:22px} td{padding:10px 10px 10px 0;border-bottom:1px solid #eef2f6;vertical-align:top;line-height:1.4} td:first-child{color:#64748b;width:38%}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .g div{aspect-ratio:1;border-radius:8px;border:1px solid #e2e8f0}
+.f1{background:linear-gradient(#bcd3ea 0 48%,#a78b6d 48% 70%,#8fae7b 70%)} .f2{background:linear-gradient(135deg,#d6cdbf 50%,#b9ab97 50%)} .f3{background:linear-gradient(#c9dcef 0 35%,#8c5f4c 35% 60%,#d9d2c6 60%)}
+.dl{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px} .x{border:none;background:none;font-size:28px;color:#64748b;width:44px;height:44px;margin-right:-10px}
+.ds{color:#64748b;font-size:15px;margin:0 0 18px;line-height:1.45}
+label{display:block;font-size:15px;color:#374151;margin-bottom:6px} label em{color:#b91c1c;font-style:normal}
+.i{height:46px;border:1px solid #d1d5db;border-radius:8px;padding:0 12px;font-size:16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px} .i.a{height:92px}
+.add{display:flex;gap:8px;margin-bottom:20px} .add div{width:104px;height:104px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center} .add .f1{background:linear-gradient(#bcd3ea 0 48%,#a78b6d 48% 70%,#8fae7b 70%)} .add span{font-size:24px;line-height:1}
+.si{padding:40px 24px} .si p{color:#475569;font-size:16px;line-height:1.5;margin:0 0 16px} .full{width:100%;height:48px} .dk{background:#0f172a;border-color:#0f172a;color:#fff;font-weight:600}
+.lk{color:#2563eb;font-size:16px;padding:12px 0;display:block}
+.body{font-size:16px;line-height:1.5;margin:10px 0 18px}
+</style></head><body>
+<h1>Phone view: a drawing for approval</h1>
+<p class="sub">The same pages and the same components as on a desktop. Enquiries and jobs are made up.</p>
+<div class="row">
+<figure><figcaption>1. Customer Portal <span>· tap a card to open it</span></figcaption><div class="ph">
+<div class="top">Trajce's Org<button>Sign out</button></div><div class="pg">
+<div class="hd" style="margin-bottom:10px"><div class="t">Customer Portal</div></div>
+<div class="lh"><h2>Enquiries</h2><button class="b p">Make an enquiry</button></div>
+<div class="c"><b>12 Banksia St, Coburg</b><div><i>Service</i>Pre-purchase inspection</div><div><i>Status</i>Quoted</div><div><i>Price</i>$450</div></div>
+<div class="c"><b>3/48 Rowan Ave, Preston</b><div><i>Service</i>Pre-purchase inspection</div><div><i>Status</i>New</div></div>
+<div class="lh" style="margin-top:14px"><h2>Jobs</h2></div>
+<div class="c"><b>J-0007</b><div><i>Address</i>9 Elm Court, Reservoir</div><div><i>Status</i>Scheduled</div><div><i>Appointment</i>14/01/2027 09:30</div></div>
+<div class="c"><b>J-0004</b><div><i>Address</i>71 Station Rd, Fawkner</div><div><i>Status</i>Accepted</div></div>
+</div></div></figure>
+<figure><figcaption>2. Customer Enquiry <span>· the whole page scrolls</span></figcaption><div class="ph">
+<div class="top">Trajce's Org<button>Sign out</button></div><div class="pg">
+<div class="hd"><button class="bk">←</button><div><div class="t">12 Banksia St, Coburg</div><div class="st">Quoted</div></div></div>
+<div class="acts"><button class="b">Accept Quote</button><button class="b">Decline Quote</button></div>
+<h2 style="margin-bottom:6px">Your enquiry</h2>
+<table><tr><td>Price<td>$450<tr><td>Service<td>Pre-purchase inspection<tr><td>Property address<td>12 Banksia St, Coburg<tr><td>Details<td>Weatherboard, about 1950. The back room has a damp smell and the floor slopes.</table>
+<h2 style="margin-bottom:12px">Photos</h2><div class="g"><div class="f1"></div><div class="f2"></div><div class="f3"></div><div class="f2"></div></div>
+</div></div></figure>
+<figure><figcaption>3. Customer Job <span>· nothing to open, so no ›</span></figcaption><div class="ph">
+<div class="top">Trajce's Org<button>Sign out</button></div><div class="pg">
+<div class="hd"><button class="bk">←</button><div class="t" style="padding-top:6px">9 Elm Court, Reservoir</div></div>
+<h2 style="margin-bottom:12px">Your job</h2>
+<div class="c n"><b>J-0007</b><div><i>Status</i>Scheduled</div><div><i>Appointment</i>14/01/2027 09:30</div></div>
+</div></div></figure>
+</div>
+<div class="row" style="margin-bottom:0">
+<figure><figcaption>4. An activity's form <span>· fills the screen</span></figcaption><div class="ph"><div class="pg">
+<div class="dl"><div class="t" style="font-size:20px">Make an Enquiry</div><button class="x">×</button></div>
+<p class="ds">Tell us about the property and we will email you a quote.</p>
+<label>Service <em>*</em></label><div class="i">Pre-purchase inspection <span style="color:#64748b">▾</span></div>
+<label>Address <em>*</em></label><div class="i">12 Banksia St, Coburg</div>
+<label>Details</label><div class="i a"></div>
+<label>Photos</label><div class="add"><div class="f1"></div><div><span>📷</span>Take photo</div><div><span>🖼</span>Choose photos</div></div>
+<div class="acts"><button class="b p">Submit</button><button class="b">Cancel</button></div>
+</div></div></figure>
+<figure><figcaption>5. Sign in with a code</figcaption><div class="ph"><div class="si">
+<div class="t" style="margin-bottom:12px">Sign in</div>
+<p>We have emailed a code to sam@example.com. Enter it to sign in. It works for 5 minutes.</p>
+<div class="i" style="font-size:20px;letter-spacing:4px">482 915</div><button class="b full dk">Confirm</button>
+<p style="margin:20px 0 6px">If no code arrives, check your junk folder, or this email may not have access.</p>
+<span class="lk">Send a new code</span><span class="lk">Use another email</span>
+</div></div></figure>
+<figure><figcaption>6. The public enquiry page <span>· no sign-in</span></figcaption><div class="ph">
+<div class="top">Trajce's Org</div><div class="pg">
+<div class="t">Make an enquiry</div>
+<div class="body">Tell us about the property you would like inspected. When you send the form, we email you a code to confirm your email address, then a link to your enquiry. Use the link to see your quote and accept or decline it.</div>
+<button class="b full">Make an enquiry</button>
+</div></div></figure>
+</div>
+</body></html>

@@ -3,17 +3,20 @@
 // `?app=<id>` with no operation named, or about a visitor's record from a
 // magic link (MagicLink.tsx).
 
+import { usePhone } from '@fluxus/page-runtime';
 import { client } from '../host';
 import { PageView } from './PageView';
 
 export function PublicApp({ recordId }: { recordId?: string }) {
   const app = client.apps[0];
+  const phone = usePhone();
   return (
     <div className="app">
-      <header className="app-header">
-        <span className="app-title">{client.solutionName}</span>
+      <header className={phone ? 'app-header app-header--no-menu' : 'app-header'}>
+        {/* On a phone, the business and nothing else (docs/PHONE_VIEW.md §7). */}
+        <span className="app-title">{phone ? client.orgName : client.solutionName}</span>
         <span style={{ flex: 1 }} />
-        <span className="op-chip" title="Operation">{client.operationName}</span>
+        {!phone && <span className="op-chip" title="Operation">{client.operationName}</span>}
       </header>
       <div className="app-body">
         <main className="content">

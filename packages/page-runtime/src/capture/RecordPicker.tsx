@@ -174,7 +174,7 @@ export function SearchRecordPicker({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Select a record" style={overlayStyle}>
-      <div style={panelStyle}>
+      <div className="afm-picker" style={panelStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <input
             type="text"

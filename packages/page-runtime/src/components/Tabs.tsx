@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from 'react';
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 import type { PageServiceHandlers } from '../pageHost';
 
 const MODES: readonly string[] = ['scroll', 'switch'];
@@ -55,6 +56,7 @@ const css = `
   .tb-tab { padding: 8px 12px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: #475569; font-size: 0.85rem; font-weight: 600; font-family: inherit; cursor: pointer; white-space: nowrap; }
   .tb-tab:hover { color: #1e293b; }
   .tb-tab--on { color: #2563eb; border-bottom-color: #2563eb; }
+  @media ${PHONE} { .tb-tab { min-height: 44px; font-size: 1rem; } }
 `;
 
 // The tabs themselves come from the page's slots, not from here.

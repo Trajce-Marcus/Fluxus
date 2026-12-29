@@ -6,13 +6,15 @@
 // **Back is the host's history**, reached through `services` exactly as the
 // Open button reaches `openApp`: in the Runtime app it is the browser's Back,
 // the same step. On the first page opened there is nothing to go back to, and
-// the arrow shows greyed rather than vanishing, so the header does not shift.
+// the arrow shows greyed rather than vanishing, so the header does not shift —
+// except on a phone, where its room is worth more (docs/PHONE_VIEW.md §5).
 //
 // The title and subtitle may carry `{{ }}` holes — `Shift Report {{
 // context.record.report_no }}` — filled by the host before this sees them, as
 // for `Text`.
 
 import type { PropSchema } from '../manifest';
+import { PHONE } from '../phone';
 import type { PageServiceHandlers } from '../pageHost';
 
 interface PageHeaderProps {
@@ -50,6 +52,12 @@ const css = `
   .phd-text { min-width: 0; overflow-wrap: anywhere; }
   .phd-title { font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
   .phd-subtitle { font-size: 0.9rem; font-weight: 600; line-height: 1.35; color: #475569; margin-top: 2px; }
+  @media ${PHONE} {
+    .phd-back { width: 44px; height: 44px; margin-top: 0; border-radius: 8px; font-size: 1.25rem; }
+    .phd-back:disabled { display: none; }
+    .phd-text { align-self: center; }
+    .phd-subtitle { font-size: 1rem; }
+  }
 `;
 
 const schema: PropSchema[] = [
