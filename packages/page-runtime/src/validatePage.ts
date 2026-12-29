@@ -115,7 +115,7 @@ export function validatePage(host: PageValidationHost, def: PageDef): PageFindin
       // to access control and show conditions, not to whether an author got
       // round to the wiring — so an unwired one is a control that reports an
       // error when used. Said here, where it can still be wired.
-      if (prop.kind === 'callback' && !(prop.name in config.callbacks)) {
+      if (prop.kind === 'callback' && !prop.silentUnwired && !(prop.name in config.callbacks)) {
         note(
           findings,
           where(`callback '${prop.name}'`),

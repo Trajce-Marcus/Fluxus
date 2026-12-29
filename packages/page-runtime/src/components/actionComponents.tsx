@@ -19,7 +19,7 @@ import type { PropSchema } from '../manifest';
 import type { PageServiceHandlers } from '../pageHost';
 
 export interface ActionProps {
-  /** What the button says. */
+  /** What the button says. `RunActivity`: blank draws no button. */
   label?: string;
   /**
    * What this component acts on: the activity id (`RunActivity`), or the key
@@ -67,8 +67,12 @@ const schema = (what: string): PropSchema[] => [
 ];
 
 const runSchema: PropSchema[] = [
-  ...schema('Activity id to run — the record anchors it, or fills the attribute below'),
+  { name: 'label',  kind: 'static-config', type: 'string', required: false, description: 'What the button says — blank for no button' },
+  ...schema('Activity id to run — the record anchors it, or fills the attribute below').filter((p) => p.name !== 'label'),
   { name: 'attribute', kind: 'static-config', type: 'string', required: false, description: 'Activity attribute the record fills — needed when the activity is a CREATE, which takes no anchor' },
+  // Run by ComponentContainer, which is what learns that the activity is done;
+  // the button itself never hears.
+  { name: 'onDone', kind: 'callback', type: 'function', required: false, silentUnwired: true, description: 'The activity is done — emits its id' },
 ];
 
 function RunActivityComponent({ label = 'Run', target, record, attribute, services }: ActionProps) {
@@ -80,6 +84,9 @@ function RunActivityComponent({ label = 'Run', target, record, attribute, servic
     const seed = attribute && id ? { attribute, records: [id] } : undefined;
     services?.runActivity(target, id, seed);
   };
+  // Blank draws none, as RecordList's `newLabel` does — how a page takes the
+  // button away, e.g. from a form already sent.
+  if (label.trim() === '') return null;
   return (
     <button className="fx-action-btn" title={target} onClick={run}>{label}</button>
   );

@@ -14,7 +14,7 @@ import { SearchRecordPicker } from './RecordPicker';
 import { Turnstile } from './Turnstile';
 import { isSessionEnded } from './publicAccess';
 import type { RecordPickerCandidate, RecordPickerProps } from './host';
-import { attributeFieldRef } from '@fluxus/engine';
+import { ACCESS_EMAIL, attributeFieldRef } from '@fluxus/engine';
 import { contextFilledKeys, seedValue } from './seed';
 import type { AttributeSeed } from '../pageHost';
 
@@ -598,7 +598,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         ))}
         </fieldset>
 
-        {submitError && (
+        {submitError && !codeStep && (
           <div style={{
             marginBottom: 10,
             padding: '8px 12px',
@@ -634,28 +634,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           <Turnstile key={captchaRound} siteKey={publicAccess.captchaSiteKey} onToken={setCaptchaToken} />
         )}
 
-        {codeStep ? (
-          // The code step (PUBLIC_ACCESS §8.1): the page always says a code
-          // was sent — whether one was is not the page's to tell.
-          <div style={{ marginTop: 4 }}>
-            <p style={{ fontSize: 13, color: '#374151', margin: '0 0 8px' }}>
-              We have emailed you a code. Enter it to confirm your email address — it works once, within 10 minutes.
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code"
-                placeholder="Code" aria-label="Code" style={{ ...plainInputStyle, width: 140 }} />
-              <button type="button" disabled={busy || code.trim() === ''} onClick={() => void confirmCode()}
-                style={{ padding: '7px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.8 : 1, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                {busy && <span className="afm-spinner afm-spinner--light" aria-hidden="true" />}
-                {busy ? 'Working…' : 'Confirm'}
-              </button>
-              <button type="button" disabled={busy} onClick={() => { setCodeStep(null); setSubmitError(null); }}
-                style={{ padding: '7px 16px', background: '#fff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 4, fontSize: 13, cursor: 'pointer' }}>
-                Send a new code
-              </button>
-            </div>
-          </div>
-        ) : (
+        {!codeStep && (
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           {pending ? (
             <>
@@ -700,6 +679,18 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         </div>
         )}
       </form>
+
+      {codeStep && (
+        <CodeDialog
+          email={String(codeStep.captured[ACCESS_EMAIL] ?? '')}
+          code={code}
+          onCode={setCode}
+          busy={busy}
+          error={submitError}
+          onConfirm={() => void confirmCode()}
+          onBack={() => { setCodeStep(null); setSubmitError(null); }}
+        />
+      )}
 
       {openPickerFor && (() => {
         const attr = activity.attributes.find(a => a.key === openPickerFor)!;
@@ -766,6 +757,78 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           />
         );
       })()}
+    </div>
+  );
+}
+
+// ── The code step (PUBLIC_ACCESS §8.1) ─────────────────────────────────────────
+// A dialog of its own over the form (2026-12-29, the user's call: as a line
+// under the form's fields it was easy to miss). The form stays underneath with
+// everything typed, and Back returns to it — submitting again is what sends a
+// new code, since each one needs a fresh Turnstile check. It always says a code
+// was sent; whether one was is not the page's to tell.
+
+function CodeDialog({ email, code, onCode, busy, error, onConfirm, onBack }: {
+  email: string;
+  code: string;
+  onCode: (code: string) => void;
+  busy: boolean;
+  error: string | null;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  // Escape goes back to the form. Caught before the form's own dialog hears
+  // it, which would close and lose everything typed.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (!busy) onBack();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [busy, onBack]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Check your email"
+      style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}
+    >
+      <form
+        onSubmit={(e) => { e.preventDefault(); if (!busy && code.trim() !== '') onConfirm(); }}
+        style={{ background: '#fff', borderRadius: 8, padding: 24, width: 380, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box', boxShadow: '0 12px 40px rgba(0,0,0,0.25)' }}
+      >
+        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>Check your email</div>
+        <p style={{ fontSize: 14, color: '#374151', lineHeight: 1.5, margin: '0 0 8px' }}>
+          We have emailed a code to {email ? <strong>{email}</strong> : 'you'}. Enter it here to confirm the address is yours.
+        </p>
+        <p style={{ fontSize: 14, color: '#374151', lineHeight: 1.5, margin: '0 0 14px' }}>
+          <strong>Your form is not sent until you do.</strong> The code works once, within 10 minutes.
+        </p>
+        <input value={code} onChange={(e) => onCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" autoFocus
+          placeholder="Code" aria-label="Code" style={{ ...plainInputStyle, fontSize: 18, padding: '10px 12px' }} />
+        {error && (
+          <div role="alert" style={{ marginTop: 10, padding: '8px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, color: '#b91c1c', fontSize: 13 }}>
+            {error}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+          <button type="submit" disabled={busy || code.trim() === ''}
+            style={{ padding: '8px 18px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy || code.trim() === '' ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            {busy && <span className="afm-spinner afm-spinner--light" aria-hidden="true" />}
+            {busy ? 'Working…' : 'Confirm'}
+          </button>
+          <button type="button" disabled={busy} onClick={onBack}
+            style={{ padding: '8px 18px', background: '#fff', color: '#374151', border: '1px solid #d1d5db', borderRadius: 4, fontSize: 14, cursor: busy ? 'default' : 'pointer' }}>
+            Back
+          </button>
+        </div>
+        <p style={{ fontSize: 12, color: '#64748b', lineHeight: 1.5, margin: '12px 0 0' }}>
+          No code? Check your junk folder, or go back and submit again for a new one.
+        </p>
+      </form>
     </div>
   );
 }

@@ -39,6 +39,11 @@ export interface PropSchema {
    * default, because a page may have been written before the list existed.
    */
   choices?: readonly string[];
+  /**
+   * For a `callback` — it reports something rather than driving a control, so
+   * leaving it unwired is ordinary and `validatePage` says nothing about it.
+   */
+  silentUnwired?: boolean;
 }
 
 export interface ComponentManifest {

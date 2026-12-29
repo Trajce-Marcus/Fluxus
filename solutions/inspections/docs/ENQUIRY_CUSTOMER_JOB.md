@@ -9,6 +9,12 @@ the user's rulings; this says exactly what changes. It is configuration only:
 the model, pages, apps and menu of the solution `inspections` and its operation
 `inspections-dev`. No platform code.
 
+**Changed the same day, after the user tried it in a browser** — [SPEC](SPEC.md)
+is the current design, and what follows is as first built: a required Service on
+both enquiry forms, which becomes the job's type; a Customer page; the public
+page says what happens next once the form is sent, and no longer offers another
+enquiry; the code is asked for in its own dialog (the platform's).
+
 ## 1. What it does
 
 - The quote record goes; the enquiry holds its price.

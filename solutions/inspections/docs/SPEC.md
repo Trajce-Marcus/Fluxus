@@ -39,7 +39,7 @@ when they come, are separate records under the job.
 
 | Job type | Client | Who may inspect | This spec |
 | --- | --- | --- | --- |
-| Pre-Purchase Inspection | the buyer | anyone — no licence needed | **yes** |
+| Pre-purchase inspection | the buyer | anyone — no licence needed | **yes** |
 | Mandatory Stage Inspection | the building surveyor | a registered inspector | later |
 | Independent Stage Inspection | the owner | a registered inspector | later |
 
@@ -122,7 +122,8 @@ property's, not the customer's, and its enquiry reference.
 
 **Enquiries** and **Enquiry** as now, with the quote on the enquiry itself and
 the decline reason. **Customers** is new, Admin only: a list (name, email,
-status) with the activity that changes the status. The **Job** page stays the
+status) with the activity that changes the status; each opens a **Customer**
+page with their enquiries and jobs. The **Job** page stays the
 office's, showing the quote from the enquiry.
 
 ### The inspector's job page
@@ -214,7 +215,10 @@ changes and what that touches.
    [ENQUIRY_CUSTOMER_JOB](ENQUIRY_CUSTOMER_JOB.md).
 2. **The platform work** above.
 3. **The portal** — the Customer role and pages, the login at Accept Quote, the
-   move to the portal and the acceptance email.
+   move to the portal and the acceptance email. The public page's words after
+   accepting change with it, to say check your email for how to get into your
+   customer portal and your job (the user, 2026-12-29); until the email exists
+   the page must not promise it.
 4. **Booking by the customer** — designed in its own session first.
 
 In step 1 **all test jobs, area inspections, findings, enquiries and quotes were
@@ -229,6 +233,9 @@ for `rt_quotes`, can go on the job once inspectors have their own page.
   address is kept is not settled. Until then the office watches the Enquiries
   list.
 - Changing a customer's email, which is also their login.
+- **Looking up an address as it is typed**, on the enquiry form. Wanted if it
+  was simple (the user, 2026-12-29), and it is not: it needs an outside address
+  service, with an account, a cost, and every address typed sent to it.
 
 ## The enquiry
 
@@ -452,6 +459,7 @@ name, email, start date and finish date.
 | --- | --- | --- |
 | `customer_name` | text | as typed on the enquiry |
 | `customer_email` | text | from the public form, the confirmed `access_email` |
+| `service` | text (pick list) | what they are asking for; one choice so far, "Pre-purchase inspection". Becomes the job's type. Blank on enquiries before 2026-12-29's change |
 | `address` | text | |
 | `details` | text, multiline | |
 | `photos` | photo, multi | from the public form |
@@ -475,7 +483,7 @@ so that inspectors were not sent it; now they have their own job page.
 | --- | --- | --- |
 | `enquiry` | ref → `rt_enquiries` | (2026-12-29); the price is read from it |
 | `job_no` | text | **J-0001**, J-0002… set by Accept Quote's hook (by Create's, 2026-10-11, until 2026-12-29), never typed or edited; jobs created before it were numbered directly in the database, in creation order |
-| `job_type` | text | always "Pre-Purchase Inspection" for now — set by Accept Quote's hook |
+| `job_type` | text | the enquiry's service, "Pre-purchase inspection" if it has none — set by Accept Quote's hook |
 | `status` | text | see *The job's life* |
 | `customer` | ref → `rt_customers` | (2026-12-29) their name and email are read from it; Part 2 emails them at it |
 | `address` | text | |
@@ -591,8 +599,8 @@ the way existing solutions do it.
 
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
-| `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, address (required); details, photos | no record — the public page | New |
-| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, address (required); details, notes | no record — the Enquiries page | New |
+| `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, service, address (required); details, photos | no record — the public page | New |
+| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, service, address (required); details, notes | no record — the Enquiries page | New |
 | `act_quote_enquiries` | Quote | UPDATE | quoted amount (required), quote notes | New; an Admin | Quoted |
 | `act_requote_enquiries` | Requote | UPDATE | the same | Quoted; an Admin | Quoted |
 | `act_accept_enquiries` | Accept Quote | UPDATE | — | Quoted; an Admin, or the customer from their link | Accepted |
@@ -618,6 +626,7 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 | `act_deactivate_customers` | Deactivate Customer | UPDATE | Active; an Admin | Inactive |
 | `act_reactivate_customers` | Reactivate Customer | UPDATE | Inactive; an Admin | Active |
 | `act_list_customers` | — | GET | — | — |
+| `act_get_customer_page` | — | GET | — | — (the Customer page: the customer, their enquiries and their jobs) |
 
 ### `wf_jobs`
 
@@ -783,12 +792,18 @@ row opens the Enquiry page.
 actions, and its job once there is one, which opens the Job page.
 
 **Online Enquiry** (2026-12-29, public) — one page for both visits. From its
-public address: an introduction and the Make an enquiry button. From the
-customer's link: the status, price, what they sent, their photos, and Accept
-Quote and Decline Quote while it is quoted.
+public address: an introduction and the Make an enquiry button; once the form is
+sent, the button goes and the page says to close the window and check their
+email for the link, and what the one-time code is for. From the customer's link:
+the status, price, what they sent, their photos, and Accept Quote and Decline
+Quote while it is quoted — no button for another enquiry (the user, 2026-12-29).
 
 **Customers** (2026-12-29, Admin) — list (name, email, status), with Deactivate
-and Reactivate on each row.
+and Reactivate on each row. A row opens the Customer page.
+
+**Customer** (2026-12-29, Admin) — the customer and their actions, then their
+enquiries and their jobs, newest first; each opens its own page. An enquiry shows
+here once it is linked to the customer (*The enquiry*, 3).
 
 **My Jobs** and **Inspector Job** (2026-12-29, Inspector) — the jobs assigned to
 the person signed in, and one of them: the Job page below without the Quote tab,

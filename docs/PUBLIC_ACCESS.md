@@ -355,9 +355,11 @@ The session's row gives the app and, once the enquiry exists, the record.
    an operation user — emails "not available" and makes none. It always
    answers a `publicAccessId` (§12): a made-up one when no row was made.
    Nothing runs, nothing is saved.
-2. The page asks for the code — in the capture form, which holds the form and
-   the files (`AttributesForm.tsx`); the code box and the Turnstile widget are
-   page-runtime's.
+2. The page asks for the code — in a dialog of its own over the capture form,
+   which holds the form and the files (`AttributesForm.tsx`; a line under the
+   form's fields until 2026-12-29, too easy to miss). Back, or Escape, returns
+   to the form; submitting again sends a new code. The dialog and the Turnstile
+   widget are page-runtime's.
 3. The visitor enters it: `publicAccess.openPage({ publicAccessId, code })`. A
    wrong code, an expired one or a made-up id all get the same answer; tries
    count on real rows, each before the code is compared. Right → the session

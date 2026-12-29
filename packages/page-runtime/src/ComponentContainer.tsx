@@ -1,4 +1,4 @@
-import { useState, useEffect, createElement, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, createElement, useCallback, useMemo } from 'react';
 import { APPS_RECORD_TYPE, RecordAccessDeniedError, type ActivityDef, type RecordInstance, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { ComponentManifest } from './manifest';
 import type { SlotConfig } from './pageDef';
@@ -84,6 +84,11 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   useEffect(() => () => onLoadingChange?.(slotId, false), // eslint-disable-line react-hooks/exhaustive-deps
   []);
 
+  // The slot's `onDone` script (RunActivity), run once an activity launched
+  // here is done. A ref because the script's services include launching
+  // activities, which is itself built on the run below.
+  const activityDone = useRef<(activityId: string) => void>(() => {});
+
   // Runs the pipeline server-side (the client refreshes the snapshot after).
   // A run that lands tells the page, which bumps the tick every component
   // reads — how an activity's outcome reaches the page's dynamic props.
@@ -104,7 +109,10 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
       waived: options?.waived,
       acknowledgedWarnings: options?.acknowledgedWarnings,
     });
-    if (result.status === 'done') onActivityRun();
+    if (result.status === 'done') {
+      onActivityRun();
+      activityDone.current(activity.id);
+    }
     return result;
   }, [runtime, onActivityRun]);
 
@@ -277,6 +285,18 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     selectTab: tabs.select,
     watchTabs: tabs.watch,
   }), [onContextChange, launchActivity, openApp, openAppByKey, listActivities, runtime, tabs]);
+
+  activityDone.current = (activityId) => {
+    const source = config.callbacks.onDone;
+    if (!source) return;
+    // The activity is saved by now, so a script that fails goes to the page's
+    // banner — thrown, the form would show it as the activity having failed.
+    try {
+      runtime.runCallback(source, packCallbackData(activityId), pageCtx, serviceHandlers);
+    } catch (err) {
+      onError(err instanceof Error ? err : new Error(String(err)), manifest.name);
+    }
+  };
 
   // Re-evaluate dynamic-prop expressions whenever the page context changes or
   // an activity run completes. Expressions are opaque (ruled: ctx.page.* is
