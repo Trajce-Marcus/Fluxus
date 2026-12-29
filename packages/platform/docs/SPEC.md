@@ -35,6 +35,10 @@ env is already outside the request path, which is the only property the first
 row of any tier needs. Platform admins are a handful of our own people, so the
 audit trail and lifecycle a table would buy has nothing yet to record.
 
+**Signing in** (2026-12-29, docs/CODE_SIGN_IN.md §4): email and password, and
+*Set your password* — a first one, or a forgotten one — with an emailed code. An
+address on the list is enough for the server to make the account.
+
 `isPlatformAdmin` is the single seam. Swapping it for a table later touches no
 caller.
 

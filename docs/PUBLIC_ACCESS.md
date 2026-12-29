@@ -221,7 +221,7 @@ then load each app's model when it opens, not one model at sign-in. That is
 its own short spec, after this build.
 
 **C. Sign-in links** — *replaced 2026-12-29 by sign-in with an emailed one-time
-code, which Neon Auth supports; not built (BLUEPRINT, Access).* Was: whether Neon Auth offers emailed sign-in links. Not
+code, which Neon Auth supports; [CODE_SIGN_IN](CODE_SIGN_IN.md), built the same day.* Was: whether Neon Auth offers emailed sign-in links. Not
 checked. Affects Part 6 only: until then a visitor made a user signs in the
 way users do today.
 
@@ -519,7 +519,8 @@ Made while building Part 3 (check these): the "not available" email
 (wording OK'd by the user: name the activity, not "form", and keep it short)
 — subject "Please sign in instead", body "Your email address was just entered
 in <activity name> of <operation>. As a user of <operation>, please sign in
-and use your apps instead. If this was not you, ignore this email." (from a
+and use your apps instead. If this was not you, ignore this email." (since
+CODE_SIGN_IN §5 it also holds the operation's code sign-in address; from a
 magic link, the app's name stands in for the activity's);
 the code is 6 digits, its email "Your code is 123456. Enter it on the page to
 confirm your email address. It works once, within 10 minutes. If you did not

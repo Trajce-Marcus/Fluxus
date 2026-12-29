@@ -7,12 +7,19 @@
 // Public user. No guard on which: a deliberate exception to the admin tiers
 // (gates.ts); hook authors are trusted. Everything is written in the
 // activity's transaction, so a failed activity adds nobody.
+//
+// `services.users.signInLink()` (CODE_SIGN_IN §6): where that person then
+// signs in with an emailed code — the operation the script runs in, so the
+// script names none. An effect, though it changes nothing: as a read, a model
+// save would accept it in a form's conditions, which the browser runs, where
+// there is no such service.
 
 import { and, eq, gt } from 'drizzle-orm';
 import type { ServiceModuleDef } from '@fluxus/dsl';
 import { PUBLIC_ROLE, type RunHandle, type SolutionModel } from '@fluxus/engine';
 import type { DbOrTx } from '../db/client';
 import { publicAccess } from '../db/schema';
+import { codeSignInAddress, readRuntimeUrl } from '../runtimeUrl';
 import { addOpUser, emailAddress, getUser, inviteUser, normaliseEmail, putUserRoles } from '../users';
 
 export interface UsersServiceDeps {
@@ -22,14 +29,17 @@ export interface UsersServiceDeps {
   model: SolutionModel;
   /** The activity's connection — its transaction. */
   connection: () => DbOrTx;
+  /** The Runtime's address, as the context has it (`readRuntimeUrl`). */
+  runtimeUrl?: string | null;
 }
 
 const LABEL = 'services.users.add';
+const LINK_LABEL = 'services.users.signInLink';
 
 export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
   return {
     name: 'users',
-    description: 'Users: add a person to this operation.',
+    description: 'Users: add a person to this operation, and where they sign in.',
     functions: {
       add: {
         params: ['user'],
@@ -40,6 +50,13 @@ export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
         mapKeys: { required: ['email', 'roleIds'], optional: ['name'] },
         takesRun: true,
         fn: (user, activity) => add(deps, user, activity as RunHandle | undefined),
+      },
+      signInLink: {
+        params: [],
+        description: 'The address where a user of this operation signs in with a code emailed to them, for an email. Call it in the after hook, without queue.',
+        kind: 'effect',
+        neverQueued: `${LINK_LABEL} answers an address — call it without queue`,
+        fn: () => codeSignInAddress(readRuntimeUrl(deps.runtimeUrl), deps.operationId),
       },
     },
   };

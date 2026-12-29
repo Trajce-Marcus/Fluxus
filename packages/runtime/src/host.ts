@@ -136,8 +136,34 @@ export async function initPublicHost(appId: string): Promise<boolean> {
   if (!opened) return false;
   // The session a right code starts is kept for this tab (§7.4).
   opened.onSession = (session) => keep(appId, session);
+  toCodeSignIn(opened, appId);
   hostPublic(opened);
   return true;
+}
+
+// ── From the public page to signing in (CODE_SIGN_IN §5) ─────────────────────
+
+const NEW_USER = 'new-user';
+
+/** An activity on a public page made its visitor a user: their session is over,
+ *  and they sign in with a code. The page is replaced, so Back does not return
+ *  to one that can read nothing; their email goes by this tab's storage, never
+ *  in the address. `of` is what their session was kept under. */
+function toCodeSignIn(opened: FluxusClient, of: string): void {
+  opened.onBecameUser = (email) => {
+    keep(of, null);
+    keep(NEW_USER, { email });
+    const to = new URLSearchParams({ operation: opened.operationId, 'sign-in': 'code' });
+    window.location.replace(`${window.location.pathname}?${to}`);
+  };
+}
+
+/** The email of the visitor just made a user, once: a reload must not send
+ *  them another code. */
+export function takeNewUser(): string | null {
+  const email = kept<{ email: string }>(NEW_USER)?.email ?? null;
+  keep(NEW_USER, null);
+  return email;
 }
 
 export const captchaSiteKey: string | null = import.meta.env.VITE_FLUXUS_TURNSTILE_SITE_KEY ?? null;
@@ -172,6 +198,7 @@ export async function openKeptMagicLink(key: string): Promise<string | null> {
   const opened = await FluxusClient.openPublic({ url: import.meta.env.VITE_FLUXUS_API_URL, appId: link.appId });
   if (!opened) return null;
   opened.setLinkSession(link.token);
+  toCodeSignIn(opened, key);
   hostPublic(opened);
   return link.recordId;
 }
@@ -185,7 +212,10 @@ export async function confirmMagicLink(key: string, publicAccessId: string, code
   const link = await FluxusClient.openMagicLink({ url: import.meta.env.VITE_FLUXUS_API_URL, key, publicAccessId, code });
   keep(key, { appId: link.client.apps[0].id, recordId: link.recordId, token: link.accessToken } satisfies KeptLink);
   if (pageOpen) client.setLinkSession(link.accessToken);
-  else hostPublic(link.client);
+  else {
+    toCodeSignIn(link.client, key);
+    hostPublic(link.client);
+  }
   return link.recordId;
 }
 

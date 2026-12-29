@@ -19,6 +19,9 @@ in git history.*
 - Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md),
   GETs filtered at the source since 2026-12-27.
 - Public access — [PUBLIC_ACCESS](PUBLIC_ACCESS.md): built (2026-12-28/29).
+- Signing in with a code, and accounts made by the platform —
+  [CODE_SIGN_IN](CODE_SIGN_IN.md): built 2026-12-29, a real code sign-in works;
+  sign-up still to be turned off at Neon, and a cold test to do.
   Before it goes live: sign-in with a one-time code and proof of email on password accounts (§4 C), rate limits (§4 D), and
   Amazon SES production access with a domain of ours (DEPLOYMENT *Amazon SES*)
   — until then codes and links reach only addresses verified in SES.

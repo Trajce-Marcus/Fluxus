@@ -238,6 +238,12 @@ body {
   cursor: pointer;
 }
 
+.link-code-again + .link-code-again { margin-left: 16px; }
+.link-code p.link-code-hint { margin: 12px 0 0; }
+
+.link-code input.link-code-email { width: 100%; box-sizing: border-box; }
+.link-code input.link-code-email + button[type='submit'] { margin: 12px 0 0; }
+
 .link-code-over {
   position: fixed;
   inset: 0;

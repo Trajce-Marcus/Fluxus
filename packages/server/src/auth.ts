@@ -11,7 +11,7 @@
 // the auth URL's origin, ~15-minute expiry; clients mint tokens with
 // `authClient.token()` (@neondatabase/neon-js).
 
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { and, eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { DEMO_USER, type ContextUser } from '@fluxus/engine';
@@ -137,7 +137,11 @@ export function isPlatformAdmin(email: string | null | undefined, env?: Record<s
   return key ? platformAdmins(env).has(key) : false;
 }
 
-export function createAuth(env: Record<string, string | undefined> = process.env): Auth {
+/** What an account whose email is not proven is told (CODE_SIGN_IN §4). */
+export const UNPROVEN_EMAIL = 'Set your password first, to confirm your email address';
+
+/** `keys` — the provider's published ones when absent; tests pass their own. */
+export function createAuth(env: Record<string, string | undefined> = process.env, keys?: JWTVerifyGetKey): Auth {
   // NEON_AUTH_URL per Neon's backend guides; NEON_AUTH_BASE_URL is the name
   // their Next.js SDK docs use — accept both, one meaning.
   const baseUrl = env.NEON_AUTH_URL ?? env.NEON_AUTH_BASE_URL;
@@ -147,7 +151,7 @@ export function createAuth(env: Record<string, string | undefined> = process.env
 
   // createRemoteJWKSet caches keys and refetches on unknown-kid — the "cached
   // JWKS" of §0.2; one instance for the process lifetime.
-  const jwks = createRemoteJWKSet(new URL(`${baseUrl.replace(/\/$/, '')}/.well-known/jwks.json`));
+  const jwks = keys ?? createRemoteJWKSet(new URL(`${baseUrl.replace(/\/$/, '')}/.well-known/jwks.json`));
   const issuer = new URL(baseUrl).origin;
 
   return {
@@ -168,6 +172,10 @@ export function createAuth(env: Record<string, string | undefined> = process.env
       if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
         throw unauthorized('Session token has no subject');
       }
+      // Whoever holds this account has not shown the email is theirs, and
+      // every grant is keyed on the email (CODE_SIGN_IN §4). A token that does
+      // not say counts as not proven.
+      if (payload.emailVerified !== true) throw unauthorized(UNPROVEN_EMAIL);
       // Better Auth JWTs carry the user object as claims; be defensive about
       // optional fields — the id is the only thing enforcement hangs off.
       const email = typeof payload.email === 'string' ? payload.email : null;

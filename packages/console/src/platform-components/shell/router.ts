@@ -36,7 +36,7 @@ function currentRoute(): Route {
 }
 
 /** The leaving section's veto (dirty-draft confirm). */
-function canLeaveCurrent(): boolean {
+export function canLeaveCurrent(): boolean {
   const s = shellStore.get();
   const section = sectionsForScope(s.solutionId !== null).find((x) => x.id === s.activeSection);
   return section?.canLeave?.() ?? true;

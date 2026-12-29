@@ -186,13 +186,15 @@ export async function loadOperationHost(
    *  links, and the converter — DocRaptor from the environment unless given.
    *  What `services.notify.email` needs (EMAIL_SERVICE 1.4): the sender — SES
    *  from the environment unless given — and the request's `waitUntil`; and
-   *  for `services.notify.sms` (SMS_SERVICE 2.4), AWS SMS likewise. */
+   *  for `services.notify.sms` (SMS_SERVICE 2.4), AWS SMS likewise. And the
+   *  Runtime's address, for `services.users.signInLink` (CODE_SIGN_IN §6). */
   extras: {
     blob?: BlobStore;
     pdfConverter?: PdfConverter | null;
     emailSender?: EmailSender | null;
     smsSender?: SmsSender | null;
     waitUntil?: (promise: Promise<unknown>) => void;
+    runtimeUrl?: string | null;
   } = {},
 ): Promise<OperationHost> {
   return withSpan('host_load', operationId, async () => {
@@ -229,7 +231,7 @@ export async function loadOperationHost(
       waitUntil: extras.waitUntil,
     }));
     // services.users (PUBLIC_ACCESS §11): written on the activity's transaction.
-    const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection });
+    const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection, runtimeUrl: extras.runtimeUrl });
     const services = withSafeFailures([notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files, people]);
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {

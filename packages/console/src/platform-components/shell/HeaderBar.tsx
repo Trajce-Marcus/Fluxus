@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useShellState } from './useShellState';
 import { shellStore } from './store';
-import { exitToWorkspace, openSolutionScoped } from './router';
-import { authConfigured, consoleClient, currentSession, openSolution } from '../../sdm-runtime/engine';
+import { exitToWorkspace, openSolutionScoped, canLeaveCurrent } from './router';
+import { authConfigured, consoleClient, currentSession, openSolution, signOut } from '../../sdm-runtime/engine';
 
 function SolutionCrumb({ solutionId, solutionName }: { solutionId: string; solutionName: string | null }) {
   const [open, setOpen] = useState(false);
@@ -87,6 +87,8 @@ function Identity() {
     <div className="header-identity" title={name ? `${name} · ${email}` : email}>
       <span className="header-identity-avatar" aria-hidden="true">{initial}</span>
       <span className="header-identity-label">{label}</span>
+      {/* Unsaved work is asked about first, as on leaving a section. */}
+      <button className="header-signout" onClick={() => { if (canLeaveCurrent()) void signOut(); }}>Sign out</button>
     </div>
   );
 }
@@ -188,6 +190,19 @@ export const css = `
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .header-signout {
+    padding: 3px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .header-signout:hover { color: var(--color-text); }
   .header-identity-demo {
     font-size: 0.75rem;
     color: var(--color-text-muted);

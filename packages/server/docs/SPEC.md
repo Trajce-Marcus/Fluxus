@@ -127,6 +127,9 @@ src/db/client.ts       — driver selection (DATABASE_URL → node-postgres/Neon
 src/auth.ts            — bearer-JWT verification against Neon Auth's JWKS
                          (jose), env-driven posture, the two-lookup
                          roles-resolver seam (stubbed)
+src/users/account.ts   — the sign-in provider's account for a person who was added
+                         (`neon_auth."user"`; the only place we write there)
+src/runtimeUrl.ts      — the Runtime's address, checked; the code sign-in address
 src/databaseStore.ts   — DatabaseStore: reads on demand, writes through, the
                          run's transaction + hook savepoints, the one-statement
                          entry append (+ reporting rows, attachments flip), record
@@ -947,10 +950,25 @@ rev 6 §0). What the server implements:
   `anonymous: true`; a middleware on every procedure (`visitorGate`,
   `trpc.ts`) refuses it with UNAUTHORIZED before any work unless the
   procedure is in **`VISITOR_CALLS`** — the one list of visitor-callable
-  procedures: `publicAccess.open` / `.sendCode` / `.openPage`,
+  procedures: `publicAccess.open` / `.sendCode` / `.openPage`, `signIn.prepare`,
   `activities.run`, `activities.query`, `activities.activityValues`,
   `page.activities`, `files.presignGet`, `files.presignUpload`. Such a
   call never becomes the demo user (`resolveUser` refuses it).
+- **An account whose email is not proven is refused** (2026-12-29,
+  docs/CODE_SIGN_IN.md §4): `authenticate` reads the token's `emailVerified`;
+  anything but `true`, or no claim, is UNAUTHORIZED, "Set your password first,
+  to confirm your email address". Every grant is keyed on the email, so holding
+  an account must mean holding its address. `createAuth(env, keys)` takes the
+  keys for tests.
+- **The server makes the accounts** (`users/account.ts`). Open sign-up is
+  turned off at the provider, so nobody makes their own. `signIn.prepare`
+  `{ email }`, called by the sign-in screens before they ask the provider for a
+  code, inserts the account — their name, no password, unproven — when the email
+  is in `users` (invited or active, any org) or is a platform admin's and has
+  none. It answers `{ ok: true }` for every email. Made on asking rather than on
+  adding, so every way of adding someone, and everyone added before, is
+  covered in one place. Sign-in off → nothing; the provider's table missing →
+  it fails.
 - **Server failures are never quoted** (2026-12-29, `src/db/errors.ts`). A
   failed statement's text is the whole statement with its parameters, and an
   error's text travels — into a hook's failure, an entry, the answer. So
@@ -1030,8 +1048,13 @@ rev 6 §0). What the server implements:
   days (`newMagicLinkKey`). After the commit `sendMagicLinkEmail` sends
   `<FLUXUS_RUNTIME_URL>/?access=<key>` to the session's email; a failure there
   is logged, never answered. `FLUXUS_RUNTIME_URL` (`ctx.runtimeUrl`) unset or
-  not starting http(s):// → `sendCode` for a form, and a visitor's create, are refused
-  first (`requireRuntimeUrl`).
+  not starting http(s):// → `sendCode`, and a visitor's create, are refused
+  first (`requireRuntimeUrl`), for every email alike: the "Please sign in
+  instead" email holds the operation's code sign-in address.
+- **`becameUser`** (CODE_SIGN_IN §5): `activities.run` adds the visitor's email
+  to its answer when the activity made them a user — read in its transaction
+  from their own `public_access` row, whose session `services.users.add` has
+  ended.
 - **Platform emails** (`sendPlatformEmail`, `services/messages.ts`): code
   and "not available" are `messages` rows written `ready`, `entry_id` empty,
   `record_id` empty (a magic link's code too), the stored body with the code
@@ -1141,7 +1164,8 @@ rev 6 §0). What the server implements:
   the first authenticated request. The bind statement carries
   `auth_user_id IS NULL`, so it is self-disarming: an indexed no-op after the
   first request, and an email that was never invited matches nothing — showing
-  up authenticated does not make you an org user. There is **no signup**; entry is
+  up authenticated does not make you an org user. There is **no signup**, at the
+  sign-in provider either since 2026-12-29 (*Auth*); entry is
   invite-only — by an administrator, or by a hook calling `services.users.add`
   (PUBLIC_ACCESS Part 6), which may bring in someone from a public form —
   pending a company user-directory integration long term.
@@ -1829,6 +1853,12 @@ author's: no guard, a deliberate exception to the admin tiers.
   now, the hash kept); a call needing the session then answers FORBIDDEN "You
   are now a user of …" (`Visitor.nowUserOf`, `requireSession`). A create that
   makes its own visitor a user puts no key on the row and sends no magic link.
+- **`services.users.signInLink()`** (CODE_SIGN_IN §6): the operation's code
+  sign-in address, `<FLUXUS_RUNTIME_URL>/?operation=<id>&sign-in=code`, for the
+  email a hook sends. `effect` and `neverQueued` though it changes nothing, so
+  that a model save refuses it in a form's conditions, which the browser runs.
+  It fails with `FLUXUS_RUNTIME_URL` unset; `loadOperationHost` is given it
+  with the request's other parts (`hostExtras`, `trpc.ts`).
 - The role row is written without the org, as `userRoles.put` writes it, so a
   person has one row (ROADMAP *Known defects*).
 

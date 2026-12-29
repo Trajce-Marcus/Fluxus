@@ -62,9 +62,10 @@ export interface AppContext {
    *  from the environment when absent; tests pass their own, or null for none
    *  (sending a code is then refused). */
   captcha?: CaptchaVerifier | null;
-  /** The Runtime's address, which a magic link starts with (PUBLIC_ACCESS
-   *  §9.1) — `FLUXUS_RUNTIME_URL` when absent; tests pass their own, or null
-   *  for none (a visitor's form is then refused before a code is sent). */
+  /** The Runtime's address, which a magic link (PUBLIC_ACCESS §9.1) and the
+   *  code sign-in's address (CODE_SIGN_IN §6) start with —
+   *  `FLUXUS_RUNTIME_URL` when absent; tests pass their own, or null for none
+   *  (a visitor's form is then refused before a code is sent). */
   runtimeUrl?: string | null;
   /**
    * Keeps the function alive after the answer while messages are sent — the
@@ -102,6 +103,16 @@ export interface AppContext {
    *  Absent for headless/test callers, which just start a fresh trace. */
   traceHeader?: string | null;
 }
+
+/** What `loadOperationHost` takes from the request. */
+export const hostExtras = (ctx: AppContext) => ({
+  blob: ctx.blob,
+  pdfConverter: ctx.pdfConverter,
+  emailSender: ctx.emailSender,
+  smsSender: ctx.smsSender,
+  waitUntil: ctx.waitUntil,
+  runtimeUrl: ctx.runtimeUrl,
+});
 
 const baseT = initTRPC.context<AppContext>().create({
   // What a procedure without `rethrow`, or the request's own set-up, let
@@ -209,12 +220,14 @@ function stripDbCounts(counts: Record<string, number> | null): Record<string, nu
  * with no sign-in token before any work, as it always has: the list says what
  * is allowed, never what is forbidden. A visitor is anyone on a public app,
  * signed in or not; each of these resolves the visitor itself
- * (`resolveVisitor`).
+ * (`resolveVisitor`). `signIn.prepare` is the one that is not about an app:
+ * it is what the sign-in screens call, before there is anyone to be.
  */
 export const VISITOR_CALLS: ReadonlySet<string> = new Set([
   'publicAccess.open',
   'publicAccess.sendCode',
   'publicAccess.openPage',
+  'signIn.prepare',
   'activities.run',
   'activities.query',
   'activities.activityValues',

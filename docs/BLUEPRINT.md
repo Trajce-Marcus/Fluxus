@@ -189,12 +189,14 @@ one-off cases — each enquiry stands alone; anything more and the person
 becomes a user. A visitor may stay
 anonymous; a hook turns them into a user (`services.users.add`) when the
 author chooses, with any declared role — no guard, an exception to the admin
-tiers (authors are trusted), and they then sign in the way every user does. *Direction, not built (agreed
-2026-12-29):* people who use an operation rarely, such as customers, sign in
-with an emailed **one-time code** and no password, while everyone else keeps
-theirs; a password account must prove
-its email before it is let in, which nothing checks today; and the public page
-takes its new user on to the sign-in screen. Files allowed, uploaded
+tiers (authors are trusted), and the public page takes them straight on to
+sign in. **Nobody creates an account themselves** (2026-12-29,
+[CODE_SIGN_IN](CODE_SIGN_IN.md)): the platform makes one for a person who has
+been added, and it is entered only through a code emailed to that address.
+People who use an operation rarely, such as customers, sign in with that
+**one-time code** each time and have no password; everyone else uses it to set a
+password, their first or a forgotten one. An account whose email is not proven
+is refused. Files allowed, uploaded
 after the code, with the real size checked and only the visitor's own uploads
 (or files already on their record) attachable.
 
@@ -1014,3 +1016,8 @@ it went, and why. The current rule is in the section named.
   2026-12-28, direction, never built) → replaced 2026-12-29 by an emailed
   one-time code: the sign-in provider supports it, it proves the email at every
   sign-in, and visitors already know it from the public form. *Access.*
+- **Anyone may create a sign-in account; one that was never added sees nothing**
+  (RBAC phase 1, 2026-07-19) → reversed 2026-12-29: nothing proved the email,
+  and every grant is keyed on it, so an account could be made with someone
+  else's. Open sign-up goes; the platform makes the account for a person who
+  has been added, so they have either none or a finished one. *Access.*

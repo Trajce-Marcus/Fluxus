@@ -168,6 +168,11 @@ Building locally sidesteps it entirely.
   `VITE_NEON_AUTH_URL` baked at build time like the API URL; unset ⇒ no
   sign-in gate. Set both or neither for an environment — a configured server
   rejects tokenless hosts.
+- **Open sign-up is turned off at Neon Auth, on every branch** (2026-12-29,
+  CODE_SIGN_IN §4): a setting in the Neon Console, not code. The server makes
+  the accounts, so its database user must be able to insert into
+  `neon_auth."user"`. Deploy the apps before the server: it refuses accounts
+  whose email is not proven, and only the new apps can set a password by code.
 - Verified e2e from a real browser (headless Chrome, 2026-07-17): both hosts
   boot against the live API; a city created through the deployed workbench
   landed in Neon `production` (and the `dev` branch stayed untouched). Note
@@ -366,13 +371,13 @@ environment, in the Cloudflare dashboard, its hostname the Runtime's.
 | --- | --- | --- |
 | `FLUXUS_TURNSTILE_SECRET_KEY` | server | the widget's secret key |
 | `VITE_FLUXUS_TURNSTILE_SITE_KEY` | Runtime build | the widget's site key |
-| `FLUXUS_RUNTIME_URL` | server | the Runtime's address, which a magic link starts with (`http://localhost:5173` for local work) |
+| `FLUXUS_RUNTIME_URL` | server | the Runtime's address, which a magic link and the code sign-in address start with (`http://localhost:5173` for local work) |
 
 - **Not configured** (the secret unset): sending a code is refused, "The
   CAPTCHA is not configured" — never let through unchecked. For local work,
   Cloudflare's documented test keys (always pass) do.
 - **`FLUXUS_RUNTIME_URL` unset:** a visitor's form is refused before its code
-  is sent. Renaming the Runtime's project changes it, as it does the Console's
+  is sent, and a script's `services.users.signInLink()` fails. Renaming the Runtime's project changes it, as it does the Console's
   `VITE_FLUXUS_RUNTIME_URL`.
 - The code emails go through Amazon SES like any other (above).
 

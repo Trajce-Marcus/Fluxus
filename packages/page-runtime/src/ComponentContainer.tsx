@@ -97,7 +97,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     captured: Record<string, unknown>,
     anchorRecord: RecordInstance | null,
     options?: { acknowledgedWarnings?: boolean; waived?: Record<string, string> },
-  ): Promise<RunActivityResult> => {
+  ): Promise<RunActivityResult & { becameUser?: string }> => {
     const result = await runtime.client.runActivity({
       activityId: activity.id,
       // The record type the run is about (APPS_AND_INSTANCES §2.3): its
@@ -109,7 +109,9 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
       waived: options?.waived,
       acknowledgedWarnings: options?.acknowledgedWarnings,
     });
-    if (result.status === 'done') {
+    // One that made the visitor a user ends the page here (CODE_SIGN_IN §5):
+    // the host is taking them to sign in, and every read would be refused.
+    if (result.status === 'done' && !result.becameUser) {
       onActivityRun();
       activityDone.current(activity.id);
     }

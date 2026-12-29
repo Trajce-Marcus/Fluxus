@@ -4,6 +4,7 @@
 // is ours to test is the posture switch, header parsing, and the roles seam.
 
 import { describe, expect, it } from 'vitest';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { TRPCError } from '@trpc/server';
 import { DEMO_USER } from '@fluxus/engine';
 import { createAuth, stubRolesResolver } from '../src/auth';
@@ -44,6 +45,24 @@ describe('createAuth — configured (session required)', () => {
 
   it('accepts NEON_AUTH_BASE_URL as the alternate env name', () => {
     expect(createAuth({ NEON_AUTH_BASE_URL: 'https://auth.example.com' }).configured).toBe(true);
+  });
+});
+
+describe('an account whose email is not proven (CODE_SIGN_IN §4)', async () => {
+  const { publicKey, privateKey } = await generateKeyPair('EdDSA');
+  const auth = createAuth({ NEON_AUTH_URL: 'https://auth.example.com' }, createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 'EdDSA' }] }));
+  const bearer = async (claims: Record<string, unknown>) => `Bearer ${await new SignJWT({ email: 'ann@example.com', ...claims })
+    .setProtectedHeader({ alg: 'EdDSA' }).setSubject('u1').setIssuer('https://auth.example.com').setExpirationTime('5m').sign(privateKey)}`;
+
+  it('is let in once it is proven', async () => {
+    expect(await auth.authenticate(await bearer({ emailVerified: true }))).toEqual({ id: 'u1', name: 'ann@example.com', email: 'ann@example.com', roles: [] });
+  });
+
+  it('is refused until then, saying what to do — and when the token does not say', async () => {
+    for (const claims of [{ emailVerified: false }, {}, { emailVerified: 'true' }]) {
+      const err = await auth.authenticate(await bearer(claims)).catch((e) => e);
+      expect(err).toMatchObject({ code: 'UNAUTHORIZED', message: 'Set your password first, to confirm your email address' });
+    }
   });
 });
 

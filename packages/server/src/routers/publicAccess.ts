@@ -22,7 +22,8 @@ import { sendPlatformEmail } from '../services/messages';
 import { consoleNotifySink } from '../services/notify';
 import { turnstileVerifier } from '../services/captcha';
 import { nowUser, sha256 } from '../visitors';
-import { rethrow, t, type AppContext } from '../trpc';
+import { codeSignInAddress, readRuntimeUrl } from '../runtimeUrl';
+import { hostExtras, rethrow, t, type AppContext } from '../trpc';
 
 /** One answer for every app that cannot be opened this way — not public,
  *  missing, expired, its page unpublished — so the address tells nobody which. */
@@ -125,9 +126,9 @@ const codeEmail = (code: string) => ({
   code,
 });
 /** `what` is the activity's name — or, from a link, the app's name. */
-const notAvailableEmail = (operationName: string, what: string) => ({
+const notAvailableEmail = (operationName: string, what: string, signIn: string) => ({
   subject: 'Please sign in instead',
-  body: `Your email address was just entered in ${what} of ${operationName}. As a user of ${operationName}, please sign in and use your apps instead.\n\nIf this was not you, ignore this email.`,
+  body: `Your email address was just entered in ${what} of ${operationName}. As a user of ${operationName}, please sign in and use your apps instead:\n\n${signIn}\n\nIf this was not you, ignore this email.`,
 });
 
 /** `shown` is the link — blanked in the stored copy. */
@@ -146,7 +147,7 @@ async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, c
 }
 
 async function sendNotAvailableEmail(ctx: AppContext, operationId: string, operationName: string, what: string, to: string): Promise<void> {
-  const email = notAvailableEmail(operationName, what);
+  const email = notAvailableEmail(operationName, what, codeSignInAddress(requireRuntimeUrl(ctx), operationId));
   await sendPlatformEmail(emailDeps(ctx), { operationId, recordId: null, to, subject: email.subject, body: email.body, storedBody: email.body });
 }
 
@@ -154,13 +155,11 @@ async function sendNotAvailableEmail(ctx: AppContext, operationId: string, opera
  *  visitor's create runs: a create whose link could not be made would leave
  *  its visitor no way back to their record. */
 export function requireRuntimeUrl(ctx: AppContext): string {
-  const url = ctx.runtimeUrl !== undefined ? ctx.runtimeUrl : process.env.FLUXUS_RUNTIME_URL;
-  if (!url) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address is not configured (FLUXUS_RUNTIME_URL)" });
-  // `localhost:5173` parses as an address too, of scheme `localhost:`.
-  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
-    throw new TRPCError({ code: 'PRECONDITION_FAILED', message: "The Runtime's address (FLUXUS_RUNTIME_URL) must be a full address starting with http:// or https://" });
+  try {
+    return readRuntimeUrl(ctx.runtimeUrl);
+  } catch (err) {
+    throw new TRPCError({ code: 'PRECONDITION_FAILED', message: (err as Error).message });
   }
-  return url;
 }
 
 /** A new magic link key (§5, §9.1), and what its row holds of it: the hash,
@@ -254,6 +253,9 @@ export const publicAccessRouter = t.router({
     .mutation(async ({ ctx, input }): Promise<{ publicAccessId: string }> => {
       try {
         await checkCaptcha(ctx, input.captchaToken);
+        // Both emails that hold an address need it. Before anything is looked
+        // up, so its absence does not show which emails are users.
+        requireRuntimeUrl(ctx);
         if ('key' in input) {
           const [row] = await ctx.db.select().from(publicAccess)
             .where(eq(publicAccess.keyHash, sha256(input.key)))
@@ -280,9 +282,8 @@ export const publicAccessRouter = t.router({
           return { publicAccessId: row.id };
         }
 
-        requireRuntimeUrl(ctx);
         const { app, operation: op } = await findPublicApp(ctx.db, input.appId);
-        const host = await loadOperationHost(ctx.db, op.id, ctx.sink ?? consoleNotifySink, visitorBeforeCode, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+        const host = await loadOperationHost(ctx.db, op.id, ctx.sink ?? consoleNotifySink, visitorBeforeCode, hostExtras(ctx));
         host.useApp(app);
         const list = await appListOf(ctx.db, op.solutionId, app.pageId, host.model);
         const activity = findActivity(host, input.activityId);

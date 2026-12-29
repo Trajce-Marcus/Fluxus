@@ -2,17 +2,18 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createHostAuth } from '@fluxus/client';
 import App from './App';
+import { CodeSignIn } from './components/CodeSignIn';
 import { SignIn } from './components/SignIn';
 import { PublicApp } from './components/PublicApp';
 import { MagicLink } from './components/MagicLink';
-import { initHost, initPublicHost, openKeptMagicLink } from './host';
+import { initHost, initPublicHost, openKeptMagicLink, takeNewUser } from './host';
 
 const root = createRoot(document.getElementById('root')!);
 
 // Auth gate (RBAC_DESIGN §0): VITE_NEON_AUTH_URL unset ⇒ demo posture, no
 // sign-in; set ⇒ a session is required before connect() (the server rejects
 // tokenless calls anyway — the gate just keeps the failure human).
-const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL);
+const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL, import.meta.env.VITE_FLUXUS_API_URL);
 
 async function boot(): Promise<void> {
   try {
@@ -39,9 +40,22 @@ async function boot(): Promise<void> {
       );
       return;
     }
-    if (auth.configured && !(await auth.session())) {
-      root.render(<SignIn auth={auth} onSignedIn={() => void boot()} />);
-      return;
+    if (auth.configured) {
+      // `?sign-in=code` (CODE_SIGN_IN §3): an emailed code instead of a
+      // password. It stays in the address, so a bookmark opens it again.
+      const byCode = params.get('sign-in') === 'code';
+      const newUser = byCode ? takeNewUser() : null;
+      let session = await auth.session();
+      // Someone else was signed in here when a visitor became a user.
+      if (session && newUser && session.email.toLowerCase() !== newUser) {
+        await auth.signOut();
+        session = null;
+      }
+      if (!session) {
+        const onSignedIn = () => void boot();
+        root.render(byCode ? <CodeSignIn auth={auth} newUser={newUser} onSignedIn={onSignedIn} /> : <SignIn auth={auth} onSignedIn={onSignedIn} />);
+        return;
+      }
     }
     await initHost(auth);
     root.render(

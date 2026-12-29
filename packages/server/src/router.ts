@@ -64,6 +64,7 @@ import {
   userRolesRouter,
   usersRouter,
 } from './routers/users';
+import { signInRouter } from './routers/signIn';
 import { newMagicLinkKey, publicAccessRouter, requireRuntimeUrl, sendMagicLinkEmail } from './routers/publicAccess';
 import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { publicListFindings } from './publicAccess';
@@ -89,6 +90,7 @@ import {
   DEFAULT_OPERATION,
   DEFAULT_ORG,
   DEFAULT_SOLUTION,
+  hostExtras,
   operationInput,
   orgInput,
   rethrow,
@@ -904,7 +906,7 @@ export const appRouter = t.router({
           // A visitor (PUBLIC_ACCESS §7.2, §7.3): with no record, nothing; a
           // record needs the session, and only its own record offers anything.
           if (visitor && input.items.some((item) => 'recordId' in item)) requireSession(visitor);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           if (visitor) {
             host.useApp(visitor.app);
             const list = await appListOf(ctx.db, host.solutionId, visitor.app.pageId, host.model);
@@ -1439,14 +1441,14 @@ export const appRouter = t.router({
           acknowledgedWarnings: z.boolean().optional(),
         }),
       )
-      .mutation(async ({ ctx, input }): Promise<RunActivityResult> => {
+      .mutation(async ({ ctx, input }): Promise<RunActivityResult & { becameUser?: string }> => {
         try {
           // Roles resolve per operation before the engine exists — the
           // availability gate may read context.user.roles. A visitor runs
           // only in their session (PUBLIC_ACCESS §7.2), as Public user.
           const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
           const session = visitor ? requireSession(visitor) : null;
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           const { readable, app } = visitor
             ? { readable: null, app: visitor.app }
             : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
@@ -1502,6 +1504,8 @@ export const appRouter = t.router({
           // sent, the email the code went to; files their own uploads, or already on that
           // record, at their real size.
           let magicLink: { runtimeUrl: string; key: string; recordId: string } | null = null;
+          // The visitor's email, when this activity made them a user.
+          let becameUser: string | null = null;
           let submitted = input.attributes;
           if (visitor && session) {
             if (activity.record_map === 'CREATE') {
@@ -1604,6 +1608,15 @@ export const appRouter = t.router({
               if (!gained) throw new TRPCError({ code: 'FORBIDDEN', message: 'This session has made its record already — a new one needs a new code' });
               if (!user) magicLink = { runtimeUrl: requireRuntimeUrl(ctx), key, recordId: result.recordId };
             }
+            // Did it make the visitor a user (CODE_SIGN_IN §5)? It did if it
+            // ended their own session (`services.users.add`), read here,
+            // inside the transaction: whichever activity did it, and not
+            // someone an administrator added meanwhile, whose session runs on.
+            if (session && result.status === 'done') {
+              const [now] = await host.store.connection.select({ endsAt: publicAccess.sessionExpiresAt })
+                .from(publicAccess).where(eq(publicAccess.id, session.id));
+              if (now?.endsAt && session.sessionExpiresAt && now.endsAt < session.sessionExpiresAt) becameUser = session.email;
+            }
           } catch (err) {
             // An activity run is all or nothing (FILES_AND_AUTOMATION_ENTRIES
             // 4.1): whatever failed — the gate, either hook, a run a hook
@@ -1622,7 +1635,7 @@ export const appRouter = t.router({
           if (magicLink && session) {
             await sendMagicLinkEmail(ctx, { ...magicLink, operationId: input.operationId, activityName: activity.name, to: session.email });
           }
-          return result;
+          return becameUser ? { ...result, becameUser } : result;
         } catch (err) {
           rethrow(err);
         }
@@ -1654,7 +1667,7 @@ export const appRouter = t.router({
           const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
           // A visitor: the session's record only (PUBLIC_ACCESS §7.3).
           if (visitor) requireSessionRecord(visitor, input.recordId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           const { readable, app } = visitor
             ? { readable: null, app: visitor.app }
             : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
@@ -1777,7 +1790,7 @@ export const appRouter = t.router({
           const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
           // A visitor's anchor is the session's record, or none (§7.3).
           if (visitor && input.recordId) requireSessionRecord(visitor, input.recordId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           const { readable, app } = visitor
             ? { readable: null, app: visitor.app }
             : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
@@ -1909,7 +1922,7 @@ export const appRouter = t.router({
           // type is theirs to run. Until 2026-10-18 the entry gate alone let any
           // user of the operation do it (DSL_EDITOR_SPEC §10, reversed).
           const user = await resolveUser(ctx, input.operationId);
-          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, { blob: ctx.blob, pdfConverter: ctx.pdfConverter, emailSender: ctx.emailSender, smsSender: ctx.smsSender, waitUntil: ctx.waitUntil });
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           await requireNoAppCaller(ctx, { id: input.operationId, orgId: host.orgId });
 
           const started = Date.now();
@@ -1961,6 +1974,7 @@ export const appRouter = t.router({
   // Performance logging (docs/PERFORMANCE_LOGGING.md) — the browser's span
   // intake, the switches, and the Platform app's dashboard queries.
   publicAccess: publicAccessRouter,
+  signIn: signInRouter,
   perf: perfRouter,
 });
 

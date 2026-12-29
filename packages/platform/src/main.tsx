@@ -15,7 +15,7 @@ const root = createRoot(document.getElementById('root')!);
 // So an unconfigured platform app is not a demo posture, it is a broken
 // install, and it says so here rather than rendering a UI whose every call
 // comes back 401. There is no platform plane without auth.
-const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL);
+const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL, import.meta.env.VITE_FLUXUS_API_URL);
 
 async function boot(): Promise<void> {
   if (!auth.configured) {

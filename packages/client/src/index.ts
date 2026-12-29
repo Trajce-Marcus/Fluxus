@@ -30,6 +30,7 @@ import type {
 } from '@fluxus/engine';
 import type { AppRouter, MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 import { runUpload, type Descriptor, type PresignRequest, type Presigned, type UploadService } from './upload';
+import { DEFAULT_URL } from './url';
 import { BrowserPerf, perfLink, type PageOpenHandle } from './perf';
 
 export type {
@@ -44,8 +45,9 @@ export type {
 export { sha256Hex, readExif, dmsToDecimal, runUpload } from './upload';
 export type { MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 export type { PageOpenHandle } from './perf';
-export { createHostAuth } from './auth';
-export type { AuthSession, HostAuth } from './auth';
+export { createHostAuth, PASSWORD_MAX, PASSWORD_MIN } from './auth';
+export type { AuthAnswer, AuthSession, HostAuth } from './auth';
+export { DEFAULT_URL } from './url';
 
 // One BrowserPerf per client, kept beside it rather than on it so the client's
 // inferred type stays the plain tRPC one every class here already depends on.
@@ -166,7 +168,6 @@ export interface ConnectOptions {
   getToken?: () => Promise<string | null>;
 }
 
-export const DEFAULT_URL = 'http://localhost:8787/trpc';
 /** The demo bundle keeps one id as both its operation and its solution. */
 export const DEFAULT_OPERATION = 'demo/sdm';
 
@@ -1029,6 +1030,11 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     this.access.onLinkEnded = fn;
   }
 
+  /** Told when an activity run here has made the visitor a user of the
+   *  operation (CODE_SIGN_IN §5), with their email: they are a visitor no
+   *  longer, so the host takes them to sign in. */
+  onBecameUser: ((email: string) => void) | null = null;
+
   /** Whether a create has saved in this session: it is about that record from
    *  then on, and another create needs a new code (PUBLIC_ACCESS §7.3). */
   sessionHasRecord = false;
@@ -1352,9 +1358,10 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    * refresh the snapshot. Refresh happens even when the run throws — harmless
    * since a failed run keeps nothing (all or nothing,
    * FILES_AND_AUTOMATION_ENTRIES 4.1); it once picked up the entry a failed
-   * after hook left.
+   * after hook left. Not when it made the visitor a user (`onBecameUser`).
    */
-  async runActivity(input: RunInput): Promise<RunActivityResult> {
+  async runActivity(input: RunInput): Promise<RunActivityResult & { becameUser?: string }> {
+    let becameUser = false;
     try {
       const result = (await this.trpc.activities.run.mutate({
         operationId: this.operationId,
@@ -1365,7 +1372,13 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
         attributes: input.attributes ?? {},
         waived: input.waived,
         acknowledgedWarnings: input.acknowledgedWarnings,
-      })) as RunActivityResult;
+      })) as RunActivityResult & { becameUser?: string };
+      if (result.becameUser) {
+        // Their visitor's session is over: every read here would be refused.
+        becameUser = true;
+        this.onBecameUser?.(result.becameUser);
+        return result;
+      }
       // Here, not in the form: the page reads again as soon as this answers,
       // and on a magic link's page it must read in the link's session.
       if (this.visitor && result.status === 'done' && this.model.activities.find((a) => a.id === input.activityId)?.record_map === 'CREATE') {
@@ -1373,7 +1386,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       }
       return result;
     } finally {
-      await this.refresh();
+      if (!becameUser) await this.refresh();
     }
   }
 

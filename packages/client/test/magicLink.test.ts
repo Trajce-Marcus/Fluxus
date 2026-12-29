@@ -108,3 +108,16 @@ describe('a form with no magic link', () => {
     expect([again.accessToken, again.sessionServesCreate('ann@b.c'), again.sessionServesCreate('bob@b.c')]).toEqual(['t', true, false]);
   });
 });
+
+describe('an activity that makes its visitor a user (CODE_SIGN_IN §5)', () => {
+  it('tells the host their email, and reads nothing more', async () => {
+    const { client } = await open();
+    const told: string[] = [];
+    client.onBecameUser = (email) => told.push(email);
+    answers['activities.run'] = () => ({ status: 'done', recordId: 'R1', becameUser: 'ann@example.com' });
+    calls = [];
+    await expect(client.runActivity({ activityId: 'act_note', recordId: 'R1' })).resolves.toMatchObject({ becameUser: 'ann@example.com' });
+    expect(told).toEqual(['ann@example.com']);
+    expect(calls.map((c) => c.path)).toEqual(['activities.run']);
+  });
+});

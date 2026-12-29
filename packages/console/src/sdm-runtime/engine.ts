@@ -35,6 +35,14 @@ export let currentSession: AuthSession | null = null;
 // very different postures — demo (no auth, the server is open to everyone) and
 // signed-out — and the header must not show them the same way.
 export let authConfigured = false;
+let endSession: () => Promise<void> = async () => {};
+
+/** Sign out, then start again: the reload meets the sign-in gate. The apps
+ *  share one sign-in, so this signs out of the Runtime in this browser too. */
+export async function signOut(): Promise<void> {
+  await endSession();
+  window.location.reload();
+}
 // The org this Console session is working in, from `/o/<orgId>/…`; undefined
 // when the URL names none and the server's default org applies.
 export let currentOrgId: string | undefined;
@@ -77,10 +85,11 @@ export async function initSdmRuntime(): Promise<void> {
   // Auth gate (RBAC_DESIGN §0): VITE_NEON_AUTH_URL unset ⇒ demo posture, no
   // sign-in; set ⇒ a session is required before connect() — the overlay form
   // holds every pending mount until sign-in succeeds.
-  const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL);
+  const auth = createHostAuth(import.meta.env.VITE_NEON_AUTH_URL, import.meta.env.VITE_FLUXUS_API_URL);
   if (auth.configured && !(await auth.session())) await signInGate(auth);
   currentSession = auth.configured ? await auth.session() : null;
   authConfigured = auth.configured;
+  endSession = auth.signOut;
   // Deployed builds bake in the live server URL; local dev (var unset) falls
   // back to the client's localhost default.
   bootUrl = import.meta.env.VITE_FLUXUS_API_URL;

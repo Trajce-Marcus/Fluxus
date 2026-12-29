@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
-import { appointOpAdmin, createOperation, ensureOrg, ensureSolution, expireUser, getUser, inviteUser, isOpUser, putModel, putUserRoles } from '../src/host';
+import { addOpUser, appointOpAdmin, createOperation, ensureOrg, ensureSolution, expireUser, getUser, inviteUser, isOpUser, putModel, putUserRoles } from '../src/host';
 import { appRouter, type AppContext } from '../src/router';
 import { createDbRolesResolver } from '../src/auth';
 import { publicAccess, records, userRoles } from '../src/db/schema';
@@ -27,6 +27,9 @@ const activities = [
   act('act_join', 'CREATE', ['access_email', 'note'], ADD),
   act('act_accept', 'UPDATE', ['note'], ADD),
   act('act_fails', 'UPDATE', ['note'], `${ADD}\nfail('no')`),
+  // Starts the one that adds them.
+  act('act_outer', 'UPDATE', ['note'], `context.record.addActivity('act_accept', { note: 'n' })`),
+  act('act_mail', 'UPDATE', ['note'], `services.notify.email({ to: context.record.access_email, subject: 'Welcome', body: 'Sign in:\n\n' + services.users.signInLink() })`),
   // The role to give comes from the form, for the mistakes.
   act('act_role', 'UPDATE', ['note'], `services.users.add({ email: context.record.access_email, roleIds: [attributes.note] })`),
 ];
@@ -62,6 +65,8 @@ async function confirmed(email: string): Promise<string> {
 }
 const run = (token: string, activityId: string, recordId?: string, attributes: Record<string, unknown> = { note: 'n' }) =>
   visitor(token).activities.run({ operationId: OP, appId, activityId, typeId: 'rt_enquiries', recordId, attributes });
+/** The operation's code sign-in address. */
+const CODE_SIGN_IN = 'https://run.example/?operation=test%2Fbecoming&sign-in=code';
 /** A visitor in a session about their record. */
 async function enquired(email: string) {
   const token = await confirmed(email);
@@ -100,6 +105,21 @@ describe('services.users.add', () => {
     expect(await createDbRolesResolver(db).runtimeRoles('ann@example.com', OP)).toEqual(['role_client']);
   });
 
+  it('answers becameUser to the visitor whose activity did it, and to nobody else', async () => {
+    const { token, recordId } = await enquired('ivy@example.com');
+    expect(await run(token, 'act_mail', recordId)).not.toHaveProperty('becameUser');
+    // An administrator adds them meanwhile: their session runs on.
+    await inviteUser(db, { email: 'ivy@example.com', orgId: ORG });
+    await addOpUser(db, { operationId: OP, email: 'ivy@example.com', orgId: ORG });
+    expect(await run(token, 'act_mail', recordId)).not.toHaveProperty('becameUser');
+    expect(await run(token, 'act_accept', recordId)).toMatchObject({ status: 'done', becameUser: 'ivy@example.com' });
+
+    const joe = await confirmed('joe@example.com');
+    expect(await run(joe, 'act_join', undefined, { access_email: 'joe@example.com', note: 'n' })).toMatchObject({ becameUser: 'joe@example.com' });
+    const kim = await enquired('kim@example.com');
+    expect(await run(kim.token, 'act_outer', kim.recordId)).toMatchObject({ becameUser: 'kim@example.com' });
+  });
+
   it('ends their visitor session, saying why, and their link says to sign in', async () => {
     const { token, recordId } = await enquired('bea@example.com');
     const key = /access=([A-Za-z0-9_-]+)/.exec(sent.at(-1)!.body)![1];
@@ -109,6 +129,7 @@ describe('services.users.add', () => {
     await visitor().publicAccess.sendCode({ key, captchaToken: 'ok' });
     await settleMessageSends();
     expect(sent.at(-1)).toMatchObject({ to: 'bea@example.com', subject: 'Please sign in instead' });
+    expect(sent.at(-1)!.body).toContain(CODE_SIGN_IN);
   });
 
   it('a create that makes its visitor a user gets no magic link', async () => {
@@ -165,5 +186,29 @@ describe('services.users.add', () => {
     await expect(saving(`queue ${ADD}`)).rejects.toThrow(/without queue/);
     await expect(saving(ADD, 'before_hook')).rejects.toThrow(/after hook/);
     await expect(saving(`services.users.add({ email: 'a@b.c', roles: [] })`)).rejects.toThrow(/no key 'roles'|needs 'roleIds'/);
+  });
+});
+
+describe('services.users.signInLink (CODE_SIGN_IN §6)', () => {
+  it("is the operation's code sign-in address", async () => {
+    const { token, recordId } = await enquired('lea@example.com');
+    await run(token, 'act_mail', recordId);
+    await settleMessageSends();
+    expect(sent.at(-1)).toMatchObject({ subject: 'Welcome', body: `Sign in:\n\n${CODE_SIGN_IN}` });
+  });
+
+  it("fails the activity when the Runtime's address is not set", async () => {
+    const { token, recordId } = await enquired('max@example.com');
+    const unset = appRouter.createCaller({ ...base(), anonymous: true, accessToken: token, runtimeUrl: null });
+    await expect(unset.activities.run({ operationId: OP, appId, activityId: 'act_mail', typeId: 'rt_enquiries', recordId, attributes: { note: 'n' } }))
+      .rejects.toThrow(/FLUXUS_RUNTIME_URL/);
+  });
+
+  it('is for an after hook only, without queue', async () => {
+    const saving = (change: Partial<ActivityRawDef>) =>
+      putModel(db, SOL, { ...config, activities: activities.map((a) => (a.id === 'act_accept' ? { ...a, after_hook: null, ...change } : a)) });
+    await expect(saving({ before_hook: `let a = services.users.signInLink()` })).rejects.toThrow(/after hook/);
+    await expect(saving({ after_hook: `queue services.users.signInLink()` })).rejects.toThrow(/without queue/);
+    await expect(saving({ show_condition: `services.users.signInLink() != ''` })).rejects.toThrow(/signInLink|after hook/i);
   });
 });

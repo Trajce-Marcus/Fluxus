@@ -284,13 +284,29 @@ definition, status }`, `definition` being JSON as text and `status`
   as `Authorization: Bearer` — per request because Neon Auth session JWTs
   live ~15 minutes. No supplier / null token ⇒ no header (the unconfigured
   server is open; the configured one rejects).
-- **`src/auth.ts` — the hosts' Neon Auth seam** (`createHostAuth(url)` →
-  `HostAuth`): sign-in/sign-up/sign-out/session plus `getToken` with
-  near-expiry caching (30 s slack on the JWT `exp`). The young
+- **`src/auth.ts` — the hosts' Neon Auth seam** (`createHostAuth(authUrl,
+  apiUrl)` → `HostAuth`): password sign-in, emailed codes, sign-out, session,
+  plus `getToken` with near-expiry caching (30 s slack on the JWT `exp`). The young
   `@neondatabase/neon-js` SDK (Managed Better Auth client) is used **only in
   this module** (prefer-established-deps: young dep behind a seam, shallow
   usage). No auth URL ⇒ `configured: false` and hosts skip their sign-in gate
   — the same env-driven posture as the server.
+- **Codes, and no sign-up** (2026-12-29, docs/CODE_SIGN_IN.md). `sendCode` /
+  `signInWithCode` sign in with an emailed code; `sendPasswordCode` /
+  `setPassword` set a first or a new password with one, then sign in. Before
+  either code is asked for, `signIn.prepare` on our own server makes the
+  account ready — hence `apiUrl`. The provider's answers to a code become our
+  words, which never say whether an email has an account. These calls are plain
+  fetches, not the SDK's.
+- **`session()` is read from the token**, not from the SDK: it is what the
+  server judges by. The token is fetched with `disableCookieCache`, past the
+  provider's kept copy of the session, which can call an email unproven after
+  the code that proved it. An account whose email is not proven is signed out
+  and answers null; `unprovenEmail()` then says whose it was. A person with no
+  name is named by their email, as on the server.
+- **`onBecameUser`** (CODE_SIGN_IN §5): told their email when an activity a
+  visitor ran made them a user. `runActivity` then answers `becameUser` and
+  refreshes nothing: every read would be refused.
 
 ## Not here (deliberately)
 
