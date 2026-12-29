@@ -9,6 +9,8 @@ Three job types: Pre-Purchase Inspection, Mandatory Stage Inspection and
 Independent Stage Inspection. Pre-Purchase comes first.
 
 - [docs/SPEC.md](docs/SPEC.md) — the design (Pre-Purchase only)
+- [docs/ENQUIRY_CUSTOMER_JOB.md](docs/ENQUIRY_CUSTOMER_JOB.md) — enquiry to job,
+  step 1 of the redesign, in detail
 - [docs/sample-data/](docs/sample-data/) — inspection areas, defects, code
   references and the mappings between them
 - [docs/TARGET_FEATURES.md](docs/TARGET_FEATURES.md) — where the finished app
@@ -16,5 +18,7 @@ Independent Stage Inspection. Pre-Purchase comes first.
 - [docs/DEMO.md](docs/DEMO.md) — marketing demo notes and the voice-only hook
   script
 
-**Status:** Part 1 built 2026-10-10; public enquiries built 2026-12-29. Part 2
+**Status:** Part 1 built 2026-10-10; enquiries, customers
+and the inspector's own job page built 2026-12-29; the customer's login, portal
+and booking are designed, not built. Part 2
 (the report, payment) is specced, not built.

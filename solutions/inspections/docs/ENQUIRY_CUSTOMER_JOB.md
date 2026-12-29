@@ -1,7 +1,9 @@
 # Enquiry, customer and job — build spec (step 1)
 
-Written 2026-12-29; cold-reviewed the same day, its findings folded in. Not
-built. Step 1 of the redesign in
+Written 2026-12-29; cold-reviewed the same day, its findings folded in.
+**Built 2026-12-29** into `inspections-dev` and cold-tested: one divergence, a
+space typed around the email on the public form making the same person another
+customer, fixed in the platform (the confirmed email is what is saved). Step 1 of the redesign in
 [SPEC](SPEC.md), *Enquiry to job — the redesign*, which holds the reasons and
 the user's rulings; this says exactly what changes. It is configuration only:
 the model, pages, apps and menu of the solution `inspections` and its operation

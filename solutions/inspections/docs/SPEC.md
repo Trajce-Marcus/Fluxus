@@ -28,9 +28,9 @@ do similar things; this does not copy them.
 
 Only the firm's own people sign in. A customer enquires without an account and
 comes back by a magic link (platform spec
-[PUBLIC_ACCESS](../../../docs/PUBLIC_ACCESS.md)). Making them a user when they
-accept the quote (agreed 2026-12-26) is **put off** (2026-12-29, see *Out of
-this spec*).
+[PUBLIC_ACCESS](../../../docs/PUBLIC_ACCESS.md)). Giving them a login
+when they accept the quote is agreed (2026-12-29), not built: step 3 of the
+redesign below.
 
 ## Job types
 
@@ -43,10 +43,11 @@ when they come, are separate records under the job.
 | Mandatory Stage Inspection | the building surveyor | a registered inspector | later |
 | Independent Stage Inspection | the owner | a registered inspector | later |
 
-## Enquiry to job — the redesign (agreed 2026-12-29, not built)
+## Enquiry to job — the redesign (agreed 2026-12-29, step 1 built)
 
-Settled with the user 2026-12-29. **Until it is built, the rest of this spec
-describes what is live**; the build brings those sections into line. It covers
+Settled with the user 2026-12-29. **Step 1 of *Order of building* is built, and
+the rest of this spec describes it**; the login, the portal, the acceptance
+email and booking are not built. It covers
 an enquiry up to an accepted job. How a customer books is a separate session;
 the inspection itself, from Start Inspection on, does not change.
 
@@ -206,7 +207,7 @@ touch to arrange a time."
 Each step has its own spec, cold review, build and cold test, covering only what
 changes and what that touches.
 
-1. **Enquiry, customer and job** — the records, the workflow with Requote and
+1. **Enquiry, customer and job** — *built 2026-12-29* — the records, the workflow with Requote and
    Decline Quote, the emails for Quote and Requote, the office's pages and the
    inspector's job page. Accept Quote creates the job and the customer record,
    no login yet. Needs no platform work. Spec:
@@ -216,9 +217,9 @@ changes and what that touches.
    move to the portal and the acceptance email.
 4. **Booking by the customer** — designed in its own session first.
 
-In step 1 **all test jobs, area inspections, findings, enquiries and quotes are
-deleted** (the user), after showing him the list; new ones are made through the
-enquiry. The master data and inspectors stay. Part 2's payment fields, meant
+In step 1 **all test jobs, area inspections, findings, enquiries and quotes were
+deleted** (the user); new ones are made through the enquiry. The master data and
+inspectors stayed. Part 2's payment fields, meant
 for `rt_quotes`, can go on the job once inspectors have their own page.
 
 ### Not in this
@@ -231,25 +232,26 @@ for `rt_quotes`, can go on the job once inspectors have their own page.
 
 ## The enquiry
 
-Built 2026-12-29. **A job starts only once the quote is accepted** (the user's
-ruling, 2026-12-29); until then there is an enquiry, a record of its own. Until
-that day the job itself held Requested and Quoted.
+Rebuilt 2026-12-29 (step 1 of the redesign above; in detail,
+[ENQUIRY_CUSTOMER_JOB](ENQUIRY_CUSTOMER_JOB.md)). **A job starts only once the
+quote is accepted**; until then there is an enquiry, which holds its price.
 
 | Status | Reached by |
 | --- | --- |
-| Requested | Request a Quote (the customer), or Create Enquiry (the office) |
-| Quoted | Quote, on the enquiry's quote record |
-| Accepted | Accept Quote — creates the job |
-| Cancelled | Cancel Enquiry — before acceptance |
+| New | Submit Enquiry (the customer), or Create Enquiry (the office) |
+| Quoted | Quote; Requote keeps it here |
+| Accepted | Accept Quote — creates the job, and the customer if new. Final |
+| Declined | Decline Quote, with a reason. Final |
+| Cancelled | Cancel Enquiry, from New or Quoted. Final |
 
 1. The customer sends the public form, confirms their email with a code, and is
    emailed a magic link to their enquiry. Photos go with it, and stay on the
    enquiry, not the job.
-2. An Admin quotes it. **Nothing tells the customer** the quote is ready yet;
-   they come back by their link.
-3. The customer accepts on their link's page, or an Admin records that they
-   did. Accepting creates the job at Accepted, copying the customer, address,
-   details and notes, and pointing the job at the same quote record.
+2. An Admin quotes it, and may requote until it is answered. Each emails the
+   customer the price.
+3. The customer accepts or declines on their link's page, or an Admin records
+   it for them. Accepting creates the job at Accepted, with the address,
+   details and notes, and links every enquiry with that email to the customer.
 4. The customer's link goes on opening the enquiry. It does not follow the job.
 
 ## The job's life
@@ -434,37 +436,51 @@ name, email, start date and finish date.
 | `start_date` | date | offered for scheduling from this date |
 | `finish_date` | date | no longer offered from this date; blank: still working |
 
+### `rt_customers` (2026-12-29)
+
+| Attribute | Type | Notes |
+| --- | --- | --- |
+| `name` | text | from the enquiry |
+| `email` | text | from the enquiry, in small letters; their identity |
+| `status` | text | Active or Inactive |
+
+**Read by Admin only.** Made by Accept Quote, never directly.
+
 ### `rt_enquiries` (2026-12-29)
 
 | Attribute | Type | Notes |
 | --- | --- | --- |
-| `customer_name` | text | |
+| `customer_name` | text | as typed on the enquiry |
 | `customer_email` | text | from the public form, the confirmed `access_email` |
 | `address` | text | |
 | `details` | text, multiline | |
 | `photos` | photo, multi | from the public form |
 | `notes` | text, multiline | the office's; never shown to the customer |
 | `status` | text | see *The enquiry* |
+| `source` | text | Customer (the public form) or Office |
+| `quoted_amount` | decimal, 2 places | the latest price |
+| `quote_notes` | text, multiline | the office's; never shown to the customer |
+| `decline_reason` | text, multiline | |
 | `cancel_reason` | text, multiline | |
-| `quote` | ref → `rt_quotes` | made with the enquiry |
+| `customer` | ref → `rt_customers` | set as it is entered if the email is a customer's, otherwise when they accept any enquiry |
 | `job` | ref → `rt_jobs` | set when the quote is accepted |
 
 **Read by Admin only.** The customer reaches theirs through their magic link.
+The price was a record of its own, `rt_quotes`, from 2026-10-12 to 2026-12-29,
+so that inspectors were not sent it; now they have their own job page.
 
 ### `rt_jobs`
 
 | Attribute | Type | Notes |
 | --- | --- | --- |
-| `enquiry` | ref → `rt_enquiries` | (2026-12-29); blank on the ten jobs made before it |
+| `enquiry` | ref → `rt_enquiries` | (2026-12-29); the price is read from it |
 | `job_no` | text | **J-0001**, J-0002… set by Accept Quote's hook (by Create's, 2026-10-11, until 2026-12-29), never typed or edited; jobs created before it were numbered directly in the database, in creation order |
 | `job_type` | text | always "Pre-Purchase Inspection" for now — set by Accept Quote's hook |
 | `status` | text | see *The job's life* |
-| `customer_name` | text | |
-| `customer_email` | text | required at intake; Part 2 emails the customer at it |
+| `customer` | ref → `rt_customers` | (2026-12-29) their name and email are read from it; Part 2 emails them at it |
 | `address` | text | |
 | `details` | text, multiline | |
 | `notes` | text, multiline | |
-| `quote` | ref → `rt_quotes` | the enquiry's quote record, shared (made with the job until 2026-12-29; its own record since 2026-10-12; `quoted_amount` and `quote_notes` were fields on the job until then) |
 | `cancel_reason` | text, multiline | |
 | `scheduled_at` | datetime | |
 | `inspector` | ref → `rt_inspectors` | one per job; picked from the current inspectors (typed in as a name until 2026-10-11) |
@@ -480,22 +496,6 @@ name, email, start date and finish date.
 | `major_incidence`, `minor_incidence`, `overall_condition` | text (pick list) | captured by Assessment |
 | `overall_assessment` | text, multiline | captured by Assessment |
 | `declaration_confirmed` | text | `true` / `false` (dropdown); captured at Finish Inspection |
-
-### `rt_quotes` (2026-10-12)
-
-| Attribute | Type | Notes |
-| --- | --- | --- |
-| `enquiry` | ref → `rt_enquiries` | (2026-12-29); blank on the quotes made before it |
-| `job` | ref → `rt_jobs` | set when the quote is accepted |
-| `quoted_amount` | decimal, 2 places | |
-| `quote_notes` | text, multiline | |
-
-**Read by Admin only** — the reason it is its own record (the user's design,
-2026-10-12): an inspector is never sent a job's quote. Opened directly it
-answers "Record access denied"; on the Job page its tab says the same
-(BLUEPRINT *Access*). Later it will hold the quote itself. The jobs that
-existed when it was introduced were given theirs directly, carrying their
-amount and notes; their history keeps what was entered then.
 
 ### `rt_area_inspections` (2026-10-12)
 
@@ -591,21 +591,33 @@ the way existing solutions do it.
 
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
-| `act_request_enquiries` | Request a Quote | CREATE | customer name, `access_email`, address (required); details, photos | only where there is no record — the public page | Requested |
-| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, address (required); details, notes | only where there is no record — the Enquiries page | Requested |
+| `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, address (required); details, photos | no record — the public page | New |
+| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, address (required); details, notes | no record — the Enquiries page | New |
+| `act_quote_enquiries` | Quote | UPDATE | quoted amount (required), quote notes | New; an Admin | Quoted |
+| `act_requote_enquiries` | Requote | UPDATE | the same | Quoted; an Admin | Quoted |
 | `act_accept_enquiries` | Accept Quote | UPDATE | — | Quoted; an Admin, or the customer from their link | Accepted |
-| `act_cancel_enquiries` | Cancel Enquiry | UPDATE | reason (required) | Requested or Quoted; an Admin | Cancelled |
+| `act_decline_enquiries` | Decline Quote | UPDATE | reason (required) | Quoted; an Admin, or the customer from their link | Declined |
+| `act_cancel_enquiries` | Cancel Enquiry | UPDATE | reason (required) | New or Quoted; an Admin | Cancelled |
 | `act_list_enquiries` | — | GET | — | — | — |
 | `act_get_enquiry_page` | — | GET | — | — | — (the Enquiry page) |
-| `act_get_request_quote_page` | — | GET | — | — | — (what the customer sees: never the notes, the quote notes or the cancel reason) |
+| `act_get_submit_enquiry_page` | — | GET | — | — | — (what the customer sees: never the notes, the quote notes or the cancel reason) |
 
-Both creates' hooks make the enquiry's **quote record**. Accept Quote's hook
-creates the **job** and gives it its number — the count of jobs, the new one
-included, padded to four digits; jobs are never deleted, so the count only
-grows.
+All but Cancel Enquiry refuse when the email is an **Inactive** customer's.
 
-Accept Quote was Admin only from 2026-11-22; since 2026-12-29 the customer may
-too, through the Public user role, which reaches only their own enquiry.
+Accept Quote's hook creates the **job** and gives it its number — the count of
+jobs, the new one included, padded to four digits; jobs are never deleted by an
+activity, so the count only grows.
+
+Three functions serve these: `customerFor(email)`, `price(amount)` and
+`quoteEmail(enquiry, opening)`.
+
+### `wf_customers` (2026-12-29)
+
+| Activity | Display name | Kind | Allowed when | Status after |
+| --- | --- | --- | --- | --- |
+| `act_deactivate_customers` | Deactivate Customer | UPDATE | Active; an Admin | Inactive |
+| `act_reactivate_customers` | Reactivate Customer | UPDATE | Inactive; an Admin | Active |
+| `act_list_customers` | — | GET | — | — |
 
 ### `wf_jobs`
 
@@ -617,28 +629,21 @@ too, through the Public user role, which reaches only their own enquiry.
 | `act_update_jobs` | Inspection Details | UPDATE | the property facts; access, weather, checklist (optional) | In Progress; the assigned inspector or an Admin | unchanged |
 | `act_assess_jobs` | Assessment | UPDATE | major incidence, minor incidence, overall condition, overall assessment | In Progress; the assigned inspector or an Admin | unchanged |
 | `act_finish_jobs` | Finish Inspection | UPDATE | declaration confirmed (must be `true`) | In Progress; the assigned inspector or an Admin; every area has an area inspection, the Assessment is done, and the required property facts are filled in | Inspected |
-| `act_summarise_findings` | — | GET | job | — | — (one line of counts for the Job page) |
-| `act_list_jobs` | — | GET | — | — | — (every job for an Admin; otherwise only the jobs assigned to the signed-in inspector) |
+| `act_list_jobs` | — | GET | — | — | — (every job; the office's) |
+| `act_get_job_page` | — | GET | — | — | — (the office's Job page, with the quote) |
+| `act_list_inspector_jobs` | — | GET | — | — | — (the jobs assigned to the signed-in inspector) |
+| `act_get_inspector_job_page` | — | GET | — | the assigned inspector | — (the same without the quote) |
 
-Schedule is rerun to reschedule. **No activity here creates a job** — Accept
+Both job pages also use `act_summarise_findings`, a GET in `wf_findings`: one
+line of counts.
+
+Schedule is rerun to reschedule. **Only the office schedules** (2026-12-29): the
+inspector's page does not list it. **No activity here creates a job** — Accept
 Quote on the enquiry does (Create Pre-Purchase Job and the job's own Accept
 Quote were deleted 2026-12-29).
 
 Cancel Job is **Admin only** (the user's ruling, 2026-11-22; set by him in the
 Console): until then an inspector was offered it.
-
-### `wf_quotes` (2026-10-12)
-
-| Activity | Display name | Kind | Captures | Allowed when | Enquiry status after |
-| --- | --- | --- | --- | --- | --- |
-| `act_update_quotes` | Quote | UPDATE | quoted amount, quote notes | an Admin; before there is a job, the enquiry not Cancelled; after, the job not Cancelled or Inspected | Quoted from Requested; otherwise unchanged |
-
-Quote is rerun to change the price, and starts from the figures already there.
-It moved off the job (`act_quote_jobs`, deleted) onto the quote record, so it
-appears on the Enquiry page and, once there is a job, the Job page's Quote tab,
-offered to Admins only.
-
-
 
 **The inspection steps are the assigned inspector's or an Admin's** (ruled and
 built 2026-10-11). Start Inspection, Inspection Details, Assessment, Finish
@@ -770,27 +775,32 @@ condition.
 
 ## Pages
 
-**Enquiries** (2026-12-29, Admin) — list (customer, address, status, quoted
-amount, job number), newest first, with a button for Create Enquiry. A row
-opens the Enquiry page.
+**Enquiries** (2026-12-29, Admin) — list (customer, address, status, source,
+quoted amount, job number), newest first, with a button for Create Enquiry. A
+row opens the Enquiry page.
 
-**Enquiry** (2026-12-29, Admin) — the enquiry, its photos, its quote with the
-Quote action, its actions, and its job once there is one, which opens the Job
-page.
+**Enquiry** (2026-12-29, Admin) — the enquiry, its photos, its quote, its
+actions, and its job once there is one, which opens the Job page.
 
-**Request a Quote** (2026-12-29, public) — one page for both visits. From its
-public address: an introduction and the Request a quote button. From the
+**Online Enquiry** (2026-12-29, public) — one page for both visits. From its
+public address: an introduction and the Make an enquiry button. From the
 customer's link: the status, price, what they sent, their photos, and Accept
-Quote once it is quoted.
+Quote and Decline Quote while it is quoted.
+
+**Customers** (2026-12-29, Admin) — list (name, email, status), with Deactivate
+and Reactivate on each row.
+
+**My Jobs** and **Inspector Job** (2026-12-29, Inspector) — the jobs assigned to
+the person signed in, and one of them: the Job page below without the Quote tab,
+Schedule or Cancel Job. The office's Jobs and Job pages are Admin only.
 
 1. **Jobs** — list of jobs (job number, address, customer, status, scheduled
    date, inspector). No create button since 2026-12-29. A row opens the Job
    page.
-   **An Admin sees every job; anyone else only the jobs assigned to them**
-   (2026-10-11) — the jobs whose inspector has the email they signed in with,
-   ignoring capital letters, as the inspection steps do. The filter is in the list's GET, so it holds on the server. It is the list
-   only: a job opened by a link still shows, until read conditions are built
-   ([RECORD_READ_CONDITIONS](../../../docs/RECORD_READ_CONDITIONS.md)).
+   **Admin only, every job** (2026-12-29). An inspector's are on My Jobs — those
+   whose inspector has the email they signed in with, ignoring capital letters.
+   The server checks the same for their job page, so another inspector's job
+   opened by a link is refused.
 2. **Job** — always at the top: the header (job number and address; customer
    and status), a
    **summary line of counts** ("Major defects: 3 · Minor defects: 5 · Safety
@@ -798,9 +808,7 @@ Quote once it is quoted.
    section at a time (2026-10-11):
    - **Job** — customer, email, address, details, notes, schedule,
      inspector, instructions, cancel reason.
-   - **Quote** (2026-10-12) — the quoted amount and notes, and the Quote
-     action. An inspector is not sent the quote: the tab says "Record access
-     denied" and offers nothing.
+   - **Quote** — the enquiry's quoted amount and notes, to read only.
    - **Inspection** — access, weather, checklist and the property facts
      (Start Inspection and Inspection Details), the Assessment, and the
      declaration.
@@ -842,7 +850,8 @@ Petrovski" typed in were pointed at his inspector record, written directly;
 their history keeps the typed name. His start date, 2026-10-04, was Claude's
 choice — the day the solution started, before any of his jobs.
 
-**Menu**: Enquiries (2026-12-29), Jobs, Inspectors, then the six data pages. (Built as the solution's
+**Menu**: Enquiries, Customers, Jobs, My Jobs, Inspectors, then the six data
+pages. (Built as the solution's
 default menu; that went with apps Part 2 — the menu is the operation's apps
 list now, see the blueprint.) Built 2026-10-11 with the access the user had set up for the others: the
 Inspectors page and its menu item are Admin's; Admin and Inspector read
@@ -852,8 +861,6 @@ inspectors (an inspector's Job page shows the inspector's name).
 
 Claude's calls, approved by the user 2026-10-10:
 
-- Quote rerun after acceptance changes the price but **not the status** — a
-  re-quote does not undo an acceptance.
 - Schedule is allowed from Accepted or Scheduled only; once started, a job is
   not rescheduled.
 - Codes are unique; the display fields above.
@@ -895,10 +902,10 @@ access, Admin-only Accept Quote and Cancel Job (2026-11-22) — so changes go
 in one entity at a time, through the Console or a new one-off script; nothing
 rebuilds the model whole.
 
-**Enquiries, 2026-12-29** — applied live by a one-off script, not kept in the
-repo, in one transaction, after a rehearsal on a copy. J-0001 and J-0002, the
-two jobs at Quoted, were accepted first so they were not stranded; the ten
-existing jobs have no enquiry. Not yet tried in a browser.
+**Enquiry, customer and job, 2026-12-29** — applied live by a one-off script,
+not kept in the repo, in one transaction. It replaced the first version of
+enquiries, built the same day. All jobs, area inspections, findings, enquiries
+and quotes were deleted with it (the user). Not yet tried in a browser.
 
 ~~**Known gap — the Runtime menu.**~~ Gone: roles are set up and in use
 (2026-10-11), and the menu is the operation's apps list.
@@ -908,13 +915,6 @@ existing jobs have no enquiry. Not yet tried in a browser.
 - **Prefilling** a finding's category from the defect's default (the area and
   location no longer repeat — they are the area inspection's). Wanted later. Needs a platform
   addition: a question's starting value from an expression. None exists.
-- **Making the customer a user** when they accept the quote — put off
-  (2026-12-29, the user: use the magic link first, then see whether it is
-  wanted). `services.users.add` is ready. It needs a Customer role and a page of
-  their own at the same time, because a user's magic link stops working and the
-  public form refuses them. Check first that sign-up proves the person owns the
-  email.
-- **An email when the quote is ready.**
 - **A signature** at Finish Inspection — a confirmation stands in for now.
 - **Cards** for findings in place of the `RecordList`.
 - **Refining the master data** — more defects, their default categories, and
@@ -966,6 +966,14 @@ Part 2 is built.
 the quote record, live roles and the report's structure; the user accepted
 Claude's resolutions to all 18 findings. They are folded in below, each marked
 (2026-11-23).
+
+**To rework before Part 2 is built** (2026-12-29): the quote record it puts
+payments on is gone. Payment fields and Record Payment (`act_pay_quotes`) can go
+on the job, since inspectors now have a page of their own that leaves them out;
+the quoted amount is read from the job's enquiry; and the customer's name and
+email come from the job's customer. Quote can no longer run once there is a job.
+Wherever `rt_quotes`, `act_update_quotes` or the job's `customer_email` is named
+below, read it so.
 
 ### The job's life, continued
 
