@@ -24,14 +24,15 @@ export { monacoCss };
 
 export const FLUXSCRIPT = 'fluxscript';
 
-const KEYWORDS = [
+// The Workflow viewer colours scripts by these lists too.
+export const KEYWORDS = [
   'and', 'or', 'not', 'in', 'between', 'like', 'is', 'null', 'true', 'false',
   'let', 'if', 'else', 'for', 'each', 'queue', 'return', 'function', 'asc', 'desc',
 ];
 
-const ROOTS = ['context', 'records', 'services', 'attributes', 'callbackData'];
+export const ROOTS = ['context', 'records', 'services', 'attributes', 'callbackData'];
 
-const BUILTINS = ['iif', 'date', 'now', 'exact', 'len', 'fail', 'warn', 'invoke'];
+export const BUILTINS = ['iif', 'date', 'now', 'exact', 'len', 'lower', 'upper', 'trim', 'round', 'fail', 'warn', 'invoke'];
 
 let registered = false;
 

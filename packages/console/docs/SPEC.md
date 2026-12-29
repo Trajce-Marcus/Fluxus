@@ -109,6 +109,25 @@ which must pass along with the activity's own, edited in the expression dialog
 `{ activity_ref, show_condition }`. The server checks every one at save.
 Renaming a new activity keeps its item's condition.
 
+## The Workflow viewer (BUILT 2026-12-29)
+
+`platform-components/workflow-viewer/`, registered as **Shared Data Model →
+Workflow viewer** after Workflows, so solution admins only. Read-only. Full spec:
+[WORKFLOW_VIEWER](../../../docs/WORKFLOW_VIEWER.md).
+
+- **Every answer is the engine's** (`createWorkflowReading`). This folder words
+  and lays them out; a rule about workflows never goes here.
+- **Not inside `SdmView`**: nothing to publish, and no draft to guard on leaving.
+- **`store.ts` holds what is open** — workflow, activity, buttons, operation —
+  since a model save remounts the screen. It starts afresh for another solution,
+  and anything a save removed is ignored when drawn. The assistant is to use the
+  same store.
+- **The operation picker is this screen's own**: it starts on the workbench's
+  choice and never changes it. It needs only the operation's apps
+  (`listApps`, active ones), not its records.
+- **`Script.tsx`** colours scripts with the word lists in
+  `fluxscriptLanguage.ts`, not Monaco.
+
 ## DSL Editor (BUILT 2026-09-21)
 
 `platform-components/dsl-editor/DslEditorView.tsx`, registered as

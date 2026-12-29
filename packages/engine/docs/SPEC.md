@@ -62,6 +62,8 @@ src/attributeTypes.ts — the attribute type registry (files, photos, scalars,
                      validateSubmission, and validateModel
 src/bridge.ts      — SDM ↔ DSL translation (schema, hosts, coercion, four roots)
 src/validateModel.ts — config-save-time validation of every FluxScript script
+src/workflowReading.ts, conditionReading.ts, hookReading.ts
+                   — what a workflow says, without running it
 src/formGets.ts    — a form's GETs: the literal `invoke` ids on each
                      datasource's path, and those a set of activities' forms
                      call (an app's list counts them)
@@ -930,7 +932,8 @@ that older behaviour.
 
 An attribute is declared once in the solution's pool and then *used* by
 activities, which may override some of its settings. `resolveUsage`
-(`memoryAdapter.ts`) merges the two.
+(`mergeUsage` in `memoryAdapter.ts`, which the Workflow viewer shares) merges
+the two.
 
 It falls back to the pool definition for `source`, `show_condition`,
 `validation`, `validation_message` and `can_waive` — but **not for `required`**:
@@ -992,6 +995,30 @@ passes through.
   every type has reported once and the rest with `(on <type>)` appended to
   `where`; an activity no type reaches checked untyped; `invoke` of an
   activity no workflow lists is an error.
+
+## Reading a workflow (WORKFLOW_VIEWER §4, BUILT 2026-12-29)
+
+`createWorkflowReading({ model, pageLists, apps })` answers what a workflow says
+from the stored model alone: the statuses and roles involved, which activities
+could run at a status or for a role, what each does, what comes before and
+after it, who is offered it, and the five checks. **It runs nothing and touches
+no store**, and what it cannot work out it says is not known. The rules are
+WORKFLOW_VIEWER §4; the Console's Workflow viewer only shows the answers. `apps`
+is null when no operation is chosen.
+
+- **`conditionReading.ts`** reads a condition with only some things known. Each
+  part is true, false or open; `and`/`or`/`not` combine the three; any other part
+  whose values are all known goes to `evaluateAst`, so there is one definition of
+  how text, blanks and `like` compare. A condition that does not parse never
+  passes, as at the gate.
+- **`hookReading.ts`** follows the form and the after hook over a small picture
+  of the records touched, taking both sides of an `if` and joining them. A
+  function that changes records is not followed: the status is then not known.
+  **A new way to change a record in the language must be added here** (`WRITES`),
+  or the viewer will miss it.
+
+It takes the full grade of model (hooks included), so it is a Console and server
+tool, never the Runtime's.
 
 ## The platform's apps (APPS_AND_INSTANCES Part 2, 2026-10-18)
 

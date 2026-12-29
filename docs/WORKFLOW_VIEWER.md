@@ -1,7 +1,7 @@
 # Workflow viewer — Spec
 
-**Not built.** Written 2026-12-29 from the design talk with the user that day,
-and cold-reviewed the same day (20 findings, folded in). Cross-package: the
+**Built 2026-12-29, not yet cold-tested.** Written that day from the design talk
+with the user, and cold-reviewed the same day (20 findings, folded in). Cross-package: the
 engine works a workflow out, the Console shows it. No server change.
 
 ## 1. Why
@@ -70,7 +70,8 @@ list). Workflows nothing uses come last, under **Not used**.
   person (ruled 2026-07-31). Changing it changes this screen only.
 - **Status buttons.** *No record yet*, for the activities that create a record,
   then the statuses in the order the workflow reaches them, following what each
-  activity sets, with any it never reaches last. When the statuses of more than
+  activity sets: a side branch such as Cancelled after the way forward, and any
+  it never reaches last. When the statuses of more than
   one record type are involved, each type has its own named group. No row when no
   status is involved.
 - **Role buttons.** Every role the solution declares, and Public user. Each
@@ -87,12 +88,13 @@ One row per activity, in the workflow's order.
 | Column | Shows |
 |---|---|
 | Activity | its name, and beneath it what it does: creates, updates, deletes or logs |
-| Condition | the statuses and roles it could pass for, whichever is shorter of *these* or *not these*, then *+ more* if it tests anything else. Clicking opens it in full on the right |
+| Condition | the statuses and roles it could pass for, whichever is shorter of *these* or *not these*, then *+ more* if it tests anything else. Blank when it passes for all of them. Clicking opens it in full on the right |
 | Sets | the status it leaves its record at, or each one it may (§4.5) |
-| Hooks | **Before** and **After**, each opening its script on the right, and marked when it can refuse (§4.5) |
+| Hooks | **Before** and **After**, each opening its script on the right, and marked **!** when it can refuse (§4.5) |
 | Predecessors, Successors | how many (§4.6) |
 
-Clicking a row selects the activity. GET activities are not steps, so they sit
+Clicking a row selects the activity; clicking it again, or the workflow's name
+at the top of the details, goes back to the workflow itself. GET activities are not steps, so they sit
 in a group of their own at the bottom, **Reads**, closed until opened, with no
 Sets, Predecessors or Successors. The buttons apply to them too.
 
@@ -105,7 +107,8 @@ sets.
 Clicking a row shows that activity on the right. The grid and both panels stay
 where they are. **Go to it**, on the right, selects it in the grid, opening its
 record type's workflow when this one does not list it, so a person can walk
-through step by step.
+through step by step. Opening another workflow turns the buttons off, and so does
+**Go to it** when they would hide the activity.
 
 ### 3.5 Right: the details
 
@@ -129,7 +132,8 @@ With no activity selected, the workflow itself:
 1. What uses it.
 2. **What creates its records**, in this workflow and in others.
 3. **What it creates**: records of other types its activities create.
-4. **Where it ends**: the statuses none of its activities moves a record out of,
+4. **Where it ends**: the statuses none of its activities moves a record out of
+   (deleting it does not count),
    and beside them any activity in another workflow whose hook sets this type's
    status, since that may.
 5. **Checks** (§4.7).
@@ -253,7 +257,10 @@ mark that hook *never runs*.
 that can return early, both outcomes count, set and not set. An `if` and `else`
 that set different statuses give one outcome each.
 
-*Not known:* a status that is not plain text, or that a function sets, is
+A variable, an `iif` of plain texts and a value from the activity's own form are
+followed, so they count as known when what they hold is.
+
+*Not known:* a status worked out any other way, or that a function sets, is
 *worked out in the script*. One chosen in a form whose choices cannot be read is
 *chosen in the form*.
 
@@ -302,7 +309,8 @@ selects it. They are things to look at, not errors, and they block nothing.
 2. **A condition names a role the solution does not have.** Saving a model
    catches neither this nor the first.
 3. **An activity nobody can do:** its conditions cannot pass at any status its
-   record can have, in any workflow that lists it, and no hook starts it.
+   record can have, in any workflow that lists it, and no hook starts it. GETs
+   are left out.
 4. **An activity no app in the operation offers**, and no hook starts. Record
    types' workflows only, and GETs are left out, since forms call them too. An
    operation admin may still reach it in the workbench, so it may be meant.
@@ -316,12 +324,11 @@ takes judgement. That is the assistant's job (§7).
 
 ## 5. How it is built
 
-- **Engine:** one new module in `packages/engine/src` (suggested name
-  `workflowReading.ts`). In go the stored model, each page's list (`{ pageId,
+- **Engine:** `packages/engine/src/workflowReading.ts`, `createWorkflowReading`. In go the stored model, each page's list (`{ pageId,
   workflowId }`) and, when an operation is chosen, its active apps. Out come the
   answers in §4. No store, no network, no React.
-- **Two small readers, both new.** One reads conditions (§4.3), handing the known
-  parts to `evaluateAst`. The other reads hooks (§4.5) and follows record types
+- **Two small readers.** `conditionReading.ts` reads conditions (§4.3), handing the known
+  parts to `evaluateAst`. `hookReading.ts` reads hooks (§4.5) and follows record types
   through references, queries and variables. The validator works record types out
   too, but exports only its findings.
 - **One bad script never breaks the screen.** A script that does not parse, or a
@@ -342,8 +349,7 @@ takes judgement. That is the assistant's job (§7).
   and starts afresh when that differs. Anything chosen that a save removed is
   dropped. The assistant will read and set the same store.
 - **Scripts** are shown as coloured text, not in Monaco, using the word lists in
-  `page-builder/fluxscriptLanguage.ts`. They need exporting, and the built-ins
-  lack `lower`, `upper`, `trim` and `round`.
+  `page-builder/fluxscriptLanguage.ts`.
 - **Width:** the details panel is 360px and the grid takes the rest, so it fits
   a 1440px screen. The panels cannot be dragged.
 

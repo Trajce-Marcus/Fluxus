@@ -8,6 +8,7 @@ import { css as workbenchCss } from '../workbench/WorkbenchView';
 import { css as overviewCss } from './OverviewSection';
 import { css as solutionSettingsCss } from './SolutionSettingsSection';
 import { css as dslEditorCss } from '../dsl-editor/DslEditorView';
+import { css as workflowViewerCss } from '../workflow-viewer/css';
 
 function ContentAreaComponent() {
   const { solutionId, activeSection } = useShellState(['solutionId', 'activeSection']);
@@ -31,6 +32,7 @@ export const css = `
   ${overviewCss}
   ${solutionSettingsCss}
   ${dslEditorCss}
+  ${workflowViewerCss}
 
   .content-area {
     flex: 1;

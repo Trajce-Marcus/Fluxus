@@ -9,7 +9,7 @@ export { AfterHookFailedError, AUTOMATION_AUTHOR } from './engine';
 export type { Engine, EngineOptions, ActivityAvailability, RunActivityOptions } from './engine';
 
 export type { ModelStore, Savepoint, Store, WaitingStore } from './store';
-export { MemoryAdapter, coerceFieldValues, newEntryId, newRecordId, shapeNewRecord, uniqueValues } from './memoryAdapter';
+export { MemoryAdapter, coerceFieldValues, mergeUsage, newEntryId, newRecordId, shapeNewRecord, uniqueValues } from './memoryAdapter';
 export { ACCESS_EMAIL, APPS_RECORD_TYPE, APPS_RECORD_TYPE_DEF, APPS_WORKFLOW, APPS_WORKFLOW_DEF, CONSOLE_EDIT, MIGRATION_EDIT, PUBLIC_ROLE, RESERVED_IDS } from './platformApps';
 export type { AppScope } from './platformApps';
 export { RecordAccessDeniedError } from './errors';
@@ -78,6 +78,15 @@ export {
   workflowActivities,
 } from './activityPool';
 export { formGetIds } from './formGets';
+export { createWorkflowReading } from './workflowReading';
+export type {
+  Check, CheckKind, ConditionSummary, Follower, Followers, PageList, ReadingApp, ReadingSelection, ShortList,
+  TypeStatuses, WayOffered, WorkflowReading, WorkflowReadingInput, WorkflowSummary,
+} from './workflowReading';
+export { statusKey } from './conditionReading';
+export type { Status } from './conditionReading';
+export { readHook } from './hookReading';
+export type { ActivityEffects, StatusOutcomes, TouchedRecord, UnknownStatus } from './hookReading';
 export type { Finding, ValidateModelOptions } from './validateModel';
 
 export type {

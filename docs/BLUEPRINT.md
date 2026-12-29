@@ -295,7 +295,7 @@ same** — the user's rule: common methods wherever possible.
   Console's Workflows screen edits workflows and shows what uses each; it has
   no New.
 - **A read-only Workflow viewer** in the Console, for understanding a workflow
-  rather than editing it (agreed with the user 2026-12-29,
+  rather than editing it (agreed with the user and built 2026-12-29,
   [WORKFLOW_VIEWER](WORKFLOW_VIEWER.md)): what can be done at each status and by
   each role, and what each activity leads to, read from its conditions and
   hooks. **Test runs** with made-up records are its version 2 (the user, same
@@ -303,8 +303,8 @@ same** — the user's rule: common methods wherever possible.
 
 **Built:** a hook starting an activity (`addActivity`, 2026-12-23), skipping
 conditions; conditions on any workflow, and workflows made with what uses them
-(2026-12-29). **Not built:** an automation as a workflow of its own, the
-Workflow viewer, test runs.
+(2026-12-29); the Workflow viewer (2026-12-29). **Not built:** an automation as
+a workflow of its own, test runs.
 
 ## Files and automation entries — *Built* (2026-12-21 to 2026-12-23)
 

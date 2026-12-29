@@ -22,6 +22,22 @@ export interface MemoryAdapterOptions {
  */
 export interface ReferenceLabel { id: string; typeRef: string; field: string; label: string }
 
+/** An attribute as one activity uses it: the usage's settings over the pool's.
+ *  `required` does not fall back to the pool's once a usage sets anything
+ *  (SPEC, "Defect: `resolveUsage` drops the pool's `required`"). */
+export function mergeUsage(def: AttributeDef, usage: AttributeUsageDef): AttributeDef {
+  if (!(usage.show_condition || usage.required || usage.validation || usage.can_waive || usage.source)) return def;
+  return {
+    ...def,
+    source: usage.source ?? def.source,
+    show_condition: usage.show_condition ?? def.show_condition,
+    required: usage.required,
+    validation: usage.validation ?? def.validation,
+    validation_message: usage.validation_message ?? def.validation_message,
+    can_waive: usage.can_waive ?? def.can_waive,
+  };
+}
+
 export class MemoryAdapter implements Store {
   protected recordTypes: RecordTypeDef[];
   protected workflows: Map<string, WorkflowDef>;
@@ -47,18 +63,7 @@ export class MemoryAdapter implements Store {
     const resolveUsage = (usage: AttributeUsageDef): AttributeDef => {
       const def = attrMap.get(usage.attribute_ref);
       if (!def) throw new Error(`Attribute not found: ${usage.attribute_ref}`);
-      // Carry usage-level settings onto the resolved attribute
-      const merged = usage.show_condition || usage.required || usage.validation || usage.can_waive || usage.source
-        ? {
-            ...def,
-            source: usage.source ?? def.source,
-            show_condition: usage.show_condition ?? def.show_condition,
-            required: usage.required,
-            validation: usage.validation ?? def.validation,
-            validation_message: usage.validation_message ?? def.validation_message,
-            can_waive: usage.can_waive ?? def.can_waive,
-          }
-        : def;
+      const merged = mergeUsage(def, usage);
       if (merged.type !== 'composite') return merged;
       return { ...merged, sub_attributes: (merged.type_config?.attributes ?? []).map(resolveUsage) };
     };

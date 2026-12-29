@@ -9,6 +9,7 @@ import { AdminView } from '../admin/AdminView';
 import { SdmView } from '../sdm-builder/SdmView';
 import { WorkbenchView } from '../workbench/WorkbenchView';
 import { DslEditorView } from '../dsl-editor/DslEditorView';
+import { WorkflowViewer } from '../workflow-viewer/WorkflowViewer';
 import { PagesSection } from '../page-builder/PagesSection';
 import { OverviewSection } from './OverviewSection';
 import { SolutionOperationsSection } from './SolutionOperationsSection';
@@ -68,6 +69,8 @@ export const SOLUTION_SECTIONS: ConsoleSection[] = [
   { id: 'attributes', label: 'Attributes', group: SDM_GROUP, render: () => <SdmView tab="attributes" />, canLeave: canLeaveSdm },
   { id: 'activities', label: 'Activities', group: SDM_GROUP, render: () => <SdmView tab="activities" />, canLeave: canLeaveSdm },
   { id: 'workflows', label: 'Workflows', group: SDM_GROUP, render: () => <SdmView tab="workflows" />, canLeave: canLeaveSdm },
+  // Read-only, so there is no draft to lose and no publish toolbar (WORKFLOW_VIEWER §2).
+  { id: 'workflow-viewer', label: 'Workflow viewer', group: SDM_GROUP, render: () => <WorkflowViewer /> },
   { id: 'roles', label: 'Roles', group: SDM_GROUP, render: () => <SdmView tab="roles" />, canLeave: canLeaveSdm },
   // Document templates (PDF_SERVICE §1.2) — "template" alone already names the
   // page builder's templates folder.
