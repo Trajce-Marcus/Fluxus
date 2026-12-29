@@ -14,6 +14,7 @@ import { ConsoleClient, createHostAuth, FluxusClient, orgFromPath, type AuthSess
 import type { SolutionModel } from '@fluxus/engine';
 import { createPageRuntime, type PageRuntime } from '@fluxus/page-runtime';
 import { signInGate } from './SignIn';
+import { noAccessGate } from './NoAccess';
 
 // Design-scoped singletons: assigned by openSolution() when the user opens a
 // solution (CONSOLE_RUNTIME_SPEC §3, two-level IA), reassigned on switch.
@@ -101,6 +102,9 @@ export async function initSdmRuntime(): Promise<void> {
   // each org-scoped call so no screen has to remember to pass it.
   currentOrgId = orgFromPath();
   consoleClient = ConsoleClient.create({ url: bootUrl, orgId: currentOrgId, getToken: bootGetToken });
+  // Signing in is not enough: a customer has a login too. The server says
+  // whether this person has any part in this organisation's Console.
+  if (auth.configured && !(await consoleClient.me()).console) await noAccessGate(auth, currentSession?.email ?? null);
   forgetLegacyDataOperationKeys();
 }
 
