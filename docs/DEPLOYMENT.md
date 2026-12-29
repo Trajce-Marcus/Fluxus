@@ -74,10 +74,9 @@ give us environments almost free when we want them:
   Neon branch-per-preview can be automated later if ever needed. **Previews
   use the Neon `dev` branch** (2026-12-16): `fluxus-server` has two
   `DATABASE_URL`s, Production → `production`, Preview → `dev` (the same
-  string as `packages/server/.env`). Until that day one value served both, so
+  string as `packages/server/.env`); the rest is in *Dev, deployed*. Until that day one value served both, so
   a preview of a feature branch ran against the production database —
-  unmigrated for that branch, and real data. Previews get no `FLUXUS_R2_*`,
-  so uploads there answer "not configured".
+  unmigrated for that branch, and real data.
 - **tests** = in-memory PGlite (unchanged).
 
 Hard rule from the first deploy: **local dev must not share a database with
@@ -113,30 +112,60 @@ evaluation, and esbuild's `__require` shim throws
 is in scope, taking the whole function down as
 `FUNCTION_INVOCATION_FAILED` on every request.
 
-## Where everything lives on Vercel
+## Where everything lives on Vercel (checked 2026-12-30)
 
-Team `trajce-marcus-projects`, three projects: `fluxus-server` (git
-integration on the GitHub repo, project root `packages/server`), `fluxus-sdm`
-and `fluxus-page-builder` (static CLI deploys, no git integration). CLI
-access: `npx vercel login` (browser device auth).
+Team `trajce-marcus-projects`. CLI access: `npx vercel login`.
 
-**Project names lag the packages** (2026-08-01 restructure): the packages are
-now `@fluxus/runtime` and `@fluxus/console`, but the Vercel projects are still
-`fluxus-sdm` / `fluxus-page-builder` and their URLs are load-bearing —
-`fluxus-sdm.vercel.app` is baked into the Console's
-`VITE_FLUXUS_RUNTIME_URL`, so renaming a project changes the live address and
-breaks **Open** on a deployed Console until the Console is rebuilt. Renaming
-them is therefore a deliberate, sequenced job, not a tidy-up. Nothing else
-broke: the hosts are static CLI deploys with no Root Directory setting, and
-`fluxus-server`'s root is untouched by the rename.
+| Project | Production | Dev | Deploys |
+| --- | --- | --- | --- |
+| `fluxus-server` | https://fluxus-server.vercel.app | https://fluxus-server-git-feat-apps-part2-trajce-marcus-projects.vercel.app | from Git |
+| `fluxus-runtime` | https://fluxus-runtime.vercel.app | https://fluxus-runtime-dev.vercel.app | from Git, since 2026-12-30 |
+| `fluxus-console` | https://fluxus-console.vercel.app | none | by hand (below) |
+| `fluxus-platform` | https://fluxus-platform.vercel.app | none | by hand (below) |
+
+The Runtime and Console were `fluxus-sdm` and `fluxus-page-builder`; those
+addresses no longer answer. **The production Console was built with the old
+Runtime address**, so its **Open** leads nowhere until it is built again.
+Production's Runtime, Console and Platform date from 2026-08-04.
+
+## Dev, deployed (2026-12-30)
+
+**A push to `feat/apps-part2` deploys the server and the Runtime to dev**, on the
+Neon `dev` branch and the dev bucket. **A push to `main` deploys both to
+production**; production's database changes are still applied by hand first
+(*How to deploy*).
+
+- **The branch's name is in three places**, to change when dev moves to another
+  branch: the `fluxus-runtime-dev` address (Runtime project → Domains), the
+  Runtime's Preview `VITE_FLUXUS_API_URL`, which holds the branch's server
+  address, and the server's `NEON_AUTH_URL` for that branch.
+- **Settings** are Vercel's *Preview* ones, copied from `packages/server/.env` and
+  `packages/runtime/.env.local`: a new one is added in both places.
+  `FLUXUS_RUNTIME_URL` differs: the dev address, so emailed links open there.
+- **`NEON_AUTH_URL`** has one value shared by Production and Preview, which is
+  production's sign-in. The dev one is set for `feat/apps-part2` only and wins
+  there. **Any other branch's preview has production's sign-in with the dev
+  database**, so dev accounts are refused on it.
+- **The dev address is allowed** in Neon's `dev` branch (Auth → Domains), the
+  `fluxus-blobs-dev` bucket's CORS and the `fluxus-dev` Turnstile widget.
+- **Vercel's own login in front of previews** (Settings → Deployment Protection →
+  Vercel Authentication) is **turned off to test and on again after** (the user,
+  2026-12-30), on `fluxus-server` and `fluxus-runtime`. While it is on, the dev
+  Runtime cannot reach the server. While it is off, every preview of the two is
+  public, with Fluxus's sign-in alone in front of the data. From the CLI:
+  `npx vercel project protection disable <project> --vercel-authentication`, and
+  `enable` with `--deployment-type standard`.
+- **An iPhone needs iOS 26.2 or later to sign in** (18.4 also had it): the session
+  is a cookie of Neon's address, which other versions block. Public forms and
+  magic links do not use it. From browser data, not tried on a phone.
 
 ## The hosts (Runtime app + Console)
 
-**Live since 2026-07-17:** https://fluxus-sdm.vercel.app and
-https://fluxus-page-builder.vercel.app — Vercel projects `fluxus-sdm` and
-`fluxus-page-builder`.
+**The Runtime deploys from Git since 2026-12-30** (above; project root
+`packages/runtime`, installed from the repo root). What follows on deploying by
+hand is the Console and Platform.
 
-The hosts are **static CLI deploys of the locally built `dist`**, not Git
+They are **static CLI deploys of the locally built `dist`**, not Git
 integration: their workspace deps (engine, dsl, client) are consumed as
 TypeScript source, so a Vercel cloud build would need the whole monorepo +
 root install — the exact per-project plumbing the server already fought.
@@ -147,7 +176,7 @@ Building locally sidesteps it entirely.
   back to `http://localhost:8787/trpc` — the dev workflow is untouched.
 - **Console only**: `VITE_FLUXUS_RUNTIME_URL` (2026-07-26) is where the
   Operations list's **Open** sends you — the Runtime host
-  (`https://fluxus-sdm.vercel.app`), unset falls back to
+  (`https://fluxus-runtime.vercel.app`), unset falls back to
   `http://localhost:5173`. The Console build needs it set, or Open on a
   deployed Console points at the user's own machine. The Runtime host reads
   `?operation=<id>` from its URL; absent, it runs the client's default
