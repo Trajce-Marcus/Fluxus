@@ -54,7 +54,10 @@ async function boot(): Promise<void> {
       }
       if (!session) {
         const onSignedIn = () => void boot();
-        root.render(byCode ? <CodeSignIn auth={auth} newUser={newUser} onSignedIn={onSignedIn} /> : <SignIn auth={auth} onSignedIn={onSignedIn} />);
+        const operationId = params.get('operation') || undefined;
+        root.render(byCode
+          ? <CodeSignIn auth={auth} operationId={operationId} newUser={newUser} onSignedIn={onSignedIn} />
+          : <SignIn auth={auth} operationId={operationId} onSignedIn={onSignedIn} />);
         return;
       }
     }

@@ -7,7 +7,8 @@
 //
 // Nobody makes an account here (docs/CODE_SIGN_IN.md §4): the server makes one
 // for a person who has been added, and either a code emailed to them signs
-// them in, or it lets them choose a password.
+// them in, or it lets them choose a password. The server sends the code
+// (docs/SIGN_IN_EMAILS.md); the provider checks it.
 //
 // Env posture mirrors the server: no auth URL ⇒ `configured` false, hosts skip
 // the sign-in gate and connect tokenless (the unconfigured server is open).
@@ -39,11 +40,12 @@ export interface HostAuth {
    *  their password again, by a code. Null otherwise. */
   unprovenEmail(): string | null;
   signIn(email: string, password: string): Promise<AuthAnswer>;
-  /** Email a code to sign in with. Answers alike whether or not one went out. */
-  sendCode(email: string): Promise<AuthAnswer>;
+  /** Email a code to sign in with. Answers alike whether or not one went out.
+   *  `operationId`: the one they are signing in to, for the email to name. */
+  sendCode(email: string, operationId?: string): Promise<AuthAnswer>;
   signInWithCode(email: string, code: string): Promise<AuthAnswer>;
   /** Email a code to set a password with. Answers alike, as `sendCode` does. */
-  sendPasswordCode(email: string): Promise<AuthAnswer>;
+  sendPasswordCode(email: string, operationId?: string): Promise<AuthAnswer>;
   /** Set the password, first or new, and sign in with it. */
   setPassword(email: string, code: string, password: string): Promise<AuthAnswer>;
   /** Answers an error when they are still signed in. */
@@ -86,7 +88,7 @@ function codeError(status: number, message: string): string {
 
 const asEmail = (email: string) => email.trim().toLowerCase();
 
-/** `apiUrl`: our own server, asked to have an account ready before a code. */
+/** `apiUrl`: our own server, which sends the codes. */
 export function createHostAuth(authUrl: string | undefined, apiUrl?: string): HostAuth {
   if (!authUrl) {
     const off = async () => ({ error: 'Auth is not configured' });
@@ -186,21 +188,21 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
     }
   };
 
-  /** Our server makes the account, if they should have one and have none; then
-   *  the provider sends the code. */
-  const sendTo = async (email: string, path: string, body: Record<string, string>): Promise<AuthAnswer> => {
+  /** Our server makes the account, if they should have one and have none, and
+   *  sends the code. */
+  const sendTo = async (email: string, type: 'sign-in' | 'password', operationId?: string): Promise<AuthAnswer> => {
     accepted = null;
     try {
       // No token: there is nobody signed in yet.
       const server = createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: apiUrl ?? DEFAULT_URL })] });
-      await server.signIn.prepare.mutate({ email: asEmail(email) });
+      await server.signIn.sendCode.mutate({ email: asEmail(email), type, operationId });
+      return { error: null };
     } catch (err) {
       // With no `data` it is not our server's answer: it was not reached, or
       // something in front of it answered.
       if (!(err instanceof TRPCClientError) || !err.data) return { error: UNREACHABLE };
       return { error: err.data.code === 'BAD_REQUEST' ? 'Enter a full email address' : err.message };
     }
-    return post(path, { email: asEmail(email), ...body });
   };
 
   return {
@@ -221,7 +223,7 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
       }
       return signedIn();
     },
-    sendCode: (email) => sendTo(email, '/email-otp/send-verification-otp', { type: 'sign-in' }),
+    sendCode: (email, operationId) => sendTo(email, 'sign-in', operationId),
     signInWithCode: async (email, code) => {
       if (accepted?.email !== asEmail(email) || accepted.password !== null) {
         const answer = await post('/sign-in/email-otp', { email: asEmail(email), otp: code.trim() });
@@ -230,7 +232,7 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
       }
       return signedIn();
     },
-    sendPasswordCode: (email) => sendTo(email, '/email-otp/request-password-reset', {}),
+    sendPasswordCode: (email, operationId) => sendTo(email, 'password', operationId),
     setPassword: async (email, code, password) => {
       // Ours to check: the provider looks at the length only after it has used
       // up the code.

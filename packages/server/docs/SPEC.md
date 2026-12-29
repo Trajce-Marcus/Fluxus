@@ -961,7 +961,7 @@ rev 6 §0). What the server implements:
   `anonymous: true`; a middleware on every procedure (`visitorGate`,
   `trpc.ts`) refuses it with UNAUTHORIZED before any work unless the
   procedure is in **`VISITOR_CALLS`** — the one list of visitor-callable
-  procedures: `publicAccess.open` / `.sendCode` / `.openPage`, `signIn.prepare`,
+  procedures: `publicAccess.open` / `.sendCode` / `.openPage`, `signIn.sendCode`,
   `activities.run`, `activities.query`, `activities.activityValues`,
   `page.activities`, `files.presignGet`, `files.presignUpload`. Such a
   call never becomes the demo user (`resolveUser` refuses it).
@@ -972,14 +972,23 @@ rev 6 §0). What the server implements:
   an account must mean holding its address. `createAuth(env, keys)` takes the
   keys for tests.
 - **The server makes the accounts** (`users/account.ts`). Open sign-up is
-  turned off at the provider, so nobody makes their own. `signIn.prepare`
-  `{ email }`, called by the sign-in screens before they ask the provider for a
-  code, inserts the account — their name, no password, unproven — when the email
+  turned off at the provider, so nobody makes their own. `signIn.sendCode`
+  (below), called by the sign-in screens, first inserts the account — their name, no password, unproven — when the email
   is in `users` (invited or active, any org) or is a platform admin's and has
   none. It answers `{ ok: true }` for every email. Made on asking rather than on
   adding, so every way of adding someone, and everyone added before, is
   covered in one place. Sign-in off → nothing; the provider's table missing →
   it fails.
+- **The server emails the sign-in codes** (2026-12-30, docs/SIGN_IN_EMAILS.md;
+  `users/signInCode.ts`). `signIn.sendCode` `{ email, type: 'sign-in' |
+  'password', operationId? }` answers, then for someone with an account writes
+  a code into the provider's own table (`neon_auth.verification`), asks the
+  provider whether it accepts it, and sends our email, kept in `messages` with
+  the code blanked. The provider still checks the code and signs the person in.
+  When it does not accept ours, or our email is not taken, ours is removed and
+  the provider sends its own. An unused code under 30 seconds old stands. The
+  operation is named, and is on the row, only for its own users; otherwise the
+  email is from "Fluxus" and `messages.operation_id` is empty (migration 0035).
 - **Server failures are never quoted** (2026-12-29, `src/db/errors.ts`). A
   failed statement's text is the whole statement with its parameters, and an
   error's text travels — into a hook's failure, an entry, the answer. So
@@ -1236,7 +1245,8 @@ rev 6 §0). What the server implements:
 - `messages` — every message a script sent, whatever its kind (EMAIL_SERVICE
   1.2, migrations 0029 `emails` + 0030 rename, 2026-12-24; one table for all kinds, SMS_SERVICE Part
   1): `id` uuid (what the entry's `system_messages` holds), `channel`
-  (`email`; later `sms`), `operation_id`, `record_id` (the record the activity was on — an app's own
+  (`email`; later `sms`), `operation_id` (empty for a sign-in email about no
+  operation), `record_id` (the record the activity was on — an app's own
   activity: the app's record), `entry_id`, `to_address`, `reply_to`,
   `subject` (null only for a kind without one), `body`, `attachment_ids` (jsonb, in order), `status`, `attempts`,
   `error`, `provider_message_id`, `created_at`, `sent_at`, `outcome_at`; indexed by

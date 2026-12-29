@@ -34,7 +34,7 @@ const INTRO: Record<Step, string> = {
 };
 const SUBMIT: Record<Step, string> = { 'sign-in': 'Sign in', email: 'Email me a code', code: 'Set password and sign in' };
 
-export function SignIn({ auth, onSignedIn }: { auth: HostAuth; onSignedIn: () => void }) {
+export function SignIn({ auth, operationId, onSignedIn }: { auth: HostAuth; operationId?: string; onSignedIn: () => void }) {
   // An account whose email was never proven is signed out, and sets its
   // password once more.
   const [step, setStep] = useState<Step>(auth.unprovenEmail() === null ? 'sign-in' : 'email');
@@ -59,7 +59,7 @@ export function SignIn({ auth, onSignedIn }: { auth: HostAuth; onSignedIn: () =>
     if (step === 'sign-in' && auth.unprovenEmail() !== null) go('email');
     else setError(err);
   };
-  const sendCode = () => ask(auth.sendPasswordCode(email), () => go('code'));
+  const sendCode = () => ask(auth.sendPasswordCode(email, operationId), () => go('code'));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (step === 'sign-in') void ask(auth.signIn(email, password), onSignedIn);

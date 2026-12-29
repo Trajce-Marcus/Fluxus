@@ -293,9 +293,9 @@ definition, status }`, `definition` being JSON as text and `status`
   — the same env-driven posture as the server.
 - **Codes, and no sign-up** (2026-12-29, docs/CODE_SIGN_IN.md). `sendCode` /
   `signInWithCode` sign in with an emailed code; `sendPasswordCode` /
-  `setPassword` set a first or a new password with one, then sign in. Before
-  either code is asked for, `signIn.prepare` on our own server makes the
-  account ready — hence `apiUrl`. The provider's answers to a code become our
+  `setPassword` set a first or a new password with one, then sign in. Our own
+  server sends both codes (`signIn.sendCode`, docs/SIGN_IN_EMAILS.md) — hence
+  `apiUrl`; the provider checks them. The provider's answers to a code become our
   words, which never say whether an email has an account. These calls are plain
   fetches, not the SDK's. A code works once, so what one has already done is
   remembered: trying again after the connection dropped finishes the sign-in

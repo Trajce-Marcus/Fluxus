@@ -140,18 +140,23 @@ export function isPlatformAdmin(email: string | null | undefined, env?: Record<s
 /** What an account whose email is not proven is told (CODE_SIGN_IN §4). */
 export const UNPROVEN_EMAIL = 'Set your password first, to confirm your email address';
 
+/** The sign-in provider's address, no slash at its end; null when sign-in is
+ *  not configured. NEON_AUTH_URL per Neon's backend guides; NEON_AUTH_BASE_URL
+ *  is the name their Next.js SDK docs use — accept both, one meaning. */
+export function authBaseUrl(env: Record<string, string | undefined> = process.env): string | null {
+  return (env.NEON_AUTH_URL ?? env.NEON_AUTH_BASE_URL)?.replace(/\/$/, '') || null;
+}
+
 /** `keys` — the provider's published ones when absent; tests pass their own. */
 export function createAuth(env: Record<string, string | undefined> = process.env, keys?: JWTVerifyGetKey): Auth {
-  // NEON_AUTH_URL per Neon's backend guides; NEON_AUTH_BASE_URL is the name
-  // their Next.js SDK docs use — accept both, one meaning.
-  const baseUrl = env.NEON_AUTH_URL ?? env.NEON_AUTH_BASE_URL;
+  const baseUrl = authBaseUrl(env);
   if (!baseUrl) {
     return { configured: false, authenticate: async () => DEMO_USER };
   }
 
   // createRemoteJWKSet caches keys and refetches on unknown-kid — the "cached
   // JWKS" of §0.2; one instance for the process lifetime.
-  const jwks = keys ?? createRemoteJWKSet(new URL(`${baseUrl.replace(/\/$/, '')}/.well-known/jwks.json`));
+  const jwks = keys ?? createRemoteJWKSet(new URL(`${baseUrl}/.well-known/jwks.json`));
   const issuer = new URL(baseUrl).origin;
 
   return {

@@ -11,7 +11,7 @@ import type { AuthUser, RolesResolver } from './auth';
 import type { BlobStore } from './services/blob';
 import type { PdfConverter } from './services/docraptor';
 import type { UserMessageSink } from './services/notify';
-import type { EmailSender } from './services/email';
+import { sesSender, type EmailSender } from './services/email';
 import type { SmsSender } from './services/sms';
 import type { CaptchaVerifier } from './services/captcha';
 import { emailAddress } from './users/types';
@@ -112,6 +112,15 @@ export const hostExtras = (ctx: AppContext) => ({
   smsSender: ctx.smsSender,
   waitUntil: ctx.waitUntil,
   runtimeUrl: ctx.runtimeUrl,
+});
+
+/** What sending the platform's own emails takes from the request. */
+export const emailDeps = (ctx: AppContext) => ({
+  db: ctx.db,
+  blob: ctx.blob,
+  emailSender: ctx.emailSender !== undefined ? ctx.emailSender : sesSender(),
+  smsSender: null,
+  waitUntil: ctx.waitUntil,
 });
 
 const baseT = initTRPC.context<AppContext>().create({
@@ -220,14 +229,14 @@ function stripDbCounts(counts: Record<string, number> | null): Record<string, nu
  * with no sign-in token before any work, as it always has: the list says what
  * is allowed, never what is forbidden. A visitor is anyone on a public app,
  * signed in or not; each of these resolves the visitor itself
- * (`resolveVisitor`). `signIn.prepare` is the one that is not about an app:
+ * (`resolveVisitor`). `signIn.sendCode` is the one that is not about an app:
  * it is what the sign-in screens call, before there is anyone to be.
  */
 export const VISITOR_CALLS: ReadonlySet<string> = new Set([
   'publicAccess.open',
   'publicAccess.sendCode',
   'publicAccess.openPage',
-  'signIn.prepare',
+  'signIn.sendCode',
   'activities.run',
   'activities.query',
   'activities.activityValues',

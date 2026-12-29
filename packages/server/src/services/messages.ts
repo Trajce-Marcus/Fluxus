@@ -50,8 +50,10 @@ const attemptsOf = (err: unknown) => {
   return typeof attempts === 'number' ? attempts : 0;
 };
 
-/** The org an operation belongs to, by name — the name its messages go out under. */
-async function orgNameOf(db: DbOrTx, operationId: string): Promise<string> {
+/** The org an operation belongs to, by name — the name its messages go out
+ *  under. An email about no operation is the platform's own. */
+async function orgNameOf(db: DbOrTx, operationId: string | null): Promise<string> {
+  if (operationId === null) return 'Fluxus';
   const rows = await db
     .select({ name: orgs.name })
     .from(operations)
@@ -87,7 +89,7 @@ async function sendEmail(deps: SendDeps, row: MessageRow, body: string): Promise
   // Each file read from storage now — the stated exception to files reaching
   // people as links (BLUEPRINT *Files*). One not committed fails the email.
   const files: OutgoingEmail['attachments'] = [];
-  if (row.attachmentIds.length > 0) {
+  if (row.attachmentIds.length > 0 && row.operationId !== null) {
     const rows = await deps.db
       .select()
       .from(attachments)
@@ -159,6 +161,25 @@ export async function settleMessageSends(): Promise<void> {
   while (inFlight.size > 0) await Promise.all([...inFlight]);
 }
 
+/** What sending after the answer takes, besides the send itself. */
+export type BackgroundDeps = SendDeps & { waitUntil?: (promise: Promise<unknown>) => void };
+
+/** Let work that sends a message run on after the answer. It must not throw. */
+export function inBackground(deps: BackgroundDeps, work: Promise<void>): void {
+  inFlight.add(work);
+  void work.finally(() => inFlight.delete(work));
+  deps.waitUntil?.(work);
+}
+
+interface PlatformEmail {
+  operationId: string | null;
+  recordId: string | null;
+  to: string;
+  subject: string;
+  body: string;
+  storedBody: string;
+}
+
 /**
  * An email the platform sends itself, not an activity (PUBLIC_ACCESS §8.2):
  * the one-time code, "not available", the magic link. Written `ready` — no
@@ -167,11 +188,23 @@ export async function settleMessageSends(): Promise<void> {
  * the send is given `body`. Sent at once, without the caller waiting.
  * Answers the row's id.
  */
-export async function sendPlatformEmail(
-  deps: SendDeps & { waitUntil?: (promise: Promise<unknown>) => void },
-  email: { operationId: string; recordId: string | null; to: string; subject: string; body: string; storedBody: string },
-): Promise<string> {
-  const [row] = await deps.db
+export async function sendPlatformEmail(deps: BackgroundDeps, email: PlatformEmail): Promise<string> {
+  const id = await writePlatformEmail(deps.db, email);
+  inBackground(deps, sendReadyMessage(deps, id, { body: email.body }));
+  return id;
+}
+
+/** The same, waiting for the send: whether the provider took the email. */
+export async function sendPlatformEmailNow(deps: SendDeps, email: PlatformEmail): Promise<boolean> {
+  const id = await writePlatformEmail(deps.db, email);
+  await sendReadyMessage(deps, id, { body: email.body });
+  // Not `sent`: the provider's report may have come already.
+  const [row] = await deps.db.select({ providerMessageId: messages.providerMessageId }).from(messages).where(eq(messages.id, id));
+  return row?.providerMessageId != null;
+}
+
+async function writePlatformEmail(db: Db, email: PlatformEmail): Promise<string> {
+  const [row] = await db
     .insert(messages)
     .values({
       id: newRecordId(),
@@ -186,10 +219,6 @@ export async function sendPlatformEmail(
       createdAt: sql`clock_timestamp()`,
     })
     .returning({ id: messages.id });
-  const send = sendReadyMessage(deps, row.id, { body: email.body });
-  inFlight.add(send);
-  void send.finally(() => inFlight.delete(send));
-  deps.waitUntil?.(send);
   return row.id;
 }
 

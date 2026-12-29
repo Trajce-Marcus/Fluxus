@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AuthAnswer, HostAuth } from '@fluxus/client';
 
-export function CodeSignIn({ auth, newUser, onSignedIn }: { auth: HostAuth; newUser: string | null; onSignedIn: () => void }) {
+export function CodeSignIn({ auth, operationId, newUser, onSignedIn }: { auth: HostAuth; operationId?: string; newUser: string | null; onSignedIn: () => void }) {
   const [email, setEmail] = useState(newUser ?? '');
   /** Whom the code went to; null until one is sent. */
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function CodeSignIn({ auth, newUser, onSignedIn }: { auth: HostAuth; newU
     if (err === null) then();
     else setError(err);
   };
-  const send = (to: string) => ask(auth.sendCode(to), () => {
+  const send = (to: string) => ask(auth.sendCode(to, operationId), () => {
     setAgain(sentTo !== null);
     setSentTo(to.trim());
     setCode('');

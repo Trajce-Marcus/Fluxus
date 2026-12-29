@@ -17,13 +17,12 @@ import { isPublicApp, publicListFindings } from '../publicAccess';
 import { projectPublicAppModel } from '../projection';
 import { isOpUser } from '../users';
 import { emailAddress, normaliseEmail } from '../users/types';
-import { sesSender } from '../services/email';
 import { sendPlatformEmail } from '../services/messages';
 import { consoleNotifySink } from '../services/notify';
 import { turnstileVerifier } from '../services/captcha';
 import { nowUser, sha256 } from '../visitors';
 import { codeSignInAddress, readRuntimeUrl } from '../runtimeUrl';
-import { hostExtras, rethrow, t, type AppContext } from '../trpc';
+import { emailDeps, hostExtras, rethrow, t, type AppContext } from '../trpc';
 
 /** One answer for every app that cannot be opened this way — not public,
  *  missing, expired, its page unpublished — so the address tells nobody which. */
@@ -136,10 +135,6 @@ const magicLinkEmail = (operationName: string, activityName: string) => ({
   subject: `Your link to ${operationName}`,
   body: (shown: string) => `We have received what you sent in ${activityName}. Open it again at any time with this link:\n\n${shown}\n\nEach time, we will email you a code to confirm it is you. The link works until 30 days after you last used it.\n\nIf this was not you, ignore this email.`,
 });
-
-function emailDeps(ctx: AppContext) {
-  return { db: ctx.db, blob: ctx.blob, emailSender: ctx.emailSender !== undefined ? ctx.emailSender : sesSender(), smsSender: null, waitUntil: ctx.waitUntil };
-}
 
 async function sendCodeEmail(ctx: AppContext, operationId: string, to: string, code: string): Promise<void> {
   const email = codeEmail(code);

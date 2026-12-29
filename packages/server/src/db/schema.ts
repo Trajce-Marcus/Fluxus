@@ -541,7 +541,8 @@ export const attachments = pgTable('attachments', {
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   channel: text('channel').notNull().default('email'),
-  operationId: text('operation_id').notNull(),
+  /** Empty for a sign-in email about no operation (SIGN_IN_EMAILS §4). */
+  operationId: text('operation_id'),
   /** Empty for a platform email about no record (PUBLIC_ACCESS §8.2). */
   recordId: text('record_id'),
   /** Empty for a platform email — no activity, no history entry. */

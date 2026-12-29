@@ -5,7 +5,9 @@ the user the same day: open sign-up goes (§4). **Built 2026-12-29;
 a real code sign-in works on dev (the user).** Sign-up is off at Neon on dev (2026-12-30), not
 yet on production. The platform work a customer
 portal needs (inspections SPEC, *Platform work the portal needs*). Nothing here
-names a solution.
+names a solution. **Changed 2026-12-30: we send the code emails, not Neon**
+([SIGN_IN_EMAILS](SIGN_IN_EMAILS.md)); `signIn.sendCode` replaced
+`signIn.prepare`.
 
 ## 1. What it does
 
@@ -177,11 +179,8 @@ Please use the link below.
 ## 8. Before it goes live
 
 - **Sign-up turned off on production** too (§4), before anyone uses it.
-- **Our own sender for the provider's emails**: Amazon SES in Neon's settings.
-  It changes the sender, not the wording. A setting, no code. It needs SES out
-  of its test mode, as every email to a customer does.
-- Our own wording would mean Neon calling our server for each code. Not now: it
-  cannot reach a developer's machine.
+- **Amazon SES out of its test mode**, as every email to a customer needs. The
+  code emails are ours since 2026-12-30 (SIGN_IN_EMAILS).
 - Rate limits, as PUBLIC_ACCESS §4 D.
 
 ## 9. Not in this

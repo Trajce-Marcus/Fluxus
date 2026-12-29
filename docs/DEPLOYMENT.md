@@ -171,8 +171,9 @@ Building locally sidesteps it entirely.
 - **Open sign-up is turned off at Neon Auth, on every branch** (2026-12-29,
   CODE_SIGN_IN §4): `disable_sign_up: true`, `PATCH …/projects/<id>/branches/<id>/auth/email_and_password`
   on Neon's API; the Neon Console has no switch for it. The server makes
-  the accounts, so its database user must be able to insert into
-  `neon_auth."user"`. Deploy the apps before the server: it refuses accounts
+  the accounts and the codes, so its database user must be able to insert into
+  `neon_auth."user"`, and insert into and delete from `neon_auth.verification`
+  (SIGN_IN_EMAILS). Deploy the apps before the server: it refuses accounts
   whose email is not proven, and only the new apps can set a password by code.
 - Verified e2e from a real browser (headless Chrome, 2026-07-17): both hosts
   boot against the live API; a city created through the deployed workbench

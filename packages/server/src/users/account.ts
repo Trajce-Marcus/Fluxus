@@ -4,7 +4,8 @@
 // enter one but by a code emailed to its address.
 //
 // The provider (Neon Auth) keeps its accounts in this same database, schema
-// `neon_auth`. This is the only place the server writes to them.
+// `neon_auth`. The server writes there in two places: the account, here, and
+// the code emailed to its owner (signInCode.ts).
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DbOrTx } from '../db/client';

@@ -59,18 +59,19 @@ describe('who is signed in', () => {
 });
 
 describe('a code', () => {
-  it('has our server make the account ready first, then asks for the code', async () => {
-    expect(await auth().sendCode(' Ann@Example.com ')).toEqual({ error: null });
+  it('is asked of our server, never of the provider', async () => {
+    expect(await auth().sendCode(' Ann@Example.com ', 'op1')).toEqual({ error: null });
+    expect(await auth().sendPasswordCode('ann@example.com')).toEqual({ error: null });
     expect(calls).toEqual([
-      { path: '/trpc/signIn.prepare?batch=1', body: { 0: { email: 'ann@example.com' } } },
-      { path: '/email-otp/send-verification-otp', body: { email: 'ann@example.com', type: 'sign-in' } },
+      { path: '/trpc/signIn.sendCode?batch=1', body: { 0: { email: 'ann@example.com', type: 'sign-in', operationId: 'op1' } } },
+      { path: '/trpc/signIn.sendCode?batch=1', body: { 0: { email: 'ann@example.com', type: 'password' } } },
     ]);
   });
 
-  it('is not asked for when our server refuses', async () => {
-    refuse['/trpc/signIn.prepare?batch=1'] = { status: 500, message: 'x' };
+  it('says so when our server refuses', async () => {
+    refuse['/trpc/signIn.sendCode?batch=1'] = { status: 500, message: 'x' };
     expect((await auth().sendCode('ann@example.com')).error).not.toBeNull();
-    expect(paths()).toEqual(['/trpc/signIn.prepare?batch=1']);
+    expect(paths()).toEqual(['/trpc/signIn.sendCode?batch=1']);
   });
 
   it('signs in, or says in our words why not', async () => {
@@ -96,7 +97,7 @@ describe('setting a password', () => {
     const a = auth();
     expect(await a.sendPasswordCode('ann@example.com')).toEqual({ error: null });
     expect(await a.setPassword('ann@example.com', '123456', 'correct horse')).toEqual({ error: null });
-    expect(paths()).toEqual(['/trpc/signIn.prepare?batch=1', '/email-otp/request-password-reset', '/email-otp/reset-password', '/sign-in/email', '/token?disableCookieCache=true']);
+    expect(paths()).toEqual(['/trpc/signIn.sendCode?batch=1', '/email-otp/reset-password', '/sign-in/email', '/token?disableCookieCache=true']);
   });
 
   it('does not use up the code on a password that is too short', async () => {
