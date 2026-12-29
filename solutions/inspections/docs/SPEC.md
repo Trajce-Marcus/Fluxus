@@ -26,11 +26,12 @@ It is a test of how Fluxus goes, not a move into the inspection-software
 market. Hello Inspections (pre-purchase) and PermAssist (mandatory inspections)
 do similar things; this does not copy them.
 
-Only the firm's own people sign in. A customer enquires without an account and
+The firm's own people sign in, and customers once they have accepted a quote. A
+customer enquires without an account and
 comes back by a magic link (platform spec
-[PUBLIC_ACCESS](../../../docs/PUBLIC_ACCESS.md)). Giving them a login
-when they accept the quote is agreed (2026-12-29), not built: step 3 of the
-redesign below.
+[PUBLIC_ACCESS](../../../docs/PUBLIC_ACCESS.md)). Accepting the
+quote gives them a login and the customer portal (2026-12-30, step 3 of the
+redesign below).
 
 ## Job types
 
@@ -43,11 +44,11 @@ when they come, are separate records under the job.
 | Mandatory Stage Inspection | the building surveyor | a registered inspector | later |
 | Independent Stage Inspection | the owner | a registered inspector | later |
 
-## Enquiry to job — the redesign (agreed 2026-12-29, step 1 built)
+## Enquiry to job — the redesign (agreed 2026-12-29, steps 1 to 3 built)
 
-Settled with the user 2026-12-29. **Step 1 of *Order of building* is built, and
-the rest of this spec describes it**; the login, the portal, the acceptance
-email and booking are not built. It covers
+Settled with the user 2026-12-29. **Steps 1 to 3 of *Order of building* are
+built**: the login, the portal and the acceptance email came with step 3
+(2026-12-30). Booking is not built. It covers
 an enquiry up to an accepted job. How a customer books is a separate session;
 the inspection itself, from Start Inspection on, does not change.
 
@@ -87,9 +88,10 @@ a new enquiry.
 - **Accept Quote**, in one activity: finds the customer with the enquiry's
   email, ignoring case, or creates the customer and their login; creates the
   job at Accepted; sets the enquiry's customer and job.
-- The login is added only when the customer is new. `services.users.add`
-  **replaces** the roles a person already holds, so it must not run for someone
-  who is already a user, such as an inspector.
+- The login is given at every acceptance. It only ever adds the Customer role, so
+  a customer who is also staff keeps their roles
+  ([CUSTOMER_PORTAL](CUSTOMER_PORTAL.md) §2, replacing "only when the customer is
+  new", 2026-12-30).
 - Until booking is built, the office moves the job on with Schedule, as now.
 
 ### Records
@@ -135,6 +137,10 @@ to them.
 
 ### The portal
 
+Built 2026-12-30: [CUSTOMER_PORTAL](CUSTOMER_PORTAL.md). **It is one app** (the
+user, 2026-12-30): a page with the two lists below, each row opening its own
+page.
+
 For a new **Customer** role. The portal link opens a sign-in screen that takes
 their email and a one-time code. Everyone else keeps the password screen.
 
@@ -142,7 +148,7 @@ their email and a one-time code. Everyone else keeps the password screen.
 email filled in and a code on its way. It is one more code (agreed): the one
 they entered on the public page is ours, and the sign-in provider needs its own.
 
-- **Enquiries** — their own, with Submit Enquiry. Opening one shows its status
+- **Enquiries** — their own, with Make an Enquiry. Opening one shows its status
   and price, with Accept Quote and Decline Quote once it is quoted. The public
   page refuses
   anyone who has a login, so this is how an existing customer enquires again.
@@ -219,11 +225,11 @@ changes and what that touches.
    no login yet. Needs no platform work. Spec:
    [ENQUIRY_CUSTOMER_JOB](ENQUIRY_CUSTOMER_JOB.md).
 2. **The platform work** above.
-3. **The portal** — the Customer role and pages, the login at Accept Quote, the
-   move to the portal and the acceptance email. The public page's words after
-   accepting change with it, to say check your email for how to get into your
-   customer portal and your job (the user, 2026-12-29); until the email exists
-   the page must not promise it.
+3. **The portal** — *built 2026-12-30* — the Customer role and pages, the login at Accept Quote, the
+   move to the portal and the acceptance email. Spec:
+   [CUSTOMER_PORTAL](CUSTOMER_PORTAL.md). The public page's words after accepting
+   stay: the customer goes straight to the code screen (the user, 2026-12-29,
+   replacing "check your email").
 4. **Booking by the customer** — designed in its own session first.
 
 In step 1 **all test jobs, area inspections, findings, enquiries and quotes were

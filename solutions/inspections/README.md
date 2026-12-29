@@ -11,6 +11,8 @@ Independent Stage Inspection. Pre-Purchase comes first.
 - [docs/SPEC.md](docs/SPEC.md) — the design (Pre-Purchase only)
 - [docs/ENQUIRY_CUSTOMER_JOB.md](docs/ENQUIRY_CUSTOMER_JOB.md) — enquiry to job,
   step 1 of the redesign, in detail
+- [docs/CUSTOMER_PORTAL.md](docs/CUSTOMER_PORTAL.md) — the customer portal,
+  step 3 of the redesign, in detail
 - [docs/sample-data/](docs/sample-data/) — inspection areas, defects, code
   references and the mappings between them
 - [docs/TARGET_FEATURES.md](docs/TARGET_FEATURES.md) — where the finished app
@@ -19,6 +21,6 @@ Independent Stage Inspection. Pre-Purchase comes first.
   script
 
 **Status:** Part 1 built 2026-10-10; enquiries, customers
-and the inspector's own job page built 2026-12-29; the customer's login, portal
-and booking are designed, not built. Part 2
+and the inspector's own job page built 2026-12-29; the customer's login and
+portal built 2026-12-30, not yet for phones; booking is not designed. Part 2
 (the report, payment) is specced, not built.
