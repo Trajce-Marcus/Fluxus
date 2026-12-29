@@ -219,28 +219,8 @@ describe('ways in (§4.2)', () => {
   });
 });
 
-describe('the condition column (§3.3)', () => {
-  it('gives the statuses and roles it could pass for', () => {
-    const c = read().condition('wf_loans', 'act_lend');
-    expect(c.statuses[0].list).toEqual({ not: false, names: ['Requested'] });
-    expect(c.roles).toEqual({ not: false, names: ['Librarian'] });
-    expect(c.more).toBe(false);
-  });
-
-  it('gives what is left out when that is shorter, and marks anything else tested', () => {
-    const c = read({ activities: [act('x', { show_condition: `context.record.status <> 'Returned' and context.record.renewals < 3` })] }).condition('wf_loans', 'act_x');
-    expect(c.statuses[0].list).toEqual({ not: true, names: ['Returned'] });
-    expect(c.roles).toBeNull();
-    expect(c.more).toBe(true);
-  });
-
-  it('is blank for a create that only asks for no record', () => {
-    const c = read({ activities: [act('x', { record_map: 'CREATE', show_condition: 'context.record is null' })] }).condition('wf_loans', 'act_x');
-    expect(c).toEqual({ never: false, statuses: [], roles: null, more: false });
-  });
-
-  it('includes this workflow’s own condition, which counts towards the roles', () => {
-    expect(read().condition('wf_desk', 'act_cancel').roles).toEqual({ not: false, names: ['Librarian'] });
+describe('the role counts (§3.2)', () => {
+  it('count the activities naming a role, in their own condition or this workflow’s', () => {
     expect(read().roles('wf_loans').map((r) => [r.name, r.count])).toEqual([['Librarian', 2], ['Member', 2], ['Public user', 0]]);
     expect(read().roles('wf_desk')[0].count).toBe(3);
   });

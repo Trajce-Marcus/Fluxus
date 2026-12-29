@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { createContextStore } from '../../store/contextStore';
 import { currentOperationId, currentSolutionId } from '../../sdm-runtime/engine';
 
-export type DetailSection = 'conditions' | 'before' | 'after';
+export type DetailSection = 'before' | 'after';
 
 export interface ViewerState {
   solutionId: string | null;

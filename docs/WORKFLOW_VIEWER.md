@@ -39,12 +39,12 @@ Three panels, each the full height of the window.
 │  Items      │         [Returned] [Cancelled]                                  │                       │
 │ ▌Loans      │ Role    [Librarian 2] [Member 3] [Public user 0]  Clear         │ Listed in             │
 │  Members    ├─────────────────────────────────────────────────────────────────┤   Loans, desk         │
-│             │  Activity Condition             Sets      Hooks        Pred Succ│ Who can do it         │
-│ PAGES       │  Request  Member                Requested                 0    2│   Desk: Librarian     │
-│  desk       │  Lend     Requested · Librarian On loan   Before After    1    2│ Conditions            │
-│  my-loans   │  Renew    On loan · Member                       After    2    2│   context.record.st…  │
-│             │ ▌Return   On loan · Librarian   Returned         After    2    1│ Form                  │
-│             │  Cancel   Requested · Member    Cancelled        After    1    0│   Notes · text        │
+│             │  Activity               Hooks          Predecessors  Successors │ Who can do it         │
+│ PAGES       │  Request                                          0           2 │   Desk: Librarian     │
+│  desk       │  Lend                   Before After              1           2 │ Conditions            │
+│  my-loans   │  Renew                  After                     2           2 │   context.record.st…  │
+│             │ ▌Return                 After                     2           1 │ Form                  │
+│             │  Cancel                 After                     1           0 │   Notes · text        │
 │             │  ▸ Reads (2)                                                    │ After hook            │
 │             ├ Predecessors ──────────────────┬ Successors ────────────────────┤   context.record.up…  │
 │             │ Makes this possible            │ Made possible by it            │                       │
@@ -88,15 +88,17 @@ One row per activity, in the workflow's order.
 | Column | Shows |
 |---|---|
 | Activity | its name, and beneath it what it does: creates, updates, deletes or logs |
-| Condition | the statuses and roles it could pass for, whichever is shorter of *these* or *not these*, then *+ more* if it tests anything else. Blank when it passes for all of them. Clicking opens it in full on the right |
-| Sets | the status it leaves its record at, or each one it may (§4.5) |
-| Hooks | **Before** and **After**, each opening its script on the right, and marked **!** when it can refuse (§4.5) |
+| Hooks | **Before** and **After**, each opening its script on the right, and yellow when it can refuse (§4.5) |
 | Predecessors, Successors | how many (§4.6) |
 
-Clicking a row selects the activity; clicking it again, or the workflow's name
-at the top of the details, goes back to the workflow itself. GET activities are not steps, so they sit
-in a group of their own at the bottom, **Reads**, closed until opened, with no
-Sets, Predecessors or Successors. The buttons apply to them too.
+Conditions and the status an activity sets are not columns. They are on the
+right, the conditions as scripts (the user, 2026-12-29): a summary of a condition
+misleads, since conditions vary so much.
+
+Clicking a row selects the activity; clicking it again goes back to the workflow
+itself. GET activities are not steps, so they sit in a group of their own at the
+bottom, **Reads**, closed until opened, with no Predecessors or Successors. The
+buttons apply to them too.
 
 ### 3.4 Beneath the grid: predecessors and successors
 
@@ -129,7 +131,7 @@ For an activity:
 
 With no activity selected, the workflow itself:
 
-1. What uses it.
+1. Its description, and what uses it.
 2. **What creates its records**, in this workflow and in others.
 3. **What it creates**: records of other types its activities create.
 4. **Where it ends**: the statuses none of its activities moves a record out of
@@ -420,12 +422,14 @@ change before proposing it.
   description in view; test runs.
 - **Suggested by Claude, accepted by the user:** using the apps to decide what a
   role can do, and so the operation picker; statuses from hooks and defaults;
-  *No record yet*; the Sets column; reads kept apart; predecessors and
+  *No record yet*; reads kept apart; predecessors and
   successors in two parts; fixed checks for what can be proven.
 - **New in this spec, not yet discussed:** creates listed under *No record yet*
   only, and never as successors; buttons only for a field keyed `status`; how
   statuses of two record types combine; Blank as a status; the check for a role
   that does not exist; **Go to it**.
+- **Dropped after the user first used it (2026-12-29):** the Condition column, a
+  summary of statuses and roles, and the Sets column.
 - **From the cold review:** the right to read a record's type counts towards what
   a role can do; several roles on mean one person holding them all; every way in
   counts on a record type's workflow; another record counts only when the hook

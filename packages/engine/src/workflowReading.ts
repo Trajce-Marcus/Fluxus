@@ -10,7 +10,7 @@ import type { ActivityRawDef, SolutionModel, WorkflowRawDef } from './types';
 import { joinScript, shortName } from './bridge';
 import { recordTypesByActivity } from './activityPool';
 import { PUBLIC_ROLE } from './platformApps';
-import { conditionFacts, couldPass, dependsOnMore, readCondition, statusKey } from './conditionReading';
+import { conditionFacts, couldPass, readCondition, statusKey } from './conditionReading';
 import type { ConditionFacts, Known, ReadCondition, Status } from './conditionReading';
 import { createHookReader, readHook } from './hookReading';
 import type { ActivityEffects, StatusOutcomes } from './hookReading';
@@ -41,19 +41,6 @@ export interface TypeStatuses {
   typeName: string;
   /** In the order the workflow reaches them, unreached ones last. */
   statuses: Status[];
-}
-
-/** The statuses or roles a condition could pass for: these, or all but these.
- *  `not` with no names is any of them. */
-export interface ShortList { not: boolean; names: (string | null)[] }
-
-export interface ConditionSummary {
-  /** It can never pass. */
-  never: boolean;
-  statuses: { typeId: string; typeName: string; own: boolean; list: ShortList }[];
-  roles: ShortList | null;
-  /** It tests something else too, or cannot be put as statuses and roles. */
-  more: boolean;
 }
 
 export interface WayOffered {
@@ -101,10 +88,9 @@ export interface WorkflowReading {
   hasCreates(workflowId: string): boolean;
   /** The activities the buttons list. */
   listed(workflowId: string, selection: ReadingSelection): Set<string>;
-  condition(workflowId: string, activityId: string): ConditionSummary;
   /** What it does, on the record type the workflow is about. */
   effects(workflowId: string, activityId: string): ActivityEffects;
-  /** The status column: what it may leave its record at, or null when it has
+  /** What it may leave its record at, or null when it has
    *  no status to leave or never touches it. */
   sets(workflowId: string, activityId: string): StatusOutcomes | null;
   canRefuse(activityId: string): { before: boolean; after: boolean };
@@ -362,45 +348,6 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
     return out;
   }
 
-  // ── The condition column ───────────────────────────────────────────────────
-
-  function shorter(all: (string | null)[], pass: (string | null)[]): ShortList {
-    const fail = all.filter((x) => !pass.includes(x));
-    return fail.length < pass.length ? { not: true, names: fail } : { not: false, names: pass };
-  }
-
-  function condition(workflowId: string, activityId: string): ConditionSummary {
-    const activity = activityById.get(activityId)!;
-    const conditions = [ownCondition(activityId), itemCondition(workflowId, activityId)];
-    const both = (known: Known) => conditions.every((c) => couldPass(c, known));
-    const record = !isCreate(activity);
-    const statuses = new Map<string, ConditionSummary['statuses'][number]>();
-    const everything = new Map<string, Status>();
-    if (record) {
-      for (const typeId of typesIn(workflowId, activityId)) {
-        for (const [type, paths] of testedPaths(typeId, conditions)) {
-          const all = inOrder(type);
-          const pass = all.filter((s) => paths.some((path) => both({ record, statuses: new Map([[path, s]]) })));
-          statuses.set(type, { typeId: type, typeName: typeName(type), own: type === typeId, list: shorter(all, pass) });
-          for (const path of paths) everything.set(path, null);
-        }
-      }
-    }
-    const named = new Set(conditions.flatMap((c) => [...factsOf(c).roleIds].map((r) => r.toLowerCase())));
-    const pass = roles.filter((r) => both({ record, roleIds: [r.id] }));
-    // What passes for any status, or any role, is not worth a mention.
-    const says = (l: ShortList) => !l.not || l.names.length > 0;
-    const byRole = shorter(roles.map((r) => r.name), pass.map((r) => r.name));
-    const byStatus = [...statuses.values()].filter((s) => says(s.list));
-    const shown = byStatus.length > 0 || (named.size > 0 && says(byRole));
-    return {
-      never: !both({ record }),
-      statuses: byStatus,
-      roles: named.size > 0 && says(byRole) ? byRole : null,
-      more: (!shown && conditions.some((c) => factsOf(c).statusPaths.size > 0 || factsOf(c).roleIds.size > 0)) || conditions.some((c) => dependsOnMore(c, { record, statuses: everything, roleIds: [] })),
-    };
-  }
-
   // ── Before and after ───────────────────────────────────────────────────────
 
   /** A change of one type's status: what it was, and what it now may be. */
@@ -617,7 +564,6 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
     })),
     hasCreates: (workflowId) => activitiesOf(workflowId).some(isCreate),
     listed,
-    condition,
     effects: (workflowId, activityId) => hooks.effects(activityId, typesIn(workflowId, activityId)[0]),
     sets(workflowId, activityId) {
       const typeId = typesIn(workflowId, activityId)[0];

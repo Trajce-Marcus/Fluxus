@@ -1,6 +1,6 @@
 // How the viewer words the engine's answers.
 
-import type { ActivityEffects, ActivityRawDef, ConditionSummary, ShortList, Status, StatusOutcomes, UnknownStatus } from '@fluxus/engine';
+import type { ActivityEffects, ActivityRawDef, Status, StatusOutcomes, UnknownStatus } from '@fluxus/engine';
 
 export const statusName = (status: Status): string => status ?? 'Blank';
 
@@ -17,19 +17,6 @@ export const orList = (items: string[]): string =>
 /** The statuses it may leave, in words. */
 export const outcomeNames = (o: StatusOutcomes): string[] =>
   [...[...o.values.values()].map(statusName), ...[...o.unknown].map((u) => UNKNOWN[u])];
-
-const shortList = (list: ShortList): string =>
-  (list.names.length === 0 ? 'none' : `${list.not ? 'not ' : ''}${orList(list.names.map(statusName))}`);
-
-/** The Condition column. */
-export function conditionText(c: ConditionSummary): string {
-  if (c.never) return 'never passes';
-  const parts = [
-    ...c.statuses.map((s) => (s.own ? shortList(s.list) : `${s.typeName}: ${shortList(s.list)}`)),
-    ...(c.roles ? [shortList(c.roles)] : []),
-  ];
-  return [...parts, ...(c.more ? [parts.length > 0 ? '+ more' : 'other conditions'] : [])].join(' · ');
-}
 
 const may = (certain: boolean, does_: string, mayDo: string) => (certain ? does_ : `May ${mayDo}`);
 

@@ -80,7 +80,7 @@ export {
 export { formGetIds } from './formGets';
 export { createWorkflowReading } from './workflowReading';
 export type {
-  Check, CheckKind, ConditionSummary, Follower, Followers, PageList, ReadingApp, ReadingSelection, ShortList,
+  Check, CheckKind, Follower, Followers, PageList, ReadingApp, ReadingSelection,
   TypeStatuses, WayOffered, WorkflowReading, WorkflowReadingInput, WorkflowSummary,
 } from './workflowReading';
 export { statusKey } from './conditionReading';

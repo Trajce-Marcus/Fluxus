@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { joinScript, mergeUsage, readHook } from '@fluxus/engine';
 import type { ActivityRawDef, AttributeUsageDef, SolutionModel, WorkflowRawDef, WorkflowReading } from '@fluxus/engine';
 import { Script } from './Script';
-import { viewer, type DetailSection } from './store';
+import type { DetailSection } from './store';
 import { does, effectLines, orList, statusName } from './words';
 
 interface Props {
@@ -47,7 +47,7 @@ const None = ({ children = 'None' }: { children?: ReactNode }) => <div className
 
 // ── An activity ──────────────────────────────────────────────────────────────
 
-function ActivityDetails({ workflow, workflowName, activity, selected, model, reading, readIn, appsKnown, names, goTo }: Props & { activity: ActivityRawDef }) {
+function ActivityDetails({ workflow, activity, selected, model, reading, readIn, appsKnown, names, goTo }: Props & { activity: ActivityRawDef }) {
   const typeName = (id: string) => model.recordTypes.find((t) => t.id === id)?.name || id;
   const activityName = (id: string) => model.activities.find((a) => a.id === id)?.name || id;
   const isRead = activity.record_map === 'GET';
@@ -61,10 +61,7 @@ function ActivityDetails({ workflow, workflowName, activity, selected, model, re
 
   return (
     <>
-      <div className="wv-details-head">
-        <button type="button" className="wv-link" onClick={() => viewer.select(null)}>‹ {workflowName}</button>
-        {!selected && <button type="button" className="wv-go" onClick={() => goTo(activity.id)}>Go to it</button>}
-      </div>
+      {!selected && <button type="button" className="wv-go" onClick={() => goTo(activity.id)}>Go to it</button>}
       <h2>{activity.name || activity.id}</h2>
       <div className="wv-sub">{does(activity)} · {activity.id}</div>
       {activity.description && <p>{activity.description}</p>}
@@ -94,7 +91,7 @@ function ActivityDetails({ workflow, workflowName, activity, selected, model, re
         ))}
       </Part>
 
-      <Part title="Conditions" part="conditions">
+      <Part title="Conditions">
         <Source label="Its own" text={activity.show_condition} />
         <Source label="This workflow’s" text={itemCondition} />
         {!activity.show_condition && !itemCondition && <None />}
@@ -192,6 +189,8 @@ function WorkflowDetails({ workflow, workflowName, model, reading, appsKnown, na
     <>
       <h2>{workflowName}</h2>
       <div className="wv-sub">{workflow.name && workflow.name !== workflowName ? `${workflow.name} · ` : ''}{workflow.id}</div>
+
+      <Part title="Description">{workflow.description ? <div className="wv-text">{workflow.description}</div> : <None />}</Part>
 
       <Part title="Used by">
         {summary.recordTypeIds.map((id) => <div key={id}>Record type: {typeName(id)}</div>)}

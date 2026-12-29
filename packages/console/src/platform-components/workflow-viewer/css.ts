@@ -34,8 +34,8 @@ export const css = `
   .wv-grid tbody tr.selected { background: rgba(0,120,212,0.22); }
   .wv-grid tbody tr.wv-none, .wv-grid tbody tr.wv-none:hover { cursor: default; background: none; color: var(--color-text-muted); }
   .wv-grid .wv-num { text-align: right; font-variant-numeric: tabular-nums; }
-  .wv-name, .wv-condition, .wv-hook, .wv-reads button { background: none; border: none; padding: 0; color: inherit; cursor: pointer; font-size: inherit; text-align: left; }
-  .wv-condition:hover, .wv-hook:hover { text-decoration: underline; }
+  .wv-name, .wv-hook, .wv-reads button { background: none; border: none; padding: 0; color: inherit; cursor: pointer; font-size: inherit; text-align: left; }
+  .wv-hook:hover { text-decoration: underline; }
   .wv-hooks { white-space: nowrap; }
   .wv-hook + .wv-hook { margin-left: 8px; }
   .wv-hook.refuses, .wv-flag { color: #c9922f; }
@@ -54,10 +54,10 @@ export const css = `
 
   .wv-details { flex: 0 0 360px; min-width: 0; overflow-y: auto; padding: 12px 16px 24px; background: var(--color-sidebar); border-left: 1px solid var(--color-border); font-size: 0.79rem; line-height: 1.45; overflow-wrap: anywhere; }
   .wv-details h2 { margin: 0; font-size: 0.95rem; font-weight: 600; }
-  .wv-details p { margin: 6px 0 0; white-space: pre-wrap; }
+  .wv-details p { margin: 6px 0 0; }
+  .wv-details p, .wv-text { white-space: pre-wrap; }
   .wv-details section { margin-top: 16px; }
-  .wv-details-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.75rem; }
-  .wv-go { background: var(--color-accent); border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 0.75rem; padding: 3px 10px; }
+  .wv-go { float: right; margin-left: 8px; background: var(--color-accent); border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 0.75rem; padding: 3px 10px; }
   .wv-app { margin-bottom: 4px; }
   .wv-role { padding-left: 12px; }
   .wv-role.cannot { color: var(--color-text-muted); }

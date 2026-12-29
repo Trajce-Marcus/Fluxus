@@ -195,13 +195,3 @@ export function conditionFacts(condition: ReadCondition): ConditionFacts {
   });
   return facts;
 }
-
-/** Whether any part stays open even with these things known — "+ more". */
-export function dependsOnMore(condition: ReadCondition, known: Known): boolean {
-  const open = (expr: Expr): boolean => {
-    if (expr.kind === 'binary' && (expr.op === 'and' || expr.op === 'or')) return open(expr.left) || open(expr.right);
-    if (expr.kind === 'unary' && expr.op === 'not') return open(expr.operand);
-    return !isKnown(expr, known);
-  };
-  return condition.kind === 'read' && open(condition.expr);
-}
