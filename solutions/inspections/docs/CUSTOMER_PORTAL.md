@@ -122,7 +122,7 @@ email and belongs to visitors.
 > inspection.
 >
 > Going forward, please use the customer portal to access your jobs and
-> enquiries. We will be in touch to arrange a time.
+> enquiries.
 >
 > [portal link]
 >
@@ -139,8 +139,10 @@ and this one. The public page's own words do not change: once they are a user it
 link no longer opens, and tells them to sign in instead.
 
 **Changed after the user's try (2026-12-30):** Accept Quote opens the usual dialog
-first, with a note, "What happens next": we create a job for your inspection and
-will be in touch, and you can follow it in your customer portal. An Admin
+first, with a note, "What happens next": "We will create a job for your
+inspection, which you can follow in your customer portal. We will email you
+instructions for signing in to the portal." It no longer says we will be in touch
+to arrange a time, since customers are to book their own. An Admin
 accepting for a customer sees it too, as a note has no condition. Accept Quote's
 and Decline Quote's descriptions are in words fit for a customer. The office's
 Enquiry page shows the decline or cancel reason only on an enquiry declined or
@@ -302,7 +304,7 @@ services.notify.email({
   subject: 'Your quote is accepted: ' + context.record.address,
   body: opening + '
 
-Going forward, please use the customer portal to access your jobs and enquiries. We will be in touch to arrange a time.
+Going forward, please use the customer portal to access your jobs and enquiries.
 
 ' + services.users.signInLink() + '
 

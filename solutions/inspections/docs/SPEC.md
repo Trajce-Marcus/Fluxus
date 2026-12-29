@@ -188,8 +188,8 @@ conditions are not built.
 When an Admin accepted for them it opens "Your quote has been accepted, and a
 job has been created for your inspection."
 
-If this goes live before booking does, "The next step…" becomes "We will be in
-touch to arrange a time."
+Until booking is built, the email leaves "The next step…" out and says nothing
+about arranging a time (the user, 2026-12-30).
 
 ### Platform work the portal needs
 

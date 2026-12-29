@@ -783,8 +783,7 @@ phone and on a desktop, and chooses by the screen's size; there are no separate
 phone pages or phone components. A phone turned on its side keeps the phone view.
 On a phone the page is one scrolling column, a list's rows are cards that open on
 a tap, and an activity's form fills the screen. Spec:
-[PHONE_VIEW](PHONE_VIEW.md). Tried so far in Chrome's phone mode, not on a real
-phone. Made for what the inspections customer portal uses; **staff pages get it
+[PHONE_VIEW](PHONE_VIEW.md). Tried by the user on a real phone. Made for what the inspections customer portal uses; **staff pages get it
 too, but are not yet designed for a phone** — *Direction*, as pages need it.
 
 ## Building by AI assistance — *Direction* (agreed 2026-09-13)

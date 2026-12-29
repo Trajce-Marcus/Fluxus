@@ -289,5 +289,8 @@ form changing in a narrow window (§5), and the menu staying open on a tap on th
 bar or over an app picked before the window narrowed (§7). The user then tried it in
 Chrome's phone mode.
 
-**Not checked:** a real phone, a real server, the page editor's preview and the
-workbench in the Console.
+**On a real phone**, the same day, the user tried it on deployed dev
+([DEPLOYMENT](DEPLOYMENT.md)): it works as expected.
+
+**Not checked:** the page editor's preview and the workbench in the Console, and a
+second make of phone.
