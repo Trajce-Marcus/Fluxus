@@ -294,10 +294,17 @@ same** — the user's rule: common methods wherever possible.
   record type creates its workflow, and a page creates its own list. The
   Console's Workflows screen edits workflows and shows what uses each; it has
   no New.
+- **A read-only Workflow viewer** in the Console, for understanding a workflow
+  rather than editing it (agreed with the user 2026-12-29,
+  [WORKFLOW_VIEWER](WORKFLOW_VIEWER.md)): what can be done at each status and by
+  each role, and what each activity leads to, read from its conditions and
+  hooks. **Test runs** with made-up records are its version 2 (the user, same
+  day).
 
 **Built:** a hook starting an activity (`addActivity`, 2026-12-23), skipping
 conditions; conditions on any workflow, and workflows made with what uses them
-(2026-12-29). **Not built:** an automation as a workflow of its own.
+(2026-12-29). **Not built:** an automation as a workflow of its own, the
+Workflow viewer, test runs.
 
 ## Files and automation entries — *Built* (2026-12-21 to 2026-12-23)
 
@@ -759,6 +766,12 @@ through the same activities a person does, with no privileged write path.
 model, list components, validate, save, run an activity. It needs a scratch
 operation to try things in, and every save goes to the designer for approval.
 
+**One assistant, attached to any screen** (the user, 2026-12-29): a chat panel
+set up with instructions for the screen it is on, not a new assistant for each.
+The Workflow viewer first (*Workflows — one kind*), then the page builder. The
+person makes no edits there: it reviews and proposes, they approve. It needs its
+own spec.
+
 **Spec first — no spec, no build.** The business's intent — the process, the
 people, the rules — is a **separate stored artifact, versioned per solution**.
 The assistant generates from it and regenerates when the business changes; the
@@ -778,7 +791,11 @@ corrects. **The gate is publishing, not building.**
 and reason); docs are prompt material.
 
 **Open:** what the spec artifact is called and where it is stored, the score's
-weighting, how sample data is generated.
+weighting, how sample data is generated (test runs need it too). Raised by
+Claude 2026-12-29, for the assistant's spec: whether *no spec, no build* covers
+changing an existing workflow, or its description is enough; and whether
+releases (*Versioning and upgrades*) must come before AI changes to a solution
+with real users, since a saved model is live at once.
 
 ## AI before humans — *Idea* (noted 2026-11-03)
 
