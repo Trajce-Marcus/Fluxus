@@ -656,6 +656,27 @@ built — no window, no policy storage, no admin tool.
 - The known hard problem, deliberately open: a release that changes the model
   needs a data-migration story before a live operation can move to it.
 
+## Testing and deploying a solution — *Direction* (agreed 2026-12-30)
+
+Today a saved model is live at once in every operation of the solution. Instead:
+**clone** the solution, change it and try it in a **test operation** on the clone,
+then **deploy** the changes back into the original, which real operations run.
+
+- **Solutions are worked on where they run.** Dev is for changes to the platform
+  itself (the user). For now dev is that place.
+- **A test operation is an ordinary operation**, with test users and dummy or copied
+  records, marked as a test and expired when done.
+- **A clone keeps every id**, so changes are found by comparing it, the original, and
+  the original as it was when cloned. Two people changing the same item are told, and
+  one version is picked.
+- **Not another Git** (the user): clone, bring in what was deployed since, deploy.
+- **Lists kept as records** go across too, for record types marked as lists. People
+  and ordinary records never do. Deploy writes these list records directly and keeps
+  their ids: the one agreed exception to records changing only through activities.
+
+Releases (above) remain the direction for operations that choose when to upgrade.
+Principles and open points: [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md).
+
 ## Solutions working together — *Direction*
 
 Solutions are sealed from each other by construction — a script in one can
@@ -758,7 +779,8 @@ The page's own control over its actions is to be specified separately.
 ## Phone and desktop — *Direction* (agreed 2026-12-30)
 
 A page is built once. Each standard component knows how to show itself on a
-phone and on a desktop, and chooses by screen width; there are no separate
+phone and on a desktop, and chooses by the screen's size, so a phone turned on its
+side keeps the phone view; there are no separate
 phone pages or phone components. Done component by component, as pages need
 them, starting with what the inspections customer portal uses, which is for
 phones first. Today nothing is set up for a phone. Not specced.
@@ -788,8 +810,9 @@ emits stored, validated definitions rather than code (rules 5 and 6). It saves
 through the same activities a person does, with no privileged write path.
 
 **Shape:** a server-side agent in the Console with a small tool set — read the
-model, list components, validate, save, run an activity. It needs a scratch
-operation to try things in, and every save goes to the designer for approval.
+model, list components, validate, save, run an activity. It needs a test
+operation to try things in (*Testing and deploying a solution*), and every save
+goes to the designer for approval.
 
 **One assistant, attached to any screen** (the user, 2026-12-29): a chat panel
 set up with instructions for the screen it is on, not a new assistant for each.
@@ -808,7 +831,7 @@ gain is on the second and third pass, while the spec stays the source of truth.
 **consistency** (defects between slots — an attribute with no matching field, a
 status no activity sets, a role with no activities), **endorsement** (how much
 a human confirmed versus the assistant inferred). **Scenarios beat the score**:
-walkthroughs run against sample data in a scratch operation are pass/fail. **The
+walkthroughs run against sample data in a test operation are pass/fail. **The
 interview is inverted**: the assistant proposes a full draft, the designer
 corrects. **The gate is publishing, not building.**
 
@@ -891,6 +914,8 @@ Canonical definitions live in [GLOSSARY.md](GLOSSARY.md); this is the working se
 | **Console / Runtime / Platform** | The builder's app / the end user's app / our own app above every org. Always named in full, so a bare "app" means a solution's app. |
 | **Automation** *(direction)* | An app with no UI, run by a schedule, an event or an outside caller. |
 | **Module** *(direction)* | A self-contained unit installed into a solution — its own model and records, hidden from it, reached only through callbacks. |
+| **Test operation** *(direction)* | An ordinary operation for trying things out, with test users and dummy or copied records. |
+| **Clone / deploy** *(direction)* | A copy of a solution to change and test in / putting its changes back into the original. |
 | **Release / pinning** *(direction)* | One numbered snapshot of a whole solution / an operation staying on one until it opts to move. |
 | **Solution connector** *(direction)* | A hook in one solution calling an activity in another. |
 | **Catalogue / entitlement** *(direction)* | Where solutions are offered / the record of who may run what. |

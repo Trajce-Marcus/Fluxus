@@ -31,9 +31,11 @@ in git history.*
   a field — query filters and read conditions alike — reads every record of
   that type in the operation. Fine at thousands, slow at hundreds of thousands.
 - Workflow viewer — [WORKFLOW_VIEWER](WORKFLOW_VIEWER.md), built 2026-12-29,
-  cold-tested 2026-12-30. Test runs with made-up records and the AI
-  assistant (BLUEPRINT *Building by AI assistance*) follow it, each with its own
-  spec.
+  cold-tested 2026-12-30.
+- **Testing and deploying a solution** — [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md),
+  guiding design agreed 2026-12-30. Next: try the three-way comparison, then two
+  specs, the test operation first. The workflow testing view follows, then the AI
+  assistant (BLUEPRINT *Building by AI assistance*), each with its own spec.
 - Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
   operation settings it needs.
 - A non-local dev deployment — among other things so SES's reports

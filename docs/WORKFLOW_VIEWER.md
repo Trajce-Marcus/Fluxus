@@ -389,20 +389,10 @@ It is the other half of this screen. The viewer reads what a workflow *should*
 allow; a test run shows what it *does*, including what reading cannot settle:
 conditions on other fields, and whether a before hook refuses.
 
-It needs its own spec, which chooses between two starting points:
-
-- **In memory.** The engine already runs activities against records held in
-  memory, conditions and hooks included; its tests work this way. It takes any
-  model it is handed, so a change could be tried before it is saved. Three gaps:
-  a hook cannot start another activity there (`evaluator.ts:2555`), the PDF,
-  file and user services exist only on the server, and when an after hook fails
-  the activity's own field changes stay (`engine.ts:748`).
-- **On the server, then undone.** Every activity already runs in a transaction
-  that can be rolled back, and emails and texts go only once it is saved
-  (`databaseStore.ts:186-220`). Two things are not undone: a file a hook saves,
-  which is stored outside the transaction (`services/files.ts:36`), and a PDF
-  render, which calls DocRaptor at once. It also runs the saved model, and
-  several activities in a row would have to share one transaction.
+**Settled 2026-12-30:** neither in memory nor undone on the server, the two ways
+this section used to weigh, but in a **test operation**
+([TEST_AND_DEPLOY](TEST_AND_DEPLOY.md)). The testing view is built on top of it and
+needs its own spec.
 
 This version leaves room for it. The answers come from the engine, so a test run
 can compare what happened with what was expected, and it can start from the
