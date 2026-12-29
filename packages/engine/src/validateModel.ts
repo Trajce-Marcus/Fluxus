@@ -255,10 +255,13 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
   // Only for workflows pages name. An activity on one that no record type's
   // workflow lists is the app's own: it may only log or read (a CREATE would
   // have no type to make, an UPDATE or DELETE would change the app itself).
-  // An item's condition is checked as the activity's own is, against each
-  // record type the activity runs on — `rt_sys_apps` for the app's own, which
-  // runs on its app's record. A condition on any other workflow is an error,
-  // and so is a record type pointing at a page's list.
+  // A record type pointing at a page's list is an error.
+  //
+  // An item on **any** workflow may carry a condition (BLUEPRINT "Workflows —
+  // one kind"), checked as the activity's own is. On a record type's workflow
+  // it is checked against the record types pointing there; on any other,
+  // against each record type the activity runs on — `rt_sys_apps` for an app's
+  // own, which runs on its app's record; untyped when it runs on none yet.
   const appLists = options.appLists ?? new Set<string>();
   const poolById = new Map(pool.map((a) => [a.id, a]));
   const appsOwn = new Set(config.workflows
@@ -272,21 +275,21 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
   }
   for (const workflow of config.workflows) {
     const isList = appLists.has(workflow.id);
+    const pointing = config.recordTypes.filter((rt) => rt.workflow_ref === workflow.id).map((rt) => rt.id);
     for (const usage of workflow.activities) {
-      if (usage.show_condition !== undefined && !isList) {
-        note(`workflow '${workflow.id}'`, `'${usage.activity_ref}' carries a condition, which only an app's list may (a workflow a page names)`);
-      }
       const activity = poolById.get(usage.activity_ref);
-      if (!isList || !activity) continue;
+      if (!activity) continue;
       const types = typesByActivity.get(activity.id) ?? [];
-      if (types.length === 0 && activity.record_map !== undefined && activity.record_map !== 'GET') {
+      if (isList && types.length === 0 && activity.record_map !== undefined && activity.record_map !== 'GET') {
         note(`workflow '${workflow.id}'`, `'${activity.id}' is the app's own (in no record type's workflow), so it may only log or read — not ${activity.record_map}`);
       }
       if (!usage.show_condition?.trim()) continue;
-      const anchors = types.length > 0 ? types : [APPS_RECORD_TYPE];
+      const anchors: (string | undefined)[] = pointing.length > 0 ? pointing
+        : types.length > 0 ? types
+        : [isList ? APPS_RECORD_TYPE : undefined];
       for (const typeId of anchors) {
         const diagnostics = validateExpression(usage.show_condition, schema, {
-          anchorType: shortName(typeId),
+          anchorType: typeId === undefined ? undefined : shortName(typeId),
           bannedRoots: ['attributes'],
           functions,
         });

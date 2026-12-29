@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, workflowConditions, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, messages, publicAccess, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept, refuseMisplacedFiles } from './files';
@@ -189,6 +189,14 @@ function typesListing(config: SolutionModel, activityId: string): string[] {
   return config.recordTypes
     .filter((rt) => config.workflows.find((w) => w.id === rt.workflow_ref)?.activities.some((u) => u.activity_ref === activityId))
     .map((rt) => rt.id);
+}
+
+/** The conditions a record type's workflow puts on its activities — what a call
+ *  naming no app goes by, as one through an app goes by its list's (BLUEPRINT
+ *  "Workflows — one kind"). */
+function typeConditions(config: SolutionModel, typeId: string): Map<string, string> {
+  const ref = config.recordTypes.find((rt) => rt.id === typeId)?.workflow_ref;
+  return workflowConditions(config.workflows.find((w) => w.id === ref));
 }
 
 /**
@@ -914,24 +922,26 @@ export const appRouter = t.router({
           }
           const { readable, app } = access;
           if (app) host.useApp(app);
-          // Through an app, only what its list holds (check 3), each with the
-          // app's condition beside the activity's own (check 6, §2.3).
+          // Through an app, only what its list holds (check 3); with none, the
+          // record type's workflow. Either way each with that workflow's
+          // condition beside the activity's own (check 6, §2.3).
           const list = app ? await appListOf(ctx.db, host.solutionId, app.pageId, host.model) : null;
           const workflowOf = (typeId: string): ActivityDef[] | null => {
             let activities: ActivityDef[];
             try { activities = host.store.getRecordTypeDef(typeId).workflow.activities; } catch { return null; }
             return list ? activities.filter((a) => list.ids.has(a.id)) : activities;
           };
+          const conditionsOf = (typeId: string) => list?.conditions ?? typeConditions(host.model, typeId);
           // One item after another: they share the request's record cache.
           const answers: ActivityOption[][] = [];
           for (const item of input.items) {
             if ('recordId' in item) {
               const record = await host.store.findRecord(item.recordId);
               const activities = record && !isAppRecord(record) && (readable === null || readable.has(record.typeRef)) ? workflowOf(record.typeRef) : null;
-              answers.push(activities ? await host.engine.offeredActivities(activities, record, list?.conditions) : []);
+              answers.push(activities ? await host.engine.offeredActivities(activities, record, conditionsOf(record!.typeRef)) : []);
             } else if ('typeId' in item) {
               const activities = workflowOf(item.typeId);
-              answers.push(activities ? await host.engine.offeredActivities(activities, null, list?.conditions) : []);
+              answers.push(activities ? await host.engine.offeredActivities(activities, null, conditionsOf(item.typeId)) : []);
             } else if (app && list) {
               const own = [...list.ids]
                 .filter((id) => typesListing(host.model, id).length === 0)
@@ -1434,7 +1444,9 @@ export const appRouter = t.router({
             throw new TRPCError({ code: 'NOT_FOUND', message: `Activity not found: ${input.activityId}` });
           }
           // Check 3 (§2.3): through an app, the activity is on its list — and
-          // its item may carry the app's own condition (check 6, below).
+          // its item may carry a condition (check 6, below). With no app, the
+          // record type's workflow's applies instead: a CREATE's here, any
+          // other's once its record is read.
           let condition: string | undefined;
           if (app) {
             const list = await appListOf(ctx.db, host.solutionId, app.pageId, host.model);
@@ -1448,6 +1460,7 @@ export const appRouter = t.router({
           // no record type lists, the app's own record (step 5).
           const owners = typesListing(host.model, activity.id);
           const appsOwn = owners.length === 0;
+          if (!app && activity.record_map === 'CREATE' && !appsOwn) condition = typeConditions(host.model, owners[0]).get(activity.id);
           if (appsOwn) {
             assertAppsOwnCall(activity.id, app, input);
             // Its list allows only log-only activities and GETs (checked at
@@ -1533,6 +1546,7 @@ export const appRouter = t.router({
                   });
                 }
               }
+              if (!app) condition = typeConditions(host.model, anchorRecord.typeRef).get(activity.id);
             }
 
             // The run's files, before anything runs (FILES_AND_AUTOMATION_ENTRIES
@@ -1610,7 +1624,8 @@ export const appRouter = t.router({
      * the activity on its list, read access to the record, the record's type's
      * workflow listing the activity, and both conditions — the activity's own
      * and its item's in the app's list. Any failing sends nothing. Called with
-     * no app by an operation admin (the Console's page preview).
+     * no app by an operation admin (the Console's page preview), the item's is
+     * the one in the record's type's workflow.
      */
     activityValues: t.procedure
       .input(z.object({
@@ -1655,7 +1670,7 @@ export const appRouter = t.router({
           if (!listed.some((a) => a.id === activity.id)) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is not in ${record.typeRef}'s workflow, so it cannot run on this record` });
           }
-          const offered = await host.engine.offeredActivities([activity], record, conditions);
+          const offered = await host.engine.offeredActivities([activity], record, conditions ?? typeConditions(host.model, record.typeRef));
           if (offered.length === 0) {
             throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.name}' is not available on this record` });
           }
@@ -1785,7 +1800,8 @@ export const appRouter = t.router({
           // only where its entry lands. One in none is the app's own (step 5):
           // only through its app, naming no record, on the app's record, and
           // leaving no entry there (§2.4).
-          const appsOwn = typesListing(host.model, activity.id).length === 0;
+          const owners = typesListing(host.model, activity.id);
+          const appsOwn = owners.length === 0;
           if (appsOwn) assertAppsOwnCall(activity.id, app, input);
 
           // No transaction: a GET only reads, and its one write — the light
@@ -1802,6 +1818,16 @@ export const appRouter = t.router({
             if (visitor && !readsAll && !typesListing(host.model, activity.id).includes(anchorRecord.typeRef)) {
               throw new TRPCError({ code: 'FORBIDDEN', message: `'${activity.id}' does not read all records and is not in ${anchorRecord.typeRef}'s workflow — a visitor may not run it` });
             }
+          }
+
+          // Check 6 with no app: the condition on the GET in its record type's
+          // workflow — the record's type if that lists it, else the one type
+          // that does. Listed by several with no such record, no one workflow
+          // was used, so the GET's own condition decides alone.
+          if (!app) {
+            const typeId = anchorRecord && owners.includes(anchorRecord.typeRef) ? anchorRecord.typeRef
+              : owners.length === 1 ? owners[0] : undefined;
+            if (typeId !== undefined) condition = typeConditions(host.model, typeId).get(activity.id);
           }
 
           // A GET's files come in as a run's do (FILES_AND_AUTOMATION_ENTRIES 3.2).

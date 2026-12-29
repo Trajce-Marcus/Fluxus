@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { SESSION_COMPONENTS } from './sessionComponents';
-import { loadPageLayout, pageListCandidates, recordGetCandidates, solutionRecordTypes, solutionRoles } from './persistence';
+import { createPageList, loadPageLayout, pageListCandidates, recordGetCandidates, solutionRecordTypes, solutionRoles } from './persistence';
 import type { Panel } from './layout-editor/types';
 import type { SlotConfig } from './persistence';
 import {
@@ -411,13 +411,27 @@ function PageRecordSection({ pageRecord, pageWorkflow, pagePath }: { pageRecord:
 
 // ── The page's list ──────────────────────────────────────────────────────────
 // What the page's apps offer and run (APPS_AND_INSTANCES §2.2): a workflow no
-// record type points to, built in the Workflows editor, where each item may
-// also carry the app's own condition. With none, the page offers nothing.
+// record type points to, created here and filled in the Workflows editor, where
+// each item may also carry a condition. With none, the page offers nothing.
 // Publishing checks the choice against the model.
 
 function PageListSection({ pageWorkflow, pagePath }: { pageWorkflow: string | null; pagePath: string }) {
   const candidates = pageListCandidates();
   const known = pageWorkflow === null || candidates.some((w) => w.id === pageWorkflow);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function create() {
+    setCreating(true);
+    setError(null);
+    try {
+      setPageWorkflow(pagePath, await createPageList(pagePath));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCreating(false);
+    }
+  }
 
   return (
     <div className="pe-config-section pe-config-divider">
@@ -428,11 +442,15 @@ function PageListSection({ pageWorkflow, pagePath }: { pageWorkflow: string | nu
           {!known && <option value={pageWorkflow!}>{pageWorkflow} (not a list any more)</option>}
           {candidates.map((w) => <option key={w.id} value={w.id}>{w.name || w.id} · {w.id}</option>)}
         </select>
+        {pageWorkflow === null && (
+          <button className="pe-assign-btn" onClick={create} disabled={creating}>{creating ? 'Creating…' : 'Create list'}</button>
+        )}
       </div>
+      {error && <p className="pe-ctx-error">{error}</p>}
       <p className="pe-config-hint">
         {pageWorkflow
-          ? 'The activities and reads the apps made from this page use — nothing else is offered or runs.'
-          : 'Pick the workflow listing what the page uses (one no record type points to). Without one, nothing on the page can run.'}
+          ? 'The activities and reads the apps made from this page use — nothing else is offered or runs. Add them in the Workflows editor.'
+          : 'Create a list for this page, or pick one. Without one, nothing on the page can run.'}
       </p>
       {!known && <p className="pe-ctx-error">'{pageWorkflow}' is not a workflow a page's list can be — publishing will be refused.</p>}
     </div>

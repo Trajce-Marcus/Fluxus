@@ -8,11 +8,11 @@
 // in the pool and adds it here in one step; its details are then filled in
 // there.
 //
-// A workflow a page names is that page's **list** (APPS_AND_INSTANCES §2.2):
-// what the apps made from it offer and run. Each of its items may carry the
-// app's own condition, which must pass along with the activity's own — shown
-// as a condition column, edited in the expression dialog. Only a list may carry
-// conditions; the server checks them at save.
+// No New here: a workflow is made with what uses it — a record type's in the
+// Record types editor, a page's list in the page editor — and this screen says
+// which that is. Any item may carry a condition, which must pass along with the
+// activity's own (BLUEPRINT "Workflows — one kind"), edited in the expression
+// dialog; the server checks them at save.
 
 import { useMemo, useState } from 'react';
 import type { SolutionModel, WorkflowRawDef } from '@fluxus/engine';
@@ -44,6 +44,15 @@ export function WorkflowsEditor() {
   /** The item whose condition the expression dialog is editing. */
   const [editingCondition, setEditingCondition] = useState<number | null>(null);
   const lists = useMemo(() => pageLists(), []);
+  /** What points at a workflow: record types, and pages naming it their list. */
+  const usedBy = (id: string): string => {
+    const types = draft.recordTypes.filter((rt) => rt.workflow_ref === id).map((rt) => rt.name || rt.id);
+    const pages = lists.get(id) ?? [];
+    return [
+      ...(types.length > 0 ? [`Record type: ${types.join(', ')}`] : []),
+      ...(pages.length > 0 ? [`Page: ${pages.join(', ')}`] : []),
+    ].join(' · ') || 'Not used';
+  };
 
   const wfs = draft.workflows;
   const wf: WorkflowRawDef | undefined = wfs[selWf];
@@ -51,7 +60,6 @@ export function WorkflowsEditor() {
   const byId = useMemo(() => new Map(draft.activities.map((a) => [a.id, a])), [draft]);
   const savedActivities = useMemo(() => new Set(loaded.activities.map((a) => a.id)), [loaded]);
   const listed = new Set(refs.map((r) => r.activity_ref));
-  const listOf = wf ? lists.get(wf.id) ?? null : null;
   const addable = draft.activities.filter((a) => !listed.has(a.id));
 
   function setWfs(next: WorkflowRawDef[]) {
@@ -60,12 +68,6 @@ export function WorkflowsEditor() {
   }
   function editWf(patch: Partial<WorkflowRawDef>) {
     setWfs(wfs.map((w, i) => (i === selWf ? { ...w, ...patch } : w)));
-  }
-  /** `discarded`: the draft was just reset, so build on what is stored. */
-  function addWf(discarded = false) {
-    const base = discarded ? loaded.workflows : wfs;
-    setWfs([...base, { id: 'wf_', name: '', description: '', activities: [] }]);
-    selectWf(base.length);
   }
   function selectWf(i: number) {
     setSelWf(i);
@@ -169,17 +171,17 @@ export function WorkflowsEditor() {
   return (
     <>
       {prompt}
-      <InnerPanel title="Workflows" actions={<button className="panel-btn" onClick={() => guard(null, addWf)}>New</button>}>
-        {wfs.length === 0 && <p className="panel-empty">None yet — New adds one.</p>}
+      <InnerPanel title="Workflows">
+        {wfs.length === 0 && <p className="panel-empty">None yet — adding a record type creates its workflow.</p>}
         {wfs.map((w, i) => (
-          <PanelItem key={i} name={w.name || '(unnamed)'} sub={w.id || '(new)'} active={i === selWf} onClick={() => requestSelect(i)} />
+          <PanelItem key={i} name={w.name || '(unnamed)'} sub={usedBy(w.id)} active={i === selWf} onClick={() => requestSelect(i)} />
         ))}
       </InnerPanel>
 
       <div className="admin-panel">
         <div className="admin-panel-head">
           <h2 className="admin-title">Workflows</h2>
-          <p className="admin-sub">A workflow lists, in order, the activities that can happen to a record type's records. Record types bind one workflow each; activities are defined in the Activities tab.</p>
+          <p className="admin-sub">A workflow lists, in order, the activities available on a record type or a page. It is created with the record type, or from the page's Page List; activities are defined in the Activities tab.</p>
         </div>
 
         {error && <div className="admin-error">{error}</div>}
@@ -194,12 +196,7 @@ export function WorkflowsEditor() {
             <label className="admin-field"><span>Description</span>
               <input value={wf.description} onChange={(e) => editWf({ description: e.target.value })} /></label>
 
-            {listOf && (
-              <p className="admin-hint">
-                The list of {listOf.join(', ')}: the apps made from it offer and run these, and nothing else. Each may carry
-                the app's own condition, which must pass along with the activity's own.
-              </p>
-            )}
+            <p className="admin-hint">{usedBy(wf.id)}</p>
             <div className="sdm-fields">
               <div className="sdm-fields-head">Activities</div>
               {refs.length === 0 && <p className="admin-muted">None yet.</p>}
@@ -223,15 +220,13 @@ export function WorkflowsEditor() {
                         <span className="sdm-list-sub">{act ? `${act.name}${act.record_map ? ` · ${act.record_map}` : ''}` : 'not in the pool'}</span>
                       </span>
                     )}
-                    {listOf && (
-                      <button
-                        className={`admin-btn admin-btn-ghost sdm-condition${r.show_condition ? '' : ' empty'}`}
-                        title={r.show_condition || 'No condition of the app\'s — the activity\'s own decides'}
-                        onClick={() => setEditingCondition(i)}
-                      >
-                        {r.show_condition ? `when ${r.show_condition}` : '+ condition'}
-                      </button>
-                    )}
+                    <button
+                      className={`admin-btn admin-btn-ghost sdm-condition${r.show_condition ? '' : ' empty'}`}
+                      title={r.show_condition || 'No condition on this workflow — the activity\'s own decides'}
+                      onClick={() => setEditingCondition(i)}
+                    >
+                      {r.show_condition ? `when ${r.show_condition}` : '+ condition'}
+                    </button>
                     <button className="admin-btn admin-btn-ghost" title="Remove from this workflow — it stays in the pool" onClick={() => setRefs(refs.filter((_, j) => j !== i))}>✕</button>
                   </div>
                 );
@@ -257,7 +252,7 @@ export function WorkflowsEditor() {
       </div>
       {editingCondition !== null && refs[editingCondition] && (
         <ExpressionDialog
-          title={`The app's condition on ${refs[editingCondition].activity_ref}`}
+          title={`${wf?.name || wf?.id}: condition on ${refs[editingCondition].activity_ref}`}
           hint="Offered, and run, only when this and the activity's own condition are both true. context.record is the record it runs on."
           kind="expression"
           initialSource={refs[editingCondition].show_condition ?? ''}

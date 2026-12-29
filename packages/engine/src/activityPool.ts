@@ -21,6 +21,16 @@ export function workflowActivities<A extends ClientActivityRawDef>(
   return out;
 }
 
+/** The conditions a workflow puts on its activities, by activity id. Those
+ *  with none are absent: the activity's own condition alone decides. */
+export function workflowConditions(workflow: { activities: readonly ActivityUsage[] } | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const usage of workflow?.activities ?? []) {
+    if (usage.show_condition?.trim()) out.set(usage.activity_ref, usage.show_condition);
+  }
+  return out;
+}
+
 /** Every activity id some workflow lists — the activities that can run. A pool
  *  activity no workflow includes cannot (§1.5). */
 export function includedActivityIds(config: Pick<ClientSolutionModel, 'workflows'>): Set<string> {

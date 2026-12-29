@@ -16,7 +16,6 @@ in git history.*
 
 ## Agreed, not scheduled
 
-- Conditions on a record type's workflow items (BLUEPRINT *Workflows — one kind*).
 - Read conditions — [RECORD_READ_CONDITIONS](RECORD_READ_CONDITIONS.md),
   GETs filtered at the source since 2026-12-27.
 - Public access — [PUBLIC_ACCESS](PUBLIC_ACCESS.md): built (2026-12-28/29).

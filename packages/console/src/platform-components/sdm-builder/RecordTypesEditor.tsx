@@ -3,8 +3,8 @@
 // Slice 1: plain forms; workflow/activity authoring stays hand-edited.
 
 import { useState } from 'react';
-import type { SolutionModel, CustomFieldDef, RecordTypeDef } from '@fluxus/engine';
-import { readModel, idProblems, refreshSolutionViews, saveRecordTypes, useDirty, useLoadedModel } from './useSolutionModel';
+import type { SolutionModel, CustomFieldDef, RecordTypeDef, WorkflowRawDef } from '@fluxus/engine';
+import { readModel, idProblems, refreshSolutionViews, saveRecordTypes, saveWorkflows, useDirty, useLoadedModel } from './useSolutionModel';
 import { InnerPanel, PanelItem } from '../shell/InnerPanel';
 import { initialSelection, useItemGuard } from './useItemGuard';
 
@@ -16,9 +16,19 @@ function recordTypeId(name: string): string {
   return slug ? `rt_${slug}` : '';
 }
 
+/** The id of the workflow made with a record type: `rt_jobs` → `wf_jobs`,
+ *  numbered when that is taken. */
+function workflowIdFor(typeId: string, taken: WorkflowRawDef[]): string {
+  const base = `wf_${typeId.replace(/^rt_/, '')}`;
+  let id = base;
+  for (let n = 2; taken.some((w) => w.id === id); n++) id = `${base}_${n}`;
+  return id;
+}
+
 /** The New dialog's own state — a record type is only appended to the draft
- *  once it has an id, a name and a workflow, so a half-typed one never sits in
- *  the list waiting to fail the save. */
+ *  once it has an id and a name, so a half-typed one never sits in the list
+ *  waiting to fail the save. A blank `workflow_ref` makes it a workflow of its
+ *  own. */
 interface NewDraft { id: string; name: string; description: string; workflow_ref: string }
 
 export function RecordTypesEditor() {
@@ -36,7 +46,10 @@ export function RecordTypesEditor() {
 
   const rts = draft.recordTypes;
   const cur: RecordTypeDef | undefined = rts[sel];
-  const workflows = draft.workflows;
+  // The stored workflows, and those made with a record type not yet saved —
+  // while a record type still points at them.
+  const saved = new Set(loaded.workflows.map((w) => w.id));
+  const workflows = draft.workflows.filter((w) => saved.has(w.id) || rts.some((r) => r.workflow_ref === w.id));
   const roles = draft.access?.roles ?? [];
 
   function setRts(next: RecordTypeDef[]) {
@@ -50,7 +63,7 @@ export function RecordTypesEditor() {
     edit({ custom_fields: next });
   }
   function openNew() {
-    setDialog({ id: '', name: '', description: '', workflow_ref: workflows[0]?.id ?? '' });
+    setDialog({ id: '', name: '', description: '', workflow_ref: '' });
   }
   /** Append the dialog's record type, then show it — clearing the filter, or
    *  the thing just created could land outside the visible list. */
@@ -58,8 +71,11 @@ export function RecordTypesEditor() {
     if (!dialog) return;
     const name = dialog.name.trim();
     const id = (dialog.id.trim() || recordTypeId(name)).trim();
-    if (!name || !id || !dialog.workflow_ref) return;
-    setRts([...rts, { id, name, description: dialog.description.trim(), workflow_ref: dialog.workflow_ref, custom_fields: [] }]);
+    if (!name || !id) return;
+    const own: WorkflowRawDef | null = dialog.workflow_ref ? null
+      : { id: workflowIdFor(id, workflows), name, description: '', activities: [] };
+    if (own) setDraft((d) => ({ ...d, workflows: [...workflows, own] }));
+    setRts([...rts, { id, name, description: dialog.description.trim(), workflow_ref: own?.id ?? dialog.workflow_ref, custom_fields: [] }]);
     setFilter('');
     select(rts.length);
     setDialog(null);
@@ -79,6 +95,8 @@ export function RecordTypesEditor() {
     setBusy(true);
     setError(null);
     try {
+      // A new record type's workflow first: the type must resolve it.
+      await saveWorkflows(loaded.workflows, workflows);
       await saveRecordTypes(loaded.recordTypes, draft.recordTypes);
       setDirty(false);
       await refreshSolutionViews();
@@ -260,14 +278,13 @@ export function RecordTypesEditor() {
                 <input value={dialog.description} onChange={(e) => setDialog({ ...dialog, description: e.target.value })} /></label>
               <label className="admin-field"><span>Workflow</span>
                 <select value={dialog.workflow_ref} onChange={(e) => setDialog({ ...dialog, workflow_ref: e.target.value })}>
-                  {!dialog.workflow_ref && <option value="" disabled>(select a workflow)</option>}
+                  <option value="">New workflow{dialogId ? ` (${workflowIdFor(dialogId, workflows)})` : ''}</option>
                   {workflows.map((w) => <option key={w.id} value={w.id}>{w.name || w.id}</option>)}
                 </select></label>
               {duplicateId && <div className="admin-error">A record type with id ‘{dialogId}’ already exists.</div>}
-              {workflows.length === 0 && <div className="admin-error">Define a workflow first — every record type must resolve one.</div>}
               <div className="admin-row admin-modal-actions">
                 <button className="admin-btn" onClick={commitDialog}
-                  disabled={!dialog.name.trim() || !dialogId || !dialog.workflow_ref || duplicateId}>Add record type</button>
+                  disabled={!dialog.name.trim() || !dialogId || duplicateId}>Add record type</button>
                 <button className="admin-link" onClick={() => setDialog(null)}>Cancel</button>
               </div>
             </div>

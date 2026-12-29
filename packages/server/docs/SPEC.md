@@ -804,7 +804,7 @@ They apply to `activities.run`, `activities.query`, `page.activities` (failing
 offers and runs only what its page's list holds: the workflow its latest
 published version names (`PageDef.workflowId`), read by `appListOf`. A page
 with no list, one naming no workflow, or one a record type points to, offers
-nothing. Each item may carry the app's own condition.
+nothing. Each item may carry a condition.
 
 3. **The activity is on the app's list** — otherwise "'<id>' is not on the list
    of '<name>'". `page.activities` offers only listed activities.
@@ -816,7 +816,14 @@ nothing. Each item may carry the app's own condition.
    workflow is the **app's own** (step 5, below).
 6. **Both conditions pass**: the activity's own and the item's, evaluated by the
    engine's gate with the real user (`runActivity`'s `condition`,
-   `offeredActivities`' `conditions`).
+   `offeredActivities`' `conditions`). **With no app** (an operation admin, the
+   workbench) the item's is the one in the record type's workflow (2026-12-29,
+   `typeConditions` in `router.ts`): the record's type, or for a CREATE the type
+   it makes. A GET takes the record's type's when that type lists it, else the
+   one type that does; listed by several and sent no such record, its own
+   condition decides alone. Through an app only the list's condition applies,
+   never the record type's workflow's too. `activities.activityValues` follows
+   the same rule.
 
 **GETs, checks 3, 4 and 6** (step 4, built 2026-10-18). Through an app,
 `activities.query` answers a GET only when:

@@ -72,6 +72,7 @@ export {
   ActivityPoolConflictError,
   hasNestedActivities,
   includedActivityIds,
+  workflowConditions,
   recordTypesByActivity,
   toActivityPool,
   workflowActivities,

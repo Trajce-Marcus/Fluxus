@@ -215,8 +215,8 @@ Spec: [APPS_AND_INSTANCES](archive/APPS_AND_INSTANCES.md).
 - **One list per app.** An app's activity list names the activities and reads
   it uses, pulled from the pool; it offers only what is listed. Each item may
   carry a condition, which must pass along with the activity's own — an app
-  only narrows, never loosens. A rule too strict is changed in the record
-  type's workflow.
+  narrows the activity's own rule, never loosens it. A rule too strict is
+  changed on the activity.
 - **An app's own activities** — on its list, in no record type's workflow —
   name no record and run on the app's record, leaving their history there.
   Every script of a call through an app reads it as `context.app`.
@@ -250,7 +250,7 @@ scheduler is a **module**; one run of an activity, whoever starts it, is an
 an outside caller. What it runs as, and how errors no person is watching are
 handled, is decided when it is built.
 
-## Workflows — one kind — *Direction* (agreed 2026-12-21)
+## Workflows — one kind — *Built*, automations *Direction* (agreed 2026-12-21)
 
 **Everything done is an activity on a workflow, and every workflow behaves the
 same** — the user's rule: common methods wherever possible.
@@ -267,7 +267,11 @@ same** — the user's rule: common methods wherever possible.
     now a hook starts any activity on the record type's workflow
     (`addActivity`); an automation as a workflow of its own comes later.
 - **Any activity on any workflow may carry a condition**, which must pass
-  along with the activity's own.
+  along with the activity's own. The condition that counts is the one on the
+  workflow the activity was reached through (the user, 2026-12-29): through an
+  app, its list's; opened as a record in the workbench, the record type's. An
+  app does not also apply the record type's — a rule that must hold everywhere
+  goes on the activity, and getting it right is the author's job.
 - **Kept strict: a create, update or delete belongs to a record type's
   workflow**, so that workflow stays the one place that says what can happen
   to the type. Variants are activities in its workflow (Create Standard Job,
@@ -279,13 +283,17 @@ same** — the user's rule: common methods wherever possible.
   comes to the Runtime later. The standard record UI is the same for every
   record type — anything different needs an app.
 - **Hiding an activity from people** — Inspection Report, say — is a `false`
-  condition on its item in the record type's workflow. **A run a hook starts
-  skips conditions**, so the platform can still run it.
+  condition on its item in the record type's workflow, and leaving it off every
+  app's list. **A run a hook starts skips conditions**, so the platform can
+  still run it.
+- **A workflow is made with what uses it** (the user, 2026-12-29): adding a
+  record type creates its workflow, and a page creates its own list. The
+  Console's Workflows screen edits workflows and shows what uses each; it has
+  no New.
 
 **Built:** a hook starting an activity (`addActivity`, 2026-12-23), skipping
-conditions. **Not built:** conditions on a record type's workflow items —
-`validateModel` still refuses them; until then the activity's own
-`show_condition: false` does the job.
+conditions; conditions on any workflow, and workflows made with what uses them
+(2026-12-29). **Not built:** an automation as a workflow of its own.
 
 ## Files and automation entries — *Built* (2026-12-21 to 2026-12-23)
 
@@ -913,8 +921,8 @@ it went, and why. The current rule is in the section named.
   work is part of what the activity means, and a half-done run is a state
   nobody designed. *Activity runs.*
 - **Only an app's activity list may carry a condition** (apps Part 2,
-  2026-10) → reversed 2026-12-21: it made two kinds of workflow where one will
-  do. Not built yet. *Workflows — one kind.*
+  2026-10) → reversed 2026-12-21, built 2026-12-29: it made two kinds of
+  workflow where one will do. *Workflows — one kind.*
 - **Failed emails get no handling in the platform** (2026-10-10) → reversed
   2026-12-24: a failure could reach only the server log, where no person
   looks. Emails are now recorded with their outcome and failures shown to

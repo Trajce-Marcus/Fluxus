@@ -37,8 +37,7 @@ const config: SolutionModel = {
   workflows: [
     wf('wf_jobs', ['act_create_jobs', 'act_start_jobs', 'act_close_jobs', 'act_list_jobs']),
     wf('wf_notes', ['act_create_notes', 'act_touch_notes']),
-    // The board's list. Its condition is added once a page names it (below):
-    // only an app's list may carry one.
+    // The board's list. Its condition is added once a page names it (below).
     wf('wf_app_board', ['act_create_jobs', 'act_start_jobs', 'act_touch_notes']),
   ],
 };
@@ -134,11 +133,6 @@ describe('a run names the record type it is about (check 4)', () => {
 });
 
 describe('the app-list rules at model save, for workflows pages name', () => {
-  it('refuses a condition on a workflow no page names', async () => {
-    await expect(open().model.putWorkflow({ solutionId: SOL, def: wf('wf_notes', ['act_create_notes', { activity_ref: 'act_touch_notes', show_condition: 'true' }]) }))
-      .rejects.toThrow(/only an app's list may/);
-  });
-
   it('checks an item\'s condition as the activity\'s own is checked', async () => {
     await expect(open().model.putWorkflow({ solutionId: SOL, def: wf('wf_app_board', ['act_create_jobs', { activity_ref: 'act_start_jobs', show_condition: 'context.record.no_such_field = 1' }, 'act_touch_notes']) }))
       .rejects.toThrow(/act_start_jobs' condition/);

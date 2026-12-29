@@ -273,8 +273,8 @@ export interface ActivityDef {
 export interface ActivityUsage {
   activity_ref: string;
   /**
-   * An app's condition on this item (APPS_AND_INSTANCES §2.2) — only on the
-   * list of an app (a workflow a page names): the activity is offered, and
+   * This workflow's condition on the activity (BLUEPRINT "Workflows — one
+   * kind"), on any workflow: reached through it, the activity is offered, and
    * runs, only when its own condition and this both pass. Never sent to a
    * browser (`projectModel` sends `activity_ref` alone).
    */

@@ -1046,10 +1046,16 @@ app's list to the workflows the caller names (the server passes the ones pages
 name): an activity on one that no record type's workflow lists is the app's
 own and may only log or read; an item's condition is checked as the activity's
 own is, against each record type the activity runs on (`rt_sys_apps` for the
-app's own, since step 5); a condition on any other workflow is an
-error; a record type pointing at a page's list is an error. With no `appLists`,
-none of it applies, so ordinary editing of a record type's workflow is
-untouched.
+app's own, since step 5); a record type pointing at a page's list is an error.
+
+**A condition on any workflow** (2026-12-29, BLUEPRINT "Workflows — one kind";
+until then one anywhere but an app's list was an error). `workflowConditions`
+(`activityPool.ts`) reads a workflow's conditions by activity id, for the gate
+above; the host passes those of the workflow the activity was reached through.
+`validateModel` checks each: on a record type's workflow, against the record
+types pointing there — so a shared activity may have a different condition on
+each; on a workflow nothing uses yet, against the types the activity runs on,
+or untyped when there are none.
 
 **A form's GETs** (2026-10-18, APPS_AND_INSTANCES step 4, §2.2). A dropdown's
 datasource is the one capture expression allowed a round trip, and it reaches a

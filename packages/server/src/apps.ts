@@ -12,7 +12,7 @@
 
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { APPS_RECORD_TYPE, CONSOLE_EDIT, PUBLIC_ROLE, formGetIds, newEntryId, newRecordId, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
+import { APPS_RECORD_TYPE, CONSOLE_EDIT, PUBLIC_ROLE, formGetIds, newEntryId, newRecordId, workflowConditions, type ActivityHistoryEntry, type SolutionModel } from '@fluxus/engine';
 import type { DbOrTx } from './db/client';
 import { pageVersions, records, type MenuGroup, type MenuItem, type MenuLeaf } from './db/schema';
 import { appendHistoryEntry } from './databaseStore';
@@ -281,7 +281,7 @@ export async function appListOf(db: DbOrTx, solutionId: string, pageId: string, 
   const ids = new Set(workflow.activities.map((u) => u.activity_ref));
   return {
     ids,
-    conditions: new Map(workflow.activities.filter((u) => u.show_condition?.trim()).map((u) => [u.activity_ref, u.show_condition!])),
+    conditions: workflowConditions(workflow),
     formGets: formGetIds(config, ids),
   };
 }

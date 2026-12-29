@@ -53,7 +53,7 @@ const config: SolutionModel = {
       'act_list_regions', 'act_list_cell_crews', 'act_list_secrets', 'act_list_everything']),
     wf('wf_notes', ['act_list_everything']),
     // The board's list; the app's own GET and the item's condition are added
-    // once a page names it (only an app's list may carry them).
+    // once a page names it.
     wf('wf_app_board', ['act_assign_jobs', 'act_plan_jobs', 'act_list_jobs', 'act_list_open_jobs', 'act_list_everything']),
   ],
 };

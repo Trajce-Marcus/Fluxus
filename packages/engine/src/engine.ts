@@ -76,9 +76,10 @@ export interface RunActivityOptions {
   acknowledgedWarnings?: boolean;
   waived?: Record<string, string>;
   /**
-   * The app's own condition on this activity — the `show_condition` on its
-   * item in the app's list (APPS_AND_INSTANCES §2.2). It must pass along with
-   * the activity's own, by the same gate: strictly `true`, failing closed.
+   * The workflow's condition on this activity — the `show_condition` on its
+   * item in the workflow it was reached through: the app's list, or with no
+   * app the record type's workflow. It must pass along with the activity's
+   * own, by the same gate: strictly `true`, failing closed.
    */
   condition?: string;
 }
@@ -130,7 +131,7 @@ export interface Engine<S extends WaitingStore = Store> {
    *   `context.record` null — exactly what their run gate sees.
    *
    * Each condition is this engine's gate: strictly `true`, failing closed.
-   * `conditions` are an app's own, per activity (its list's items, §2.2): an
+   * `conditions` are the workflow's, per activity (`workflowConditions`): an
    * activity with one is offered only when both pass.
    */
   offeredActivities(activities: ActivityDef[], record: RecordInstance | null, conditions?: ReadonlyMap<string, string>): Promise<ActivityOption[]>;
@@ -270,8 +271,8 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
   // attribute show_conditions, which leave the input visible): this is an access
   // rule, and a broken gate must not wave the activity through.
   //
-  // An app's condition on the activity (its list's item, APPS_AND_INSTANCES
-  // §2.2) is a second gate of the same kind: both must pass. It sees what the
+  // The workflow's condition on the activity (its item's `show_condition`) is
+  // a second gate of the same kind: both must pass. It sees what the
   // activity's own sees.
   async function activityAvailabilityAsync(
     activity: ActivityDef,

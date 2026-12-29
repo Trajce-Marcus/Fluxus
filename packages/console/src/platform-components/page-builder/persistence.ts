@@ -158,6 +158,22 @@ export function pageListCandidates(): { id: string; name: string }[] {
   return (config.workflows ?? []).filter((w) => !typed.has(w.id));
 }
 
+/**
+ * Make the page a list of its own — an empty workflow, `wf_app_<path>`,
+ * numbered when that is taken — and answer its id. Saved at once, and added to
+ * the model this Console holds, so the page and the Workflows editor see it.
+ */
+export async function createPageList(path: string): Promise<string> {
+  const workflows = sdmClient.model.workflows;
+  const base = `wf_app_${path.replace(/[^A-Za-z0-9_]/g, '_')}`;
+  let id = base;
+  for (let n = 2; workflows.some((w) => w.id === id); n++) id = `${base}_${n}`;
+  const def = { id, name: path.split('/').pop() || path, description: '', activities: [] };
+  await sdmClient.putWorkflow(def);
+  workflows.push(def);
+  return id;
+}
+
 /** The GETs a page's record GET may be — those on the page's list and in its
  *  record type's workflow (PAGE_RECORD_DATA §3). Publishing checks the rest. */
 export function recordGetCandidates(workflowId: string | null, typeId: string | null): { id: string; name: string }[] {
