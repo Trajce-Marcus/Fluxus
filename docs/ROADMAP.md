@@ -31,7 +31,7 @@ in git history.*
   a field — query filters and read conditions alike — reads every record of
   that type in the operation. Fine at thousands, slow at hundreds of thousands.
 - Workflow viewer — [WORKFLOW_VIEWER](WORKFLOW_VIEWER.md), built 2026-12-29,
-  not yet cold-tested. Test runs with made-up records and the AI
+  cold-tested 2026-12-30. Test runs with made-up records and the AI
   assistant (BLUEPRINT *Building by AI assistance*) follow it, each with its own
   spec.
 - Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the

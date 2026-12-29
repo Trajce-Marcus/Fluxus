@@ -78,12 +78,12 @@ const leaves = (hook: string, over: Partial<ActivityRawDef> = {}, more: Paramete
 };
 
 describe('statuses (§4.1)', () => {
-  it('come from hooks, in the order the workflow reaches them, side branches last', () => {
-    expect(read().statuses('wf_loans')[0]).toEqual({ typeId: 'rt_loans', typeName: 'Loans', statuses: ['Requested', 'On loan', 'Returned', 'Cancelled'] });
+  it('come from hooks, in alphabetical order', () => {
+    expect(read().statuses('wf_loans')[0]).toEqual({ typeId: 'rt_loans', typeName: 'Loans', statuses: ['Cancelled', 'On loan', 'Requested', 'Returned'] });
   });
 
-  it('come from the default and from conditions, and one nothing reaches is last', () => {
-    expect(read().statuses('wf_items')[0].statuses).toEqual(['Available', 'Withdrawn', 'Out', 'Lost']);
+  it('come from the default, from other records’ hooks and from conditions', () => {
+    expect(read().statuses('wf_items')[0].statuses).toEqual(['Available', 'Lost', 'Out', 'Withdrawn']);
   });
 
   it('are one status whatever the capitals', () => {
@@ -91,9 +91,9 @@ describe('statuses (§4.1)', () => {
     expect(read().statuses('wf_loans')[0].statuses.filter((s) => s?.toLowerCase() === 'requested')).toEqual(['Requested']);
   });
 
-  it('include Blank when a create leaves the field empty', () => {
+  it('include Blank, last, when a create leaves the field empty', () => {
     const r = read({ activities: [act('request', { record_map: 'CREATE' })] });
-    expect(r.statuses('wf_loans')[0].statuses[0]).toBeNull();
+    expect(r.statuses('wf_loans')[0].statuses.at(-1)).toBeNull();
   });
 
   it('include what a form chooses from a plain list: the stored values', () => {
@@ -122,6 +122,7 @@ describe('whether it could run (§4.3)', () => {
     [`context.record.renewals < 3 or context.record.status = 'Requested'`, true],
     [`context.record.status`, false],
     [`context.record.status = `, false],
+    [`context.record.renewals < 3 and context.record.status`, false],
   ])('on loan: %s → %s', (condition, expected) => {
     expect(at(condition, 'on loan')).toBe(expected);
   });
@@ -137,6 +138,22 @@ describe('whether it could run (§4.3)', () => {
     expect(r.statuses('wf_loans').map((t) => t.typeId)).toEqual(['rt_loans', 'rt_items']);
     expect(listed(r, { statuses: { rt_items: ['available'] } })).toEqual(['x']);
     expect(listed(r, { statuses: { rt_items: ['out'] } })).toEqual([]);
+  });
+
+  it('tries a status on each of two records of one type', () => {
+    const model = library({ activities: [act('x', { show_condition: `context.record.item.status = 'Out' and context.record.spare.status = 'Available'` })] });
+    model.recordTypes[2].custom_fields.push({ key: 'spare', type: 'fk_ref', fk_record_type: 'rt_items' });
+    const r = createWorkflowReading({ model, pageLists, apps: null });
+    for (const status of ['out', 'available']) expect(listed(r, { statuses: { rt_items: [status] } })).toContain('x');
+    expect(listed(r, { statuses: { rt_items: ['lost'] } })).not.toContain('x');
+  });
+
+  it('counts an activity shared by two types for both', () => {
+    const model = library();
+    model.workflows[0].activities.push({ activity_ref: 'act_cancel' });
+    const r = createWorkflowReading({ model, pageLists, apps: null });
+    expect(r.statuses('wf_items')[0].statuses).toContain('Cancelled');
+    expect(names(r.predecessors('wf_items', 'act_cancel').list)).toContain('request');
   });
 
   it('leaves a pointed-to record of its own type open', () => {
@@ -192,6 +209,21 @@ describe('ways in (§4.2)', () => {
     expect(listed(r, { roleIds: ['role_member'] })).toEqual(['request']);
     expect(listed(r, { roleIds: ['sys_role_public'] })).toContain('renew');
     expect(r.offeredBy('act_renew')[0].roles[0]).toEqual({ roleId: 'role_member', name: 'Member', can: false, reason: 'cannot read Loans' });
+  });
+
+  it('lets an app run a search its forms call, though its page does not list it', () => {
+    const status = { key: 'pick', label: 'Pick', type: 'list', type_config: { datasource: `invoke('act_find_items')` } } as AttributeDef;
+    const model = library({ attributes: [status], activities: [act('find_items', { record_map: 'GET', returns: 'records.items.count' }), act('renew', { attributes: [{ attribute_ref: 'pick' }] })] });
+    model.workflows[0].activities.push({ activity_ref: 'act_find_items' });
+    const r = createWorkflowReading({ model, pageLists, apps: [DESK, MY_LOANS] });
+    expect(r.offeredBy('act_find_items').map((o) => [o.app.label, o.roles[0].can])).toEqual([['My loans', true]]);
+    expect(listed(r, { roleIds: ['role_member'] }, 'wf_items')).toEqual(['find_items']);
+  });
+
+  it('reads a GET with a record or without one', () => {
+    const r = read({ activities: [act('list_loans', { record_map: 'GET', returns: '1', show_condition: 'context.record is null' })] });
+    expect(r.offeredBy('act_list_loans')[0].roles[0].can).toBe(true);
+    expect(listed(r, { roleIds: ['role_librarian'] })).toContain('list_loans');
   });
 
   it('says when a condition rules a role out', () => {
@@ -259,6 +291,39 @@ describe('what an activity does (§4.5)', () => {
     expect(leaves('', form({ source: `'Lost'` }), { attributes: status('records.items') })).toMatchObject({ statuses: ['Lost'], unknown: [] });
   });
 
+  it('a value an object or the form was given later is not known', () => {
+    expect(leaves(`let o = { status: 'Lost' }\no.status = 'Found'\ncontext.record.update(o)`)).toMatchObject({ statuses: [], unknown: ['script'] });
+    expect(leaves(`let o = { renewals: 1 }\nlet p = o\np.status = 'Found'\ncontext.record.update(o)`).unknown).toEqual(['script']);
+    const outcome = [{ key: 'outcome', label: 'Outcome', type: 'list', type_config: { datasource: `['Lost']` } } as AttributeDef];
+    const form = { attributes: [{ attribute_ref: 'outcome', required: true }] };
+    const use = `context.record.update({ status: attributes.outcome })`;
+    expect(leaves(use, form, { attributes: outcome }).statuses).toEqual(['Lost']);
+    expect(leaves(`attributes.outcome = 'Found'\n${use}`, form, { attributes: outcome }).unknown).toEqual(['script']);
+    expect(leaves(use, { ...form, before_hook: `attributes.outcome = 'Found'` }, { attributes: outcome }).unknown).toEqual(['script']);
+  });
+
+  it('a hidden question is blank to a script, and leaves the form’s own field alone', () => {
+    const def = (key: string) => [{ key, label: key, type: 'list', type_config: { datasource: `['Lost']` } } as AttributeDef];
+    const form = (key: string) => ({ attributes: [{ attribute_ref: key, required: true, show_condition: 'context.record.renewals > 1' }] });
+    expect(leaves(`context.record.update({ status: attributes.outcome })`, form('outcome'), { attributes: def('outcome') })).toMatchObject({ statuses: [null, 'Lost'], own: { unchanged: false } });
+    expect(leaves('', form('status'), { attributes: def('status') })).toMatchObject({ statuses: ['Lost'], own: { unchanged: true } });
+  });
+
+  it('an attribute fills only the field with exactly its key', () => {
+    const attributes = [{ key: 'Status', label: 'Status', type: 'list', type_config: { datasource: `['Lost']` } } as AttributeDef];
+    expect(leaves('', { attributes: [{ attribute_ref: 'Status', required: true }] }, { attributes })).toMatchObject({ statuses: [], own: { unchanged: true } });
+  });
+
+  it('a let inside a block ends with it', () => {
+    expect(leaves(`let s = 'Lost'\nif context.record.renewals > 3 { let s = 'Found' }\ncontext.record.update({ status: s })`).statuses).toEqual(['Lost']);
+    expect(leaves(`let s = 'Lost'\nif context.record.renewals > 3 { s = 'Found' }\ncontext.record.update({ status: s })`).statuses.sort()).toEqual(['Found', 'Lost']);
+  });
+
+  it('creates one for certain when both ways do', () => {
+    expect(leaves(`if context.record.renewals > 3 { records.items.create({ status: 'Lost' }) } else { records.items.create({}) }`).created
+      .map((r) => [r.typeId, [...r.outcomes.values.values()].sort(), r.certain])).toEqual([['rt_items', ['Available', 'Lost'], true]]);
+  });
+
   it('creates, changes and deletes other records', () => {
     expect(leaves(`records.items.create({})\nif context.record.renewals > 3 { records.items.create({ status: 'Lost' }) }`).created
       .map((r) => [r.typeId, [...r.outcomes.values.values()], r.certain])).toEqual([['rt_items', ['Available'], true], ['rt_items', ['Lost'], false]]);
@@ -317,6 +382,29 @@ describe('predecessors and successors (§4.6)', () => {
     expect(made(r.successors('wf_items', 'act_withdraw'))).toEqual(['x']);
   });
 
+  it('reach activities on a child record of the same type', () => {
+    const r = read({ activities: [act('x', { show_condition: `context.record.renews.status = 'Returned'` })] });
+    expect(made(r.successors('wf_loans', 'act_return'))).toContain('x');
+    expect(made(r.predecessors('wf_loans', 'act_x'))).toContain('return');
+  });
+
+  it('take the statuses one hook sets together', () => {
+    const x = (itemStatus: string) => read({ activities: [act('x', { show_condition: `context.record.status = 'On loan' and context.record.item.status = '${itemStatus}'` })] });
+    expect(names(x('Available').successors('wf_loans', 'act_lend').list)).not.toContain('x');
+    expect(made(x('Out').successors('wf_loans', 'act_lend'))).toContain('x');
+  });
+
+  it('leave out an activity that can never be done, and what only it sets', () => {
+    const repair = act('repair', { show_condition: `context.record.status = 'Damaged'`, after_hook: setStatus('Repaired') });
+    const r = read({ activities: [repair, act('x', { show_condition: `context.record.status = 'Repaired'` })] });
+    expect(r.successors('wf_loans', 'act_repair').list).toEqual([]);
+    expect(r.statuses('wf_loans')[0].statuses).toEqual(expect.arrayContaining(['Damaged', 'Repaired'])); // still shown
+    expect(names(r.predecessors('wf_loans', 'act_x').list)).toEqual([]);
+    expect(r.summary('wf_loans').checks.filter((c) => c.kind === 'nobody-can').map((c) => c.activityId)).toEqual(['act_repair', 'act_x']);
+    const unlisted = library({ activities: [act('orphan', { record_map: 'CREATE', after_hook: 'records.items.create({})' })], loans: uses('request') });
+    expect(createWorkflowReading({ model: unlisted, pageLists, apps: null }).summary('wf_items').createdBy.map((c) => c.activityId)).toEqual(['act_add_item']);
+  });
+
   it('are the same read backwards', () => {
     const p = read().predecessors('wf_loans', 'act_return');
     expect([made(p), also(p)]).toEqual([['lend'], ['renew']]);
@@ -336,6 +424,9 @@ describe('predecessors and successors (§4.6)', () => {
     const r = read({ activities: [act('x', { after_hook: `context.record.update({ status: context.record.item.name })` })] });
     expect(r.successors('wf_loans', 'act_x').incomplete).toBe(true);
     expect(r.successors('wf_loans', 'act_lend').incomplete).toBe(false);
+    const item = read({ activities: [act('x', { after_hook: `context.record.item.update({ status: context.record.renewals })` })] });
+    expect(item.predecessors('wf_items', 'act_withdraw').incomplete).toBe(true);
+    expect(item.predecessors('wf_loans', 'act_return').incomplete).toBe(false);
   });
 });
 
@@ -346,8 +437,8 @@ describe('the workflow itself (§3.5) and its checks (§4.7)', () => {
     const r = read({ activities: [act('x', { show_condition: `context.record.status = 'Returned'`, after_hook: `records.items.create({})` })] });
     expect(r.summary('wf_items').createdBy.map((c) => c.activityId)).toEqual(['act_add_item', 'act_x']);
     expect(r.summary('wf_loans').creates).toEqual([{ activityId: 'act_x', typeId: 'rt_items', certain: true }]);
-    expect(r.summary('wf_loans').ends).toEqual([{ typeId: 'rt_loans', statuses: ['Returned', 'Cancelled'], setElsewhere: [] }]);
-    expect(r.summary('wf_items').ends[0]).toEqual({ typeId: 'rt_items', statuses: ['Withdrawn', 'Out'], setElsewhere: ['act_lend', 'act_return'] });
+    expect(r.summary('wf_loans').ends).toEqual([{ typeId: 'rt_loans', statuses: ['Cancelled', 'Returned'], setElsewhere: [] }]);
+    expect(r.summary('wf_items').ends[0]).toEqual({ typeId: 'rt_items', statuses: ['Out', 'Withdrawn'], setElsewhere: ['act_lend', 'act_return'] });
   });
 
   it('gives a page’s apps and the record types it acts on', () => {
@@ -381,6 +472,33 @@ describe('the workflow itself (§3.5) and its checks (§4.7)', () => {
     const r = read({ activities: [act('renew', { before_hook: 'if {', after_hook: { actions: [] } as unknown as string })] });
     expect(kinds(r)).toEqual([['unreadable', 'renew'], ['unreadable', 'renew']]);
     expect(listed(r, { statuses: loans('requested') })).toContain('lend');
+  });
+
+  it('3: counts the status of a record it points to', () => {
+    const x = (status: string) => kinds(read({ activities: [act('x', { show_condition: `context.record.item.status = '${status}'` })] }, null)).filter(([kind]) => kind === 'nobody-can');
+    expect(x('Damaged')).toEqual([['nobody-can', 'x']]);
+    expect(x('Withdrawn')).toEqual([]);
+  });
+
+  it('3: flags nothing on a type none of whose statuses are known', () => {
+    const model = library({ activities: [act('x', { after_hook: 'context.record.update({ status: context.record.renewals })' }), act('y', { show_condition: `context.record.status like 'Z%'`, after_hook: setStatus('Done') })], loans: uses('x', 'y') });
+    const r = createWorkflowReading({ model, pageLists: [], apps: null });
+    expect(kinds(r)).toEqual([]);
+    expect(names(r.successors('wf_loans', 'act_x').list)).toEqual([]);
+    expect(r.successors('wf_loans', 'act_y')).toEqual({ list: [{ activityId: 'act_x', madePossible: false }], incomplete: false });
+    expect(r.predecessors('wf_loans', 'act_y').incomplete).toBe(true);
+  });
+
+  it('5: a function that cannot be read, named by what calls it', () => {
+    const functions = [{ name: 'broken', body: 'function broken( {' }] as unknown as SolutionModel['functions'];
+    const r = read({ functions, activities: [act('renew', { after_hook: 'broken()' })] });
+    expect(kinds(r)).toContainEqual(['unreadable', 'renew']);
+    expect(r.successors('wf_loans', 'act_renew').incomplete).toBe(true);
+  });
+
+  it('3: does not mind an update on a type whose status nothing sets', () => {
+    const model = library({ activities: [act('request', { record_map: 'CREATE' }), act('x')], loans: uses('x', ['cancel', `context.record.status = 'Odd'`]) });
+    expect(createWorkflowReading({ model, pageLists: [], apps: null }).summary('wf_loans').checks.map((c) => [c.kind, c.activityId])).not.toContainEqual(['nobody-can', 'act_x']);
   });
 
   it('skips 1 and 3 for a type whose statuses are not all known', () => {

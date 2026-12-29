@@ -43,8 +43,9 @@ export interface ActivityEffects {
   own: StatusOutcomes;
   ownDeleted: 'no' | 'may' | 'yes';
   created: TouchedRecord[];
-  /** Other records whose status it sets. */
-  changed: TouchedRecord[];
+  /** Other records whose status it sets. `path` is how its own record points
+   *  to one, when it does and it is the only one of its type. */
+  changed: (TouchedRecord & { path?: string })[];
   deleted: { typeId: string; certain: boolean }[];
   started: { activityId: string; certain: boolean }[];
   /** It changes a record that cannot be worked out: `status` when that change
@@ -107,6 +108,8 @@ interface Picture {
   slots: Map<string, Slot>;
   vars: Map<string, Val>;
   started: Map<string, boolean>;
+  /** Types it creates a record of, whichever way it goes. */
+  creates: Set<string>;
   unidentified: ActivityEffects['unidentified'];
 }
 
@@ -114,7 +117,7 @@ const worst = (a: Picture['unidentified'], b: Picture['unidentified']): Picture[
   (a === 'status' || b === 'status' ? 'status' : a === 'other' || b === 'other' ? 'other' : 'no');
 
 const copy = (p: Picture): Picture => ({
-  slots: new Map([...p.slots].map(([k, s]) => [k, { ...s }])), vars: new Map(p.vars), started: new Map(p.started), unidentified: p.unidentified,
+  slots: new Map([...p.slots].map(([k, s]) => [k, { ...s }])), vars: new Map(p.vars), started: new Map(p.started), creates: new Set(p.creates), unidentified: p.unidentified,
 });
 
 function joinDeleted(a: Slot['deleted'], b: Slot['deleted']): Slot['deleted'] {
@@ -146,7 +149,8 @@ function join(a: Picture | null, b: Picture | null): Picture | null {
   }
   const started = new Map<string, boolean>();
   for (const id of new Set([...a.started.keys(), ...b.started.keys()])) started.set(id, a.started.get(id) === true && b.started.get(id) === true);
-  return { slots, vars, started, unidentified: worst(a.unidentified, b.unidentified) };
+  const creates = new Set([...a.creates].filter((typeId) => b.creates.has(typeId)));
+  return { slots, vars, started, creates, unidentified: worst(a.unidentified, b.unidentified) };
 }
 
 // ── The reader ───────────────────────────────────────────────────────────────
@@ -159,8 +163,9 @@ const SAME_RECORDS = new Set(['where', 'orderby', 'top', 'first']);
 interface Frame {
   activity: ActivityRawDef;
   own: Val;
-  /** Values a hook passed (`addActivity`); null for a person's form. */
-  passed: Map<string, Val> | null;
+  /** Values a hook passed (`addActivity`); null for a person's form,
+   *  'unknown' when they cannot be followed. */
+  passed: Map<string, Val> | 'unknown' | null;
   /** Keeps records apart when one hook is followed inside another. */
   prefix: string;
   /** Pictures at an early `return`. */
@@ -175,6 +180,8 @@ export interface HookReader {
   functionsCalled(node: unknown): string[];
   /** Whether a script, or a function it calls, contains `fail(…)`. */
   canRefuse(node: unknown): boolean;
+  /** A function's text parses. */
+  functionReads(name: string): boolean;
   /** Activity ids a script starts, functions included. */
   startsActivities(node: unknown): string[];
 }
@@ -214,6 +221,7 @@ export function createHookReader(model: SolutionModel): HookReader {
 
   const writesRecords = (name: string): boolean => {
     let writes = false;
+    if (functionBodies.get(name) === null) return true; // it cannot be read, so it may
     eachCall(functionBodies.get(name) ?? [], (c) => { if (c.callee.kind === 'member' && WRITES.has(c.callee.name)) writes = true; });
     return writes;
   };
@@ -259,6 +267,26 @@ export function createHookReader(model: SolutionModel): HookReader {
     return joinOutcomes(outcomes([], false, ['form']), base);
   }
 
+  /** Form values a script assigns to (`attributes.x = …`), which are not then
+   *  what the form sent. */
+  const assignedCache = new Map<unknown, Set<string>>();
+  function assignedAttributes(source: unknown): Set<string> {
+    const held = assignedCache.get(source);
+    if (held) return held;
+    const names = new Set<string>();
+    const go = (body: Stmt[]) => {
+      for (const s of body) {
+        if (s.kind === 'assign' && s.target.kind === 'member' && pathOf(s.target.object) === 'attributes') names.add(s.target.name.toLowerCase());
+        if (s.kind === 'if') { go(s.then); go(s.else ?? []); }
+        if (s.kind === 'foreach') go(s.body);
+      }
+    };
+    const hook = readHook(source);
+    if (hook.kind === 'read') go(hook.script.body);
+    assignedCache.set(source, names);
+    return names;
+  }
+
   const usageOf = (activity: ActivityRawDef, key: string): AttributeUsageDef | undefined =>
     activity.attributes.find((u): u is AttributeUsageDef => 'attribute_ref' in u && u.attribute_ref.toLowerCase() === key);
 
@@ -267,13 +295,16 @@ export function createHookReader(model: SolutionModel): HookReader {
   /** What the form writes to the status field, or null when it writes none. */
   function formOutcomes(frame: Frame): StatusOutcomes | null {
     if (frame.activity.record_map !== 'CREATE' && frame.activity.record_map !== 'UPDATE') return null;
-    const usage = usageOf(frame.activity, 'status');
+    // An attribute fills the field with exactly its key, capitals included.
+    const key = statusField(frame.own.k === 'record' ? frame.own.typeId : null)?.key ?? 'status';
+    const usage = frame.activity.attributes.find((u): u is AttributeUsageDef => 'attribute_ref' in u && u.attribute_ref === key);
     if (!usage) return null;
+    if (frame.passed === 'unknown' || assignedAttributes(frame.activity.before_hook).has('status')) return outcomes([], false, ['script']);
     if (frame.passed) {
       const passed = frame.passed.get('status');
       return passed ? asOutcomes(passed) : null;
     }
-    return attributeOutcomes(usage, attributeByKey.get('status'));
+    return attributeOutcomes(usage, model.attributes.find((a) => a.key === key));
   }
 
   // ── Expressions ────────────────────────────────────────────────────────────
@@ -307,6 +338,7 @@ export function createHookReader(model: SolutionModel): HookReader {
       return typeId ? { k: 'record', slot: `${frame.prefix}records.${name}@${object.pos.line}:${object.pos.col}`, typeId } : UNKNOWN;
     }
     if (root === 'attributes') {
+      if (frame.passed === 'unknown' || [frame.activity.before_hook, frame.activity.after_hook].some((h) => assignedAttributes(h).has(name))) return UNKNOWN;
       if (frame.passed) return frame.passed.get(name) ?? UNKNOWN;
       const def = attributeByKey.get(name);
       if (def?.type === 'reference') {
@@ -315,7 +347,10 @@ export function createHookReader(model: SolutionModel): HookReader {
         return typeId ? { k: 'record', slot: `${frame.prefix}attributes.${name}`, typeId } : UNKNOWN;
       }
       const usage = usageOf(frame.activity, name);
-      return usage ? { k: 'status', outcomes: attributeOutcomes(usage, def) } : UNKNOWN;
+      if (!usage) return UNKNOWN;
+      // Hidden or waived, a script reads it as blank.
+      const { unchanged, ...given } = attributeOutcomes(usage, def);
+      return { k: 'status', outcomes: joinOutcomes({ ...given, unchanged: false }, outcomes(unchanged ? [null] : [])) };
     }
     const held = value(object, p, frame);
     if (held.k === 'object') return held.entries.get(name) ?? UNKNOWN;
@@ -361,15 +396,17 @@ export function createHookReader(model: SolutionModel): HookReader {
       const fields = held[0];
       const status = fields?.k === 'object' ? fields.entries.get('status') : undefined;
       const key = `${frame.prefix}create@${at}`;
+      p.creates.add(target.typeId!);
       p.slots.set(key, {
         typeId: target.typeId, kind: 'created', set: true, deleted: 'no', certain: true,
-        status: status ? asOutcomes(status) : fields && fields.k !== 'object' ? outcomes([], false, ['script']) : outcomes([defaultStatus(target.typeId!)]),
+        status: !statusField(target.typeId) ? outcomes() : status ? asOutcomes(status) : fields && fields.k !== 'object' ? outcomes([], false, ['script']) : outcomes([defaultStatus(target.typeId!)]),
       });
       return { k: 'record', slot: key, typeId: target.typeId };
     }
     if (name === 'delete') {
       slotOf(p, target.slot, target.typeId);
       p.slots.get(target.slot)!.deleted = 'yes';
+      if (target.typeId) p.creates.delete(target.typeId); // it may be the one created
       return UNKNOWN;
     }
     if (name === 'update') {
@@ -393,11 +430,12 @@ export function createHookReader(model: SolutionModel): HookReader {
     if (!activity) { p.unidentified = 'status'; return UNKNOWN; }
     p.started.set(activity.id, true);
     if (frame.chain.has(activity.id)) return target; // refused when it runs
-    const passed = held[1]?.k === 'object' ? held[1].entries : new Map<string, Val>();
+    const passed = !held[1] ? new Map<string, Val>() : held[1].k === 'object' ? held[1].entries : 'unknown';
     const prefix = `${frame.prefix}${activity.id}@${expr.pos.line}:${expr.pos.col}/`;
     let own: Val = target;
     if (activity.record_map === 'CREATE') {
       const typeId = typesOf.get(activity.id)?.[0] ?? null;
+      if (typeId) p.creates.add(typeId);
       own = { k: 'record', slot: `${prefix}own`, typeId };
       p.slots.set(`${prefix}own`, { typeId, kind: 'created', status: outcomes([], true), set: true, deleted: 'no', certain: true });
     } else {
@@ -423,16 +461,37 @@ export function createHookReader(model: SolutionModel): HookReader {
 
   const isFail = (e: Expr) => e.kind === 'call' && e.callee.kind === 'ident' && e.callee.name === 'fail';
 
-  /** Follow statements; null when no path reaches the end. */
+  const restore = (p: Picture, name: string, outer: Val | undefined) => {
+    if (outer) p.vars.set(name, outer);
+    else p.vars.delete(name);
+  };
+
+  /** Follow a block; null when no path reaches its end. A `let` in it lasts to
+   *  its end, and hides an outer variable of that name until then. */
   function statements(body: Stmt[], start: Picture, frame: Frame): Picture | null {
+    const hidden = new Map<string, Val | undefined>();
+    const end = follows(body, start, frame, hidden);
+    if (end) for (const [name, outer] of hidden) restore(end, name, outer);
+    return end;
+  }
+
+  function follows(body: Stmt[], start: Picture, frame: Frame, hidden: Map<string, Val | undefined>): Picture | null {
     let p: Picture | null = start;
     for (const s of body) {
       if (!p) return null;
       switch (s.kind) {
-        case 'let': p.vars.set(s.name, value(s.value, p, frame)); break;
+        case 'let': {
+          const v = value(s.value, p, frame);
+          if (!hidden.has(s.name)) hidden.set(s.name, p.vars.get(s.name));
+          p.vars.set(s.name, v);
+          break;
+        }
         case 'assign': {
           const v = value(s.value, p, frame);
           if (s.target.kind === 'ident') p.vars.set(s.target.name, v);
+          // Changing an object is not followed, and two variables may hold the
+          // same one: from here on, none of them is known.
+          else for (const [name, held] of p.vars) if (held.k === 'object') p.vars.set(name, UNKNOWN);
           break;
         }
         case 'if': {
@@ -448,7 +507,9 @@ export function createHookReader(model: SolutionModel): HookReader {
           for (let turn = 0; turn < 2; turn++) {
             const inside = copy(p);
             inside.vars.set(s.name, list.k === 'record' ? list : UNKNOWN);
-            p = join(p, statements(s.body, inside, frame))!;
+            const end = statements(s.body, inside, frame);
+            if (end) restore(end, s.name, p.vars.get(s.name));
+            p = join(p, end)!;
           }
           break;
         }
@@ -477,7 +538,7 @@ export function createHookReader(model: SolutionModel): HookReader {
           slot.set = true;
         }
         if (frame.activity.record_map === 'CREATE' && slot.status.unchanged) {
-          slot.status = joinOutcomes({ ...slot.status, unchanged: false }, outcomes([slot.typeId ? defaultStatus(slot.typeId) : null]));
+          slot.status = joinOutcomes({ ...slot.status, unchanged: false }, outcomes(!slot.typeId ? [null] : statusField(slot.typeId) ? [defaultStatus(slot.typeId)] : []));
         }
       }
     }
@@ -497,25 +558,58 @@ export function createHookReader(model: SolutionModel): HookReader {
     return all && { ...all, vars: outer };
   }
 
+  /** How the activity's own record points to each record it changes. Only where
+   *  that is sure: the one record of its type changed, by a reference the hook
+   *  does not itself move. */
+  function pathsFrom(activity: ActivityRawDef, slots: [string, Slot][]): Map<Slot, string> {
+    const paths = new Map<Slot, string>();
+    const hook = readHook(activity.after_hook);
+    if (hook.kind !== 'read') return paths;
+    const moved = new Set<string>();
+    let lost = false;
+    eachCall(hook.script.body, (c) => {
+      if (c.callee.kind !== 'member' || (c.callee.name !== 'update' && c.callee.name !== 'addactivity')) return;
+      const fields = c.args[0]?.value;
+      if (c.callee.name === 'update' && fields?.kind === 'object') fields.entries.forEach((e) => moved.add(e.key.toLowerCase()));
+      else lost = true;
+    });
+    if (lost) return paths;
+    for (const [key, slot] of slots) {
+      if (!key.startsWith('own.') || slots.filter(([, s]) => s !== slot && s.kind === 'other' && s.typeId === slot.typeId).length > 0) continue;
+      const path = key.slice('own.'.length);
+      if (!path.split('.').some((step) => moved.has(step))) paths.set(slot, path);
+    }
+    return paths;
+  }
+
   const cache = new Map<string, ActivityEffects>();
   function effects(activityId: string, typeId: string | null): ActivityEffects {
     const key = `${activityId}|${typeId ?? ''}`;
     const held = cache.get(key);
     if (held) return held;
     const activity = activityById.get(activityId)!;
-    const p: Picture = { slots: new Map(), vars: new Map(), started: new Map(), unidentified: 'no' };
+    const p: Picture = { slots: new Map(), vars: new Map(), started: new Map(), creates: new Set(), unidentified: 'no' };
     p.slots.set('own', { typeId, kind: 'own', status: outcomes([], true), set: false, deleted: activity.record_map === 'DELETE' ? 'yes' : 'no', certain: true });
     const end = run({ activity, own: { k: 'record', slot: 'own', typeId }, passed: null, prefix: '', exits: [], chain: new Set([activityId]) }, p);
     // Every path fails: it never completes, so it leaves nothing.
     const slots = [...(end?.slots ?? new Map<string, Slot>()).entries()];
+    const pathTo = pathsFrom(activity, slots);
     const own = end?.slots.get('own');
     const rest = slots.filter(([k, s]) => k !== 'own' && s.typeId !== null).map(([, s]) => s);
+    // Created whichever way it goes, though no one `create` always runs: one
+    // record, at any of their statuses.
+    let created = rest.filter((s) => s.kind === 'created' && s.deleted !== 'yes');
+    for (const typeId of end?.creates ?? []) {
+      const of = created.filter((s) => s.typeId === typeId);
+      if (of.length === 0 || of.some((s) => s.certain)) continue;
+      created = [...created.filter((s) => s.typeId !== typeId), { ...of[0], certain: true, status: of.map((s) => s.status).reduce(joinOutcomes) }];
+    }
     const touched = (s: Slot): TouchedRecord => ({ typeId: s.typeId!, outcomes: s.status, certain: s.certain });
     const result: ActivityEffects = {
       own: own?.status ?? outcomes(),
       ownDeleted: own?.deleted ?? 'no',
-      created: rest.filter((s) => s.kind === 'created' && s.deleted !== 'yes').map(touched),
-      changed: rest.filter((s) => s.kind === 'other' && s.set && s.deleted !== 'yes').map(touched),
+      created: created.map(touched),
+      changed: rest.filter((s) => s.kind === 'other' && s.set && s.deleted !== 'yes').map((s) => ({ ...touched(s), path: pathTo.get(s) })),
       deleted: rest.filter((s) => s.kind !== 'created' && s.deleted !== 'no').map((s) => ({ typeId: s.typeId!, certain: s.deleted === 'yes' && s.certain })),
       started: [...(end?.started ?? [])].map(([id, certain]) => ({ activityId: id, certain })),
       unidentified: end?.unidentified ?? 'no',
@@ -536,6 +630,7 @@ export function createHookReader(model: SolutionModel): HookReader {
       eachCall(node, (c) => { if (c.callee.kind === 'ident' && c.callee.name === 'fail') refuses = true; });
       return refuses;
     },
+    functionReads: (name) => functionBodies.get(name.toLowerCase()) !== null,
     startsActivities(node) {
       const ids: string[] = [];
       eachCall(node, (c) => {

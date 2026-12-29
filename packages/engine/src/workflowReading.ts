@@ -9,6 +9,7 @@
 import type { ActivityRawDef, SolutionModel, WorkflowRawDef } from './types';
 import { joinScript, shortName } from './bridge';
 import { recordTypesByActivity } from './activityPool';
+import { formGetIds } from './formGets';
 import { PUBLIC_ROLE } from './platformApps';
 import { conditionFacts, couldPass, readCondition, statusKey } from './conditionReading';
 import type { ConditionFacts, Known, ReadCondition, Status } from './conditionReading';
@@ -39,7 +40,7 @@ export interface ReadingSelection {
 export interface TypeStatuses {
   typeId: string;
   typeName: string;
-  /** In the order the workflow reaches them, unreached ones last. */
+  /** Alphabetical, Blank last. */
   statuses: Status[];
 }
 
@@ -191,10 +192,17 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
 
   // ── Ways in ────────────────────────────────────────────────────────────────
 
+  /** GETs the forms on a list call, which an app may run unlisted (`appListOf`). */
+  const formGetCache = new Map<string, Set<string>>();
+  const formGetsOf = (workflowId: string): Set<string> => {
+    let held = formGetCache.get(workflowId);
+    if (!held) formGetCache.set(workflowId, (held = formGetIds(model, activitiesOf(workflowId).map((a) => a.id))));
+    return held;
+  };
   const appWays = (activityId: string, onlyList?: string): Way[] =>
     (apps ?? []).flatMap((app) => {
       const list = listOfPage.get(app.pageId);
-      return list && lists(list, activityId) && (onlyList === undefined || list === onlyList) ? [{ app, condition: itemCondition(list, activityId) }] : [];
+      return list && (lists(list, activityId) || formGetsOf(list).has(activityId)) && (onlyList === undefined || list === onlyList) ? [{ app, condition: itemCondition(list, activityId) }] : [];
     });
   const workbenchWays = (activityId: string): Way[] =>
     ownTypes(activityId).map((t) => ({ app: null, condition: itemCondition(typeById.get(t)!.workflow_ref, activityId) }));
@@ -228,83 +236,113 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
     return mayRead(typeId, roleIds);
   }
 
-  // ── Statuses ───────────────────────────────────────────────────────────────
+  // ── Statuses, and what can be done at all ──────────────────────────────────
 
   interface StatusFacts { all: Map<string, Status>; set: Set<string>; unknown: boolean }
   const nonGets = model.activities.filter((a) => !isGet(a));
-  const anywhere = nonGets.flatMap((a) => (ownTypes(a.id).length > 0 ? ownTypes(a.id) : [null]).map((typeId) => ({ activity: a, typeId, effects: hooks.effects(a.id, typeId) })));
-  const lostTrack = anywhere.some((x) => x.effects.unidentified === 'status');
+  const typesOrNone = (activityId: string): (string | null)[] => (ownTypes(activityId).length > 0 ? ownTypes(activityId) : [null]);
 
-  const statusFacts = new Map<string, StatusFacts>();
-  for (const type of model.recordTypes) {
-    if (!hasStatus(type.id)) continue;
-    const facts: StatusFacts = { all: new Map(), set: new Set(), unknown: lostTrack };
-    const add = (status: Status, isSet: boolean) => {
-      const key = statusKey(status);
-      if (!facts.all.has(key)) facts.all.set(key, status);
-      if (isSet) facts.set.add(key);
-    };
-    const start = String(type.custom_fields.find((f) => f.key.toLowerCase() === 'status')?.default ?? '');
-    if (start.trim() !== '') add(start, true);
-    for (const { typeId, effects } of anywhere) {
-      const touching = [...(typeId === type.id ? [effects.own] : []), ...[...effects.created, ...effects.changed].filter((r) => r.typeId === type.id).map((r) => r.outcomes)];
-      for (const o of touching) {
-        for (const s of o.values.values()) add(s, true);
-        if (o.unknown.size > 0) facts.unknown = true;
+  /** The activities each hook starts. A delete's after hook never runs. */
+  const startsOf = new Map(nonGets.map((a) => {
+    const hook = readHook(a.after_hook);
+    return [a.id, hook.kind === 'read' && a.record_map !== 'DELETE' ? new Set(hooks.startsActivities(hook.script.body)) : new Set<string>()];
+  }));
+
+  const listedSomewhere: ReadonlySet<string> = new Set(nonGets.filter((a) => model.workflows.some((w) => lists(w.id, a.id))).map((a) => a.id));
+
+  /** Each type's statuses: every one some listed activity sets or a condition
+   *  names, and of those the ones set by these activities, or by default. */
+  function factsFrom(ids: ReadonlySet<string>): Map<string, StatusFacts> {
+    const out = new Map<string, StatusFacts>();
+    const all = nonGets.filter((a) => listedSomewhere.has(a.id)).flatMap((a) => typesOrNone(a.id).map((typeId) => ({ typeId, effects: hooks.effects(a.id, typeId), counts: ids.has(a.id) })));
+    const lostTrack = all.some((x) => x.counts && x.effects.unidentified === 'status');
+    for (const type of model.recordTypes) {
+      if (!hasStatus(type.id)) continue;
+      const facts: StatusFacts = { all: new Map(), set: new Set(), unknown: lostTrack };
+      const add = (status: Status, isSet = true) => {
+        const key = statusKey(status);
+        if (!facts.all.has(key)) facts.all.set(key, status);
+        if (isSet) facts.set.add(key);
+      };
+      const start = String(type.custom_fields.find((f) => f.key.toLowerCase() === 'status')?.default ?? '');
+      if (start.trim() !== '') add(start);
+      for (const { typeId, effects, counts } of all) {
+        const touching = [...(typeId === type.id ? [effects.own] : []), ...[...effects.created, ...effects.changed].filter((r) => r.typeId === type.id).map((r) => r.outcomes)];
+        for (const o of touching) {
+          for (const s of o.values.values()) add(s, counts);
+          if (counts && o.unknown.size > 0) facts.unknown = true;
+        }
+      }
+      out.set(type.id, facts);
+    }
+    for (const { activityId, condition } of everyCondition) {
+      for (const typeId of ownTypes(activityId)) {
+        for (const { path, status } of factsOf(condition).statuses) {
+          const at = typeAt(typeId, path);
+          const facts = at ? out.get(at) : undefined;
+          if (facts && !facts.all.has(statusKey(status))) facts.all.set(statusKey(status), status);
+        }
       }
     }
-    statusFacts.set(type.id, facts);
+    return out;
   }
   const everyCondition = [
     ...model.activities.map((a) => ({ activityId: a.id, condition: ownCondition(a.id) })),
     ...model.workflows.flatMap((w) => w.activities.map((u) => ({ activityId: u.activity_ref, condition: read(u.show_condition) }))),
   ];
-  for (const { activityId, condition } of everyCondition) {
-    for (const typeId of ownTypes(activityId)) {
-      for (const { path, status } of factsOf(condition).statuses) {
-        const at = typeAt(typeId, path);
-        const facts = at ? statusFacts.get(at) : undefined;
-        if (facts && !facts.all.has(statusKey(status))) facts.all.set(statusKey(status), status);
-      }
-    }
+
+  /** The statuses a record can be at: those something sets, or Blank when
+   *  nothing sets any. When not all are known, those named and one left open
+   *  (`undefined`). */
+  function reachable(facts: StatusFacts): (Status | undefined)[] {
+    if (facts.unknown) return [...facts.all.values(), undefined];
+    return facts.set.size > 0 ? [...facts.set].map((k) => facts.all.get(k)!) : [null];
   }
-  const statusesOf = (typeId: string): Status[] => [...(statusFacts.get(typeId)?.all.values() ?? [])];
 
-  /** One type's statuses in the order activities lead through them: each one
-   *  before those it can lead to, and side branches (a cancel) after the way
-   *  forward. Any that nothing leads to come last. */
-  const orderCache = new Map<string, Status[]>();
-  function inOrder(typeId: string): Status[] {
-    const held = orderCache.get(typeId);
-    if (held) return held;
-    const all = statusFacts.get(typeId)!.all;
-    const position = new Map(activitiesOf(typeById.get(typeId)!.workflow_ref).map((a, i) => [a.id, i]));
-    const own = anywhere.filter((x) => x.typeId === typeId).sort((x, y) => (position.get(x.activity.id) ?? 0) - (position.get(y.activity.id) ?? 0));
-    const keys = (o: StatusOutcomes) => [...o.values.keys()].filter((k) => all.has(k));
+  /** Paths by which conditions on a record of `typeId` test another's status. */
+  const pointingPaths = (typeId: string | null, conditions: ReadCondition[]): string[] =>
+    [...new Set(conditions.flatMap((c) => [...factsOf(c).statusPaths]))].filter((path) => path !== '' && statusFacts.has(typeAt(typeId, path) ?? ''));
 
-    const seen = new Set<string>();
-    const finished: string[] = [];
-    // Depth first with the last branch visited first, then read backwards.
-    const visit = (key: string) => {
-      if (seen.has(key)) return;
-      seen.add(key);
-      const at: Known = { record: true, statuses: new Map([['', all.get(key)!]]) };
-      own.filter((x) => !isCreate(x.activity) && couldPass(ownCondition(x.activity.id), at)).flatMap((x) => keys(x.effects.own)).reverse().forEach(visit);
-      finished.push(key);
+  /** Whether an activity could run on a record of `typeId` with these statuses,
+   *  the others it looks at being anywhere their records can be. */
+  function couldBeAt(activityId: string, typeId: string | null, way: Way, given: ReadonlyMap<string, Status | undefined>): boolean {
+    const others = pointingPaths(typeId, [ownCondition(activityId), way.condition]).map((path): [string, (Status | undefined)[]] =>
+      [path, [null, ...reachable(statusFacts.get(typeAt(typeId, path)!)!)]]); // null: it may point to nothing
+    if (typeId !== null && statusFacts.has(typeId)) others.push(['', reachable(statusFacts.get(typeId)!)]);
+    const tryAll = (at: number, statuses: Map<string, Status>): boolean => {
+      if (!passes(activityId, way, { record: true, statuses })) return false; // no choice of the rest helps
+      if (at === others.length) return true;
+      const [path, options] = others[at];
+      if (given.has(path)) return tryAll(at + 1, statuses);
+      return options.some((s) => tryAll(at + 1, s === undefined ? statuses : new Map([...statuses, [path, s]])));
     };
-    const starts = [
-      ...own.filter((x) => isCreate(x.activity)).flatMap((x) => keys(x.effects.own)),
-      ...anywhere.flatMap((x) => x.effects.created.filter((r) => r.typeId === typeId).flatMap((r) => keys(r.outcomes))),
-    ];
-    const order: string[] = [];
-    const walkFrom = (from: string[]) => { [...from].reverse().forEach(visit); order.push(...finished.splice(0).reverse()); };
-    walkFrom(starts);
-    walkFrom(anywhere.flatMap((x) => x.effects.changed.filter((r) => r.typeId === typeId).flatMap((r) => keys(r.outcomes))));
-    order.push(...[...all.keys()].filter((k) => !seen.has(k)));
-    const out = order.map((k) => all.get(k)!);
-    orderCache.set(typeId, out);
-    return out;
+    return tryAll(0, new Map([...given].filter((e): e is [string, Status] => e[1] !== undefined)));
   }
+
+  /** What can be done at all: listed by some workflow, and either its conditions
+   *  can pass at a status its record can be at, or a hook starts it (which skips
+   *  them). A status only an impossible activity sets is not set, so this
+   *  repeats until nothing more drops out. */
+  let possible: ReadonlySet<string> = listedSomewhere;
+  let statusFacts = factsFrom(possible);
+  const isStarted = (activityId: string) => [...possible].some((id) => id !== activityId && startsOf.get(id)!.has(activityId));
+  for (;;) {
+    const next = new Set([...possible].filter((id) => {
+      if (isStarted(id)) return true;
+      const ways = model.workflows.filter((w) => lists(w.id, id)).map((w): Way => ({ app: null, condition: itemCondition(w.id, id) }));
+      if (isCreate(activityById.get(id)!)) return ways.some((way) => passes(id, way, { record: false }));
+      return typesOrNone(id).some((typeId) => ways.some((way) => couldBeAt(id, typeId, way, new Map())));
+    }));
+    if (next.size === possible.size) break;
+    possible = next;
+    statusFacts = factsFrom(possible);
+  }
+  const doable = nonGets.filter((a) => possible.has(a.id));
+  const anywhere = doable.flatMap((activity) => typesOrNone(activity.id).map((typeId) => ({ activity, typeId, effects: hooks.effects(activity.id, typeId) })));
+
+  const statusesOf = (typeId: string): Status[] => [...(statusFacts.get(typeId)?.all.values() ?? [])]
+    .sort((a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)));
+  const startStatuses = (typeId: string): (Status | undefined)[] => reachable(statusFacts.get(typeId)!);
 
   // ── Could it run ───────────────────────────────────────────────────────────
 
@@ -323,6 +361,10 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
     return on.reduce<Map<string, Status>[]>((acc, [type, statuses]) => acc.flatMap((m) => statuses.map((s) => new Map([...m, [type, s]]))), [new Map()]);
   }
 
+  /** With no status in mind. A GET may be run with a record or without. */
+  const couldAtAll = (activity: ActivityRawDef, way: Way, roleIds?: readonly string[]) =>
+    (isGet(activity) ? [true, false] : [!isCreate(activity)]).some((record) => passes(activity.id, way, { record, roleIds }));
+
   function listed(workflowId: string, selection: ReadingSelection): Set<string> {
     const on = Object.entries(selection.statuses)
       .map(([type, keys]): [string, Status[]] => [type, keys.flatMap((k) => { const s = statusFacts.get(type)?.all.get(k); return s === undefined ? [] : [s]; })])
@@ -337,7 +379,7 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
       const could = typesIn(workflowId, activity.id).some((typeId) => ways.some((way) => {
         if (roleIds && !admits(activity.id, typeId, way, roleIds)) return false;
         if (isCreate(activity)) return (selection.noRecord || on.length === 0) && passes(activity.id, way, { record: false, roleIds });
-        if (on.length === 0) return !selection.noRecord && passes(activity.id, way, { record: true, roleIds });
+        if (on.length === 0) return !selection.noRecord && couldAtAll(activity, way, roleIds);
         const paths = testedPaths(typeId, [ownCondition(activity.id), way.condition]);
         const relevant = on.filter(([type]) => type === typeId || paths.has(type));
         if (relevant.length === 0) return false;
@@ -351,130 +393,153 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
   // ── Before and after ───────────────────────────────────────────────────────
 
   /** A change of one type's status: what it was, and what it now may be. */
-  interface Step { typeId: string; before: Status | undefined | 'none'; after: Status | undefined; pointed: boolean }
-
-  const could = (workflowId: string, activityId: string, known: Known) =>
-    everyWay(workflowId, activityId).some((way) => passes(activityId, way, known));
-
-  /** Whether an activity on `typeId` could run with `about`'s status so: on the
-   *  record itself, or on one pointing to it. Null when it does not look. */
-  function couldWith(workflowId: string, activityId: string, typeId: string, about: string, status: Status | undefined): boolean | null {
-    const at = (path: string): Known => ({ record: true, statuses: status === undefined ? undefined : new Map([[path, status]]) });
-    if (typeId === about) return could(workflowId, activityId, at(''));
-    let looks = false;
-    for (const way of everyWay(workflowId, activityId)) {
-      for (const path of testedPaths(typeId, [ownCondition(activityId), way.condition]).get(about) ?? []) {
-        looks = true;
-        if (passes(activityId, way, at(path))) return true;
-      }
-    }
-    return looks ? false : null;
+  interface Step {
+    typeId: string;
+    before: Status | undefined | 'none';
+    after: Status | undefined;
+    /** What records it points to are now at, by path, where that is sure. */
+    beside?: Map<string, Status>;
   }
 
-  function stepsOf(workflowId: string, activityId: string): { steps: Step[]; incomplete: boolean } {
+  /** Types whose status it may leave at one not known; or any. */
+  type NotKnown = Set<string> | 'any';
+
+  function stepsOf(workflowId: string, activityId: string): { steps: Step[]; notKnown: NotKnown } {
     const activity = activityById.get(activityId)!;
     const steps: Step[] = [];
-    let incomplete = false;
-    const add = (typeId: string, before: Step['before'], o: StatusOutcomes) => {
-      if (o.unknown.size > 0) incomplete = true;
-      for (const s of o.values.values()) steps.push({ typeId, before, after: s, pointed: true });
-      if (o.unchanged && before !== 'none') steps.push({ typeId, before, after: before, pointed: true });
-    };
-    for (const typeId of ownTypes(activityId).length > 0 ? ownTypes(activityId) : [null]) {
+    const notKnown = new Set<string>();
+    let any = false;
+    if (!possible.has(activityId)) return { steps, notKnown };
+    const ways = everyWay(workflowId, activityId);
+    const runsAt = (typeId: string | null, given: [string, Status | undefined][]) => isStarted(activityId) || ways.some((way) => couldBeAt(activityId, typeId, way, new Map(given)));
+
+    for (const typeId of typesOrNone(activityId)) {
       const effects = hooks.effects(activityId, typeId);
-      if (effects.unidentified === 'status') incomplete = true;
+      const tracked = typeId !== null && hasStatus(typeId);
+      const starts: Step['before'][] = isCreate(activity) ? (isStarted(activityId) || ways.some((way) => passes(activityId, way, { record: false })) ? ['none'] : [])
+        : tracked ? startStatuses(typeId).filter((s) => runsAt(typeId, [['', s]]))
+        : runsAt(typeId, []) ? [undefined] : [];
+      if (starts.length === 0) continue;
+
+      if (effects.unidentified === 'status') any = true;
+      const settle = (type: string, o: StatusOutcomes) => { if (o.unknown.size > 0) notKnown.add(type); };
       if (typeId !== null && effects.ownDeleted !== 'yes') {
-        const tracked = hasStatus(typeId);
-        if (isCreate(activity)) {
-          if (tracked) add(typeId, 'none', effects.own);
-          else steps.push({ typeId, before: 'none', after: undefined, pointed: false });
-        } else if (tracked && statusesOf(typeId).length > 0) {
-          for (const s of statusesOf(typeId)) {
-            if (could(workflowId, activityId, { record: true, statuses: new Map([['', s]]) })) add(typeId, s, effects.own);
-          }
-        } else if (could(workflowId, activityId, { record: true })) {
-          steps.push({ typeId, before: undefined, after: undefined, pointed: false });
+        settle(typeId, effects.own);
+        const beside = new Map(effects.changed.flatMap((r): [string, Status][] =>
+          (r.path !== undefined && typeAt(typeId, r.path) === r.typeId && r.certain && !r.outcomes.unchanged && r.outcomes.unknown.size === 0 && r.outcomes.values.size === 1
+            ? [[r.path, [...r.outcomes.values.values()][0]]] : [])));
+        for (const before of starts) {
+          if (!tracked) { steps.push({ typeId, before, after: undefined, beside }); continue; }
+          for (const after of effects.own.values.values()) steps.push({ typeId, before, after, beside });
+          if (!effects.own.unchanged || before === 'none') continue;
+          if (before === undefined) notKnown.add(typeId); // left at a status not known
+          else steps.push({ typeId, before, after: before, beside });
         }
       }
       for (const r of effects.created) {
-        if (hasStatus(r.typeId)) add(r.typeId, 'none', r.outcomes);
-        else steps.push({ typeId: r.typeId, before: 'none', after: undefined, pointed: false });
+        settle(r.typeId, r.outcomes);
+        for (const after of hasStatus(r.typeId) ? r.outcomes.values.values() : [undefined]) steps.push({ typeId: r.typeId, before: 'none', after });
       }
       for (const r of effects.changed) {
-        if (r.outcomes.unknown.size > 0) incomplete = true;
+        settle(r.typeId, r.outcomes);
         for (const after of r.outcomes.values.values()) {
-          const others = statusesOf(r.typeId).filter((s) => statusKey(s) !== statusKey(after));
-          for (const before of others.length > 0 ? others : [after]) steps.push({ typeId: r.typeId, before, after, pointed: true });
+          const others = startStatuses(r.typeId).filter((s) => s === undefined || statusKey(s) !== statusKey(after));
+          for (const before of others.length > 0 ? others : [after]) steps.push({ typeId: r.typeId, before, after });
         }
       }
     }
-    return { steps, incomplete };
+    return { steps, notKnown: any ? 'any' : notKnown };
   }
 
-  const followCache = new Map<string, Followers>();
-  function follow(workflowId: string, activityId: string): Followers {
+  const followCache = new Map<string, { list: Follower[]; notKnown: NotKnown }>();
+  function follow(workflowId: string, activityId: string): { list: Follower[]; notKnown: NotKnown } {
     // Only a page's list with no operation chosen changes the ways in.
     const scope = apps === null && typesUsing(workflowId).length === 0 ? workflowId : '';
     const key = `${scope}|${activityId}`;
     const held = followCache.get(key);
     if (held) return held;
-    const { steps, incomplete } = stepsOf(workflowId, activityId);
+    const { steps, notKnown } = stepsOf(workflowId, activityId);
     const list: Follower[] = [];
-    for (const next of nonGets) {
+    for (const next of doable) {
       if (isCreate(next)) continue; // a create starts a record of its own
-      let possible = false, made = false;
+      const ways = everyWay(workflowId, next.id);
+      let can = false, made = false;
       for (const typeId of ownTypes(next.id)) {
+        const paths = pointingPaths(typeId, [ownCondition(next.id), ...ways.map((w) => w.condition)]);
+        const passesWith = (given: [string, Status | undefined][]) => ways.some((way) => couldBeAt(next.id, typeId, way, new Map(given)));
         for (const step of steps) {
-          if (made) break;
-          if (typeId !== step.typeId && !step.pointed) continue;
-          if (couldWith(workflowId, next.id, typeId, step.typeId, step.after) !== true) continue;
-          possible = true;
-          // A record just created could take nothing before; for one pointing
-          // to it, there was nothing to point to, which reads as Blank.
-          made = step.before === 'none'
-            ? typeId === step.typeId || couldWith(workflowId, next.id, typeId, step.typeId, null) !== true
-            : couldWith(workflowId, next.id, typeId, step.typeId, step.before) !== true;
+          const { before, after } = step;
+          // On the record itself.
+          if (typeId === step.typeId && passesWith([...(step.beside ?? []), ['', after]])) {
+            can = true;
+            // One just created could take nothing before.
+            if (before === 'none' || !passesWith([['', before]])) made = true;
+          }
+          // On one that points to it and tests its status.
+          if (after === undefined) continue;
+          for (const path of paths) {
+            if (typeAt(typeId, path) !== step.typeId || !passesWith([[path, after]])) continue;
+            can = true;
+            // Before it was created there was nothing to point to: Blank.
+            if (!passesWith([[path, before === 'none' ? null : before]])) made = true;
+          }
         }
       }
-      if (possible) list.push({ activityId: next.id, madePossible: made });
+      if (can) list.push({ activityId: next.id, madePossible: made });
     }
-    const result = { list, incomplete };
+    const result = { list, notKnown };
     followCache.set(key, result);
     return result;
+  }
+
+  function successors(workflowId: string, activityId: string): Followers {
+    if (isGet(activityById.get(activityId)!)) return { list: [], incomplete: false };
+    const { list, notKnown } = follow(workflowId, activityId);
+    return { list, incomplete: notKnown === 'any' || notKnown.size > 0 };
   }
 
   function predecessors(workflowId: string, activityId: string): Followers {
     const list: Follower[] = [];
     let incomplete = false;
-    if (isGet(activityById.get(activityId)!) || isCreate(activityById.get(activityId)!)) return { list, incomplete };
-    for (const a of nonGets) {
+    const activity = activityById.get(activityId)!;
+    if (isGet(activity) || isCreate(activity) || !possible.has(activityId)) return { list, incomplete };
+    /** The types whose status decides whether it can run. */
+    const looksAt = new Set(ownTypes(activityId).flatMap((typeId) =>
+      [typeId, ...pointingPaths(typeId, [ownCondition(activityId), ...everyWay(workflowId, activityId).map((w) => w.condition)]).map((path) => typeAt(typeId, path)!)]));
+    for (const a of doable) {
       const f = follow(workflowId, a.id);
       const hit = f.list.find((x) => x.activityId === activityId);
       if (hit) list.push({ activityId: a.id, madePossible: hit.madePossible });
-      else if (f.incomplete && ownTypes(a.id).some((t) => ownTypes(activityId).includes(t))) incomplete = true;
+      else if (f.notKnown === 'any' || [...f.notKnown].some((type) => looksAt.has(type))) incomplete = true;
     }
     return { list, incomplete };
   }
 
   // ── Who, and what starts it ────────────────────────────────────────────────
 
-  const starters = new Map<string, string[]>();
-  for (const a of nonGets) {
-    const hook = readHook(a.after_hook);
-    if (hook.kind !== 'read' || a.record_map === 'DELETE') continue;
-    for (const id of new Set(hooks.startsActivities(hook.script.body))) starters.set(id, [...(starters.get(id) ?? []), a.id]);
+  /** The activities whose hooks start it. */
+  const startedBy = (activityId: string): string[] => doable.filter((a) => startsOf.get(a.id)!.has(activityId)).map((a) => a.id);
+
+  function functionsCalled(activityId: string): string[] {
+    const a = activityById.get(activityId)!;
+    const names = new Set<string>();
+    const take = (node: unknown) => hooks.functionsCalled(node).forEach((n) => names.add(n));
+    for (const hook of [a.before_hook, a.after_hook]) { const r = readHook(hook); if (r.kind === 'read') take(r.script.body); }
+    const conditions = model.workflows.filter((w) => lists(w.id, activityId)).map((w) => itemCondition(w.id, activityId));
+    for (const c of [ownCondition(activityId), readCondition(joinScript(a.returns)), ...conditions]) if (c.kind === 'read') take(c.expr);
+    return (model.functions ?? []).filter((f) => names.has(f.name.toLowerCase())).map((f) => f.name);
   }
 
   function offeredBy(activityId: string): WayOffered[] {
     const activity = activityById.get(activityId)!;
-    const types = ownTypes(activityId).length > 0 ? ownTypes(activityId) : [null];
+    const types = typesOrNone(activityId);
     return appWays(activityId).map((way) => ({
       app: way.app!,
       roles: way.app!.roleIds.map((roleId) => {
         const name = roles.find((r) => r.id === roleId)?.name ?? roleId;
         const readable = types.filter((t) => admits(activityId, t, way, [roleId]));
         if (readable.length === 0) return { roleId, name, can: false, reason: `cannot read ${types.map((t) => typeName(t!)).join(' or ')}` };
-        if (!passes(activityId, way, { record: !isCreate(activity), roleIds: [roleId] })) return { roleId, name, can: false, reason: 'its condition rules it out' };
+        if (!couldAtAll(activity, way, [roleId])) return { roleId, name, can: false, reason: 'its condition rules it out' };
         return { roleId, name, can: true };
       }),
     }));
@@ -492,7 +557,7 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
     });
     return {
       typeId,
-      statuses: inOrder(typeId).filter((s) => facts.set.has(statusKey(s)) && !moves(s)),
+      statuses: statusesOf(typeId).filter((s) => facts.set.has(statusKey(s)) && !moves(s)),
       setElsewhere: [...new Set(anywhere.filter((x) => !lists(workflowId, x.activity.id) && x.effects.changed.some((r) => r.typeId === typeId)).map((x) => x.activity.id))],
     };
   }
@@ -515,23 +580,16 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
             const facts = at ? statusFacts.get(at) : undefined;
             if (!facts) continue;
             if (facts.unknown) skipped.add(at!);
-            else if (!facts.set.has(statusKey(status))) add('status-never-set', `its condition names the ${typeName(at!)} status “${status}”, which nothing sets`);
+            else if (!facts.set.has(statusKey(status))) add('status-never-set', `its condition names the ${typeName(at!)} status “${status}”, which nothing that can be done sets`);
           }
         }
         for (const id of factsOf(c).roleIds) if (!roleIds.has(id.toLowerCase())) add('unknown-role', `its condition names the role “${id}”, which the solution does not have`);
       }
 
-      const started = (starters.get(a.id) ?? []).length > 0;
-      if (!isGet(a) && !started) {
-        const lists_ = model.workflows.filter((w) => lists(w.id, a.id)).map((w): Way => ({ app: null, condition: itemCondition(w.id, a.id) }));
-        const all = ownTypes(a.id).length > 0 ? ownTypes(a.id) : [null];
-        const tracked = (t: string | null): t is string => t !== null && !isCreate(a) && statusesOf(t).length > 0;
-        const uncertain = all.filter((t) => tracked(t) && statusFacts.get(t)!.unknown) as string[];
-        const can = all.some((t) => lists_.some((way) => (tracked(t)
-          ? statusesOf(t).filter((s) => statusFacts.get(t)!.set.has(statusKey(s))).some((s) => passes(a.id, way, { record: true, statuses: new Map([['', s]]) }))
-          : passes(a.id, way, { record: !isCreate(a) }))));
+      if (!isGet(a) && !isStarted(a.id)) {
+        const uncertain = isCreate(a) ? [] : ownTypes(a.id).filter((t) => statusFacts.get(t)?.unknown);
         if (uncertain.length > 0) uncertain.forEach((t) => skipped.add(t));
-        else if (!can) add('nobody-can', 'its conditions can never pass, in any workflow that lists it');
+        else if (!possible.has(a.id)) add('nobody-can', 'its conditions can never pass, in any workflow that lists it');
         if (apps !== null && typesUsing(workflowId).length > 0 && appWays(a.id).length === 0) add('no-app', 'no app in this operation offers it');
       }
 
@@ -539,6 +597,7 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
       if (itemCondition(workflowId, a.id).kind === 'unreadable') add('unreadable', 'this workflow’s condition on it cannot be read');
       if (readHook(a.before_hook).kind === 'unreadable') add('unreadable', 'its before hook cannot be read');
       if (readHook(a.after_hook).kind === 'unreadable') add('unreadable', 'its after hook cannot be read');
+      for (const name of functionsCalled(a.id)) if (!hooks.functionReads(name)) add('unreadable', `it calls the function ${name}, which cannot be read`);
       if (isGet(a) && readCondition(typeof a.returns === 'object' ? joinScript(a.returns) : a.returns).kind === 'unreadable') add('unreadable', 'what it returns cannot be read');
     }
     return { checks, checksSkippedFor: [...skipped] };
@@ -556,7 +615,7 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
   };
 
   return {
-    statuses: (workflowId) => involved(workflowId).map((typeId) => ({ typeId, typeName: typeName(typeId), statuses: inOrder(typeId) })),
+    statuses: (workflowId) => involved(workflowId).map((typeId) => ({ typeId, typeName: typeName(typeId), statuses: statusesOf(typeId) })),
     roles: (workflowId) => roles.map((r) => ({
       roleId: r.id,
       name: r.name,
@@ -576,18 +635,10 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
       const refuses = (hook: unknown) => { const r = readHook(hook); return r.kind === 'read' && hooks.canRefuse(r.script.body); };
       return { before: refuses(a.before_hook), after: a.record_map !== 'DELETE' && refuses(a.after_hook) };
     },
-    functionsCalled(activityId) {
-      const a = activityById.get(activityId)!;
-      const names = new Set<string>();
-      const take = (node: unknown) => hooks.functionsCalled(node).forEach((n) => names.add(n));
-      for (const hook of [a.before_hook, a.after_hook]) { const r = readHook(hook); if (r.kind === 'read') take(r.script.body); }
-      const conditions = model.workflows.filter((w) => lists(w.id, activityId)).map((w) => itemCondition(w.id, activityId));
-      for (const c of [ownCondition(activityId), readCondition(joinScript(a.returns)), ...conditions]) if (c.kind === 'read') take(c.expr);
-      return (model.functions ?? []).filter((f) => names.has(f.name.toLowerCase())).map((f) => f.name);
-    },
+    functionsCalled,
     offeredBy,
-    startedBy: (activityId) => starters.get(activityId) ?? [],
-    successors: (workflowId, activityId) => (isGet(activityById.get(activityId)!) ? { list: [], incomplete: false } : follow(workflowId, activityId)),
+    startedBy,
+    successors,
     predecessors,
     summary(workflowId) {
       const types = typesUsing(workflowId);
@@ -600,9 +651,12 @@ export function createWorkflowReading({ model, pageLists, apps }: WorkflowReadin
       }
       const creates = new Map<string, WorkflowSummary['creates'][number]>();
       for (const a of activities) {
-        if (isGet(a)) continue;
+        if (!possible.has(a.id)) continue;
         for (const typeId of typesIn(workflowId, a.id)) {
-          for (const r of hooks.effects(a.id, typeId).created) if (!types.includes(r.typeId)) creates.set(`${a.id}|${r.typeId}`, { activityId: a.id, typeId: r.typeId, certain: r.certain });
+          for (const r of hooks.effects(a.id, typeId).created) {
+            const key = `${a.id}|${r.typeId}`;
+            if (!types.includes(r.typeId)) creates.set(key, { activityId: a.id, typeId: r.typeId, certain: r.certain || creates.get(key)?.certain === true });
+          }
         }
       }
       return {

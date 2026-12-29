@@ -117,30 +117,28 @@ function hostFor(known: Known) {
   return { context: { record, user: { roles: [...(known.roleIds ?? [])] } } };
 }
 
-/** True, false, open — or an error, which the engine treats as not passing. */
-type Outcome = true | false | null | 'error';
+/** What a part could come out as, given what is known. Neither is an error,
+ *  which the engine treats as not passing. */
+interface Outcome { canPass: boolean; canFail: boolean }
 
 function outcome(expr: Expr, known: Known): Outcome {
   if (expr.kind === 'binary' && (expr.op === 'and' || expr.op === 'or')) {
-    // The side that settles it alone: false for `and`, true for `or`.
-    const settles = expr.op === 'or';
     const left = outcome(expr.left, known);
-    if (left === settles || left === 'error') return left;
     const right = outcome(expr.right, known);
-    if (left === !settles) return right;
-    return right === settles ? settles : null;
+    return expr.op === 'and'
+      ? { canPass: left.canPass && right.canPass, canFail: left.canFail || (left.canPass && right.canFail) }
+      : { canPass: left.canPass || (left.canFail && right.canPass), canFail: left.canFail && right.canFail };
   }
   if (expr.kind === 'unary' && expr.op === 'not') {
     const inner = outcome(expr.operand, known);
-    return typeof inner === 'boolean' ? !inner : inner;
+    return { canPass: inner.canFail, canFail: inner.canPass };
   }
-  if (!isKnown(expr, known)) return null;
+  if (!isKnown(expr, known)) return { canPass: true, canFail: true };
   try {
     const value = evaluateAst(expr, hostFor(known));
-    if (value === null) return false; // a blank is false, not open
-    return typeof value === 'boolean' ? value : 'error';
+    return { canPass: value === true, canFail: value === false || value === null }; // a blank is false
   } catch {
-    return 'error';
+    return { canPass: false, canFail: false };
   }
 }
 
@@ -149,8 +147,7 @@ function outcome(expr: Expr, known: Known): Outcome {
 export function couldPass(condition: ReadCondition, known: Known): boolean {
   if (condition.kind === 'none') return true;
   if (condition.kind === 'unreadable') return false;
-  const result = outcome(condition.expr, known);
-  return result === true || result === null;
+  return outcome(condition.expr, known).canPass;
 }
 
 /** What a condition looks at. */

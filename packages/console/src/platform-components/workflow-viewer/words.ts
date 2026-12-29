@@ -30,7 +30,7 @@ export function effectLines(activity: ActivityRawDef, effects: ActivityEffects, 
   }
   if (effects.ownDeleted !== 'no') lines.push(may(effects.ownDeleted === 'yes', 'Deletes its record', 'delete its record'));
   for (const r of effects.created) {
-    const names = outcomeNames(r.outcomes).filter((n) => n !== 'Blank');
+    const names = outcomeNames(r.outcomes);
     lines.push(`${may(r.certain, 'Creates', 'create')} a record in ${typeName(r.typeId)}${names.length > 0 ? `, at ${orList(names)}` : ''}`);
   }
   for (const r of effects.changed) lines.push(`${may(r.certain && !r.outcomes.unchanged, 'Sets', 'set')} a record in ${typeName(r.typeId)} to ${orList(outcomeNames(r.outcomes))}`);

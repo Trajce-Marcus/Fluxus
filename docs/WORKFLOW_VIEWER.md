@@ -1,7 +1,8 @@
 # Workflow viewer — Spec
 
-**Built 2026-12-29, not yet cold-tested.** Written that day from the design talk
-with the user, and cold-reviewed the same day (20 findings, folded in). Cross-package: the
+**Built 2026-12-29.** Written that day from the design talk with the user, and
+cold-reviewed the same day (20 findings, folded in). Cold-tested 2026-12-30: 12
+findings and two mistakes in the spec, all fixed. Cross-package: the
 engine works a workflow out, the Console shows it. No server change.
 
 ## 1. Why
@@ -35,8 +36,8 @@ Three panels, each the full height of the window.
 ┌ Workflows ──┬ Loans ──────────────────────────────────────────────────────────┬ Return ───────────────┐
 │ [filter   ] │ From request to return.                                         │ Updates a loan        │
 │             │ Operation [City Library ▾]                                      │ The item is back on   │
-│ RECORD TYPES│ Status  [No record yet] [Requested] [On loan]                   │ the shelf.            │
-│  Items      │         [Returned] [Cancelled]                                  │                       │
+│ RECORD TYPES│ Status  [No record yet] [Cancelled] [On loan]                   │ the shelf.            │
+│  Items      │         [Requested] [Returned]                                  │                       │
 │ ▌Loans      │ Role    [Librarian 2] [Member 3] [Public user 0]  Clear         │ Listed in             │
 │  Members    ├─────────────────────────────────────────────────────────────────┤   Loans, desk         │
 │             │  Activity               Hooks          Predecessors  Successors │ Who can do it         │
@@ -69,11 +70,9 @@ list). Workflows nothing uses come last, under **Not used**.
   records for. If there is none it starts empty: nothing is picked for the
   person (ruled 2026-07-31). Changing it changes this screen only.
 - **Status buttons.** *No record yet*, for the activities that create a record,
-  then the statuses in the order the workflow reaches them, following what each
-  activity sets: a side branch such as Cancelled after the way forward, and any
-  it never reaches last. When the statuses of more than
-  one record type are involved, each type has its own named group. No row when no
-  status is involved.
+  then the statuses in alphabetical order, Blank last (the user, 2026-12-30).
+  When the statuses of more than one record type are involved, each type has its
+  own named group. No row when no status is involved.
 - **Role buttons.** Every role the solution declares, and Public user. Each
   shows how many of the workflow's activities name it, in their own condition or
   this workflow's, 0 included.
@@ -161,8 +160,9 @@ from four places, because no one place has them all:
 1. the field's `default`, which a new record starts with, whoever creates it;
 2. what hooks set;
 3. what a form fills in: on a create or an update, an attribute keyed `status`
-   fills the field. Its values are known when it chooses from a plain list (the
-   stored values, not the text shown) or its `source` is plain text;
+   fills the field, if the keys match exactly, capitals included. Its values are
+   known when it chooses from a plain list (the stored values, not the text
+   shown) or its `source` is plain text;
 4. what conditions compare it with.
 
 Spellings that differ only in capitals are one status, as in the language
@@ -182,7 +182,9 @@ An activity is reached in one of two ways (BLUEPRINT *Workflows — one kind*):
   activity. The person needs one of the app's roles, and the activity's own
   condition and that list's must pass (`apps.ts:231`, `:278`). They must also be
   able to read the record's type (`access.read` on the record type,
-  `router.ts:1544`), except for a create, or a public visitor.
+  `router.ts:1544`), except for a create, or a public visitor. **An app may also
+  run any GET its listed activities' forms call**, though the page's list does
+  not have it (`appListOf`, `apps.ts`).
 - **In the workbench:** operation admins only. The activity's own condition and
   the record type's workflow's must pass.
 
@@ -224,6 +226,13 @@ Nothing marks the ones that depend: the condition is there to be read.
   `router.ts:1491`). Its condition is read with none, and it belongs to *No
   record yet* only. Its button may also show on an open record, but it still
   starts a new one.
+- A GET can be run with a record or without one, so with no status on it counts
+  if it could run either way.
+- **An activity can be done at all** when some workflow lists it, and its
+  conditions could pass with its record, and those it looks at, at statuses that
+  the default or another activity that can be done sets. Or when a hook starts
+  it, which skips conditions. Not caught: a closed circle, where two activities
+  each need the status only the other sets.
 
 ### 4.4 What the buttons list
 
@@ -260,7 +269,9 @@ that can return early, both outcomes count, set and not set. An `if` and `else`
 that set different statuses give one outcome each.
 
 A variable, an `iif` of plain texts and a value from the activity's own form are
-followed, so they count as known when what they hold is.
+followed, so they count as known when what they hold is. A form question that is
+hidden or waived is blank to a script. **What is not followed is not known**, not
+guessed: an object or a form value the script changes after setting it, for one.
 
 *Not known:* a status worked out any other way, or that a function sets, is
 *worked out in the script*. One chosen in a form whose choices cannot be read is
@@ -275,7 +286,9 @@ after hook that undoes the whole activity, so both hooks can carry the mark.
 
 ### 4.6 Predecessors and successors
 
-Take each status an activity could start from, and each outcome it could have.
+Take each status an activity could start from, of those that something sets, and
+each outcome it could have. **One that can never be done (§4.3) is in neither
+list**, and what only it sets counts as not set.
 **A successor is any activity that could run afterwards** on its record, on a
 record it created, on one whose status it set, or on a record that points to one
 of these and tests its status. It may be in another workflow.
@@ -293,6 +306,8 @@ Predecessors are the same, read backwards: **Makes this possible**, and **Can
 also come before**. (Not to be confused with `predecessorId` on an activity
 history entry, which names the entry whose hook started it.)
 
+- When one hook sets its own record's status and that of a record it points to,
+  both count together.
 - An activity counts when it could run through any way in (§4.2). The buttons
   and roles are ignored: the next step is often someone else's.
 - When an activity deletes its own record, nothing on that record follows.
@@ -307,16 +322,14 @@ history entry, which names the entry whose hook started it.)
 Only what the stored model proves. Each check names the activity, and clicking
 selects it. They are things to look at, not errors, and they block nothing.
 
-1. **A condition names a status that nothing sets.**
+1. **A condition names a status that nothing that can be done sets.**
 2. **A condition names a role the solution does not have.** Saving a model
    catches neither this nor the first.
-3. **An activity nobody can do:** its conditions cannot pass at any status its
-   record can have, in any workflow that lists it, and no hook starts it. GETs
-   are left out.
+3. **An activity nobody can do** (§4.3). GETs are left out.
 4. **An activity no app in the operation offers**, and no hook starts. Record
    types' workflows only, and GETs are left out, since forms call them too. An
    operation admin may still reach it in the workbench, so it may be meant.
-5. **A script that cannot be read.**
+5. **A script that cannot be read**, a function's included.
 
 For a record type with a status that is not known (§4.5), 1 and 3 are skipped
 and the screen says so.
@@ -326,9 +339,10 @@ takes judgement. That is the assistant's job (§7).
 
 ## 5. How it is built
 
-- **Engine:** `packages/engine/src/workflowReading.ts`, `createWorkflowReading`. In go the stored model, each page's list (`{ pageId,
-  workflowId }`) and, when an operation is chosen, its active apps. Out come the
-  answers in §4. No store, no network, no React.
+- **Engine:** `packages/engine/src/workflowReading.ts`, `createWorkflowReading`.
+  In go the stored model, each page's list (`{ pageId, workflowId }`) and, when
+  an operation is chosen, its active apps. Out come the answers in §4. No store,
+  no network, no React.
 - **Two small readers.** `conditionReading.ts` reads conditions (§4.3), handing the known
   parts to `evaluateAst`. `hookReading.ts` reads hooks (§4.5) and follows record types
   through references, queries and variables. The validator works record types out
@@ -400,7 +414,9 @@ workflow and role that are open. The blueprint's walkthroughs on sample data
 One assistant that attaches to any screen, set up with instructions for each,
 rather than a new one per screen (the user, 2026-12-29). This screen is first,
 then the page builder. The person makes no edits; it proposes and they approve.
-It is given the answers in §4, checks included. It needs its own spec.
+It works from the model itself, not from this screen: the viewer is for a person
+to review by (the user, 2026-12-30), though the assistant may use the answers in
+§4 where that is handy. It needs its own spec.
 
 Test runs come first (agreed 2026-12-30), so that the assistant can try a change
 before proposing it.

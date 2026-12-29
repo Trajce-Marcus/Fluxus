@@ -1015,8 +1015,14 @@ is null when no operation is chosen.
 - **`hookReading.ts`** follows the form and the after hook over a small picture
   of the records touched, taking both sides of an `if` and joining them. A
   function that changes records is not followed: the status is then not known.
+  Nor is anything else it cannot follow, such as an object changed after it is
+  made. **Not known is always the answer to fall back on**, never a guess.
   **A new way to change a record in the language must be added here** (`WRITES`),
   or the viewer will miss it.
+
+`workflowReading.ts` first works out which activities can be done at all, since
+one that cannot sets no status and leads nowhere, and repeats until nothing more
+drops out.
 
 It takes the full grade of model (hooks included), so it is a Console and server
 tool, never the Runtime's.
