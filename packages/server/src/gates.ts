@@ -26,6 +26,8 @@
 import { TRPCError } from '@trpc/server';
 import { DEMO_USER } from '@fluxus/engine';
 import { isPlatformAdmin, stubRolesResolver, type AuthUser } from './auth';
+import { eq } from 'drizzle-orm';
+import { operations } from './db/schema';
 import type { AppContext } from './trpc';
 import { DEFAULT_ORG } from './trpc';
 import {
@@ -126,11 +128,17 @@ export async function requireSolOrOpAdmin(ctx: AppContext, solutionId: string): 
  * No design-plane bypass: someone who builds the solution is added to the
  * operation like anyone else. The Console reaches an operation's records
  * through this same gate as the Runtime.
+ *
+ * The organisation is the operation's own, never the caller's word or a
+ * default: one person may be in several. An operation that does not exist is
+ * refused like one they are not in.
  */
-export async function requireOpUser(ctx: AppContext, operationId: string, user: AuthUser, orgId: string = DEFAULT_ORG): Promise<void> {
+export async function requireOpUser(ctx: AppContext, operationId: string, user: AuthUser): Promise<void> {
   if (!ctx.authConfigured) return;
   const email = user.email?.trim().toLowerCase();
-  if (email) {
+  const [op] = email ? await ctx.db.select({ orgId: operations.orgId }).from(operations).where(eq(operations.id, operationId)) : [];
+  if (email && op) {
+    const { orgId } = op;
     const [entry, person] = await Promise.all([
       isOpUserRow(ctx.db, { operationId, email, orgId }),
       getUser(ctx.db, { email, orgId }),

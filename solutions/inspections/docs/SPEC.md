@@ -187,9 +187,10 @@ touch to arrange a time."
 
 ### Platform work the portal needs
 
-Spec: [CODE_SIGN_IN](../../../docs/CODE_SIGN_IN.md) (built 2026-12-29).
-Its §4 replaces the last part of 1: nobody
-creates an account themselves.
+Spec: [CODE_SIGN_IN](../../../docs/CODE_SIGN_IN.md) — **all four built
+2026-12-29**, cold-tested 2026-12-30, a real code sign-in tried on dev. Its §4
+replaces the last part of 1: nobody creates an account themselves. What follows
+is what was asked for.
 
 1. **Sign-in with a one-time code**, opened by the portal link. The sign-in
    provider (Neon Auth) supports it; whether it is switched on in our project is

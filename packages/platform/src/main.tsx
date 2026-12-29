@@ -37,7 +37,7 @@ async function boot(): Promise<void> {
         client={client}
         who={session.email}
         onSignOut={() => {
-          void auth.signOut().then(() => void boot());
+          void auth.signOut().then(({ error }) => { if (error) window.alert(error); else void boot(); });
         }}
       />
     </StrictMode>,

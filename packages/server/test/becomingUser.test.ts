@@ -101,6 +101,11 @@ describe('services.users.add', () => {
     expect(await isOpUser(db, { operationId: OP, email: 'ann@example.com', orgId: ORG })).toBe(true);
     expect(await rolesOf('ann@example.com')).toEqual([['role_client']]);
     expect((await lastEntry(recordId)).capturedAttributes.system_users).toEqual({ 'ann@example.com': ['role_client'] });
+    // Signed in, they enter — in an organisation that is not the default one.
+    const ann = as({ id: 'u-ann', name: 'Ann', email: 'ann@example.com', roles: [] });
+    expect(await ann.me({ operationId: OP })).toMatchObject({ roles: ['role_client'], opAdmin: false });
+    await expect(as({ id: 'u-no', name: 'No', email: 'nobody@example.com', roles: [] }).me({ operationId: OP })).rejects.toThrow(/not a user of operation/);
+    await expect(ann.me({ operationId: 'no/such' })).rejects.toThrow(/not a user of operation/);
     // What signing in then looks up.
     expect(await createDbRolesResolver(db).runtimeRoles('ann@example.com', OP)).toEqual(['role_client']);
   });

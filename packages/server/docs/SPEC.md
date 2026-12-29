@@ -296,7 +296,9 @@ takes `operationId?` (both default `demo/sdm`):
   tier, deliberately **not nested**: `requireOrgOwner` (`orgs.owner_email`),
   `requireOrgAdmin` (`org_admins`), `requireOpAdmin` (`op_admins`, per
   operation), `requireSolAdmin` (`sol_admins`, per solution) and `requireOpUser`
-  (entry — `op_users` OR `op_admins`, since an admin row implies entry).
+  (entry — `op_users` OR `op_admins`, since an admin row implies entry — in the
+  operation's own organisation, read from its row; until 2026-12-30 always
+  `default`, so nobody entered an operation of any other).
   Authority has one root — the **owner** — and flows **downward only**; no tier
   appoints its own tier. The governing split is **identity vs authorization**:
 

@@ -1,8 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createHostAuth } from '@fluxus/client';
+import { createHostAuth, isRefused } from '@fluxus/client';
 import App from './App';
 import { CodeSignIn } from './components/CodeSignIn';
+import { NoAccess } from './components/NoAccess';
 import { SignIn } from './components/SignIn';
 import { PublicApp } from './components/PublicApp';
 import { MagicLink } from './components/MagicLink';
@@ -57,7 +58,15 @@ async function boot(): Promise<void> {
         return;
       }
     }
-    await initHost(auth);
+    try {
+      await initHost(auth);
+    } catch (err) {
+      // Signed in, but this operation is not theirs to enter: the wrong one of
+      // their emails, perhaps, so they must be able to sign out from here.
+      if (!auth.configured || !isRefused(err)) throw err;
+      root.render(<NoAccess auth={auth} email={(await auth.session())?.email ?? null} reason={err.message} onSignedOut={() => void boot()} />);
+      return;
+    }
     root.render(
       <StrictMode>
         <App />

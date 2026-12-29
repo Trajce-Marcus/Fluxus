@@ -297,7 +297,10 @@ definition, status }`, `definition` being JSON as text and `status`
   either code is asked for, `signIn.prepare` on our own server makes the
   account ready — hence `apiUrl`. The provider's answers to a code become our
   words, which never say whether an email has an account. These calls are plain
-  fetches, not the SDK's.
+  fetches, not the SDK's. A code works once, so what one has already done is
+  remembered: trying again after the connection dropped finishes the sign-in
+  instead of sending the code a second time. `signOut` answers an error when the
+  person is still signed in.
 - **`session()` is read from the token**, not from the SDK: it is what the
   server judges by. The token is fetched with `disableCookieCache`, past the
   provider's kept copy of the session, which can call an email unproven after

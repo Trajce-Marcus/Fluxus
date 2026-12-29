@@ -10,7 +10,7 @@
 // initialized values). Components never import this; they reach the SDM only
 // through the declarative wiring layer (dynamic props in, callbacks out).
 
-import { ConsoleClient, createHostAuth, FluxusClient, orgFromPath, type AuthSession } from '@fluxus/client';
+import { ConsoleClient, createHostAuth, FluxusClient, orgFromPath, type AuthSession, type HostAuth } from '@fluxus/client';
 import type { SolutionModel } from '@fluxus/engine';
 import { createPageRuntime, type PageRuntime } from '@fluxus/page-runtime';
 import { signInGate } from './SignIn';
@@ -35,13 +35,14 @@ export let currentSession: AuthSession | null = null;
 // very different postures — demo (no auth, the server is open to everyone) and
 // signed-out — and the header must not show them the same way.
 export let authConfigured = false;
-let endSession: () => Promise<void> = async () => {};
+let endSession: HostAuth['signOut'] = async () => ({ error: null });
 
 /** Sign out, then start again: the reload meets the sign-in gate. The apps
  *  share one sign-in, so this signs out of the Runtime in this browser too. */
 export async function signOut(): Promise<void> {
-  await endSession();
-  window.location.reload();
+  const { error } = await endSession();
+  if (error) window.alert(error);
+  else window.location.reload();
 }
 // The org this Console session is working in, from `/o/<orgId>/…`; undefined
 // when the URL names none and the server's default org applies.

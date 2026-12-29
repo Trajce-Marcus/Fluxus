@@ -104,3 +104,52 @@ describe('setting a password', () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe('a connection that drops', () => {
+  /** The first call to the path fails as an unreachable server does. */
+  const dropOnce = (path: string) => {
+    const real = globalThis.fetch;
+    let dropped = false;
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!dropped && url.includes(path)) { dropped = true; throw new TypeError('Failed to fetch'); }
+      return real(input, init);
+    });
+  };
+
+  it('after a right code: trying again finishes, without the used code', async () => {
+    claims = ann;
+    const a = auth();
+    dropOnce('/token');
+    expect((await a.signInWithCode('ann@example.com', '123456')).error).toMatch(/try again/);
+    refuse['/sign-in/email-otp'] = { status: 400, message: 'Invalid OTP' }; // it works once
+    expect(await a.signInWithCode('ann@example.com', '123456')).toEqual({ error: null });
+    expect(await a.signInWithCode('ann@example.com', '123456')).toEqual({ error: 'That code is not right, or has expired' });
+  });
+
+  it('after a password was set: the same', async () => {
+    claims = ann;
+    const a = auth();
+    dropOnce('/sign-in/email');
+    expect((await a.setPassword('ann@example.com', '123456', 'correct horse')).error).toMatch(/try again/);
+    refuse['/email-otp/reset-password'] = { status: 400, message: 'Invalid OTP' };
+    expect(await a.setPassword('ann@example.com', '123456', 'correct horse')).toEqual({ error: null });
+  });
+
+  it('to our server, or something else answering for it, is said in our words', async () => {
+    dropOnce('/trpc/');
+    expect((await auth().sendCode('ann@example.com')).error).toBe('Could not reach the sign-in service — try again');
+    vi.stubGlobal('fetch', async () => new Response('<html>Bad gateway</html>', { status: 502 }));
+    expect((await auth().sendCode('ann@example.com')).error).toBe('Could not reach the sign-in service — try again');
+  });
+
+  it('on signing out says they are still in', async () => {
+    claims = ann;
+    const a = auth();
+    dropOnce('/sign-out');
+    expect((await a.signOut()).error).toMatch(/Could not sign you out/);
+    expect(await a.session()).not.toBeNull();
+    expect(await a.signOut()).toEqual({ error: null });
+    expect(await a.session()).toBeNull();
+  });
+});

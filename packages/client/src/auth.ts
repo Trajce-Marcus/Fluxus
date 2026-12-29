@@ -46,7 +46,8 @@ export interface HostAuth {
   sendPasswordCode(email: string): Promise<AuthAnswer>;
   /** Set the password, first or new, and sign in with it. */
   setPassword(email: string, code: string, password: string): Promise<AuthAnswer>;
-  signOut(): Promise<void>;
+  /** Answers an error when they are still signed in. */
+  signOut(): Promise<AuthAnswer>;
   /**
    * A currently-valid session JWT for Authorization: Bearer, or null when
    * unconfigured/signed out. Tokens are short-lived (~15 min) — cached here
@@ -98,7 +99,7 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
       signInWithCode: off,
       sendPasswordCode: off,
       setPassword: off,
-      signOut: async () => {},
+      signOut: async () => ({ error: null }),
       getToken: async () => null,
     };
   }
@@ -107,6 +108,10 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
   const base = authUrl.replace(/\/$/, '');
   let cached: { token: string; exp: number } | null = null;
   let unproven: string | null = null;
+  /** What a code has already done, for someone whose connection dropped before
+   *  the rest: a code works once, so trying again must not send it again.
+   *  `password` is null for a code that signed them in. */
+  let accepted: { email: string; password: string | null } | null = null;
 
   const getToken = async (): Promise<string | null> => {
     // 30s slack: never hand out a token that expires mid-flight.
@@ -129,9 +134,16 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
     }
   };
 
-  const signOut = async (): Promise<void> => {
+  const signOut = async (): Promise<AuthAnswer> => {
     cached = null;
-    await client.signOut().catch(() => {});
+    accepted = null;
+    try {
+      const { error } = await client.signOut();
+      if (!error) return { error: null };
+    } catch {
+      // told below
+    }
+    return { error: 'Could not sign you out — try again' };
   };
 
   // From the token, which is what the server judges by.
@@ -154,7 +166,10 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
   /** After the provider accepted a sign-in: is the person in? */
   const signedIn = async (): Promise<AuthAnswer> => {
     cached = null;
-    if (await session()) return { error: null };
+    if (await session()) {
+      accepted = null;
+      return { error: null };
+    }
     return { error: unproven !== null ? 'Set your password first, to confirm your email address' : NOT_FINISHED };
   };
 
@@ -174,13 +189,16 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
   /** Our server makes the account, if they should have one and have none; then
    *  the provider sends the code. */
   const sendTo = async (email: string, path: string, body: Record<string, string>): Promise<AuthAnswer> => {
+    accepted = null;
     try {
       // No token: there is nobody signed in yet.
       const server = createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: apiUrl ?? DEFAULT_URL })] });
       await server.signIn.prepare.mutate({ email: asEmail(email) });
     } catch (err) {
-      if (!(err instanceof TRPCClientError)) return { error: UNREACHABLE };
-      return { error: err.data?.code === 'BAD_REQUEST' ? 'Enter a full email address' : err.message };
+      // With no `data` it is not our server's answer: it was not reached, or
+      // something in front of it answered.
+      if (!(err instanceof TRPCClientError) || !err.data) return { error: UNREACHABLE };
+      return { error: err.data.code === 'BAD_REQUEST' ? 'Enter a full email address' : err.message };
     }
     return post(path, { email: asEmail(email), ...body });
   };
@@ -205,8 +223,12 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
     },
     sendCode: (email) => sendTo(email, '/email-otp/send-verification-otp', { type: 'sign-in' }),
     signInWithCode: async (email, code) => {
-      const answer = await post('/sign-in/email-otp', { email: asEmail(email), otp: code.trim() });
-      return answer.error ? answer : signedIn();
+      if (accepted?.email !== asEmail(email) || accepted.password !== null) {
+        const answer = await post('/sign-in/email-otp', { email: asEmail(email), otp: code.trim() });
+        if (answer.error) return answer;
+        accepted = { email: asEmail(email), password: null };
+      }
+      return signedIn();
     },
     sendPasswordCode: (email) => sendTo(email, '/email-otp/request-password-reset', {}),
     setPassword: async (email, code, password) => {
@@ -215,8 +237,11 @@ export function createHostAuth(authUrl: string | undefined, apiUrl?: string): Ho
       if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
         return { error: `A password has ${PASSWORD_MIN} to ${PASSWORD_MAX} characters` };
       }
-      const set = await post('/email-otp/reset-password', { email: asEmail(email), otp: code.trim(), password });
-      if (set.error) return set;
+      if (accepted?.email !== asEmail(email) || accepted.password !== password) {
+        const set = await post('/email-otp/reset-password', { email: asEmail(email), otp: code.trim(), password });
+        if (set.error) return set;
+        accepted = { email: asEmail(email), password };
+      }
       const answer = await post('/sign-in/email', { email: asEmail(email), password });
       return answer.error ? answer : signedIn();
     },

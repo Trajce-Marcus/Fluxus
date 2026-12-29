@@ -129,6 +129,9 @@ type RecordRead = RecordInstance & { references: RecordInstance[]; withheld: str
 /** Narrows a list to the rows whose reference field `fieldKey` holds `value` (`records.list`). */
 export interface ListFilter { fieldKey: string; value: string }
 
+/** The server refused this caller (FORBIDDEN): they are signed in, and may not. */
+export const isRefused = (err: unknown): err is Error => err instanceof TRPCClientError && err.data?.code === 'FORBIDDEN';
+
 /** The server answered that a record does not exist, or that this caller may not read it. */
 const isGoneOrDenied = (err: unknown) =>
   err instanceof TRPCClientError && (err.data?.code === 'NOT_FOUND' || err.data?.code === 'FORBIDDEN');

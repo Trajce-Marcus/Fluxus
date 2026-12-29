@@ -169,7 +169,8 @@ Building locally sidesteps it entirely.
   sign-in gate. Set both or neither for an environment — a configured server
   rejects tokenless hosts.
 - **Open sign-up is turned off at Neon Auth, on every branch** (2026-12-29,
-  CODE_SIGN_IN §4): a setting in the Neon Console, not code. The server makes
+  CODE_SIGN_IN §4): `disable_sign_up: true`, `PATCH …/projects/<id>/branches/<id>/auth/email_and_password`
+  on Neon's API; the Neon Console has no switch for it. The server makes
   the accounts, so its database user must be able to insert into
   `neon_auth."user"`. Deploy the apps before the server: it refuses accounts
   whose email is not proven, and only the new apps can set a password by code.

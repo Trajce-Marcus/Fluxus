@@ -53,7 +53,7 @@ function UserMenu() {
       <span className="user-name" title={session.email}>{session.name}</span>
       <button
         className="user-signout"
-        onClick={() => void auth?.signOut().then(() => window.location.reload())}
+        onClick={() => void auth?.signOut().then(({ error }) => { if (error) window.alert(error); else window.location.reload(); })}
       >
         Sign out
       </button>

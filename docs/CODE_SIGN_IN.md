@@ -2,7 +2,8 @@
 
 Drafted and cold-reviewed 2026-12-29, the findings folded in. Then changed with
 the user the same day: open sign-up goes (§4). **Built 2026-12-29;
-a real code sign-in works on dev (the user).** Sign-up is still open at Neon. The platform work a customer
+a real code sign-in works on dev (the user).** Sign-up is off at Neon on dev (2026-12-30), not
+yet on production. The platform work a customer
 portal needs (inspections SPEC, *Platform work the portal needs*). Nothing here
 names a solution.
 
@@ -56,7 +57,9 @@ opens is the only difference: the code screen works for any user.
   code."
 - It never says whether an email has an account or may enter the operation: "If no
   code arrives, check your junk folder, or this email may not have access."
-  After the code, someone who may not enter gets today's answer.
+  After the code, someone who may not enter is told so, and as whom they are
+  signed in, with Sign out: they may have used the wrong one of their emails
+  (2026-12-30).
 - Once in, `sign-in=code` stays in the address, so a bookmark, and signing in
   again after signing out, open the same screen.
 
@@ -84,8 +87,9 @@ the owner's own code would later have finished it for them.
   email. It answers the same for every email.
   - Callable without sign-in: it joins `VISITOR_CALLS`, and is sent with no
     token.
-  - With sign-in configured and the provider's table missing, it fails. With
-    sign-in off it does nothing.
+  - With sign-in configured and the provider's table missing, it fails, for an
+    email that was added; a broken setup, so not made alike. With sign-in off it
+    does nothing.
 - **"Set your password"** replaces "Create an account" in the Console and the
   Runtime, and is new in the Platform app: their email, the code emailed to them,
   a new password; then they are signed in. It is also "forgot password".
@@ -94,7 +98,8 @@ the owner's own code would later have finished it for them.
   `authenticate`, so it covers all three apps. A token without the claim counts
   as not proven. Public pages send no token and are not affected.
 - An app that finds such an account, at a password sign-in or already signed in,
-  signs it out and opens "Set your password" saying why. That is only the three
+  signs it out and opens "Set your password" saying why (the code screen, when
+  that is the address: the code confirms the email, so it says nothing). That is only the three
   accounts on dev, once each.
 - Three small copies of the screen, as the forms are: no package holds a
   component all three apps can use.
@@ -131,7 +136,8 @@ the owner's own code would later have finished it for them.
 operation the script is running in. It names no operation, so scripts stay
 scope-blind. It is allowed **in after hooks only**, as `services.users.add` is:
 marked as a read, saving a model would also accept it in a form's conditions,
-which the browser runs without it. The Runtime's address is passed to
+which the browser runs without it. (A named function that calls it can still be used
+there, as with every such service: functions are checked as after hooks.) The Runtime's address is passed to
 `loadOperationHost` by each of its callers. With `FLUXUS_RUNTIME_URL` unset or
 not a full address it fails, saying so.
 
