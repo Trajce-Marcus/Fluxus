@@ -29,6 +29,15 @@ export async function listUserRoles(db: Db, operationId: string): Promise<RoleGr
   return rows.map((r) => ({ email: r.email, roleIds: r.roleIds })).sort((a, b) => a.email.localeCompare(b.email));
 }
 
+/** The role ids a person holds in an operation. */
+export async function getUserRoles(db: DbOrTx, input: { operationId: string; email: string }): Promise<string[]> {
+  const rows = await db
+    .select({ roleIds: userRoles.roleIds })
+    .from(userRoles)
+    .where(and(eq(userRoles.operationId, input.operationId), eq(userRoles.email, normaliseEmail(input.email))));
+  return [...new Set(rows.flatMap((r) => r.roleIds))];
+}
+
 /** Upsert a person's role ids in an operation; an empty list clears the row.
  *  Keyed on email, so roles can be granted to someone invited but never signed
  *  in — the invite-first flow, end to end. */

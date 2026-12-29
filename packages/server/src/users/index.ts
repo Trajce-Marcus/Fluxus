@@ -15,5 +15,6 @@ export * from './org-admins';
 export * from './sol-admins';
 export * from './op-admins';
 export * from './op-users';
+export * from './console-orgs';
 export * from './roles';
 export * from './bootstrap';

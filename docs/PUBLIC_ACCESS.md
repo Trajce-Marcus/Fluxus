@@ -122,7 +122,8 @@ Anything more and the person becomes a user (the user, 2026-12-28).
 
 **Becoming a user**
 - A hook calls a platform service that adds the person to this operation with
-  **exactly the roles it names** — any declared role but Public user; what to
+  **the roles it names, beside any they hold already** (2026-12-30; it was
+  exactly the roles named) — any declared role but Public user; what to
   name is the hook author's. No guard; authors are trusted. A deliberate
   exception to the admin tiers (`gates.ts:1-15`).
 
@@ -468,8 +469,8 @@ whatever the caller may read. RECORD_READ_CONDITIONS §4 and PAGE_RECORD_DATA
 `notify.email`: `kind: 'effect'`, `neverQueued`, `takesRun`; server-only; added
 to model save's services list. It runs `inviteUser`, `addOpUser` and
 `putUserRoles` for this operation **in the run's transaction** (variants of
-those functions taking the run's connection); exactly the roles named, any
-declared role but Public user. The entry records it under `system_users`
+those functions taking the run's connection); the roles named, added to any
+held already (2026-12-30), any declared role but Public user. The entry records it under `system_users`
 (§12, after `system_messages`) as `{ <email>: [role ids] }`. The person's
 `public_access` sessions end; a call in one then answers "You are now a user
 of <operation> — please sign in and use your apps instead", and their links

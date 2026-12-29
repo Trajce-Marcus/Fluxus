@@ -76,9 +76,11 @@ import { perfRouter } from './routers/perf';
 import { setScope, withSpan } from './perf';
 import {
   hasConsoleAccess,
+  listableOrgs,
   isOpAdmin,
   isOrgAdmin,
   isOrgOwner,
+  requireListableOrg,
   requireOpAdmin,
   requireOpUser,
   requireOrgAdmin,
@@ -464,7 +466,11 @@ export const appRouter = t.router({
   orgs: t.router({
     get: t.procedure
       .input(z.object({ orgId: orgInput }).default({}))
-      .query(async ({ ctx, input }) => getOrg(ctx.db, input.orgId)),
+      .query(async ({ ctx, input }) => {
+        // Its owner's email and plan are the Console's to show (2026-12-30).
+        await requireListableOrg(ctx, input.orgId);
+        return getOrg(ctx.db, input.orgId);
+      }),
     putProfile: t.procedure
       .input(z.object({
         orgId: orgInput,
@@ -530,7 +536,10 @@ export const appRouter = t.router({
     // package — so the column filters the catalogue and nothing else.
     list: t.procedure
       .input(z.object({ orgId: orgInput }).default({}))
-      .query(async ({ ctx, input }) => listSolutions(ctx.db, input.orgId)),
+      .query(async ({ ctx, input }) => {
+        await requireListableOrg(ctx, input.orgId);
+        return listSolutions(ctx.db, input.orgId);
+      }),
     create: t.procedure
       .input(z.object({ id: z.string().min(1), name: z.string().min(1), orgId: orgInput }))
       .mutation(async ({ ctx, input }) => {
@@ -580,7 +589,12 @@ export const appRouter = t.router({
   }),
 
   operations: t.router({
-    list: t.procedure.query(async ({ ctx }) => (await listOperations(ctx.db)).map(withoutMenu)),
+    // Those of the organisations the caller works on in the Console; every one
+    // for a platform admin (2026-12-30: it was every one, for anyone signed in).
+    list: t.procedure.query(async ({ ctx }) => {
+      const listable = await listableOrgs(ctx);
+      return (await listOperations(ctx.db)).filter((op) => listable === null || listable.has(op.orgId)).map(withoutMenu);
+    }),
     get: t.procedure
       .input(z.object({ operationId: operationInput }).default({}))
       .query(async ({ ctx, input }) => {

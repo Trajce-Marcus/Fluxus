@@ -32,9 +32,8 @@ import type { AppContext } from './trpc';
 import { DEFAULT_ORG } from './trpc';
 import {
   administeredOperationsOf,
+  consoleOrgsOf,
   getUser,
-  isAnyOpAdmin,
-  isAnySolAdmin,
   isOpAdmin as isOpAdminRow,
   isOpUser as isOpUserRow,
   isOrgAdmin as isOrgAdminRow,
@@ -177,7 +176,7 @@ export async function requirePlatformAdmin(ctx: AppContext): Promise<void> {
  * May this caller open the Console at all? **Derived, never a stored flag** — a
  * separate bit could contradict the grants it summarises. Four ways in:
  * owning the org, administering it, building any of its solutions, or
- * administering any operation (2026-10-18: the Console is where operation
+ * administering any of its operations (2026-10-18: the Console is where operation
  * admins set up their operations' apps and work on their records).
  *
  * The owner's derivation is the one that matters on a fresh organisation: they
@@ -187,9 +186,23 @@ export async function requirePlatformAdmin(ctx: AppContext): Promise<void> {
 export async function hasConsoleAccess(ctx: AppContext, orgId: string = DEFAULT_ORG): Promise<boolean> {
   if (!ctx.authConfigured) return true;
   const email = callerEmail(ctx);
-  if (!email) return false;
-  if (await isOrgOwnerRow(ctx.db, { email, orgId })) return true;
-  if (await isOrgAdminRow(ctx.db, { email, orgId })) return true;
-  if (await isAnySolAdmin(ctx.db, email)) return true;
-  return isAnyOpAdmin(ctx.db, email);
+  return email ? (await consoleOrgsOf(ctx.db, email)).has(orgId) : false;
+}
+
+/**
+ * The organisations whose details, solutions and operations this caller may
+ * list: those whose Console they may open, or every one (null) for a platform
+ * admin. Signing in is not enough (2026-12-30): a customer has a login too.
+ */
+export async function listableOrgs(ctx: AppContext): Promise<Set<string> | null> {
+  if (!ctx.authConfigured || isPlatformAdmin(ctx.user?.email)) return null;
+  const email = callerEmail(ctx);
+  return email ? consoleOrgsOf(ctx.db, email) : new Set();
+}
+
+/** `listableOrgs`, for a call about one organisation. */
+export async function requireListableOrg(ctx: AppContext, orgId: string): Promise<void> {
+  const listable = await listableOrgs(ctx);
+  if (listable === null || listable.has(orgId)) return;
+  throw new TRPCError({ code: 'FORBIDDEN', message: 'Requires working on this organisation in the Console' });
 }

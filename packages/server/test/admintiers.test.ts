@@ -21,6 +21,7 @@ import {
   appointOpAdmin,
   appointOrgAdmin,
   appointSolAdmin,
+  createOperation,
   ensureOperation,
   ensureOrg,
   ensureSolution,
@@ -339,6 +340,55 @@ describe('what `me` reports', () => {
     await expect(as(owner).me({})).resolves.toMatchObject({ orgOwner: true, orgAdmin: false, console: true });
     await addOpUser(db, { operationId: OP, email: 'solboss@example.com' });
     await expect(as(solBoss).me({ operationId: OP })).resolves.toMatchObject({ orgAdmin: false, console: true });
+  });
+});
+
+describe('listing organisations, solutions and operations', () => {
+  // Signing in is not enough (2026-12-30): a customer has a login too.
+  const OTHER = 'other-org';
+  const refused = /Requires working on this organisation in the Console/;
+  beforeEach(async () => {
+    await ensureOrg(db, OTHER, 'Other Org');
+    await ensureSolution(db, 'other/sol', 'Other', OTHER);
+    await createOperation(db, { id: 'other/op', solutionId: 'other/sol', name: 'Other' });
+    await addOpUser(db, { operationId: OP, email: 'worker@example.com' });
+  });
+  const operationIds = async (user: ContextUser) => (await as(user).operations.list()).map((o) => o.id);
+
+  it('refuses someone who only uses an operation', async () => {
+    expect(await operationIds(worker)).toEqual([]);
+    await expect(as(worker).solutions.list({})).rejects.toThrow(refused);
+    await expect(as(worker).orgs.get({})).rejects.toThrow(refused);
+  });
+
+  it('answers each kind of Console user, for their own organisation only', async () => {
+    for (const user of [owner, boss, opBoss, solBoss]) {
+      expect(await operationIds(user)).toEqual([OP]);
+      expect((await as(user).solutions.list({})).map((s) => s.id)).toEqual([SOL]);
+      expect(await as(user).orgs.get({})).toMatchObject({ name: 'Tiers Org' });
+      await expect(as(user).solutions.list({ orgId: OTHER })).rejects.toThrow(refused);
+      await expect(as(user).orgs.get({ orgId: OTHER })).rejects.toThrow(refused);
+      expect(await as(user).me({ orgId: OTHER })).toMatchObject({ console: false });
+    }
+  });
+
+  it('refuses a suspended administrator', async () => {
+    await setUserStatus(db, { email: 'solboss@example.com', status: 'suspended' });
+    expect(await operationIds(solBoss)).toEqual([]);
+    await expect(as(solBoss).solutions.list({})).rejects.toThrow(refused);
+  });
+
+  it('answers a platform admin about every organisation', async () => {
+    const before = process.env.FLUXUS_PLATFORM_ADMINS;
+    process.env.FLUXUS_PLATFORM_ADMINS = 'vendor@fluxus.dev';
+    try {
+      const vendor: ContextUser = { id: 'auth-vendor', name: 'Vendor', email: 'vendor@fluxus.dev', roles: [] };
+      expect((await operationIds(vendor)).sort()).toEqual(['other/op', OP].sort());
+      expect(await as(vendor).orgs.get({ orgId: OTHER })).toMatchObject({ name: 'Other Org' });
+    } finally {
+      if (before === undefined) delete process.env.FLUXUS_PLATFORM_ADMINS;
+      else process.env.FLUXUS_PLATFORM_ADMINS = before;
+    }
   });
 });
 

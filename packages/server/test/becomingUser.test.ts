@@ -1,5 +1,5 @@
 // services.users.add (docs/PUBLIC_ACCESS.md §11): a hook adds a person to the
-// operation, with exactly the roles it names, in the activity's transaction —
+// operation, with the roles it names beside any they hold, in the activity's transaction —
 // and a visitor who becomes a user is a visitor no longer.
 
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -169,13 +169,13 @@ describe('services.users.add', () => {
     expect(await getUser(db, { email: 'eve@example.com', orgId: ORG })).toBeNull();
   });
 
-  it('someone already known keeps their name, and holds exactly the roles named, in one row', async () => {
+  it('someone already known keeps their name and the roles they hold, and gains the ones named, in one row', async () => {
     await inviteUser(db, { email: 'fay@example.com', name: 'Fay Hill', orgId: ORG });
     await putUserRoles(db, { operationId: OP, email: 'fay@example.com', roleIds: ['role_staff'] }); // as the Console saves
     const { token, recordId } = await enquired('fay@example.com');
     await run(token, 'act_accept', recordId);
     expect(await getUser(db, { email: 'fay@example.com', orgId: ORG })).toMatchObject({ name: 'Fay Hill' });
-    expect(await rolesOf('fay@example.com')).toEqual([['role_client']]);
+    expect(await rolesOf('fay@example.com')).toEqual([['role_staff', 'role_client']]);
   });
 
   it('someone an administrator has expired is refused', async () => {

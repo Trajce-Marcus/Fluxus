@@ -220,6 +220,15 @@ ARCHITECTURE.md "Hosting options"). Two partition keys after the operations
 tier (CONSOLE_RUNTIME_SPEC §1–2): design artifacts take `solutionId?`, data
 takes `operationId?` (both default `demo/sdm`):
 
+- **Who may list** (2026-12-30): `orgs.get` and `solutions.list` answer only
+  someone who may open that organisation's Console (`requireListableOrg`,
+  FORBIDDEN otherwise), and `operations.list` returns only the operations of such
+  organisations; a platform admin gets all of them. Until then signing in was
+  enough, and customers now sign in too. Whose Console a person may open is one
+  answer, `consoleOrgsOf` (`users/console-orgs.ts`): the organisations they own,
+  administer, build a solution of, or administer an operation of, suspended
+  people excepted. `hasConsoleAccess` uses it too; it used to count building or
+  administering anything in **any** organisation.
 - **`orgs.get`** `{ orgId? }` → the org profile (unknown id ⇒ a synthetic row,
   so an un-onboarded workspace renders rather than errors) / **`orgs.putProfile`**
   `{ orgId?, name }` — **the name only**, **org admin of that org** (ungated
@@ -1844,7 +1853,8 @@ DSL_SPEC §7a) that the script can only pass on to be saved.
 (`services/users.ts`). **`effect`, `neverQueued`, `takesRun`**, its keys
 checked at save. On the activity's transaction: `inviteUser` into the
 operation's org (a name already held is kept), `addOpUser`, `putUserRoles` —
-exactly the roles named, replacing any held here. The hook fails on: a bad
+the roles named **added to any held here, none taken** (2026-12-30; it replaced
+them, so a member of staff who became a customer lost their staff role). The hook fails on: a bad
 email; `roleIds` not a list of text; Public user; a role the solution does not
 declare; a person suspended or expired in the org. Which roles is the
 author's: no guard, a deliberate exception to the admin tiers.

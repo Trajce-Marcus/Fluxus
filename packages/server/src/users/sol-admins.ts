@@ -54,15 +54,3 @@ export async function isSolAdmin(db: Db, input: { solutionId: string; email: str
     .limit(1);
   return !!row;
 }
-
-/** Whether the caller builds *anything* — one third of the derived "may use the
- *  Console" answer (the others being owner and org admin). Never a stored flag:
- *  a separate bit could contradict the grants it summarises. */
-export async function isAnySolAdmin(db: Db, email: string): Promise<boolean> {
-  const [row] = await db
-    .select({ email: solAdmins.email })
-    .from(solAdmins)
-    .where(eq(solAdmins.email, normaliseEmail(email)))
-    .limit(1);
-  return !!row;
-}

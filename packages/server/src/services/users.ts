@@ -3,8 +3,8 @@
 //
 // `services.users.add({ email, name, roleIds })`: the person is put in the
 // organisation's pool if they are not there, given entry to this operation,
-// and holds exactly the roles named — any the solution declares, but never
-// Public user. No guard on which: a deliberate exception to the admin tiers
+// and is given the roles named, beside any they hold already — any the solution
+// declares, but never Public user. No guard on which: a deliberate exception to the admin tiers
 // (gates.ts); hook authors are trusted. Everything is written in the
 // activity's transaction, so a failed activity adds nobody.
 //
@@ -20,7 +20,7 @@ import { PUBLIC_ROLE, type RunHandle, type SolutionModel } from '@fluxus/engine'
 import type { DbOrTx } from '../db/client';
 import { publicAccess } from '../db/schema';
 import { codeSignInAddress, readRuntimeUrl } from '../runtimeUrl';
-import { addOpUser, emailAddress, getUser, inviteUser, normaliseEmail, putUserRoles } from '../users';
+import { addOpUser, emailAddress, getUser, getUserRoles, inviteUser, normaliseEmail, putUserRoles } from '../users';
 
 export interface UsersServiceDeps {
   operationId: string;
@@ -44,7 +44,7 @@ export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
       add: {
         params: ['user'],
         description:
-          'Add a person to this operation as a user: { email, name?, roleIds } — they hold exactly the roles named, any but Public user. Call it in the after hook, without queue.',
+          'Add a person to this operation as a user: { email, name?, roleIds } — they gain the roles named, any but Public user, and keep those they hold. Call it in the after hook, without queue.',
         kind: 'effect',
         neverQueued: `${LABEL} is part of the activity — call it without queue`,
         mapKeys: { required: ['email', 'roleIds'], optional: ['name'] },
@@ -101,7 +101,10 @@ async function add(deps: UsersServiceDeps, arg: unknown, activity: RunHandle | u
   // Without the org, exactly as the Console's own save writes it
   // (routers/users.ts): the row's key includes it, and the lookup does not
   // read it, so a second spelling would leave the person with two rows.
-  await putUserRoles(db, { operationId, email, roleIds });
+  // Roles are added, never taken (2026-12-30): a member of staff who becomes a
+  // customer too stays staff, and a script cannot ask what they hold.
+  const held = await getUserRoles(db, { operationId, email });
+  await putUserRoles(db, { operationId, email, roleIds: [...new Set([...held, ...roleIds])] });
   // They are a visitor here no longer. The session is ended rather than
   // wiped, so its next call can say why (`requireSession`).
   const now = new Date();

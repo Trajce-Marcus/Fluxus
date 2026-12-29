@@ -89,14 +89,3 @@ export async function administeredOperationsOf(db: Db, input: { solutionId: stri
   }
   return out.sort();
 }
-
-/** Whether the person administers any operation — one of the derived ways
- *  into the Console (operation admins use it for their operations, 2026-10-18). */
-export async function isAnyOpAdmin(db: Db, email: string): Promise<boolean> {
-  const [row] = await db
-    .select({ email: opAdmins.email })
-    .from(opAdmins)
-    .where(eq(opAdmins.email, normaliseEmail(email)))
-    .limit(1);
-  return !!row;
-}
