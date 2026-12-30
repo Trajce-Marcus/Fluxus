@@ -4,7 +4,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { instructions, tools } from './instructions';
 
-/** The model and how hard it thinks: the one place both are set. */
+/** The model and how hard it thinks: the one place both are set. The model's
+ *  prices are in spending.ts. */
 export const ASSISTANT_MODEL = 'claude-opus-5-6';
 export const ASSISTANT_EFFORT = 'high';
 /** A call is stopped here. Vercel ends one at 300 seconds unless set otherwise. */

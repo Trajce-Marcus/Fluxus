@@ -8,9 +8,11 @@ import { validateExpression, validateFunction, validateScript } from '@fluxus/ds
 import { AssistantUnavailableError, type AssistantModel, type AssistantReply, type ChatMessage } from '../src/assistant/claude';
 import { guide } from '../src/assistant/guide';
 import { INSTRUCTIONS_VERSION } from '../src/assistant/instructions';
+import { ASSISTANT_DAILY_LIMIT_USD, costOf } from '../src/assistant/spending';
 import { createDb, type Db } from '../src/db/client';
 import { perfSpans } from '../src/db/schema';
 import { ensureOrg, ensureSolution } from '../src/host';
+import { deleteSettings, setSettings } from '../src/perf';
 import { appRouter, type AppContext } from '../src/router';
 
 const SOLUTION = 'city/library';
@@ -104,6 +106,49 @@ it('counts the tokens for the organisation', async () => {
   await ask();
   const [span] = await db.select().from(perfSpans).where(eq(perfSpans.kind, 'assistant'));
   expect(span).toMatchObject({ orgId: 'default', outcome: 'ok', counts: { input_tokens: 10, output_tokens: 20, cache_write_tokens: 30, cache_read_tokens: 40 } });
+});
+
+describe('the daily limit', () => {
+  // Output is US$20 a million tokens.
+  const spent = (usd: number, over: Partial<typeof perfSpans.$inferInsert> = {}) => db.insert(perfSpans).values({
+    traceId: 't', spanId: 's', side: 'server', kind: 'assistant', name: 'm', startedAt: new Date(), durationMs: 1, outcome: 'ok',
+    counts: { input_tokens: 0, output_tokens: usd * 50_000, cache_write_tokens: 0, cache_read_tokens: 0 }, ...over,
+  });
+  beforeEach(async () => { await db.delete(perfSpans); });
+
+  it('prices each kind of token', () => {
+    const million = 1_000_000;
+    expect(costOf({ input_tokens: million, output_tokens: million, cache_write_tokens: million, cache_read_tokens: million })).toBeCloseTo(32.2);
+  });
+
+  it('stops everyone once today has cost it, before Claude is asked', async () => {
+    await spent(ASSISTANT_DAILY_LIMIT_USD - 1);
+    expect((await ask()).text).toBe('Twice.');
+    await spent(1, { orgId: 'another' });
+    asked = [];
+    await expect(ask()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', message: expect.stringContaining('today’s limit') });
+    expect(asked).toEqual([]);
+  });
+
+  it('counts its own calls', async () => {
+    reply = { ...reply, usage: { ...usage, output_tokens: ASSISTANT_DAILY_LIMIT_USD * 50_000 } as AssistantReply['usage'] };
+    await ask();
+    await expect(ask()).rejects.toThrow('today’s limit');
+  });
+
+  it('leaves out other days, calls that failed, and what a browser logged', async () => {
+    await spent(100, { startedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+    await spent(0, { outcome: 'error', counts: null });
+    await spent(100, { side: 'browser' });
+    expect((await ask()).text).toBe('Twice.');
+  });
+
+  it('does not run where its calls would not be counted', async () => {
+    await setSettings(db, 'platform', { server: 'off' });
+    await expect(ask()).rejects.toThrow('performance logging is switched off');
+    await deleteSettings(db, 'platform');
+    expect(asked).toEqual([]);
+  });
 });
 
 describe('the scripts in the guide', () => {

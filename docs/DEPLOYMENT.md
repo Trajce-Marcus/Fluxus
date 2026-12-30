@@ -339,8 +339,8 @@ The Console's assistant ([AI_ASSISTANT](AI_ASSISTANT.md)) calls Claude from the 
 - **Key:** `FLUXUS_ANTHROPIC_API_KEY`, in `packages/server/.env` for dev. Not on
   Vercel yet. Not set → the panel says the assistant is not set up.
 - **Buy credit and leave auto-reload off** (Claude Console → Billing): calls stop
-  when it is used up. A monthly spend limit can be set there too. Either is one
-  limit for every organisation; the server has none of its own.
+  when it is used up. The server also stops at US$5 a day
+  (`ASSISTANT_DAILY_LIMIT_USD`), which needs performance logging switched on.
 - **A call may take up to 280 seconds** (`ASSISTANT_TIME_LIMIT_MS`), under Vercel's
   300.
 - Anthropic may keep what it is sent for up to 30 days.

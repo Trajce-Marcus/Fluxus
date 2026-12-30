@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { ASSISTANT_MODEL, AssistantUnavailableError, claudeAssistant, type AssistantReply, type ChatMessage } from '../assistant/claude';
 import { INSTRUCTIONS_VERSION, readReview, REVIEW_TOOL, type AssistantReview } from '../assistant/instructions';
+import { requireSpendingLeft, tokensOf } from '../assistant/spending';
 import { solutions } from '../db/schema';
 import { requireSolAdmin } from '../gates';
 import { SolutionNotFoundError } from '../host';
@@ -57,13 +58,6 @@ function answerOf(reply: AssistantReply): AssistantAnswer {
   return { version: INSTRUCTIONS_VERSION, content: reply.content, text, review, toolResults, again };
 }
 
-const usageCounts = ({ usage }: AssistantReply): Record<string, number> => ({
-  input_tokens: usage.input_tokens,
-  output_tokens: usage.output_tokens,
-  cache_write_tokens: usage.cache_creation_input_tokens ?? 0,
-  cache_read_tokens: usage.cache_read_input_tokens ?? 0,
-});
-
 export const assistantRouter = t.router({
   /** Whether it is set up on this server. */
   ready: t.procedure
@@ -97,8 +91,9 @@ export const assistantRouter = t.router({
         if (input.version !== undefined && input.version !== INSTRUCTIONS_VERSION) {
           throw new TRPCError({ code: 'CONFLICT', message: 'The assistant was updated since this chat began. Start a new chat.' });
         }
+        await requireSpendingLeft(ctx.db);
         setScope(undefined, ctx.user?.email ?? null, solution.orgId);
-        const reply = await withSpan('assistant', ASSISTANT_MODEL, () => assistant.ask(input.messages as unknown as ChatMessage[]), usageCounts);
+        const reply = await withSpan('assistant', ASSISTANT_MODEL, () => assistant.ask(input.messages as unknown as ChatMessage[]), tokensOf);
         return answerOf(reply);
       } catch (err) {
         if (err instanceof AssistantUnavailableError) throw new TRPCError({ code: 'SERVICE_UNAVAILABLE', message: err.message });

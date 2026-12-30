@@ -1,8 +1,8 @@
 # The AI assistant — Spec
 
 **Written 2026-12-30, agreed by the user 2026-12-31, cold-reviewed the same day**
-and corrected. The date fix (§6) and part 1 (§8) are built. Part 1 has not yet been
-tried with a real key. Proposing changes (part 2) is not built.
+and corrected. The date fix (§6) and part 1 (§8) are built. Part 1's
+first real review passed (§8). Proposing changes (part 2) is not built.
 
 **This is a trial version, most likely thrown away** (the user, 2026-12-31). It is
 for finding out how close the assistant gets to being useful, so it is kept small:
@@ -118,16 +118,19 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
   checks this on every call.
 - **The key** is ours, and stays on the server. Without one the panel says the
   assistant isn't set up.
-- **Limit:** we set a monthly limit with Anthropic. When it or the credit runs
-  out, the panel says the assistant is unavailable. Everything else in the
+- **Limits:** US$5 a day for everyone together (`ASSISTANT_DAILY_LIMIT_USD`), a day
+  starting at midnight in Melbourne. The server adds up the day's calls before each
+  one. The call that crosses the limit finishes, and a failed call isn't counted, so
+  the hard stop is the prepaid credit with Anthropic, with auto-reload off. When
+  either runs out, the panel says the assistant is unavailable. Everything else in the
   Console works as usual, and an open proposal can still be approved. The limit is
   one for everybody, so one organisation can use it up for all.
 - **Cost:** in the trial, about 40 cents a review and 35 to 70 cents a change. A
-  bigger solution costs more. These are estimates; part 1 measures them.
+  bigger solution costs more. These were estimates; the first real review of the same library cost 22.
 - **Counting:** each call's tokens go in the performance log, which is kept 30 days.
   It has a place for the organisation that nothing fills yet; these entries fill it.
-  With the log switched off nothing is counted here, though Anthropic's own usage
-  page still shows the total. Charging for use
+  With the log switched off nothing would be counted, so the assistant doesn't run.
+  Charging for use
   would need a lasting record, which waits for the commercial layer.
 
 ## 6. Two gaps the trial found
@@ -175,8 +178,9 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
 
 0. The date fix (§6): done 2026-12-31.
 1. **Reviewing and chat: built 2026-12-31**, with **Discuss** the only button on an
-   issue until part 2. Still to do, once there is an API key: run the trial's
-   library through the real assistant (`packages/server/scripts/try-assistant.ts`): all nine planted faults found, neither
+   issue until part 2. The trial's library went through the real assistant the same
+   day (`packages/server/scripts/try-assistant.ts`) and passed, in 54 seconds for 22
+   cents, on one run. What it had to do: all nine planted faults found, neither
    deliberate oddity reported. This also retests the two instructions reworded
    after the trial, and measures the cost and the time.
 2. **Proposing and approving**, with undo. The trial's three requests again, plus
@@ -207,6 +211,8 @@ answers appearing word by word, and building a whole solution from a description
   often it retries, Undo, and where tokens are counted.
 - **The user:** a stored date should compare as a date, rather than the save check
   refusing it.
+- **Suggested by Claude, agreed by the user 2026-12-31:** the daily limit. A monthly
+  one with Anthropic isn't needed while credit is prepaid.
 - **From the cold review:** the page check, versions in the same
   transaction, and what happens to an open chat when we deploy.
 
@@ -214,6 +220,7 @@ answers appearing word by word, and building a whole solution from a description
 
 1. The assistant never deletes a role. A person still can.
 2. A change that breaks a page is shown with a warning, not blocked.
-3. One monthly limit shared by every organisation is enough for now.
+3. One limit shared by every organisation is enough for now (monthly then; a daily
+   one and the prepaid credit since, §5).
 4. The five-minute limit stays for now. Part 1 shows how long real changes take, and
    the paid Vercel plan raises it if they need longer.

@@ -180,7 +180,8 @@ src/router.ts          — the tRPC router: orgs.get/putProfile,
 src/assistant/         — the AI assistant (below): claude.ts (the one call to
                          Claude, behind the `AssistantModel` seam),
                          instructions.ts (what it is told, and its tools),
-                         guide.ts (its guide to workflows and FluxScript)
+                         guide.ts (its guide to workflows and FluxScript),
+                         spending.ts (its prices and daily limit)
 src/services/blob.ts   — the blob-store seam (R2): the ONLY module touching the
                          S3 client; presign helpers, exists/read/write, key
                          generation, cost constants. Unconfigured when
@@ -2150,6 +2151,10 @@ Reviewing and chat; it changes nothing. Solution admins only, checked on every c
 - **An answer that was refused, cut off or timed out is an error with a plain
   message**, never shown as finished (`AssistantUnavailableError` → SERVICE_UNAVAILABLE).
 - **The model and effort are set once**, in `claude.ts`, with the 280-second limit.
+- **US$5 a day for everyone** (`spending.ts`, `requireSpendingLeft`): before each call
+  the day's `assistant` spans are added up and priced, the day starting at midnight in
+  Melbourne. **With performance logging's server part off it refuses to run**, since
+  nothing would be counted. A new model needs its prices changed there.
 - `AppContext.assistant` replaces Claude in tests. The guide's examples go through the
   real save check in `test/assistant.test.ts`. `scripts/try-assistant.ts` runs the
   real one on the made-up library in `test/assistant-library/`; it costs money.
