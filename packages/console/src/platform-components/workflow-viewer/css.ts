@@ -9,6 +9,7 @@ export const css = `
   .wv-top { flex-shrink: 0; max-height: 45%; overflow-y: auto; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
   .wv-preview { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 16px; background: rgba(201,146,47,0.18); font-size: 0.8rem; }
   .wv-changed { margin-left: 6px; font-size: 0.68rem; border: 1px solid #c9922f; color: #c9922f; border-radius: 3px; padding: 0 5px; }
+  .wv-none { padding: 12px 16px; }
   .wv-assistant { float: right; display: flex; gap: 5px; margin-left: 12px; }
   .wv-title { margin: 0; font-size: 1rem; font-weight: 600; }
   .wv-description { margin: 4px 0 0; font-size: 0.8rem; white-space: pre-wrap; }

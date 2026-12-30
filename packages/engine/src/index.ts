@@ -79,7 +79,7 @@ export {
 } from './activityPool';
 export { formGetIds } from './formGets';
 export { createWorkflowReading } from './workflowReading';
-export { itemChanges, modelChanges, withItemChanges } from './modelChanges';
+export { itemChanges, modelChanges, sameContent, withItemChanges } from './modelChanges';
 export type { ItemChange, ModelChanges, ModelItems } from './modelChanges';
 export type {
   Check, CheckKind, Follower, Followers, PageList, ReadingApp, ReadingSelection,

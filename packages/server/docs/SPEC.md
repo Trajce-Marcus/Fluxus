@@ -386,8 +386,10 @@ takes `operationId?` (both default `demo/sdm`):
   foreign keys — but it deleted the only row that could say who they *were*:
   `author` is an auth id, and `users.auth_user_id` is the only bridge from that
   id to a name. Expiry **replaced** removal rather than joining it. `bindAuthUser`
-  will not resurrect an expired row, and `setUserStatus` refuses `expired` —
-  dropping grants is not something a status write may do silently.
+  will not resurrect an expired row, a first sign-in makes only an `invited` person
+  active (someone suspended before it stays suspended), and `setUserStatus` refuses `expired` —
+  dropping grants is not something a status write may do silently. Expiry drops
+  `sol_admins` rows for that organisation's solutions only (2026-12-31).
 
   `hasConsoleAccess` derives "may open the Console" — owner, org admin, sol
   admin of anything, or (2026-10-18) op admin of anything: operation admins use
@@ -1139,7 +1141,8 @@ rev 6 §0). What the server implements:
   `user_roles`) → `context.user.roles`, resolved per call before the
   engine exists (gates read it). `isSolAdmin(email, solution)` (M5) reads
   `sol_admins` — **strict**: you build a solution only if you are appointed to
-  it. One grade, so one boolean (2026-08-04); the `read`/`write` split bought
+  it, and only while active in the solution's own organisation (2026-12-31), so
+  suspension there ends it at once. One grade, so one boolean (2026-08-04); the `read`/`write` split bought
   nothing once appointment moved onto the admin tiers. Keyed on **email**, so a
   caller with no email can never match. Checked by
   the per-entity model writes, `pages.*` and `publish` via `requireSolAdmin`;
@@ -2227,7 +2230,11 @@ checked on every call.
   themselves. A chat begun under other ones is refused (CONFLICT): start a new one.
 - **A review and a proposed change come through tools**, `give_review` and
   `propose_change`, whose shape is checked here (`readReview`, `readProposal`: a
-  proposal can't delete a record type or a role). One in the wrong shape comes back `again: true`, with the `toolResults` that say why.
+  proposal can't delete a record type or a role, and what it puts must hold its lists:
+  `custom_fields`, `attributes`, `activities`). A review names its workflow
+  (`workflow_id`). One in the wrong shape comes back with `problem`, what was wrong in
+  words (null when nothing was), and the `toolResults` that say so. **One bad call
+  spoils the answer**: nothing else in it is shown either.
 - **An answer that was refused, cut off or timed out is an error with a plain
   message**, never shown as finished (`AssistantUnavailableError` → SERVICE_UNAVAILABLE).
 - **The call to Claude goes on to its end if nobody is listening**, so that it is
@@ -2240,6 +2247,10 @@ checked on every call.
   longer as `before` says. With a `note` it publishes a version, after one for whatever
   was saved but unpublished; with `note: null` it only checks. Undo is the same call
   the other way round.
+- **The save check names badly formed items** (`badlyFormed` in host.ts, for every way
+  of saving a model): a condition that is not text, a field with no key, a function with
+  no name. A record type's save names a missing workflow. These were server failures,
+  which told the assistant nothing it could correct.
 - **The model and effort are set once**, in `claude.ts`, with the 280-second limit.
 - **US$5 a day for everyone** (`spending.ts`, `requireSpendingLeft`): before each call
   the day's `assistant` spans are added up and priced, the day starting at midnight in

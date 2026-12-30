@@ -53,6 +53,25 @@ describe('a change', () => {
     expect(await notes()).toEqual([]);
   });
 
+  it('says what is badly formed, rather than failing', async () => {
+    const model = await saved();
+    const type = model.recordTypes[0];
+    const workflow = model.workflows[0];
+    const fn = model.functions![0];
+    const refused = async (collection: ModelItemChange['collection'], before: object, over: object, message: string) =>
+      expect(change([{ collection, before, after: { ...before, ...over } }], null), message).rejects.toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining(message) });
+    await refused('recordTypes', type, { custom_fields: [{ type: 'text' }] }, `record type '${type.id}', field 1: its key must be text`);
+    await refused('recordTypes', type, { custom_fields: undefined }, 'its custom_fields must be a list of objects');
+    await refused('recordTypes', type, { custom_fields: [{ key: 'a', type: 'fk_ref', fk_record_type: 5 }] }, 'its fk_record_type must be text');
+    await refused('recordTypes', type, { access: { read: 5 } }, 'its access.read must be a list of role ids');
+    await refused('recordTypes', type, { workflow_ref: undefined }, 'its workflow_ref must be the id of its workflow');
+    await refused('recordTypes', type, { workflow_ref: 'wf_none' }, "there is no workflow 'wf_none'");
+    await refused('activities', model.activities[0], { attributes: [null] }, 'its attributes must be a list of objects');
+    await refused('workflows', workflow, { activities: [{ ...workflow.activities[0], show_condition: { a: 1 } }] }, `activity '${workflow.activities[0].activity_ref}': its show_condition must be text`);
+    await refused('functions', fn, { name: undefined }, `function '${fn.id}': its name must be text`);
+    await refused('functions', fn, { description: 5 }, 'its description must be text');
+  });
+
   it('is refused when someone changed one of its items, naming it, and not when they changed another', async () => {
     const mine = await edit('act_repair_items', { name: 'Mend' });
     await change([await edit('act_renew_loans', { name: 'Keep longer' })], 'Theirs');

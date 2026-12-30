@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import type { AssistantAbout, AssistantChat, AssistantProgress, AssistantProposal, AssistantReview } from '@fluxus/client';
-import { withItemChanges } from '@fluxus/engine';
+import { sameContent, withItemChanges } from '@fluxus/engine';
 import type { ItemChange, ReadingApp, SolutionModel } from '@fluxus/engine';
 import { createContextStore } from '../../store/contextStore';
 import { administeredOperations, consoleClient, currentSolutionId, sdmClient } from '../../sdm-runtime/engine';
@@ -13,13 +13,15 @@ import { refreshSolutionViews } from '../sdm-builder/useSolutionModel';
 import { groupWorkflows } from '../workflow-viewer/groups';
 import { viewer, viewerStore } from '../workflow-viewer/store';
 import { pageLists } from '../workflow-viewer/useReading';
-import { isConflict, proposalCheck } from './checkProposal';
+import { isConflict, pagesBroken, proposalCheck } from './checkProposal';
 
 /** A change put to the person, and what became of it. */
 export interface Proposed {
   words: Omit<AssistantProposal, 'call' | 'put' | 'delete'>;
   changes: ItemChange[];
   problems: string[];
+  /** What undoing it would break, once Undo was pressed: pressing it again goes ahead. */
+  undoBreaks: string[];
   /** `replaced`: a newer proposal took its place. `refused`: someone changed one of its items first. */
   state: 'open' | 'saving' | 'approved' | 'undone' | 'discarded' | 'replaced' | 'refused';
   error: string | null;
@@ -27,8 +29,7 @@ export interface Proposed {
 
 export type ChatEntry = { id: number } & (
   | { from: 'person'; text: string }
-  /** `workflowId`: the one that was open, which a review is about. */
-  | { from: 'assistant'; text: string; review: AssistantReview | null; workflowId: string | null; proposed: Proposed | null }
+  | { from: 'assistant'; text: string; review: AssistantReview | null; proposed: Proposed | null }
   | { from: 'trouble'; text: string }
 );
 type NewEntry = ChatEntry extends infer E ? (E extends { id: number } ? Omit<E, 'id'> : never) : never;
@@ -64,6 +65,21 @@ const patch = (next: Partial<AssistantState>) => store.set((prev) => ({ ...prev,
 let chat: AssistantChat | null = null;
 let working: AbortController | null = null;
 let lastId = 0;
+/** Someone else saved, and the design here is behind. Loading it rebuilds every
+ *  screen, so it waits until the viewer is up: another may hold an unsaved edit. */
+let behind = false;
+/** The design being loaded again: what is sent next waits for it. */
+let loading: Promise<void> = Promise.resolve();
+
+const onViewer = () => shellStore.get().activeSection === 'workflow-viewer';
+function reload(): Promise<void> {
+  loading = refreshSolutionViews().catch((err) => console.error('The design could not be loaded again', err));
+  return loading;
+}
+async function catchUp(): Promise<void> {
+  behind = !onViewer();
+  if (!behind) await reload();
+}
 
 const withEntry = (entry: NewEntry): ChatEntry[] => [...store.get().entries, { ...entry, id: ++lastId } as ChatEntry];
 const proposedOf = (id: number): Proposed | null => {
@@ -83,6 +99,7 @@ function reset(open: boolean): void {
   working?.abort();
   working = null;
   chat = null;
+  behind = false;
   store.set(start(open));
 }
 
@@ -128,19 +145,27 @@ function onScreen(operationName: string | null): string {
   ].filter(Boolean).join('; ');
 }
 
-/** The design as it is now, and the chosen operation's apps. */
+/** The design as it is now, its pages and templates by name, and the chosen operation's apps. */
 async function about(): Promise<AssistantAbout & { apps: ReadingApp[] | null }> {
+  await loading;
   const operation = administeredOperations.find((o) => o.id === viewerStore.get().operationId);
-  const apps = operation ? await consoleClient.listApps(operation.id).then((r) => r.apps.filter((a) => a.status === 'active'), () => null) : null;
+  const [apps, templates] = await Promise.all([
+    operation ? consoleClient.listApps(operation.id).then((r) => r.apps.filter((a) => a.status === 'active'), () => null) : null,
+    sdmClient.listTemplates().then((all) => all.map(({ id, name }) => ({ id, name })), () => null),
+  ]);
+  const listOf = new Map(pageLists().map((l) => [l.pageId, l.workflowId]));
   return {
     apps,
     model: sdmClient.model,
-    pages: pageLists(),
+    pages: [...sdmClient.pages.keys()].map((pageId) => ({ pageId, workflowId: listOf.get(pageId) ?? null })),
+    templates,
     operation: operation && apps
       ? { name: operation.name || operation.id, apps: apps.map((a) => ({ name: a.label, pageId: a.pageId, roleIds: a.roleIds })) }
       : null,
   };
 }
+
+export const isSaving = (entries: ChatEntry[]): boolean => entries.some((e) => e.from === 'assistant' && e.proposed?.state === 'saving');
 
 export const assistant = {
   toggle: () => {
@@ -151,7 +176,8 @@ export const assistant = {
   toggleMenu: () => patch({ menuShown: !store.get().menuShown }),
   toggleList: () => patch({ listShown: !store.get().listShown }),
   type: (draft: string) => patch({ draft }),
-  newChat: () => { reset(true); checkReady(); },
+  /** Not while something is being saved: how it went would be lost. */
+  newChat: () => { if (!isSaving(store.get().entries)) { reset(true); checkReady(); } },
   /** Stops waiting. The call may still finish, and be charged. */
   stop: () => working?.abort(),
   send: async (words: string): Promise<void> => {
@@ -162,14 +188,13 @@ export const assistant = {
     patch({ entries: withEntry({ from: 'person', text }), since: Date.now(), doing: null, soFar: null });
     chat ??= sdmClient.assistantChat();
     const done = { since: null, doing: null, soFar: null };
-    const workflowId = openWorkflow()?.id ?? null;
     const onProgress = (p: AssistantProgress) => {
       if (working !== mine) return;
       patch(p.type === 'doing' ? { doing: p.doing } : { soFar: p });
     };
     try {
       const { apps, ...known } = await about();
-      const { check, found } = proposalCheck(apps);
+      const { check, found } = proposalCheck(known.model, apps);
       const { proposal, ...turn } = await chat.send(text, known, onScreen(known.operation?.name ?? null), {
         signal: mine.signal,
         onProgress,
@@ -180,16 +205,16 @@ export const assistant = {
       });
       if (working !== mine) return;
       const checked = proposal && found();
-      const entry = { from: 'assistant' as const, ...turn, workflowId, proposed: null };
-      if (checked) propose({ ...entry, proposed: { words: proposal, ...checked, state: 'open', error: null } });
+      const entry = { from: 'assistant' as const, ...turn, proposed: null };
+      if (checked) propose({ ...entry, proposed: { words: proposal, ...checked, undoBreaks: [], state: 'open', error: null } });
       else patch({ entries: withEntry(entry) });
       patch(done);
     } catch (err) {
       // What was asked goes back in the box, to send again.
       if (working === mine) {
         patch({ entries: withEntry({ from: 'trouble', text: mine.signal.aborted ? 'Stopped.' : messageOf(err) }), ...done });
-        if (isConflict(err)) await refreshSolutionViews(); // the design here is behind
         if (!store.get().draft) patch({ draft: text });
+        if (isConflict(err)) void catchUp();
       }
     } finally {
       if (working === mine) working = null;
@@ -200,10 +225,10 @@ export const assistant = {
   useAsDescription: (entryId: number) => {
     const entry = store.get().entries.find((e) => e.id === entryId);
     if (entry?.from !== 'assistant' || !entry.review) return;
-    const workflow = sdmClient.model.workflows.find((w) => w.id === entry.workflowId);
+    const workflow = sdmClient.model.workflows.find((w) => w.id === entry.review?.workflow_id);
     if (!workflow) return;
     propose({
-      from: 'assistant', text: '', review: null, workflowId: workflow.id,
+      from: 'assistant', text: '', review: null,
       proposed: {
         words: {
           understood: `Use “How it works” as the description of the ${workflow.name || workflow.id} workflow.`, assumed: [],
@@ -211,14 +236,18 @@ export const assistant = {
           worth_knowing: ['It says what the workflow does now. Fix what is wrong first, or correct it here: the next review takes the description as what is meant.'],
         },
         changes: [{ collection: 'workflows', before: workflow, after: { ...workflow, description: entry.review.how_it_works } }],
-        problems: [], state: 'open', error: null,
+        problems: [], undoBreaks: [], state: 'open', error: null,
       },
     });
   },
   /** Reword an item's description before approving. */
   describe: (entryId: number, index: number, description: string) => {
     const proposed = proposedOf(entryId);
-    if (proposed) patchProposed(entryId, { changes: proposed.changes.map((c, i) => (i === index && c.after ? { ...c, after: { ...c.after, description } } : c)) });
+    if (!proposed) return;
+    const changes = proposed.changes.map((c, i) => (i === index && c.after ? { ...c, after: { ...c.after, description } } : c));
+    patchProposed(entryId, { changes });
+    const preview = shownPreview();
+    if (preview?.entryId === entryId) patch({ preview: { ...preview, model: withItemChanges(preview.base, changes) } });
   },
   /** Draw the workflow as the proposal would make it, or stop. */
   preview: (entryId: number) => {
@@ -228,7 +257,9 @@ export const assistant = {
     const changed = new Set(proposed.changes.flatMap(({ collection, after }) => (after && collection === 'activities' ? [(after as { id: string }).id] : [])));
     // Somewhere the change can be seen: the open workflow, if it is there.
     const touched = model.workflows.filter((w) => w.activities.some((a) => changed.has(a.activity_ref)) || proposed.changes.some((c) => c.collection === 'workflows' && (c.after as { id: string } | null)?.id === w.id));
-    if (touched.length > 0 && !touched.some((w) => w.id === openWorkflow()?.id)) viewer.openWorkflow(touched[0].id);
+    // Otherwise a record type's own workflow before a page's list.
+    const best = touched.find((w) => model.recordTypes.some((t) => t.workflow_ref === w.id)) ?? touched[0];
+    if (best && !touched.some((w) => w.id === openWorkflow()?.id)) viewer.openWorkflow(best.id);
     patch({ preview: { entryId, base: sdmClient.model, model, changed } });
   },
   discard: (entryId: number) => {
@@ -239,30 +270,45 @@ export const assistant = {
     patch({ preview: null });
   },
   approve: (entryId: number) => save(entryId, 'approved'),
-  undo: (entryId: number) => save(entryId, 'undone'),
+  /** The first press says what it would break on a page, if anything. */
+  undo: async (entryId: number): Promise<void> => {
+    const proposed = proposedOf(entryId);
+    if (proposed?.state !== 'approved') return;
+    const undoBreaks = proposed.undoBreaks.length > 0 ? [] : pagesBroken(undoing(proposed.changes));
+    patchProposed(entryId, { undoBreaks });
+    if (undoBreaks.length === 0) await save(entryId, 'undone');
+  },
 };
+
+const undoing = (changes: ItemChange[]): ItemChange[] => changes.map((c) => ({ ...c, before: c.after, after: c.before }));
 
 async function save(entryId: number, to: 'approved' | 'undone'): Promise<void> {
   const proposed = proposedOf(entryId);
   if (!proposed || proposed.state !== (to === 'approved' ? 'open' : 'approved')) return;
   const { understood } = proposed.words;
-  const undoing = to === 'undone';
-  const changes = undoing ? proposed.changes.map((c) => ({ ...c, before: c.after, after: c.before })) : proposed.changes;
+  const isUndo = to === 'undone';
+  // A description may have been put back as it was.
+  const kept = proposed.changes.filter((c) => !sameContent(c.before, c.after));
+  if (kept.length === 0) { patchProposed(entryId, { error: 'There is nothing left to change.' }); return; }
+  const changes = isUndo ? undoing(kept) : kept;
+  const solutionId = currentSolutionId;
   patchProposed(entryId, { state: 'saving', error: null });
   try {
-    await sdmClient.changeModel(changes, undoing ? `Undone: ${understood}` : understood);
+    await sdmClient.changeModel(changes, isUndo ? `Undone: ${understood}` : understood);
   } catch (err) {
+    if (currentSolutionId !== solutionId) return;
     // Refused for good once someone else has changed an item: it can only be asked for again.
-    const refused = !undoing && isConflict(err);
+    const refused = !isUndo && isConflict(err);
     patchProposed(entryId, { state: refused ? 'refused' : proposed.state, error: `${messageOf(err)}${refused ? '. Ask for it again to have it made from the newer design.' : ''}` });
     if (refused) patch({ preview: null });
-    if (isConflict(err)) await refreshSolutionViews();
+    if (isConflict(err)) await catchUp();
     return;
   }
-  chat?.note(undoing ? `They undid the change "${understood}".` : `They approved the change "${understood}", and it is saved.`);
+  if (currentSolutionId !== solutionId) return; // saved, and another solution's chat is up
+  chat?.note(isUndo ? `They undid the change "${understood}".` : `They approved the change "${understood}", and it is saved.`);
   patchProposed(entryId, { state: to });
   patch({ preview: null });
-  await refreshSolutionViews();
+  await reload();
 }
 
 /** The proposal the viewer is to draw, if any. */
@@ -287,6 +333,7 @@ export function useAssistant(): AssistantState & { showing: boolean } {
   useEffect(() => {
     const update = () => {
       if (store.get().solutionId !== currentSolutionId) reset(false);
+      if (behind && onViewer()) void catchUp();
       setState(read());
     };
     update();

@@ -353,11 +353,15 @@ set up; `assistantChat()` starts an `AssistantChat`, whose
 proposal }`. `changeModel(changes, note)` checks (no note) or saves a proposal.
 
 - **It holds the chat and only adds to it.** The first message carries the whole
-  design (`about`); later ones carry what was saved since (`modelChanges`).
+  design (`about`, with the names of its document templates and every page, its list or
+  null); later ones carry what was saved since (`modelChanges`).
 - **A failed or stopped send leaves no trace**, so the same words can be sent again.
-- **A review in the wrong shape** goes back to be corrected, twice at most.
+- **A review or proposal in the wrong shape** goes back to be corrected, three times at
+  most; if it is still wrong, the error says what was.
 - **`check` looks at a proposal before it is shown**: what is wrong with it goes back to
-  be corrected; throwing gives up. `note(words)` is said with the next message, such as
+  be corrected; throwing gives up. It may answer `{ problem, goodEnough: true }`: that
+  proposal is kept, and shown if nothing better comes, but not after a CONFLICT or a
+  stop. A review given beside a refused proposal is kept. `note(words)` is said with the next message, such as
   that a proposal was approved.
 - **`assistant.*` calls are sent alone and streamed** (`splitLink` to an
   `httpBatchStreamLink` of one), so nothing else waits minutes behind one.

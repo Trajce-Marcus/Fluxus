@@ -21,6 +21,8 @@ export const css = `
   .as-entry > h3:first-child { margin-top: 0; }
   .as-issue { margin-bottom: 10px; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--color-border); border-radius: 6px; }
   .as-issue h4 { margin: 0 0 2px; font-size: 0.82rem; font-weight: 600; }
+  .as-issue-title { background: none; border: none; padding: 0; color: inherit; cursor: pointer; font-size: inherit; font-weight: inherit; line-height: inherit; text-align: left; }
+  .as-issue-title:hover { text-decoration: underline; }
   .as-where { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 6px; color: var(--color-text-muted); }
   .as-link { background: none; border: none; padding: 0; color: #4daafc; cursor: pointer; font-size: inherit; }
   .as-link:hover { text-decoration: underline; }

@@ -236,6 +236,15 @@ describe('expiry closes the door, and keeps the person', () => {
     expect((await listUsers(db))[0]).toMatchObject({ status: 'expired', authUserId: null });
   });
 
+  it('signing in for the first time does not end a suspension, and reinstating does', async () => {
+    await inviteUser(db, { email: 'user@example.com' });
+    await setUserStatus(db, { email: 'user@example.com', status: 'suspended' });
+    await bindAuthUser(db, { email: 'user@example.com', authUserId: 'auth-1' });
+    expect((await listUsers(db))[0]).toMatchObject({ status: 'suspended', authUserId: 'auth-1' });
+    await setUserStatus(db, { email: 'user@example.com', status: 'active' });
+    expect((await listUsers(db))[0].status).toBe('active');
+  });
+
   it('an expired person is no admin anywhere, even if a grant survived', async () => {
     // Belt and braces: expiry drops the grants, and the tier checks re-read the
     // pool row anyway, so a row written by any other path still grants nothing.

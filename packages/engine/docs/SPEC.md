@@ -1076,6 +1076,7 @@ ids of those gone; null when nothing is. The assistant's chat uses it to tell Cl
 what was saved since it was given the design. `itemChanges(model, changes)` sets proposed
 items against the model, as before and after, leaving out what is already so; and
 `withItemChanges(model, changes)` is the model with them made, for drawing.
+`sameContent(a, b)` is the comparison they use: the same whatever order the keys are in.
 
 ## The platform's apps (APPS_AND_INSTANCES Part 2, 2026-10-18)
 

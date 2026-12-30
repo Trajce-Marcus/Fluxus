@@ -13,6 +13,7 @@ import type { Db } from '../db/client';
 import { solAdmins, solutions } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type Grant } from './types';
 import { assertInPool } from './org-admins';
+import { isActiveUser } from './pool';
 
 export async function listSolAdmins(db: Db, solutionId: string): Promise<Grant[]> {
   const rows = await db.select({ email: solAdmins.email }).from(solAdmins).where(eq(solAdmins.solutionId, solutionId));
@@ -46,11 +47,14 @@ export async function removeSolAdmin(db: Db, input: { solutionId: string; email:
     .where(and(eq(solAdmins.solutionId, input.solutionId), eq(solAdmins.email, normaliseEmail(input.email))));
 }
 
+/** Suspension is re-checked against the solution's organisation, as in `isOpAdmin`. */
 export async function isSolAdmin(db: Db, input: { solutionId: string; email: string }): Promise<boolean> {
+  const email = normaliseEmail(input.email);
   const [row] = await db
-    .select({ email: solAdmins.email })
+    .select({ orgId: solutions.orgId })
     .from(solAdmins)
-    .where(and(eq(solAdmins.solutionId, input.solutionId), eq(solAdmins.email, normaliseEmail(input.email))))
+    .innerJoin(solutions, eq(solutions.id, solAdmins.solutionId))
+    .where(and(eq(solAdmins.solutionId, input.solutionId), eq(solAdmins.email, email)))
     .limit(1);
-  return !!row;
+  return row !== undefined && isActiveUser(db, { email, orgId: row.orgId });
 }

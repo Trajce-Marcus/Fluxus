@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AssistantReview } from '@fluxus/client';
 import { useViewer, viewer } from '../workflow-viewer/store';
 import { Proposal, ProposalWords } from './Proposal';
-import { assistant, openWorkflow, shownModel, shownPreview, useAssistant, type ChatEntry } from './store';
+import { assistant, isSaving, openWorkflow, shownModel, shownPreview, useAssistant, type ChatEntry } from './store';
 import { Words } from './Words';
 
 /** Select an activity in the viewer, in the open workflow if that lists it. */
@@ -22,16 +22,18 @@ interface ReviewActions { discuss: (title: string) => void; busy: boolean; descr
 
 /** `actions` is absent while it is still being written. */
 function Review({ review, actions }: { review: AssistantReview; actions?: ReviewActions }) {
-  const { activities } = shownModel();
+  const { activities, workflows } = shownModel();
   return (
     <>
       <h3>How it works</h3>
       <p><Words text={review.how_it_works} /></p>
-      {actions && <button className="panel-btn" onClick={actions.describe}>Use as the description</button>}
+      {actions && workflows.some((w) => w.id === review.workflow_id) && <button className="panel-btn" onClick={actions.describe}>Use as the description</button>}
       {(actions || review.issues.length > 0) && <h3>{review.issues.length === 0 ? 'No issues found' : actions ? `Issues (${review.issues.length})` : 'Issues'}</h3>}
-      {review.issues.map((issue, i) => (
+      {review.issues.map((issue, i) => {
+        const main = issue.activity_ids.find((id) => activities.some((a) => a.id === id));
+        return (
         <section key={i} className="as-issue">
-          <h4><Words text={issue.title} /></h4>
+          <h4>{main ? <button className="as-issue-title" onClick={() => goTo(main)}><Words text={issue.title} /></button> : <Words text={issue.title} />}</h4>
           <div className="as-where">
             {issue.activity_ids.map((id) => {
               const activity = activities.find((a) => a.id === id);
@@ -50,7 +52,8 @@ function Review({ review, actions }: { review: AssistantReview; actions?: Review
             </div>
           )}
         </section>
-      ))}
+        );
+      })}
       {review.questions.length > 0 && <h3>Questions</h3>}
       {review.questions.map((q, i) => <p key={i}><Words text={q} /></p>)}
     </>
@@ -101,7 +104,8 @@ export function AssistantPanel() {
     void assistant.send(draft);
   };
   const discuss = (title: string) => {
-    assistant.type(`About "${title.replace(/`/g, '')}": `);
+    const about = `About "${title.replace(/`/g, '')}": `;
+    assistant.type(draft.trim() ? `${draft.trimEnd()}\n${about}` : about);
     box.current?.focus();
   };
 
@@ -109,7 +113,7 @@ export function AssistantPanel() {
     <aside className="assistant">
       <div className="as-head">
         <span className="as-title">Assistant</span>
-        {entries.length > 0 && <button className="panel-btn" onClick={assistant.newChat}>New chat</button>}
+        {entries.length > 0 && <button className="panel-btn" disabled={isSaving(entries)} onClick={assistant.newChat}>New chat</button>}
         <button className="panel-btn" onClick={assistant.toggle}>Close</button>
       </div>
       {ready === false ? (

@@ -10,8 +10,10 @@ import type { AssistantAnswer, AssistantEvent, AssistantProposal } from '@fluxus
 /** What it is told about the solution. */
 export interface AssistantAbout {
   model: SolutionModel;
-  /** Each page and the workflow that is its list. */
-  pages: { pageId: string; workflowId: string }[];
+  /** Every page, and the workflow that is its list, if it has one. */
+  pages: { pageId: string; workflowId: string | null }[];
+  /** The document templates by name; null when they could not be read. */
+  templates: { id: string; name: string }[] | null;
   /** The chosen operation's apps; null when none is chosen or they could not be read. */
   operation: { name: string; apps: { name: string; pageId: string; roleIds: string[] }[] } | null;
 }
@@ -25,8 +27,10 @@ export interface AssistantSendOptions {
   signal?: AbortSignal;
   onProgress?: (progress: AssistantProgress) => void;
   /** Look at a proposal before it is shown: what is wrong with it, for the
-   *  assistant to correct, or null. It throws to give up. */
-  check?: (proposal: AssistantProposal) => Promise<string | null>;
+   *  assistant to correct, or null. It throws to give up. One that is
+   *  `goodEnough` is shown after all if nothing better comes of asking again,
+   *  unless a CONFLICT says the design has moved on from it. */
+  check?: (proposal: AssistantProposal) => Promise<string | null | { problem: string; goodEnough: true }>;
 }
 
 type Block = { type: string; [key: string]: unknown };
@@ -34,10 +38,10 @@ type Message = { role: 'user' | 'assistant'; content: Block[] };
 type Ask = (input: { version?: string; messages: Message[] }, signal?: AbortSignal) => Promise<AsyncIterable<AssistantEvent>>;
 
 /** How often it may correct what came in the wrong shape. */
-const CORRECTIONS = 2;
+const CORRECTIONS = 3;
 
 const text = (value: string): Block => ({ type: 'text', text: value });
-const designOf = (about: AssistantAbout) => JSON.stringify({ pages: about.pages, operation: about.operation });
+const designOf = (about: AssistantAbout) => JSON.stringify({ pages: about.pages, documentTemplates: about.templates, operation: about.operation });
 
 export class AssistantChat {
   private messages: Message[] = [];
@@ -63,43 +67,66 @@ export class AssistantChat {
     }];
     const noted = this.notes.length;
     let left = CORRECTIONS;
-    for (;;) {
-      let answer: AssistantAnswer | undefined;
-      for await (const event of await this.ask({ version, messages }, signal)) {
-        if (event.type === 'answer') answer = event.answer;
-        else onProgress?.(event);
-      }
-      signal?.throwIfAborted();
-      if (!answer) throw new Error('The connection was lost before the answer came. Try again.');
-      version = answer.version;
-      messages.push({ role: 'assistant', content: answer.content as Block[] });
-      toolResults = answer.toolResults as Block[];
-      if (!answer.again) {
-        const { proposal } = answer;
-        const problem = proposal && check ? await check(proposal) : null;
+    // The turn becomes part of the chat only once there is something to show.
+    const keep = (turn: AssistantTurn, said = messages, owed = toolResults): AssistantTurn => {
+      this.notes.splice(0, noted);
+      Object.assign(this, { messages: said, version, toolResults: owed, told: { model: about.model, design: designOf(about) } });
+      return turn;
+    };
+    /** One given beside a proposal that went back is still shown. */
+    let review: AssistantTurn['review'] = null;
+    /** A proposal that would do, held while a better one is asked for. */
+    let held: { turn: AssistantTurn; said: Message[]; owed: Block[] } | null = null;
+    try {
+      for (;;) {
+        let answer: AssistantAnswer | undefined;
+        for await (const event of await this.ask({ version, messages }, signal)) {
+          if (event.type === 'answer') answer = event.answer;
+          else onProgress?.(event);
+        }
         signal?.throwIfAborted();
-        if (problem !== null) {
+        if (!answer) throw new Error('The connection was lost before the answer came. Try again.');
+        version = answer.version;
+        messages.push({ role: 'assistant', content: answer.content as Block[] });
+        toolResults = answer.toolResults as Block[];
+        if (answer.problem !== null) {
+          if (left-- === 0) throw new Error(`The assistant could not give an answer that can be shown. ${answer.problem}`);
+          messages.push({ role: 'user', content: toolResults });
+          continue;
+        }
+        const { proposal } = answer;
+        review = answer.review ?? review;
+        const turn = { text: answer.text, review, proposal };
+        const wrong = proposal && check ? await check(proposal) : null;
+        signal?.throwIfAborted();
+        if (wrong !== null) {
+          if (typeof wrong !== 'string') held = { turn, said: [...messages], owed: toolResults };
+          const problem = typeof wrong === 'string' ? wrong : wrong.problem;
           toolResults = toolResults.map((r) => (r.tool_use_id === proposal?.call ? { ...r, is_error: true, content: problem } : r));
           messages.push({ role: 'user', content: toolResults });
           continue;
         }
-        this.notes.splice(0, noted);
-        Object.assign(this, { messages, version, toolResults, told: { model: about.model, design: designOf(about) } });
-        return { text: answer.text, review: answer.review, proposal };
+        keep(turn);
+        if (proposal || !held) return turn;
+        // It answered in words instead, so what it had is shown with them.
+        this.note('Your last proposal was shown to the person after all, with the problems it adds.');
+        return { ...turn, proposal: held.turn.proposal };
       }
-      if (left-- === 0) throw new Error('The answer came back unreadable. Try again.');
-      messages.push({ role: 'user', content: toolResults });
+    } catch (err) {
+      const outOfDate = (err as { data?: { code?: string } | null }).data?.code === 'CONFLICT';
+      if (!held || signal?.aborted || outOfDate) throw err;
+      return keep(held.turn, held.said, held.owed);
     }
   }
 
   /** The whole design at first, then only what differs from what it was told. */
   private news(about: AssistantAbout): Block[] {
     const design = designOf(about);
-    if (!this.told) return [text(`The solution's design:\n${JSON.stringify(about.model)}`), text(`Its pages' lists, and the chosen operation's apps:\n${design}`)];
+    if (!this.told) return [text(`The solution's design:\n${JSON.stringify(about.model)}`), text(`Its pages and their lists, its document templates, and the chosen operation's apps:\n${design}`)];
     const changes = modelChanges(this.told.model, about.model);
     return [
       ...(changes ? [text(`Saved since you were given the design. These items replace the ones you have, and those under "delete" are gone:\n${JSON.stringify(changes)}`)] : []),
-      ...(design !== this.told.design ? [text(`The pages' lists and the chosen operation's apps are now:\n${design}`)] : []),
+      ...(design !== this.told.design ? [text(`The pages and their lists, the document templates and the chosen operation's apps are now:\n${design}`)] : []),
     ];
   }
 }

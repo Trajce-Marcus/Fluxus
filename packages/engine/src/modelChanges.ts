@@ -63,13 +63,16 @@ export function itemChanges(model: SolutionModel, changes: ModelChanges): ItemCh
     return [
       ...((changes.put[collection] ?? []) as object[]).map((after) => ({ collection, before: now.get(idOf(after)) ?? null, after })),
       ...(changes.delete[collection] ?? []).flatMap((id) => (now.has(id) ? [{ collection, before: now.get(id)!, after: null }] : [])),
-    ].filter(({ before, after }) => sorted(before) !== sorted(after));
+    ].filter(({ before, after }) => !sameContent(before, after));
   });
 }
 
 /** The database keeps an item's parts in its own order, so order says nothing. */
 const sorted = (item: unknown): string => JSON.stringify(item, (_key, value: unknown) => (value && typeof value === 'object' && !Array.isArray(value)
   ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
+
+/** Whether two items, or two parts of one, say the same. */
+export const sameContent = (a: unknown, b: unknown): boolean => sorted(a) === sorted(b);
 
 /** The model with the changes made: a copy, the rest shared. */
 export function withItemChanges(model: SolutionModel, changes: ItemChange[]): SolutionModel {

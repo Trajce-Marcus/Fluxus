@@ -59,6 +59,7 @@ export function WorkflowViewer() {
         ))}
         {shownGroups.length === 0 && <div className="panel-empty">{entries.length === 0 ? 'No workflows yet.' : 'Nothing matches.'}</div>}
       </InnerPanel>
+      {!open && <div className="wv-main"><div className="wv-none"><AssistantButton /></div></div>}
       {open && (
         <Open key={open.workflow.id} preview={preview} name={open.name} workflow={open.workflow} model={model} reading={reading}
           operationId={operationId} appsKnown={appsKnown} loading={loading} error={error} names={new Map(entries.map((e) => [e.workflow.id, e.name]))} />

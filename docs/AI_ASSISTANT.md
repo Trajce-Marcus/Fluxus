@@ -2,8 +2,8 @@
 
 **Written 2026-12-30, agreed by the user 2026-12-31, cold-reviewed the same day**
 and corrected. Built the same day: the date fix (§6), reviewing and chat
-(part 1), and proposing changes (part 2). Part 2 has not been used in a browser or
-cold-tested yet (§8).
+(part 1), and proposing changes (part 2). Cold-tested and corrected the same day (§8).
+Part 2 has not been used in a browser yet.
 
 **This is a trial version, most likely thrown away** (the user, 2026-12-31). It is
 for finding out how close the assistant gets to being useful, so it is kept small:
@@ -46,8 +46,9 @@ through the real save check.
   stops waiting: the call still finishes, is charged and is counted.
 - **The answer shows as it comes** (the user, 2026-12-31, after waiting over a minute
   on a first review): first a short title of what it is thinking about, then the
-  answer as it is written. It can't be acted on until it is finished. A review takes
-  about a minute, a change one to three.
+  answer as it is written. A plain answer comes word by word; a review or a proposal
+  comes a part at a time, each when it is finished. It can't be acted on until it is
+  all there. A review takes about a minute, a change one to three.
 - The chat belongs to the solution, not to one workflow. It survives a save and
   moving between screens. It is gone on reload, on **New chat**, or when another
   solution is opened. It is stored nowhere on our side.
@@ -55,7 +56,8 @@ through the real save check.
 ### A review
 
 *How it works*, then the issues, then its questions, worded as in the trial.
-Clicking an issue selects its activity in the viewer. Each issue has three
+Clicking an issue's title selects its main activity in the viewer, and each activity it
+names is a link. Each issue has three
 buttons:
 
 - **Fix it**: it proposes a change (§3).
@@ -64,7 +66,8 @@ buttons:
 - **Discuss**: carries on in the chat about that issue.
 
 **Use as the description**, under *How it works*, offers that text as the workflow's
-description, through the same steps as any change (§3) but without a call to Claude.
+description, to be approved like any change (§3) but without a call to Claude. The review
+says which workflow it is about, so it is that one's, whichever is open.
 The description is where a review starts, and is taken as what is *meant*, while *How
 it works* is what the workflow does now. So the offer says to fix what is wrong first.
 
@@ -75,19 +78,24 @@ it works* is what the workflow does now. So the offer says to fix what is wrong 
    would warn about them.
 2. The server checks the change without saving it, exactly as a save would. Any
    error goes back to the assistant, which corrects it, up to three times. After
-   that it says it couldn't, and why.
+   that it says it couldn't, and why. An answer in the wrong shape is treated the same,
+   counted on its own.
 3. The viewer's own checks (WORKFLOW_VIEWER §4.7) run on the result, and so does
    the check the Pages screen already runs over every draft page. The save check
    doesn't look inside pages, so without this an approved change could break one
    unnoticed. Any problem the change adds goes back to the assistant once. If it is
    still there, the person sees it with the proposal, pages by name, and may approve
-   anyway: often the page is what gets changed next.
+   anyway: often the page is what gets changed next. If asking again brings nothing
+   better, or fails, they see the proposal it had, with its problems, unless the design
+   has moved on from it. A fault that was already there is not one the change adds, even
+   if the activity or record type is renamed.
 4. The person sees *What I understood*, *I assumed*, *What changes* and *Worth
    knowing*. Each changed item opens to show before and after. **A description it
    changes can be edited there** before approving (the user, 2026-12-31), and it is told
    to keep descriptions true whenever a change makes one wrong. **Show in the
    viewer** draws the workflow as it would be, with the changed activities marked
-   and a line across the top saying it is not saved.
+   and a line across the top saying it is not saved. If the open workflow is not among
+   those changed, a record type's workflow opens before a page's list.
 5. **Approve** saves everything or nothing. **Discard** drops it. Typing carries
    on the discussion, and a new proposal replaces the old one.
 
@@ -95,13 +103,16 @@ it works* is what the workflow does now. So the offer says to fix what is wrong 
 save is today. The button says so.
 
 **If someone else changed the same item meanwhile**, Approve is refused, naming
-the item. The assistant can then propose again from the newer one. Changes to
+the item. That goes for anything saved since the assistant was given the design, so a
+proposal made from an older design is refused when it arrives, not only at Approve.
+The assistant can then propose again from the newer one. Changes to
 other items don't matter: the whole model is checked again as it saves.
 
 **Going back:**
 - **Undo**, on the approved change in the chat, puts back exactly the items it
   changed. It is checked like any change, and refused if one was edited since, or if
-  it would remove a record type that has records by now. The panel says which.
+  it would remove a record type that has records by now. The panel says which. If it
+  would break a page, the panel names the page first, and **Undo anyway** goes ahead.
 - **The version history** the Console already has. Approving publishes a version
   with the change's summary as its note. If there were unpublished edits, they
   are published first as their own version. All of it is one transaction with the
@@ -112,8 +123,9 @@ Neither one changes records already made.
 
 ## 4. What it sees
 
-- The solution's whole model, except the contents of document templates.
-- The names of its pages, each page's workflow, and for the chosen operation its
+- The solution's whole model, except its document templates, of which it sees the ids and
+  names.
+- The names of all its pages, each page's workflow if it has one, and for the chosen operation its
   apps and their roles. **Not what is on a page**, only the problems the page check
   finds (§3). When it can tell that a page needs changing too, it says so under
   *Worth knowing*.
@@ -125,7 +137,7 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
 ## 5. Who, the key and the cost
 
 - **Who:** solution admins, the same people who can save the model. The server
-  checks this on every call.
+  checks this on every call. Someone suspended is not one until reinstated.
 - **The key** is ours, and stays on the server. Without one the panel says the
   assistant isn't set up.
 - **Limits:** US$5 a day for everyone together (`ASSISTANT_DAILY_LIMIT_USD`), a day
@@ -201,7 +213,13 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
    a timer is not configuration and offered a button instead. Two people changing one
    item, a refused save, a change that breaks a page and undo were run through the
    Console's own code against a server in memory, with a stand-in for Claude.
-3. Cold test against this spec, then the page builder with its own four things.
+3. **Cold test against this spec: done 2026-12-31**, with canned replies, a database in
+   memory and the made-up library. 16 findings; 14 fixed the same day and written in
+   above. A final cold review of the code followed, also the same day; the Console's part
+   now has tests of its own (`packages/console/test/`). The one about answers arriving a part at a time was settled by correcting this
+   spec (§2). A date looked for in a list is found only when the server runs in UTC,
+   which is left to the work on the operation's time zone.
+4. The page builder with its own four things.
 
 **Not in this version:** trying a change before proposing it (waits for test
 operations, [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md)), changing pages, keeping chats,

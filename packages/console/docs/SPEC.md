@@ -138,19 +138,27 @@ Workflow viewer** after Workflows, so solution admins only. Read-only. Full spec
 - **It is mounted in `Shell.tsx` outside the part keyed by `scopeVersion`**, so a
   model save does not cut off an answer. Leaving the viewer hides it and keeps the
   chat; opening another solution clears it.
-- **`store.ts` holds the chat** and gathers what is sent: the model, the pages'
-  lists, the chosen operation's apps, and what is open in the viewer.
+- **`store.ts` holds the chat** and gathers what is sent: the model, every page and its
+  list, the names of the document templates, the chosen operation's apps, and what is
+  open in the viewer. The next send waits for a save's reload, and **New chat** is off
+  while something is being saved.
+- **The button shows with no workflows too**, to ask for the first one.
 - **While it shows, the left menu and the workflows list fold away.** **Menu** and
   **Workflows**, beside the button, bring them back.
-- **An issue's activities are links** that select them in the viewer.
+- **An issue's title and its activities are links** that select them in the viewer.
 - **`checkProposal.ts` checks a proposal before it is shown**: the server's save check
   (corrected up to three times), then the viewer's checks and the page check over every
   draft page, both on the model as it would be. Problems it adds go back once; any left
-  are shown with it.
+  are shown with it. A proposal is set against the model **the assistant was given**, not
+  the one saved since, so a save made meanwhile is a clash and is never undone silently.
 - **`Proposal.tsx`** shows it, item by item, before and after, with descriptions
-  editable. **Approve** saves and rebuilds the screens; **Undo** saves the reverse.
+  editable. **Approve** saves and rebuilds the screens; **Undo** saves the reverse,
+  after warning of any page it would break (**Undo anyway**).
 - **Show in the viewer** puts a changed copy of the model in the store (`usePreview`),
   which the viewer draws instead of the saved one. It lapses when the model is saved.
+- **Its tests are the Console's first**: `npm test --workspace=@fluxus/console`
+  (`test/`), the store and the checks against an in-memory server, with a stand-in for
+  Claude. The screens themselves are not tested.
 
 ## DSL Editor (BUILT 2026-09-21)
 

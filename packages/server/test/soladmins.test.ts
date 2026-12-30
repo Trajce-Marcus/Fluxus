@@ -21,7 +21,7 @@
 // Callers here carry emails, and a caller with none can never match a row.
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { appointOrgAdmin, appointSolAdmin, ensureOperation, ensureOrg, ensureSolution, inviteUser, putModel } from '../src/host';
+import { appointOrgAdmin, appointSolAdmin, createSolution, ensureOperation, ensureOrg, ensureSolution, expireUser, inviteUser, putModel, setUserStatus } from '../src/host';
 import { createDb, type Db } from '../src/db/client';
 import { appRouter } from '../src/router';
 import { createDbRolesResolver } from '../src/auth';
@@ -120,5 +120,33 @@ describe('sol-admin enforcement', () => {
 
   it('the env stub (no auth) keeps the design plane open', async () => {
     await expect(stub().model.putAttribute({ solutionId: SOL, def: config.attributes[0] })).resolves.toEqual({ ok: true });
+  });
+});
+
+describe('a suspended solution admin', () => {
+  it('builds nothing until reinstated, and keeps the appointment', async () => {
+    const put = () => as(builder).model.putAttribute({ solutionId: SOL, def: config.attributes[0] });
+    await appointSolAdmin(db, { solutionId: SOL, email: 'builder@example.com' });
+    await setUserStatus(db, { email: 'builder@example.com', status: 'suspended' });
+    await expect(put()).rejects.toThrow(denied);
+    await expect(as(builder).assistant.ready({ solutionId: SOL })).rejects.toThrow(denied);
+    await setUserStatus(db, { email: 'builder@example.com', status: 'active' });
+    await expect(put()).resolves.toEqual({ ok: true });
+  });
+
+  it('is judged in the solution’s own organisation, and so is being expired', async () => {
+    const there = { orgId: 'other', email: 'builder@example.com' };
+    await ensureOrg(db, 'other', 'Other');
+    await createSolution(db, { id: 'other/impl', name: 'Theirs', orgId: 'other' });
+    await inviteUser(db, there);
+    await appointSolAdmin(db, { ...there, solutionId: 'other/impl' });
+    const ready = (solutionId: string) => as(builder).assistant.ready({ solutionId });
+    await setUserStatus(db, { ...there, status: 'suspended' });
+    await expect(ready('other/impl')).rejects.toThrow(denied);
+    await expect(ready(SOL)).resolves.toBeDefined();
+    await setUserStatus(db, { ...there, status: 'active' });
+    await expireUser(db, { email: 'builder@example.com' }); // in the default organisation
+    await expect(ready(SOL)).rejects.toThrow(denied);
+    await expect(ready('other/impl')).resolves.toBeDefined();
   });
 });

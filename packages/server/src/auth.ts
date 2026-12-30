@@ -16,7 +16,8 @@ import { and, eq } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { DEMO_USER, type ContextUser } from '@fluxus/engine';
 import type { Db } from './db/client';
-import { solAdmins, userRoles } from './db/schema';
+import { userRoles } from './db/schema';
+import { isSolAdmin } from './users';
 
 export type AuthUser = ContextUser;
 
@@ -54,7 +55,7 @@ export const stubRolesResolver: RolesResolver = {
  * The live resolver. `runtimeRoles` reads `user_roles` (RBAC stage 1) —
  * populates `context.user.roles`, drives record-type + activity enforcement.
  *
- * `isSolAdmin` reads `sol_admins` (RBAC stage 2 / M5). **Strict, not dormant**
+ * `isSolAdmin` reads `sol_admins` (RBAC stage 2 / M5), and refuses someone suspended. **Strict, not dormant**
  * (ruled 2026-08-02, replacing the dormant-until-declared adoption posture): you
  * build a solution only if you are appointed to it, exactly as with an
  * operation. One rule covers both — "you belong to a thing, or you do not" —
@@ -76,16 +77,8 @@ export function createDbRolesResolver(db: Db): RolesResolver {
         .where(and(eq(userRoles.operationId, operationId), eq(userRoles.email, key)));
       return rows[0]?.roleIds ?? [];
     },
-    isSolAdmin: async (email, solutionId) => {
-      const key = email?.trim().toLowerCase();
-      if (!key) return false; // no email ⇒ no row can match
-      const [row] = await db
-        .select({ email: solAdmins.email })
-        .from(solAdmins)
-        .where(and(eq(solAdmins.solutionId, solutionId), eq(solAdmins.email, key)))
-        .limit(1);
-      return !!row;
-    },
+    // No email ⇒ no row can match.
+    isSolAdmin: async (email, solutionId) => (email?.trim() ? isSolAdmin(db, { solutionId, email }) : false),
   };
 }
 

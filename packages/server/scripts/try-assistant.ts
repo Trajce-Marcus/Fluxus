@@ -56,7 +56,7 @@ for (const words of args.length > 0 ? args : ['Review the Loans workflow.']) {
   const at = () => `${((Date.now() - began) / 1000).toFixed(1)} s`;
   let written = false;
   console.log(`\n> ${words}\n`);
-  const turn = await chat.send(words, { model, pages, operation: { name: 'City Library', apps: operationApps } }, 'the workflow "Loans" (wf_loans); operation "City Library"', {
+  const turn = await chat.send(words, { model, pages, templates: [], operation: { name: 'City Library', apps: operationApps } }, 'the workflow "Loans" (wf_loans); operation "City Library"', {
     onProgress: (p) => {
       if (p.type === 'doing') console.error(at(), p.doing);
       else if (!written) { written = true; console.error(at(), 'the answer begins'); }

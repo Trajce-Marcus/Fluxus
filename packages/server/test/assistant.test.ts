@@ -43,6 +43,7 @@ async function ask(over: Partial<AppContext> = {}, version?: string) {
   return last.answer;
 }
 const review = {
+  workflow_id: 'wf_loans',
   how_it_works: 'Members borrow items.',
   issues: [{ title: 'Nobody can renew', activity_ids: ['act_renew_loans'], status: null, what_happens: 'a', why: 'b', suggested_change: 'c' }],
   questions: [],
@@ -59,7 +60,7 @@ beforeEach(() => { asked = []; progress = []; reply = { content: [{ type: 'text'
 describe('asking', () => {
   it('answers, with the turn to send back next time', async () => {
     expect(await ask()).toEqual({
-      version: INSTRUCTIONS_VERSION, content: [{ type: 'text', text: 'Twice.' }], text: 'Twice.', review: null, proposal: null, toolResults: [], again: false,
+      version: INSTRUCTIONS_VERSION, content: [{ type: 'text', text: 'Twice.' }], text: 'Twice.', review: null, proposal: null, toolResults: [], problem: null,
     });
     expect(asked).toEqual([messages]);
   });
@@ -88,13 +89,13 @@ describe('asking', () => {
 describe('the answer', () => {
   it('gives a review, and what the next message answers it with', async () => {
     reply = gives(review);
-    expect(await ask()).toMatchObject({ review, again: false, toolResults: [{ type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' }] });
+    expect(await ask()).toMatchObject({ review, problem: null, toolResults: [{ type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' }] });
   });
 
   it('asks again for a review in the wrong shape, saying what is wrong', async () => {
     reply = gives({ ...review, issues: [{ title: 'x' }] });
     const answer = await ask();
-    expect(answer).toMatchObject({ review: null, again: true, toolResults: [{ is_error: true, tool_use_id: 't1' }] });
+    expect(answer).toMatchObject({ review: null, problem: expect.stringContaining('issues.0.why'), toolResults: [{ is_error: true, tool_use_id: 't1' }] });
     expect(JSON.stringify(answer.toolResults)).toContain('issues.0.why');
   });
 
@@ -108,27 +109,37 @@ describe('the answer', () => {
   });
 
   it('proposes a change, in the right shape or not at all', async () => {
-    const proposal = { understood: 'u', assumed: [], what_changes: ['w'], worth_knowing: [], put: { activities: [{ id: 'act_a', name: 'A' }], attributes: [{ key: 'k' }] } };
+    const proposal = { understood: 'u', assumed: [], what_changes: ['w'], worth_knowing: [], put: { activities: [{ id: 'act_a', name: 'A', attributes: [] }], attributes: [{ key: 'k' }] } };
     const proposes = (over: object) => ({ ...gives({ ...proposal, ...over }), content: [{ type: 'tool_use', id: 't1', name: 'propose_change', input: { ...proposal, ...over } }] }) as unknown as AssistantReply;
     reply = proposes({});
-    expect(await ask()).toMatchObject({ again: false, proposal: { call: 't1', ...proposal, delete: {} }, toolResults: [{ tool_use_id: 't1', content: expect.stringContaining('Nothing is saved') }] });
+    expect(await ask()).toMatchObject({ problem: null, proposal: { call: 't1', ...proposal, delete: {} }, toolResults: [{ tool_use_id: 't1', content: expect.stringContaining('Nothing is saved') }] });
     for (const [over, why] of [
       [{ delete: { roles: ['role_a'] } }, 'roles'], [{ delete: { recordTypes: ['rt_a'] } }, 'recordTypes'],
       [{ put: { activities: [{ name: 'A' }] } }, 'needs its id'], [{ delete: { activities: ['act_a'] } }, 'more than once: act_a'], [{ what_changes: undefined }, 'what_changes'],
+      [{ put: { activities: [{ id: 'act_a' }] } }, 'needs its attributes'], [{ put: { workflows: [{ id: 'wf_a', activities: ['act_a'] }] } }, 'needs its activities'],
+      [{ put: { recordTypes: [{ id: 'rt_a', workflow_ref: 'wf_a' }] } }, 'needs its custom_fields'], [{ put: { roles: [{ id: 'role_a', name: 'A\u0000' }] } }, 'NUL'],
     ] as const) {
       reply = proposes(over);
       const answer = await ask();
-      expect(answer).toMatchObject({ again: true, proposal: null, toolResults: [{ is_error: true }] });
+      expect(answer).toMatchObject({ problem: expect.stringContaining(why), proposal: null, toolResults: [{ is_error: true }] });
       expect(JSON.stringify(answer.toolResults)).toContain(why);
     }
   });
 
+  it('shows neither of two proposals given at once, and says so of both', async () => {
+    const input = { understood: 'u', assumed: [], what_changes: ['w'], worth_knowing: [], put: { attributes: [{ key: 'k' }] } };
+    reply = { stop_reason: 'tool_use', content: ['t1', 't2'].map((id) => ({ type: 'tool_use', id, name: 'propose_change', input })) } as unknown as AssistantReply;
+    expect(await ask()).toMatchObject({ proposal: null, problem: 'Propose one change at a time', toolResults: [
+      { tool_use_id: 't1', is_error: true, content: expect.stringContaining('Not shown') }, { tool_use_id: 't2', is_error: true },
+    ] });
+  });
+
   it('is shown as it is written', async () => {
-    progress = [{ doing: 'Following a loan' }, { tool: 'give_review', input: { how_it_works: 'Members bor', issues: [{ title: 'Nobody can renew', why: 'be' }, {}] } }];
+    progress = [{ doing: 'Following a loan' }, { tool: 'give_review', input: { workflow_id: 'wf_loans', how_it_works: 'Members bor', issues: [{ title: 'Nobody can renew', why: 'be' }, {}] } }];
     reply = gives(review);
     expect((await hear()).slice(0, 2)).toEqual([
       { type: 'doing', doing: 'Following a loan' },
-      { type: 'so_far', text: '', proposal: null, review: { how_it_works: 'Members bor', questions: [], issues: [{ title: 'Nobody can renew', activity_ids: [], status: null, what_happens: '', why: 'be', suggested_change: '' }] } },
+      { type: 'so_far', text: '', proposal: null, review: { workflow_id: 'wf_loans', how_it_works: 'Members bor', questions: [], issues: [{ title: 'Nobody can renew', activity_ids: [], status: null, what_happens: '', why: 'be', suggested_change: '' }] } },
     ]);
   });
 
@@ -170,6 +181,16 @@ describe('the daily limit', () => {
   it('counts its own calls', async () => {
     reply = { ...reply, usage: { ...usage, output_tokens: ASSISTANT_DAILY_LIMIT_USD * 50_000 } as AssistantReply['usage'] };
     await ask();
+    await expect(ask()).rejects.toThrow('today’s limit');
+  });
+
+  it('starts a day at midnight in Melbourne', async () => {
+    const clock = (at: Date) => at.toLocaleString('sv-SE', { timeZone: 'Australia/Melbourne' });
+    const day = clock(new Date()).slice(0, 10);
+    const midnight = ['+10:00', '+11:00'].map((offset) => new Date(`${day}T00:00:00${offset}`)).find((at) => clock(at) === `${day} 00:00:00`)!;
+    await spent(100, { startedAt: new Date(midnight.getTime() - 1000) });
+    expect((await ask()).text).toBe('Twice.');
+    await spent(100, { startedAt: midnight });
     await expect(ask()).rejects.toThrow('today’s limit');
   });
 

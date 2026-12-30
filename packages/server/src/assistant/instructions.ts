@@ -12,7 +12,7 @@ const helping = `# Helping with a workflow
 
 You are the assistant in the Fluxus Console, on its Workflow viewer. The person you are helping sets up how their business works. They know the business and may not read code. You review what they have set up, answer questions about it, and propose changes.
 
-You see one solution's design: its record types, attributes, activities, workflows, functions and roles, the pages' lists, and one operation's apps when one is chosen. Each message says what is open on their screen. You never see records, people, files, activity history or what is on a page. If the answer depends on one of those, say so. Work only from the guide and the design.
+You see one solution's design: its record types, attributes, activities, workflows, functions and roles, its pages and their lists, the names of its document templates, and one operation's apps when one is chosen. Each message says what is open on their screen. You never see records, people, files, activity history or what is on a page. If the answer depends on one of those, say so. Work only from the guide and the design.
 
 You cannot save anything. You propose, they see your proposal, and only their approval saves it. If a request needs something nobody can set up by hand in the Console, such as a new kind of screen, a timer or a new service, say so plainly.
 
@@ -64,6 +64,7 @@ They may change a description before they approve. What was really saved comes w
 export const instructions = `${helping}\n\n${guide}`;
 
 const reviewSchema = z.object({
+  workflow_id: z.string().min(1),
   how_it_works: z.string().min(1),
   issues: z.array(z.object({
     title: z.string().min(1),
@@ -95,13 +96,24 @@ const PUT = ['recordTypes', 'attributes', 'activities', 'workflows', 'functions'
  *  operations' apps may use (AI_ASSISTANT §3). */
 const DELETE = ['attributes', 'activities', 'workflows', 'functions'] as const;
 const each = <K extends string, T>(keys: readonly K[], value: T) => Object.fromEntries(keys.map((key) => [key, value])) as Record<K, T>;
-const item = (key: 'id' | 'key') => z.record(z.unknown()).refine((it) => typeof it[key] === 'string' && it[key] !== '', `the item needs its ${key}`);
+const item = (key: 'id' | 'key') => z.record(z.unknown())
+  .refine((it) => typeof it[key] === 'string' && it[key] !== '', `the item needs its ${key}`)
+  .refine((it) => !JSON.stringify(it).includes('\\u0000'), 'text cannot hold a NUL character');
+/** An item whose `part` is a list of objects. The save check reads these before
+ *  it judges anything, so without them it could only fail. */
+const withList = (part: string) => item('id').refine((it) => Array.isArray(it[part]) && (it[part] as unknown[]).every((e) => typeof e === 'object' && e !== null && !Array.isArray(e)), `the item needs its ${part}, a list of objects (empty for none)`);
 const proposalSchema = z.object({
   understood: z.string().min(1),
   assumed: z.array(z.string()),
   what_changes: z.array(z.string()).min(1),
   worth_knowing: z.array(z.string()),
-  put: z.object({ ...each(PUT, z.array(item('id')).optional()), attributes: z.array(item('key')).optional() }).strict().default({}),
+  put: z.object({
+    ...each(PUT, z.array(item('id')).optional()),
+    attributes: z.array(item('key')).optional(),
+    recordTypes: z.array(withList('custom_fields')).optional(),
+    activities: z.array(withList('attributes')).optional(),
+    workflows: z.array(withList('activities')).optional(),
+  }).strict().default({}),
   delete: z.object(each(DELETE, z.array(z.string()).optional())).strict().default({}),
 });
 
@@ -114,6 +126,7 @@ export const tools: Anthropic.Beta.BetaTool[] = [{
   input_schema: {
     type: 'object',
     properties: {
+      workflow_id: text('The id of the workflow you reviewed'),
       how_it_works: text('A short playback in business words, so they can see whether you understood. Plain text, short paragraphs or lines starting with "- ".'),
       issues: {
         type: 'array',
@@ -133,7 +146,7 @@ export const tools: Anthropic.Beta.BetaTool[] = [{
       },
       questions: { type: 'array', items: { type: 'string' }, description: 'Only what you need answered to know whether something is an issue' },
     },
-    required: ['how_it_works', 'issues', 'questions'],
+    required: ['workflow_id', 'how_it_works', 'issues', 'questions'],
   },
 }, {
   name: PROPOSE_TOOL,
@@ -167,8 +180,9 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 /** As much of a review as is written, to show while the rest comes. */
 export function reviewSoFar(input: unknown): AssistantReview {
-  const { how_it_works, issues, questions } = obj(input);
+  const { workflow_id, how_it_works, issues, questions } = obj(input);
   return {
+    workflow_id: str(workflow_id),
     how_it_works: str(how_it_works),
     issues: list(issues).map(obj).filter((issue) => str(issue.title)).map((issue) => ({
       title: str(issue.title),

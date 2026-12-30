@@ -1,6 +1,8 @@
 // A proposed change in the chat (docs/AI_ASSISTANT.md §3): what it is in words,
 // each item before and after, and the person's decision.
 
+import { useState } from 'react';
+import { sameContent as same } from '@fluxus/engine';
 import type { ItemChange } from '@fluxus/engine';
 import { Script } from '../workflow-viewer/Script';
 import { assistant, type Proposed } from './store';
@@ -11,7 +13,6 @@ type Item = Record<string, unknown>;
 const KINDS: Record<ItemChange['collection'], string> = {
   recordTypes: 'Record type', attributes: 'Attribute', activities: 'Activity', workflows: 'Workflow', functions: 'Function', roles: 'Role',
 };
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A script may be kept as lines. */
 function asText(value: unknown): string {
@@ -35,7 +36,9 @@ function difference(before: unknown, after: unknown): { was: string; is: string 
 function ItemView({ change, onDescription }: { change: ItemChange; onDescription: ((text: string) => void) | null }) {
   const [before, after] = [change.before, change.after] as [Item | null, Item | null];
   const shown = (after ?? before)!;
-  const newWords = after !== null && !same(before?.description, after.description);
+  // Stays once shown, or it would go from under whoever types the old words back.
+  const [hadNewWords] = useState(after !== null && !same(before?.description, after.description));
+  const newWords = after !== null && (hadNewWords || !same(before?.description, after.description));
   const parts = after === null ? [] : [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])]
     .filter((part) => part !== 'description' && !same(before?.[part], after[part]) && !(before === null && asText(after[part]) === '(none)'));
   return (
@@ -89,7 +92,7 @@ export function ProposalWords({ understood, assumed, what_changes, worth_knowing
 }
 
 export function Proposal({ entryId, proposed, previewing }: { entryId: number; proposed: Proposed; previewing: boolean }) {
-  const { words, changes, problems, state, error } = proposed;
+  const { words, changes, problems, undoBreaks, state, error } = proposed;
   const open = state === 'open';
   return (
     <>
@@ -104,6 +107,12 @@ export function Proposal({ entryId, proposed, previewing }: { entryId: number; p
           <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
+      {state === 'approved' && undoBreaks.length > 0 && (
+        <div className="as-problems">
+          <b>Undoing it would break a page:</b>
+          <ul>{undoBreaks.map((p) => <li key={p}>{p}</li>)}</ul>
+        </div>
+      )}
       {error && <p className="as-error">{error}</p>}
       {ENDED[state] && <p className="as-ended">{ENDED[state]}</p>}
       <div className="as-actions">
@@ -111,7 +120,7 @@ export function Proposal({ entryId, proposed, previewing }: { entryId: number; p
         {open && <button className="panel-btn" onClick={() => assistant.preview(entryId)}>{previewing ? 'Stop showing' : 'Show in the viewer'}</button>}
         {open && <button className="panel-btn" onClick={() => assistant.discard(entryId)}>Discard</button>}
         {state === 'saving' && <span>Saving…</span>}
-        {state === 'approved' && <button className="panel-btn" onClick={() => void assistant.undo(entryId)}>Undo</button>}
+        {state === 'approved' && <button className="panel-btn" onClick={() => void assistant.undo(entryId)}>{undoBreaks.length > 0 ? 'Undo anyway' : 'Undo'}</button>}
       </div>
     </>
   );

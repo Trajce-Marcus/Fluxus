@@ -835,6 +835,44 @@ export async function pageLists(db: DbOrTx, solutionId: string): Promise<Map<str
 }
 
 /**
+ * Items whose parts are not what the checks below read them as: a condition
+ * that is not text, a field with no key. Named here, since the checks would
+ * stop on them with a server failure, which tells nobody what to correct.
+ */
+function badlyFormed(config: SolutionModel): string[] {
+  const found: string[] = [];
+  const list = (where: string, part: string, value: unknown): Record<string, unknown>[] => {
+    if (Array.isArray(value) && value.every((v) => typeof v === 'object' && v !== null && !Array.isArray(v))) return value;
+    found.push(`${where}: its ${part} must be a list of objects`);
+    return [];
+  };
+  const text = (where: string, part: string, value: unknown) => {
+    if (typeof value !== 'string') found.push(`${where}: its ${part} must be text`);
+  };
+  const textIfAny = (where: string, part: string, value: unknown) => { if (value != null) text(where, part, value); };
+  for (const rt of config.recordTypes) {
+    const where = `record type '${rt.id}'`;
+    list(where, 'custom_fields', rt.custom_fields).forEach((field, i) => {
+      text(`${where}, field ${i + 1}`, 'key', field.key);
+      textIfAny(`${where}, field ${i + 1}`, 'fk_record_type', field.fk_record_type);
+    });
+    const read: unknown = rt.access?.read;
+    if (read != null && !(Array.isArray(read) && read.every((r) => typeof r === 'string'))) found.push(`${where}: its access.read must be a list of role ids`);
+  }
+  for (const activity of config.activities) list(`activity '${activity.id}'`, 'attributes', activity.attributes);
+  for (const wf of config.workflows) {
+    for (const usage of list(`workflow '${wf.id}'`, 'activities', wf.activities)) {
+      textIfAny(`workflow '${wf.id}', activity '${String(usage.activity_ref)}'`, 'show_condition', usage.show_condition);
+    }
+  }
+  for (const fn of config.functions ?? []) {
+    text(`function '${fn.id}'`, 'name', fn.name);
+    textIfAny(`function '${fn.id}'`, 'description', fn.description);
+  }
+  return found;
+}
+
+/**
  * Everything a stored model has to satisfy, whichever door it came through:
  * the whole-model save (rollback) and the per-entity mutations below run
  * exactly this. The consistency unit is the **whole graph** — a workflow
@@ -849,6 +887,8 @@ async function validateModelGraph(
    *  removes a page's list can say so. */
   previousWorkflowIds: ReadonlySet<string> = new Set(),
 ): Promise<void> {
+  const malformed = badlyFormed(config);
+  if (malformed.length > 0) throw new ModelValidationError(malformed);
   // A page's list is protected (APPS_AND_INSTANCES §2.2): deleting a workflow a
   // page names, or a rollback that would remove one, is refused, naming the page.
   const lists = await pageLists(db, solutionId);
@@ -1103,6 +1143,10 @@ export const modelCollections = {
     // reference the split can hand to Postgres is a real FK. The def still
     // carries it — the column is a lift, not a move.
     put: async (tx, solutionId, id, def, author) => {
+      const ref: unknown = def.workflow_ref;
+      const [workflow] = typeof ref !== 'string' ? [] : await tx.select({ id: sdmWorkflows.id }).from(sdmWorkflows)
+        .where(and(eq(sdmWorkflows.solutionId, solutionId), eq(sdmWorkflows.id, ref)));
+      if (!workflow) throw new ModelValidationError([`record type '${id}': ${typeof ref === 'string' ? `there is no workflow '${ref}'` : 'its workflow_ref must be the id of its workflow'}`]);
       await tx
         .insert(sdmRecordTypes)
         .values({ solutionId, id, workflowRef: def.workflow_ref, def, createdBy: author, updatedBy: author })

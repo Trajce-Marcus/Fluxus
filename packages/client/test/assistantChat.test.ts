@@ -6,9 +6,9 @@ import type { AssistantAnswer } from '@fluxus/server';
 import { AssistantChat, type AssistantAbout } from '../src/assistantChat';
 
 const model = { attributes: [], recordTypes: [], workflows: [], activities: [{ id: 'act_lend_items', name: 'Lend' }] } as unknown as SolutionModel;
-const about: AssistantAbout = { model, pages: [], operation: null };
+const about: AssistantAbout = { model, pages: [], templates: [], operation: null };
 const answer = (over: Partial<AssistantAnswer> = {}): AssistantAnswer => ({
-  version: 'v1', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Yes.' }], text: 'Yes.', review: null, proposal: null, toolResults: [], again: false, ...over,
+  version: 'v1', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Yes.' }], text: 'Yes.', review: null, proposal: null, toolResults: [], problem: null, ...over,
 });
 const result = { type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' };
 
@@ -51,12 +51,13 @@ describe('a chat', () => {
   });
 
   it('has a review in the wrong shape given again, and gives up in the end', async () => {
-    const bad = answer({ again: true, toolResults: [{ ...result, is_error: true }] });
+    const bad = answer({ problem: 'issues.0.why: Required', toolResults: [{ ...result, is_error: true }] });
     const once = chatWith(bad, answer());
     expect((await once.chat.send('Review', about, 'x')).text).toBe('Yes.');
     expect(once.asked[1].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
-    const never = chatWith(bad, bad, bad);
-    await expect(never.chat.send('Review', about, 'x')).rejects.toThrow('unreadable');
+    const never = chatWith(bad, bad, bad, bad);
+    await expect(never.chat.send('Review', about, 'x')).rejects.toThrow('issues.0.why');
+    expect(never.asked).toHaveLength(4);
   });
 
   it('passes on what comes before the answer', async () => {
@@ -76,6 +77,47 @@ describe('a chat', () => {
     await chat.send('Thanks', about, 'x');
     expect(asked[2].messages.at(-1)!.content.slice(0, 2)).toEqual([result, { type: 'text', text: 'They approved it.' }]);
     await expect(chatWith(proposes).chat.send('Fix it', about, 'x', { check: async () => { throw new Error('enough'); } })).rejects.toThrow('enough');
+  });
+
+  describe('a proposal that would do, while a better one is asked for', () => {
+    const proposal = { call: 't1', understood: 'u' } as unknown as AssistantAnswer['proposal'];
+    const proposes = answer({ text: '', proposal, toolResults: [result] });
+    const wouldDo = { problem: 'it breaks a page', goodEnough: true as const };
+
+    it('is shown when nothing better comes, as if it had been the answer', async () => {
+      const { chat, asked } = chatWith(proposes, new Error('busy'), answer());
+      expect(await chat.send('Fix it', about, 'x', { check: async () => wouldDo })).toEqual({ text: '', review: null, proposal });
+      expect(asked[1].messages.at(-1)!.content).toEqual([{ ...result, is_error: true, content: 'it breaks a page' }]);
+      await chat.send('Thanks', about, 'x');
+      expect(asked[2].messages.slice(0, 2)).toEqual(asked[1].messages.slice(0, 2));
+      expect(asked[2].messages.at(-1)!.content[0]).toEqual(result);
+    });
+
+    it('is shown with the words, when it answers in words instead', async () => {
+      const { chat, words } = chatWith(proposes, answer(), answer());
+      expect(await chat.send('Fix it', about, 'x', { check: async () => wouldDo })).toEqual({ text: 'Yes.', review: null, proposal });
+      await chat.send('Thanks', about, 'x');
+      expect(words(2)[0]).toContain('shown to the person after all');
+    });
+
+    it('is not shown when the design has moved on from it', async () => {
+      const checks = [async () => wouldDo, async () => { throw Object.assign(new Error('changed'), { data: { code: 'CONFLICT' } }); }];
+      await expect(chatWith(proposes, proposes).chat.send('Fix it', about, 'x', { check: () => checks.shift()!() })).rejects.toThrow('changed');
+    });
+
+    it('does not lose a review given beside it', async () => {
+      const review = { workflow_id: 'wf' } as unknown as AssistantAnswer['review'];
+      expect((await chatWith(answer({ proposal, review, toolResults: [result] }), answer()).chat.send('Fix it', about, 'x', { check: async () => wouldDo })).review).toEqual(review);
+    });
+
+    it('gives way to a better one, and is dropped by Stop', async () => {
+      const better = { ...proposal, call: 't2' } as AssistantAnswer['proposal'];
+      const found = [wouldDo, null];
+      expect((await chatWith(proposes, answer({ proposal: better })).chat.send('Fix it', about, 'x', { check: async () => found.shift()! })).proposal).toEqual(better);
+      const stop = new AbortController();
+      const stopped = chatWith(proposes).chat.send('Fix it', about, 'x', { signal: stop.signal, check: async () => { stop.abort(); return wouldDo; } });
+      await expect(stopped).rejects.toThrow();
+    });
   });
 
   it('says so when the connection drops before the answer', async () => {

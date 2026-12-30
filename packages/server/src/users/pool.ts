@@ -7,9 +7,9 @@
 // path from "authenticated stranger" to "known person", and it refuses anyone
 // who was not invited first.
 
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db, DbOrTx } from '../db/client';
-import { opAdmins, opUsers, orgAdmins, solAdmins, userRoles, users } from '../db/schema';
+import { opAdmins, opUsers, orgAdmins, solAdmins, solutions, userRoles, users } from '../db/schema';
 import { DEFAULT_ORG_ID, normaliseEmail, type User, type UserStatus } from './types';
 
 const COLUMNS = {
@@ -99,7 +99,9 @@ export async function expireUser(db: Db, input: { email: string; orgId?: string 
   await db.delete(opAdmins).where(and(eq(opAdmins.orgId, orgId), eq(opAdmins.email, email)));
   await db.delete(opUsers).where(and(eq(opUsers.orgId, orgId), eq(opUsers.email, email)));
   await db.delete(userRoles).where(and(eq(userRoles.orgId, orgId), eq(userRoles.email, email)));
-  await db.delete(solAdmins).where(eq(solAdmins.email, email));
+  // sol_admins carries no org: it is the solution's.
+  const here = db.select({ id: solutions.id }).from(solutions).where(eq(solutions.orgId, orgId));
+  await db.delete(solAdmins).where(and(eq(solAdmins.email, email), inArray(solAdmins.solutionId, here)));
   await db
     .update(users)
     .set({ status: 'expired', expiredAt: new Date() })
@@ -130,14 +132,15 @@ export async function unexpireUser(db: Db, input: { email: string; orgId?: strin
 
 /**
  * Bind an authenticated caller to their pool row on first sign-in, flipping
- * `invited` → `active`. Keyed on email because that is all an invite knows;
+ * `invited` → `active`. Only `invited`: someone suspended before they ever
+ * signed in stays suspended. Keyed on email because that is all an invite knows;
  * a no-op when the email was never invited, which is what keeps this
  * invite-only — an authenticated stranger does not become a user by showing up.
  */
 export async function bindAuthUser(db: Db, input: { email: string; authUserId: string; orgId?: string }): Promise<void> {
   await db
     .update(users)
-    .set({ authUserId: input.authUserId, status: 'active' })
+    .set({ authUserId: input.authUserId, status: sql`case when ${users.status} = 'invited' then 'active' else ${users.status} end` })
     .where(and(
       eq(users.orgId, input.orgId ?? DEFAULT_ORG_ID),
       eq(users.email, normaliseEmail(input.email)),

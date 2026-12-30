@@ -26,8 +26,9 @@ export interface AssistantAnswer {
   proposal: AssistantProposal | null;
   /** What the next message must open with: an answer to each tool call. */
   toolResults: unknown[];
-  /** A review or a proposal was not in the right shape: send `toolResults` straight back. */
-  again: boolean;
+  /** What was wrong with the shape of a review or a proposal: send `toolResults`
+   *  straight back. Nothing in the answer is shown then. */
+  problem: string | null;
 }
 
 /** What the Console hears, in order; `answer` comes last, once. */
@@ -54,24 +55,26 @@ function answerOf(reply: AssistantReply): AssistantAnswer {
   }
   let review: AssistantReview | null = null;
   let proposal: AssistantProposal | null = null;
-  let again = false;
-  const toolResults = reply.content.flatMap((block) => {
+  let problem: string | null = null;
+  const results = reply.content.flatMap((block) => {
     if (block.type !== 'tool_use') return [];
     const read = block.name === REVIEW_TOOL ? readReview(block.input)
       : block.name === PROPOSE_TOOL ? (proposal ? { problem: 'Propose one change at a time' } : readProposal(block.input))
       : { problem: `There is no tool '${block.name}'` };
     if ('review' in read) review = read.review;
     else if ('proposal' in read) proposal = { call: block.id, ...read.proposal };
-    else again = true;
+    else problem ??= read.problem;
     return [{
       type: 'tool_result',
       tool_use_id: block.id,
       ...(!('problem' in read) ? { content: 'review' in read ? 'Shown to the person.' : 'Checked, and shown to the person. Nothing is saved unless a later message says so.' } : { is_error: true, content: `Not shown. ${read.problem}. Give it again in full.` }),
     }];
   });
+  // One bad call spoils the answer, so the others in it are not shown either.
+  const toolResults = problem === null ? results : results.map((r) => ('is_error' in r ? r : { ...r, is_error: true, content: 'Not shown, because of what is wrong with the other one. Give it again in full.' }));
   const text = reply.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n').trim();
-  if (!text && !review && !proposal && !again) throw new AssistantUnavailableError('The assistant gave no answer. Try again.');
-  return { version: INSTRUCTIONS_VERSION, content: reply.content, text, review, proposal, toolResults, again };
+  if (!text && !review && !proposal && problem === null) throw new AssistantUnavailableError('The assistant gave no answer. Try again.');
+  return { version: INSTRUCTIONS_VERSION, content: reply.content, text, review: problem === null ? review : null, proposal: problem === null ? proposal : null, toolResults, problem };
 }
 
 function eventOf(progress: AssistantProgress): AssistantEvent | null {
