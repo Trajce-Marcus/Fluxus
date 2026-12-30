@@ -1,0 +1,218 @@
+# The AI assistant — Spec
+
+**Written 2026-12-30, agreed by the user 2026-12-31, cold-reviewed the same day**
+and corrected. The date fix (§6) is done; the assistant itself is not built.
+
+**This is a trial version, most likely thrown away** (the user, 2026-12-31). It is
+for finding out how close the assistant gets to being useful, so it is kept small:
+where a simple way and a thorough way both answer that, take the simple one.
+
+## 1. What it is
+
+A chat panel in the Console that reviews what a person has set up, answers
+questions about it, and proposes changes. The person makes no edits: they
+approve a change or they don't.
+
+It helps only with **configuration**, the things a person can set up by hand. It
+can't write platform code or make new components, and says so when a request
+needs one.
+
+It is one assistant. Each screen it is on supplies four things:
+
+| | On the Workflow viewer |
+|---|---|
+| What it needs to know | the guide to workflows and FluxScript, and how to review and change |
+| What is open | the workflow, activity, buttons and operation chosen |
+| What it may change | record types and their fields, attributes, activities, workflows (a page's list included), named functions, roles |
+| How a change is checked and shown | the server's save check, then the viewer drawn as it would be |
+
+Everything else is shared, so the page builder comes next by supplying its own
+four. This spec covers the Workflow viewer only.
+
+**What the trial settled** ([results](drafts/assistant-trial-results.md)): the
+[guide](drafts/assistant-guide.md), the [review](drafts/assistant-review.md)
+instructions and the [change](drafts/assistant-changes.md) instructions work.
+They move into the server package, with the guide's examples tested against the
+real save check. Part 1 adapts them: answers go through the two tools (§7) and name
+activities by id, and they cover plain questions and the three buttons (§2).
+
+## 2. The panel
+
+- An **Assistant** button on the Workflow viewer opens it on the right, 380px
+  wide. The left menu and the list of workflows fold away while it is open, to
+  leave room; a button brings each back.
+- Two ways to start: **Review this workflow**, or type a question or a request.
+- While it works, the panel shows how long it has been, with **Stop**. Stop only
+  stops waiting: the call may still finish and be charged. The answer arrives whole, not word by word. In the trial a review took under a
+  minute and a change about three.
+- The chat belongs to the solution, not to one workflow. It survives a save and
+  moving between screens. It is gone on reload, on **New chat**, or when another
+  solution is opened. It is stored nowhere on our side.
+
+### A review
+
+*How it works*, then the issues, then its questions, worded as in the trial.
+Clicking an issue selects its activity in the viewer. Each issue has three
+buttons:
+
+- **Fix it**: it proposes a change (§3).
+- **It's meant to be like that**: it proposes a sentence for the description, so
+  the next review doesn't raise it again. That is approved like any change.
+- **Discuss**: carries on in the chat about that issue.
+
+## 3. A change
+
+1. The assistant proposes whole items, new, replaced or deleted. It never deletes
+   a record type or a role. Apps in other operations may use a role, and nothing
+   would warn about them.
+2. The server checks the change without saving it, exactly as a save would. Any
+   error goes back to the assistant, which corrects it, up to three times. After
+   that it says it couldn't, and why.
+3. The viewer's own checks (WORKFLOW_VIEWER §4.7) run on the result, and so does
+   the check the Pages screen already runs over every draft page. The save check
+   doesn't look inside pages, so without this an approved change could break one
+   unnoticed. Any problem the change adds goes back to the assistant once. If it is
+   still there, the person sees it with the proposal, pages by name, and may approve
+   anyway: often the page is what gets changed next.
+4. The person sees *What I understood*, *I assumed*, *What changes* and *Worth
+   knowing*. Each changed item opens to show before and after. **Show in the
+   viewer** draws the workflow as it would be, with the changed activities marked
+   and a line across the top saying it is not saved.
+5. **Approve** saves everything or nothing. **Discard** drops it. Typing carries
+   on the discussion, and a new proposal replaces the old one.
+
+**Approve is live at once**, for every operation using the solution, as any model
+save is today. The button says so.
+
+**If someone else changed the same item meanwhile**, Approve is refused, naming
+the item. The assistant can then propose again from the newer one. Changes to
+other items don't matter: the whole model is checked again as it saves.
+
+**Going back:**
+- **Undo**, on the approved change in the chat, puts back exactly the items it
+  changed. It is checked like any change, and refused if one was edited since, or if
+  it would remove a record type that has records by now. The panel says which.
+- **The version history** the Console already has. Approving publishes a version
+  with the change's summary as its note. If there were unpublished edits, they
+  are published first as their own version. All of it is one transaction with the
+  save. Going back this way restores the whole model, so it also drops anything
+  saved after that version.
+
+Neither one changes records already made.
+
+## 4. What it sees
+
+- The solution's whole model, except the contents of document templates.
+- The names of its pages, each page's workflow, and for the chosen operation its
+  apps and their roles. **Not what is on a page**, only the problems the page check
+  finds (§3). When it can tell that a page needs changing too, it says so under
+  *Worth knowing*.
+- What is open on the screen, and the chat.
+
+Never records, people, files or activity history. Whatever someone types in the
+chat does go to Anthropic, which may keep what it is sent for up to 30 days.
+
+## 5. Who, the key and the cost
+
+- **Who:** solution admins, the same people who can save the model. The server
+  checks this on every call.
+- **The key** is ours, and stays on the server. Without one the panel says the
+  assistant isn't set up.
+- **Limit:** we set a monthly limit with Anthropic. When it or the credit runs
+  out, the panel says the assistant is unavailable. Everything else in the
+  Console works as usual, and an open proposal can still be approved. The limit is
+  one for everybody, so one organisation can use it up for all.
+- **Cost:** in the trial, about 40 cents a review and 35 to 70 cents a change. A
+  bigger solution costs more. These are estimates; part 1 measures them.
+- **Counting:** each call's tokens go in the performance log, which is kept 30 days.
+  It has a place for the organisation that nothing fills yet; these entries fill it.
+  With the log switched off nothing is counted here, though Anthropic's own usage
+  page still shows the total. Charging for use
+  would need a lasting record, which waits for the commercial layer.
+
+## 6. Two gaps the trial found
+
+- **Dates: fixed 2026-12-31.** A stored date is text, so comparing it with a date
+  failed when run, though the save check passed it. The script engine now reads it as
+  the date it holds (GRAMMAR §3.3), in functions too, so no `date(...)` is needed. The
+  save check now refuses subtracting one, where it can tell a field is a date.
+- **A status set inside a named function.** The viewer can't follow it, so it
+  skips two checks for that record type. The assistant is told to set statuses in
+  the hook, never in a function. The viewer stays as it is.
+
+## 7. How it is built
+
+- **Claude Opus 5.6 on high effort**, as in the trial, with both set in one place.
+- **Anthropic's Messages API with a small loop of our own.** Their hosted agent
+  service would keep the chats and adds a workspace this has no use for.
+- **The browser runs the loop**, one call to the server at a time, because the
+  change is drawn and its pages checked there. The server adds the key and the
+  instructions. Vercel ends a call at 300 seconds unless set otherwise, and the paid
+  plan allows 800. The server stops a call shortly before the limit, which is one
+  setting, and the panel says so.
+- **The assistant has two tools**: give a review, and propose a change. The server
+  checks the shape of both. Neither saves.
+- **The chat is only ever added to.** The model goes in with the first message;
+  after a save, the items that changed are added. This keeps follow-ups cheap
+  (Anthropic remembers the earlier part for an hour, when asked to), and the API
+  refuses a chat whose earlier part was altered. So reviewing and changing share one
+  set of instructions and tools, and if we deploy new ones, an open chat can't go on:
+  the panel says to start a new one.
+- **An answer that is refused or cut off is reported as that**, never shown as a
+  finished review or proposal.
+- **One new server call for changes**, used to check, approve and undo. It takes
+  the items and what each was before, under the same lock as any model save. A
+  check is the same save, not kept. The rule against deleting record types and roles
+  is on the assistant's tool, not here, since Undo may need to remove one it added.
+- **The panel sits outside the part of the Console a save rebuilds**, with its
+  state in a store. Its calls are sent alone, so nothing else waits behind them.
+- **No new tables.**
+- **Docs in the same commits:** the server, client and
+  Console SPECs; WORKFLOW_VIEWER, GLOSSARY, STACK (Anthropic's SDK), DEPLOYMENT (the
+  key), BLUEPRINT and ROADMAP.
+
+## 8. Order
+
+0. The date fix (§6): done 2026-12-31.
+1. **Reviewing and chat.** The API key is needed from here. Run the trial's
+   library through the real assistant: all nine planted faults found, neither
+   deliberate oddity reported. This also retests the two instructions reworded
+   after the trial, and measures the cost and the time.
+2. **Proposing and approving**, with undo. The trial's three requests again, plus
+   a conversation, two people changing one item, and a refused save.
+3. Cold test against this spec, then the page builder with its own four things.
+
+**Not in this version:** trying a change before proposing it (waits for test
+operations, [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md)), changing pages, keeping chats,
+answers appearing word by word, and building a whole solution from a description.
+
+## 9. Where the design comes from
+
+- **The user:** one assistant set up per screen, configuration only, they approve
+  every change, workflows first, not waiting for test operations.
+- **Suggested by Claude, agreed by the user:**
+  - Named functions are among what it may change.
+  - Approve goes live at once, even where a solution has real users, as every save
+    by hand does today.
+  - The description is enough of a spec for changing a workflow. The blueprint's
+    *no spec, no build* applies to building a whole solution.
+  - Answers arrive whole. Word by word needs a change to how our server replies,
+    and is added only if the wait bothers people.
+  - Every approved change becomes a version in the model's history.
+  - The trial's made-up library stays in the repo as test material, so the assistant
+    can be tried again whenever its instructions or the Claude model change. An
+    exception to the rule against sample models in the repo: it is never installed.
+- **Claude's, not discussed one by one:** the rest, such as the panel's layout, how
+  often it retries, Undo, and where tokens are counted.
+- **The user:** a stored date should compare as a date, rather than the save check
+  refusing it.
+- **From the cold review:** the page check, versions in the same
+  transaction, and what happens to an open chat when we deploy.
+
+**Raised by the review, suggested by Claude, agreed by the user 2026-12-31:**
+
+1. The assistant never deletes a role. A person still can.
+2. A change that breaks a page is shown with a warning, not blocked.
+3. One monthly limit shared by every organisation is enough for now.
+4. The five-minute limit stays for now. Part 1 shows how long real changes take, and
+   the paid Vercel plan raises it if they need longer.

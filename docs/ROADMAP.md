@@ -13,8 +13,8 @@ in git history.*
    on the job, and emails it ([inspections SPEC](../solutions/inspections/docs/SPEC.md)).
 2. **Stop loading the whole model on every request** — committed, due straight
    after inspections Part 2 (BLUEPRINT *Loading the whole model*).
-3. **The AI assistant, workflows first** — its spec is next (BLUEPRINT *Building by
-   AI assistance*). It does not wait for test operations (the user, 2026-12-30).
+3. **The AI assistant, workflows first** — spec agreed and cold-reviewed 2026-12-31:
+   [AI_ASSISTANT](AI_ASSISTANT.md) (BLUEPRINT *Building by AI assistance*). It does not wait for test operations (the user, 2026-12-30).
 
 ## Agreed, not scheduled
 
