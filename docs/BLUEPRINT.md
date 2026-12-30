@@ -790,7 +790,9 @@ too, but are not yet designed for a phone** — *Direction*, as pages need it.
 
 Hand-crafting a solution takes too long to be the way solutions get made.
 **The end goal: a designer describes a process to an AI assistant and the
-platform is built from that description.** None of it is built.
+platform is built from that description.** The first step is an assistant on the
+Workflow viewer ([AI_ASSISTANT](AI_ASSISTANT.md)): it reviews, answers,
+and proposes changes for a person to approve (built 2026-12-31).
 
 **The AI writes; the person specifies, reads and tests** (the user, 2026-12-30).
 A workflow that does real work has too much detail for most people to write
@@ -807,19 +809,24 @@ the assistant's instructions.
 
 The platform suits it: the assistant generates over a closed, validated
 vocabulary — a fixed component catalogue, one language, one pipeline — and
-emits stored, validated definitions rather than code (rules 5 and 6). It saves
-through the same activities a person does, with no privileged write path.
+emits stored, validated definitions rather than code (rules 5 and 6). What it
+proposes passes the same checks as a save by hand, with no privileged write path.
 
-**Shape:** a server-side agent in the Console with a small tool set — read the
-model, list components, validate, save, run an activity. It needs a test
-operation to try things in (*Testing and deploying a solution*), and every save
-goes to the designer for approval.
+**Shape** (agreed 2026-12-31): the Console runs the conversation and the server
+holds the key and the instructions. The assistant can give a review or propose a
+change, and **only a person's approval saves**. It can propose only what a person
+could set up by hand, named functions included. Running activities to try a change
+waits for test operations (*Testing and deploying a solution*).
+
+**An approved change is live at once**, as a save by hand is, even in a solution
+with real users (agreed 2026-12-31): it doesn't wait for cloning and deploying, or
+for releases. Each one becomes a version in the model's history, so there is a
+record and a way back.
 
 **One assistant, attached to any screen** (the user, 2026-12-29): a chat panel
 set up with instructions for the screen it is on, not a new assistant for each.
 The Workflow viewer first (*Workflows — one kind*), then the page builder. The
-person makes no edits there: it reviews and proposes, they approve. It needs its
-own spec. **It does not wait for test operations** (the user, 2026-12-30): it
+person makes no edits there: it reviews and proposes, they approve. **It does not wait for test operations** (the user, 2026-12-30): it
 reads, finds problems and proposes without one. Once they exist it can also try a
 change before proposing it, and the person can judge what a workflow does.
 
@@ -827,6 +834,8 @@ change before proposing it, and the person can judge what a workflow does.
 people, the rules — is a **separate stored artifact, versioned per solution**.
 The assistant generates from it and regenerates when the business changes; the
 gain is on the second and third pass, while the spec stays the source of truth.
+This is for building a whole solution. **To change an existing workflow, its
+description is enough** (agreed 2026-12-31).
 
 **Scoring a spec** — mechanical, always decomposing into named gaps:
 **coverage** (the slots a working solution needs, filled or not),
@@ -847,11 +856,7 @@ it. Not worked out.
 and reason); docs are prompt material.
 
 **Open:** what the spec artifact is called and where it is stored, the score's
-weighting, how sample data is generated (test runs need it too). Raised by
-Claude 2026-12-29, for the assistant's spec: whether *no spec, no build* covers
-changing an existing workflow, or its description is enough; and whether
-releases (*Versioning and upgrades*) must come before AI changes to a solution
-with real users, since a saved model is live at once.
+weighting, how sample data is generated (test runs need it too).
 
 ## AI before humans — *Idea* (noted 2026-11-03)
 
@@ -1091,3 +1096,8 @@ it went, and why. The current rule is in the section named.
 - **Test runs before the assistant** (agreed 2026-12-30) → reversed the same day
   by the user: testing helps people first, and the assistant can read and propose
   without it, so it should not wait. *Building by AI assistance.*
+- **The assistant as an agent on the server that saves and runs activities**
+  (agreed 2026-09-13) → changed 2026-12-31, before any of it was built: the Console
+  runs the conversation, since checking and drawing a change happen there, and it
+  can only propose. Running activities waits for test operations. *Building by AI
+  assistance.*
