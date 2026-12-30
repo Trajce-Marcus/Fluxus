@@ -72,6 +72,17 @@ describe('a change', () => {
     await refused('functions', fn, { description: 5 }, 'its description must be text');
   });
 
+  it('says which record types still use a workflow being deleted', async () => {
+    const { recordTypes, workflows } = await saved();
+    const type = recordTypes[0];
+    const workflow = workflows.find((w) => w.id === type.workflow_ref)!;
+    const gone: ModelItemChange = { collection: 'workflows', before: workflow, after: null };
+    await expect(change([gone], null)).rejects.toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining(`workflow '${workflow.id}': record type '${type.id}' still uses it`) });
+    // Moved to another workflow in the same change, it can go.
+    const other = { ...workflow, id: 'wf_other' };
+    await change([gone, { collection: 'workflows', before: null, after: other }, { collection: 'recordTypes', before: type, after: { ...type, workflow_ref: other.id } }], null);
+  });
+
   it('is refused when someone changed one of its items, naming it, and not when they changed another', async () => {
     const mine = await edit('act_repair_items', { name: 'Mend' });
     await change([await edit('act_renew_loans', { name: 'Keep longer' })], 'Theirs');

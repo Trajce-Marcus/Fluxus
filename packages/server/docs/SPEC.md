@@ -2249,7 +2249,8 @@ checked on every call.
   the other way round.
 - **The save check names badly formed items** (`badlyFormed` in host.ts, for every way
   of saving a model): a condition that is not text, a field with no key, a function with
-  no name. A record type's save names a missing workflow. These were server failures,
+  no name. A record type's save names a missing workflow, and
+  deleting a workflow names the record types still using it. These were server failures,
   which told the assistant nothing it could correct.
 - **The model and effort are set once**, in `claude.ts`, with the 280-second limit.
 - **US$5 a day for everyone** (`spending.ts`, `requireSpendingLeft`): before each call

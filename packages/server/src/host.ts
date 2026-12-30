@@ -1120,6 +1120,10 @@ export const modelCollections = {
         });
     },
     remove: async (tx, solutionId, id) => {
+      const using = await tx.select({ id: sdmRecordTypes.id }).from(sdmRecordTypes)
+        .where(and(eq(sdmRecordTypes.solutionId, solutionId), eq(sdmRecordTypes.workflowRef, id)))
+        .orderBy(asc(sdmRecordTypes.id));
+      if (using.length > 0) throw new ModelValidationError(using.map((rt) => `workflow '${id}': record type '${rt.id}' still uses it`));
       await tx.delete(sdmWorkflows).where(and(eq(sdmWorkflows.solutionId, solutionId), eq(sdmWorkflows.id, id)));
     },
     removeExcept: async (tx, solutionId, keep) => {
@@ -1421,9 +1425,9 @@ export async function putModelEntity<T>(
 /**
  * Remove one entity of a collection. Idempotent, like every other delete here:
  * an id that is already gone is a delete that already happened. A delete that
- * would dangle (an attribute an activity still uses, a workflow a record type
- * still points at) fails validation and rolls back — the FK catches the
- * record-type case earlier and more cheaply.
+ * would dangle (an attribute an activity still uses) fails validation and rolls
+ * back; a workflow a record type still points at is refused before it, by name,
+ * since the FK would only say that something failed.
  */
 export async function deleteModelEntity<T>(
   db: Db,
