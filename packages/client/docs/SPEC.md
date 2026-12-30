@@ -141,6 +141,9 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    on the server (availability gate, hooks, persistence, reporting projection
    all server-side), then `refresh()`. Refresh runs even when the call throws,
    because a failing after hook persists the entry by doctrine.
+   **`startOpening(activityId)`** (2026-12-31, BOOKING §8.6) starts what the open
+   app's page names as `openingActivityId`; the server decides whether it runs.
+   It throws when that fails or stops on a warning, and refreshes nothing.
 4. **`query(input)`** — the read counterpart (DSL_SPEC §5a): name a GET
    activity, hand it its parameters, get `{ data, warnings }` back. The app
    carries the activity id, never the query. Its caller since 2026-08-10 is the
@@ -179,6 +182,11 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    `resolveUrl(storageKey)`. The solution and operation (and the open app,
    2026-10-18) are bound here so widgets stay blind to them.
 
+**`client.timeZone`** (2026-12-31, [OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md))
+is the operation's zone, which the pages, forms and workbench built on the client
+read dates in. `connect` and `connectSolution` take it from `operations.get`, a
+visitor's client from `publicAccess.open`. With no operation bound it is UTC.
+
 ## Upload core (`src/upload.ts`)
 
 Plain browser logic, no React — the reusable half of file/photo capture, kept
@@ -208,7 +216,7 @@ transport) exposes plain typed calls: `listSolutions` / `createSolution` /
 `updateSolution` (name only — the id is permanent) / `deleteSolution` (the
 server side is a TODO: it answers `NOT_IMPLEMENTED` and destroys nothing),
 `listOperations` /
-`getOperation` / `createOperation` / `putOperationMenu`, and the publish set (`publishPage`,
+`getOperation` / `createOperation` (which names the time zone) / `putOperationMenu`, and the publish set (`publishPage`,
 `listPageVersions`, `getPageVersion`, `rollbackPage`). No snapshot, no engine —
 just the tRPC door for admin screens.
 

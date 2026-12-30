@@ -21,8 +21,8 @@ const host: EvalHost = {
     declaredFields: () => ({ due: 'date', at: 'datetime', name: 'text', blank: 'date' }),
   },
   context: { record: LOANS[0], other: LOANS[1] },
-  attributes: { day: new Date('2027-01-10T00:00:00') },
-  now: () => new Date('2027-01-15T12:00:00'),
+  attributes: { day: new Date('2027-01-10T00:00:00Z') },
+  now: () => new Date('2027-01-15T12:00:00Z'),
 };
 
 for (const driver of DRIVERS) {
@@ -52,7 +52,7 @@ for (const driver of DRIVERS) {
     });
 
     it('move without date(…), which still works', async () => {
-      expect(await run('context.record.due.addDays(5)')).toEqual(new Date('2027-01-15T00:00:00'));
+      expect(await run('context.record.due.addDays(5)')).toEqual(new Date('2027-01-15T00:00:00Z'));
       expect(await run('context.record.due.addMonths(1) > now()')).toBe(true);
       expect(await run('date(context.record.due).addDays(5) = context.record.due.addDays(5)')).toBe(true);
       expect(await run('date(attributes.day) = attributes.day')).toBe(true);

@@ -5,9 +5,9 @@
 // which is why it lives beside `op-users` and why removing someone from an
 // operation clears it there.
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, notInArray, or } from 'drizzle-orm';
 import type { Db, DbOrTx } from '../db/client';
-import { userRoles } from '../db/schema';
+import { opAdmins, opUsers, userRoles, users } from '../db/schema';
 import { PUBLIC_ROLE } from '@fluxus/engine';
 import { DEFAULT_ORG_ID, normaliseEmail } from './types';
 
@@ -36,6 +36,23 @@ export async function getUserRoles(db: DbOrTx, input: { operationId: string; ema
     .from(userRoles)
     .where(and(eq(userRoles.operationId, input.operationId), eq(userRoles.email, normaliseEmail(input.email))));
   return [...new Set(rows.flatMap((r) => r.roleIds))];
+}
+
+/**
+ * The addresses of the people who hold a role in an operation, in order. Only
+ * those it means something for: a role without entry grants nothing (an admin
+ * row is entry, as in `isOpUser`), and a suspended person's rows are kept.
+ */
+export async function emailsWithRole(db: DbOrTx, input: { operationId: string; orgId: string; roleId: string }): Promise<string[]> {
+  const { operationId, orgId } = input;
+  const rows = await db
+    .select({ email: userRoles.email, roleIds: userRoles.roleIds })
+    .from(userRoles)
+    .innerJoin(users, and(eq(users.orgId, orgId), eq(users.email, userRoles.email), notInArray(users.status, ['suspended', 'expired'])))
+    .leftJoin(opUsers, and(eq(opUsers.orgId, orgId), eq(opUsers.operationId, operationId), eq(opUsers.email, userRoles.email)))
+    .leftJoin(opAdmins, and(eq(opAdmins.orgId, orgId), eq(opAdmins.operationId, operationId), eq(opAdmins.email, userRoles.email)))
+    .where(and(eq(userRoles.operationId, operationId), or(isNotNull(opUsers.email), isNotNull(opAdmins.email))));
+  return [...new Set(rows.filter((r) => r.roleIds.includes(input.roleId)).map((r) => r.email))].sort();
 }
 
 /** Upsert a person's role ids in an operation; an empty list clears the row.

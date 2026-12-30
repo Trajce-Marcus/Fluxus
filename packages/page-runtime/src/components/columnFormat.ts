@@ -14,7 +14,7 @@
 // default, and an unknown type or an unreadable format falls back to plain
 // text rather than breaking the row.
 
-import { formatBoolean, formatDateTime, formatNumber, formatTime, geoPointText } from '@fluxus/engine';
+import { formatBoolean, formatDateTime, formatNumber, formatTime, geoPointText, listText } from '@fluxus/engine';
 
 /** Column types this step draws. Anything else falls back to text. */
 export type ColumnType = 'text' | 'int' | 'decimal' | 'datetime' | 'time' | 'boolean' | 'photo' | 'file' | 'geopoint';
@@ -104,7 +104,9 @@ export function drawCell(
   const t = columnType(type);
   // A missing value is missing, whatever the type — a blank boolean drawn as
   // "No" would be the table making something up.
-  if (isBlank(value)) return BLANK_CELL;
+  if (isBlank(value) || (Array.isArray(value) && value.length === 0)) return BLANK_CELL;
+  const several = listText(value);
+  if (several) return several;
   switch (t) {
     case 'int':
     case 'decimal': return formatNumber(value, format, { int: t === 'int', currency });

@@ -109,7 +109,7 @@ describe('a producer that names a GET is re-run at submission (step 4)', () => {
   it('rejects a value the GET did not answer with', async () => {
     const { engine, dispatch } = setup();
     const issues = await validateSubmission(engine, dispatch, { region: 'north', crew: 'Crew Q' }, null);
-    expect(messages(issues)).toContain("'Crew Q' is not in the datasource for 'Crew'");
+    expect(messages(issues)).toEqual(['Crew: that is no longer available. Please choose another.']);
   });
 
   it('sends the GET the parameters the submission carries', async () => {
@@ -118,7 +118,7 @@ describe('a producer that names a GET is re-run at submission (step 4)', () => {
     const { engine, dispatch } = setup();
     expect(await validateSubmission(engine, dispatch, { region: 'south', crew: 'south' }, null)).toEqual([]);
     expect(messages(await validateSubmission(engine, dispatch, { region: 'north', crew: 'south' }, null)))
-      .toContain("'south' is not in the datasource for 'Crew'");
+      .toEqual(['Crew: that is no longer available. Please choose another.']);
   });
 
   it('fails closed when the GET rejects the caller', async () => {
@@ -126,7 +126,7 @@ describe('a producer that names a GET is re-run at submission (step 4)', () => {
     // not wave the submitted value through.
     const { engine, dispatch } = setup({ gate: "fail('not your region')" });
     const issues = await validateSubmission(engine, dispatch, { region: 'north', crew: 'north' }, null);
-    expect(messages(issues).join(' ')).toMatch(/datasource failed/);
+    expect(messages(issues)).toEqual(['Crew: not your region']);
   });
 
   it('fails closed when the producer names an activity that does not exist', async () => {

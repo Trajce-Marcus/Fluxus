@@ -48,8 +48,8 @@ when they come, are separate records under the job.
 
 Settled with the user 2026-12-29. **Steps 1 to 3 of *Order of building* are
 built**: the login, the portal and the acceptance email came with step 3
-(2026-12-30). Booking is not built. It covers
-an enquiry up to an accepted job. How a customer books is a separate session;
+(2026-12-30). Step 4, booking, was built 2026-12-31: [BOOKING](BOOKING.md). This covers
+an enquiry up to an accepted job;
 the inspection itself, from Start Inspection on, does not change.
 
 ### What changes
@@ -92,7 +92,7 @@ a new enquiry.
   a customer who is also staff keeps their roles
   ([CUSTOMER_PORTAL](CUSTOMER_PORTAL.md) §2, replacing "only when the customer is
   new", 2026-12-30).
-- Until booking is built, the office moves the job on with Schedule, as now.
+- The customer then books a time, or the office schedules it ([BOOKING](BOOKING.md)).
 
 ### Records
 
@@ -188,8 +188,8 @@ conditions are not built.
 When an Admin accepted for them it opens "Your quote has been accepted, and a
 job has been created for your inspection."
 
-Until booking is built, the email leaves "The next step…" out and says nothing
-about arranging a time (the user, 2026-12-30).
+"The next step…" is there when the customer can book online. For a longer job it
+says "We will contact you to arrange a time." (2026-12-31).
 
 ### Platform work the portal needs
 
@@ -230,7 +230,7 @@ changes and what that touches.
    [CUSTOMER_PORTAL](CUSTOMER_PORTAL.md). The public page's words after accepting
    stay: the customer goes straight to the code screen (the user, 2026-12-29,
    replacing "check your email").
-4. **Booking by the customer** — designed in its own session first.
+4. **Booking by the customer** — *built 2026-12-31*. Spec: [BOOKING](BOOKING.md).
 
 In step 1 **all test jobs, area inspections, findings, enquiries and quotes were
 deleted** (the user); new ones are made through the enquiry. The master data and
@@ -277,7 +277,7 @@ quote is accepted**; until then there is an enquiry, which holds its price.
 | Status | Reached by |
 | --- | --- |
 | Accepted | Accept Quote, on the enquiry |
-| Scheduled | Schedule |
+| Scheduled | Book, by the customer, or Schedule, by the office |
 | In Progress | Start Inspection |
 | Inspected | Finish Inspection |
 | Cancelled | Cancel Job — from any status before Inspected |
@@ -439,8 +439,8 @@ name, email, start date and finish date.
 - **One inspector per email** — Create and Update Inspector refuse an email
   another inspector has.
 - **Current** inspectors — started, and not yet at their finish date — are the
-  ones offered when scheduling. From the finish date they are no longer offered,
-  the same reading as an expiry date (and the same mid-morning effect, *Open*).
+  ones whose booking slots are offered. From the finish date they are no longer
+  offered, the same reading as an expiry date.
   Inspectors are never deleted.
 
 ## Record types
@@ -453,6 +453,11 @@ name, email, start date and finish date.
 | `email` | text | the email they sign in with; unique |
 | `start_date` | date | offered for scheduling from this date |
 | `finish_date` | date | no longer offered from this date; blank: still working |
+| `home`, `job_types`, `work_days`, `open_until`, `open_weekdays` | | for booking (2026-12-31): [BOOKING](BOOKING.md) §3 |
+
+### `rt_booking_slots` (2026-12-31)
+
+One time at which one inspector can take a job: [BOOKING](BOOKING.md) §3.
 
 ### `rt_customers` (2026-12-29)
 
@@ -480,6 +485,7 @@ name, email, start date and finish date.
 | `source` | text | Customer (the public form) or Office |
 | `quoted_amount` | decimal, 2 places | the latest price |
 | `quote_notes` | text, multiline | the office's; never shown to the customer |
+| `duration_hours` | decimal | (2026-12-31) how long the inspection takes, 2 to start with; copied to the job |
 | `decline_reason` | text, multiline | |
 | `cancel_reason` | text, multiline | |
 | `customer` | ref → `rt_customers` | set as it is entered if the email is a customer's, otherwise when they accept any enquiry |
@@ -502,8 +508,10 @@ so that inspectors were not sent it; now they have their own job page.
 | `details` | text, multiline | |
 | `notes` | text, multiline | |
 | `cancel_reason` | text, multiline | |
-| `scheduled_at` | datetime | |
-| `inspector` | ref → `rt_inspectors` | one per job; picked from the current inspectors (typed in as a name until 2026-10-11) |
+| `duration_hours` | decimal | (2026-12-31) from the enquiry |
+| `scheduled_at` | datetime | filled from the booking slot (2026-12-31) |
+| `part_of_day` | text | (2026-12-31) the slot's code, AM1 to PM3 |
+| `inspector` | ref → `rt_inspectors` | one per job; filled from the booking slot (picked from the current inspectors until 2026-12-31) |
 | `instructions` | text, multiline | |
 | `access` | text, multiline | captured at Start Inspection |
 | `weather` | text | captured at Start Inspection |
@@ -613,7 +621,7 @@ the way existing solutions do it.
 | --- | --- | --- | --- | --- | --- |
 | `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, service, address (required); storeys, year built, bedrooms, living rooms, details, photos | no record — the public page | New |
 | `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, service, address (required); storeys, year built, bedrooms, living rooms, details, notes | no record — the Enquiries page | New |
-| `act_quote_enquiries` | Quote | UPDATE | quoted amount (required), quote notes | New; an Admin | Quoted |
+| `act_quote_enquiries` | Quote | UPDATE | quoted amount, hours (required); quote notes | New; an Admin | Quoted |
 | `act_requote_enquiries` | Requote | UPDATE | the same | Quoted; an Admin | Quoted |
 | `act_accept_enquiries` | Accept Quote | UPDATE | — | Quoted; an Admin, or the customer from their link | Accepted |
 | `act_decline_enquiries` | Decline Quote | UPDATE | reason (required) | Quoted; an Admin, or the customer from their link | Declined |
@@ -645,7 +653,10 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
 | `act_cancel_jobs` | Cancel Job | UPDATE | reason (required) | an Admin; not Cancelled or Inspected | Cancelled |
-| `act_schedule_jobs` | Schedule | UPDATE | date/time, inspector (a current inspector, from `act_search_inspectors`), instructions | Accepted or Scheduled | Scheduled |
+| `act_book_jobs` | Book | UPDATE | a time ([BOOKING](BOOKING.md) §4) | Accepted; the job's customer; 2 hours at most | Scheduled |
+| `act_change_booking_jobs` | Change Booking | UPDATE | the same | Scheduled, at least 3 days away; the job's customer; 2 hours at most | Scheduled |
+| `act_schedule_jobs` | Schedule | UPDATE | a free booking slot, and a second one for a longer job | an Admin; Accepted or Scheduled | Scheduled |
+| `act_edit_jobs` | Edit Job | UPDATE | address, hours, instructions | an Admin; Accepted or Scheduled | unchanged |
 | `act_start_jobs` | Start Inspection | UPDATE | access, weather, checklist | Scheduled; the assigned inspector or an Admin | In Progress |
 | `act_update_jobs` | Inspection Details | UPDATE | the property facts; access, weather, checklist (optional) | In Progress; the assigned inspector or an Admin | unchanged |
 | `act_assess_jobs` | Assessment | UPDATE | major incidence, minor incidence, overall condition, overall assessment | In Progress; the assigned inspector or an Admin | unchanged |
@@ -658,8 +669,10 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 Both job pages also use `act_summarise_findings`, a GET in `wf_findings`: one
 line of counts.
 
-Schedule is rerun to reschedule. **Only the office schedules** (2026-12-29): the
-inspector's page does not list it. **No activity here creates a job** — Accept
+Schedule is rerun to reschedule. **The customer books their own time, and the office
+can schedule any job** (2026-12-31, reversing "Only the office schedules" of
+2026-12-29). The inspector's page lists neither. Cancel Job frees the job's slots and
+tells the customer and the inspector. **No activity here creates a job** — Accept
 Quote on the enquiry does (Create Pre-Purchase Job and the job's own Accept
 Quote were deleted 2026-12-29).
 
@@ -743,10 +756,13 @@ its refusal names the areas still missing.
 
 | Activity | Display name | Kind | Captures |
 | --- | --- | --- | --- |
-| `act_create_inspectors` | Create Inspector | CREATE | name, email, start date (required); finish date |
-| `act_update_inspectors` | Update Inspector | UPDATE | the same |
+| `act_create_inspectors` | Create Inspector | CREATE | name, email, start date, types of job (required); finish date, home address, usual working days |
+| `act_update_inspectors` | Update Inspector | UPDATE | the same, without the working days |
 | `act_list_inspectors` | — | GET | — (every inspector, finished included — the page) |
-| `act_search_inspectors` | — | GET | search term (current only — the Schedule picker) |
+| `act_search_inspectors` | — | GET | search term (current only; the Schedule picker until 2026-12-31, now unused) |
+
+Set Working Days, Open Days, Add Days Off and Add Slot, for an Admin or the inspector
+themselves, and the lists behind booking: [BOOKING](BOOKING.md) §5.
 
 ### Master data workflows
 
@@ -816,6 +832,10 @@ and Reactivate on each row. A row opens the Customer page.
 **Customer** (2026-12-29, Admin) — the customer and their actions, then their
 enquiries and their jobs, newest first; each opens its own page. An enquiry shows
 here once it is linked to the customer (*The enquiry*, 3).
+
+**Calendar** (2026-12-31, Admin) — every booking slot from today. The other pages'
+booking parts — *Bookings to sort out* on Jobs, the inspector's own calendar on My
+Jobs — are in [BOOKING](BOOKING.md) §6.
 
 **My Jobs** and **Inspector Job** (2026-12-29, Inspector) — the jobs assigned to
 the person signed in, and one of them: the Job page below without the Quote tab,

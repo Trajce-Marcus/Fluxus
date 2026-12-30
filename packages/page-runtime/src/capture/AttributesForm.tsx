@@ -4,7 +4,7 @@
 // page open the same form, and the only thing that differed was the host it
 // asked (see ./host.ts).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCaptureHost, type CaptureScript } from './host';
 import { coerceCaptured, coerceCapturedValue, compositeSubs, evaluateWithGets, isBlank } from '@fluxus/engine';
 import type { ActivityDef, AttributeDef, RecordInstance, RunActivityResult } from '@fluxus/engine';
@@ -16,6 +16,7 @@ import { isSessionEnded } from './publicAccess';
 import type { RecordPickerCandidate, RecordPickerProps } from './host';
 import { ACCESS_EMAIL, attributeFieldRef } from '@fluxus/engine';
 import { contextFilledKeys, seedValue } from './seed';
+import { askOnce, chosenValues, stillOffered, toOption, withTick, type ListOption } from './listChoices';
 import type { AttributeSeed } from '../pageHost';
 
 /** The capture widget for a non-reference/non-list attribute or composite cell. */
@@ -93,7 +94,7 @@ function emptyValue(attr: AttributeDef): unknown {
 }
 
 export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pageRecord, onSubmit, onClose, onBusy }: Props) {
-  const { evaluate, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker, publicAccess } = useCaptureHost();
+  const { evaluate, timeZone, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker, publicAccess } = useCaptureHost();
 
   /** A `source` expression's answer, or undefined when it cannot be had. */
   const sourceValue = (source: string): unknown => {
@@ -176,6 +177,9 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
   /** A run is in flight — the form is inert until it answers. */
   const [busy, setBusy] = useState(false);
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
+  /** How many times a Submit was refused: each one makes the lists ask again,
+   *  since a choice may have gone ("Please choose another"). */
+  const [refusals, setRefusals] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(() => {
     if (!seed) return null;
     const attr = activity.attributes.find((a) => a.key === seed.attribute);
@@ -230,7 +234,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
   // Evaluation errors leave the attribute visible — a broken condition should
   // never make an input unreachable.
   // Captured strings coerced to typed script values (dates, numbers) per attribute type
-  const typedValues = coerceCaptured(activity.attributes, values);
+  const typedValues = coerceCaptured(activity.attributes, values, timeZone);
 
   // Conditions and validation rules re-run on every keystroke, so they are
   // evaluated in place, against what the host already holds — no `invoke`, no
@@ -311,7 +315,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
         can_waive: sub.can_waive,
         validation: sub.validation,
         validation_message: sub.validation_message,
-        typed: () => coerceCapturedValue(sub.type, values[key]),
+        typed: () => coerceCapturedValue(sub.type, values[key], timeZone),
       };
     });
   });
@@ -374,6 +378,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       // fail() in a hook and constraint violations (required/unique/immutable)
       // surface here; the modal stays open so the user can correct and resubmit.
       setPending(null);
+      setRefusals((n) => n + 1);
       if (publicAccess && isSessionEnded(err)) {
         publicAccess.endSession();
         // Only a create is confirmed by this form; for anything else the page
@@ -482,6 +487,7 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
             activity={activity}
             uploads={uploads}
             isSubVisible={isVisible}
+            refusals={refusals}
             onValue={(key, val) => setValues(v => ({ ...v, [key]: val }))}
             onToggleWaive={toggleWaive}
             onWaiveReason={(key, reason) => setWaived(w => ({ ...w, [key]: reason }))}
@@ -505,6 +511,9 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
                 </label>
               )}
             </div>
+            {attr.type === 'list' && attr.type_config?.multi && attr.description && (
+              <div className="afm-note" style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>{attr.description}</div>
+            )}
 
             {attr.key in waived ? (
               // Value traded for a mandatory reason — nothing is written to the field
@@ -582,11 +591,12 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
             ) : attr.type === 'list' ? (
               <ListField
                 attr={attr}
-                value={String(values[attr.key] ?? '')}
+                value={values[attr.key]}
                 allValues={values}
                 anchorRecord={anchorRecord}
                 pageRecord={pageRecord}
                 activity={activity}
+                refusals={refusals}
                 onChange={val => setValues(v => ({ ...v, [attr.key]: val }))}
               />
             ) : (
@@ -849,23 +859,20 @@ function CodeDialog({ email, code, onCode, busy, error, onConfirm, onBack }: {
 // first round without touching the network, so the loading state shows only
 // when something is genuinely being fetched.
 
-interface ListOption {
-  value: string;
-  label: string;
-}
-
 interface ListFieldProps {
   attr: AttributeDef;
-  value: string;
+  value: unknown;
   allValues: Record<string, unknown>;
   anchorRecord: RecordInstance | null;
   pageRecord?: RecordInstance | null;
   activity: ActivityDef;
-  onChange: (value: string) => void;
+  /** See the form's own: a refused Submit makes the list ask again. */
+  refusals: number;
+  onChange: (value: unknown) => void;
 }
 
-function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity, onChange }: ListFieldProps) {
-  const { evaluate, query } = useCaptureHost();
+function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity, refusals, onChange }: ListFieldProps) {
+  const { evaluate, query, timeZone } = useCaptureHost();
   const datasource = attr.type_config?.datasource ?? '';
   const keyField = attr.type_config?.key_field ?? 'id';
   const displayField = attr.type_config?.display_field ?? 'name';
@@ -875,9 +882,18 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
     error: string | null;
     loading: boolean;
   }>({ options: [], error: null, loading: true });
+  const multi = attr.type_config?.multi === true;
+  const chosen = chosenValues(value);
+  // Its answers are kept while the form is open, so it goes to the server
+  // again only when what it asks about changes — or after a refused Submit.
+  const asking = useMemo(
+    () => query && askOnce(query, () => setState(s => ({ ...s, loading: true }))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query, refusals],
+  );
 
   const script: Omit<CaptureScript, 'invoke'> = {
-    attributes: coerceCaptured(activity.attributes, allValues),
+    attributes: coerceCaptured(activity.attributes, allValues, timeZone),
     anchorRecord,
     pageRecord,
     activity: { id: activity.id, name: activity.name },
@@ -885,22 +901,21 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
 
   useEffect(() => {
     if (!datasource) {
-      setState({ options: [], error: `'${attr.key}' has no datasource`, loading: false });
+      setState({ options: [], error: 'No choices are set up for this.', loading: false });
       return;
     }
     // A run that overtakes an in-flight one discards the stale answer rather
     // than painting it — the same rule the page's dynamic props follow.
     let cancelled = false;
-    setState(s => ({ ...s, loading: true }));
     void (async () => {
       try {
         const result = await evaluateWithGets(
           invoke => evaluate(datasource, { ...script, invoke }),
-          { query, anchorId: anchorRecord?.id, label: `Datasource for '${attr.key}'` },
+          { query: asking, anchorId: anchorRecord?.id, timeZone, label: `Datasource for '${attr.key}'` },
         );
         if (cancelled) return;
         if (!Array.isArray(result)) {
-          setState({ options: [], error: 'datasource did not return a list', loading: false });
+          setState({ options: [], error: 'Its choices did not come back as a list.', loading: false });
           return;
         }
         setState({ options: result.map(item => toOption(item, keyField, displayField)), error: null, loading: false });
@@ -911,19 +926,22 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datasource, keyField, displayField, JSON.stringify(allValues), anchorRecord?.id]);
+  }, [datasource, keyField, displayField, JSON.stringify(allValues), anchorRecord?.id, asking]);
 
   // A stale selection (e.g. suburb after the city changed) clears itself —
   // but not while the options are still on their way, or every dependent
-  // dropdown would blank itself on each fetch.
+  // dropdown would blank itself on each fetch; nor when they could not be had,
+  // which says nothing about what was chosen: the server says why at Submit.
+  // Of several, only the ones that went.
   useEffect(() => {
-    if (loading) return;
-    if (value && !options.some(o => o.value === value)) onChange('');
+    if (loading || error) return;
+    const kept = stillOffered(chosen, options);
+    if (kept.length < chosen.length) onChange(multi ? kept : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, options, loading]);
+  }, [JSON.stringify(chosen), options, loading, error]);
 
   if (error) {
-    return <div style={{ fontSize: 12, color: '#b91c1c' }}>Datasource error: {error}</div>;
+    return <div role="alert" style={{ fontSize: 13, color: '#b91c1c' }}>{error}</div>;
   }
 
   if (loading) {
@@ -932,9 +950,13 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
     );
   }
 
+  if (multi) {
+    return <TickBoxes label={attr.label} options={options} chosen={chosen} onChange={onChange} />;
+  }
+
   return (
     <select
-      value={value}
+      value={chosen[0] ?? ''}
       onChange={e => onChange(e.target.value)}
       style={{
         width: '100%',
@@ -945,7 +967,7 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
         outline: 'none',
         boxSizing: 'border-box',
         background: '#fff',
-        color: value ? '#0f172a' : '#94a3b8',
+        color: chosen.length > 0 ? '#0f172a' : '#94a3b8',
       }}
     >
       <option value="">— select —</option>
@@ -953,6 +975,26 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
         <option key={o.value} value={o.value}>{o.label}</option>
       ))}
     </select>
+  );
+}
+
+/** A list that takes several (`type_config.multi`): one tick box a choice. */
+export function TickBoxes({ label, options, chosen, onChange }: {
+  label: string;
+  options: ListOption[];
+  chosen: string[];
+  onChange: (values: string[]) => void;
+}) {
+  if (options.length === 0) return <div style={{ fontSize: 13, color: '#94a3b8' }}>Nothing to choose from</div>;
+  return (
+    <div role="group" aria-label={label} className="afm-ticks" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {options.map(o => (
+        <label key={o.value} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#0f172a', cursor: 'pointer' }}>
+          <input type="checkbox" checked={chosen.includes(o.value)} onChange={e => onChange(withTick(chosen, options, o.value, e.target.checked))} />
+          {o.label}
+        </label>
+      ))}
+    </div>
   );
 }
 
@@ -990,7 +1032,7 @@ interface SearchingPickerProps {
 function SearchingPicker({
   attr, allValues, anchorRecord, pageRecord, activity, targetTypeId, displayField, onSelect, onClose,
 }: SearchingPickerProps) {
-  const { evaluate, query } = useCaptureHost();
+  const { evaluate, query, timeZone } = useCaptureHost();
   const datasource = attr.type_config?.datasource ?? '';
   const keyField = attr.type_config?.key_field ?? 'id';
   const columns = attr.type_config?.columns;
@@ -1010,14 +1052,14 @@ function SearchingPicker({
       try {
         const result = await evaluateWithGets(
           invoke => evaluate(datasource, {
-            attributes: coerceCaptured(activity.attributes, allValues),
+            attributes: coerceCaptured(activity.attributes, allValues, timeZone),
             anchorRecord,
             pageRecord,
             activity: { id: activity.id, name: activity.name },
             extras: { term },
             invoke,
           }),
-          { query, anchorId: anchorRecord?.id, label: `Datasource for '${attr.key}'` },
+          { query, anchorId: anchorRecord?.id, timeZone, label: `Datasource for '${attr.key}'` },
         );
         if (cancelled) return;
         // A result that is not a list is an error in place of the dialog body,
@@ -1071,12 +1113,13 @@ interface CompositeFieldProps {
   activity: ActivityDef;
   uploads: UploadService;
   isSubVisible: (sub: AttributeDef) => boolean;
+  refusals: number;
   onValue: (key: string, value: unknown) => void;
   onToggleWaive: (key: string, on: boolean) => void;
   onWaiveReason: (key: string, reason: string) => void;
 }
 
-function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activity, uploads, isSubVisible, onValue, onToggleWaive, onWaiveReason }: CompositeFieldProps) {
+function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activity, uploads, isSubVisible, refusals, onValue, onToggleWaive, onWaiveReason }: CompositeFieldProps) {
   const subs = compositeSubs(attr);
   if (!subs) return null;
 
@@ -1117,6 +1160,9 @@ function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activi
                 </label>
               )}
             </div>
+            {sub.type === 'list' && sub.type_config?.multi && sub.description && (
+              <div className="afm-note" style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>{sub.description}</div>
+            )}
             {key in waived ? (
               <input
                 type="text"
@@ -1128,11 +1174,12 @@ function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activi
             ) : sub.type === 'list' ? (
               <ListField
                 attr={{ ...sub, key }}
-                value={String(values[key] ?? '')}
+                value={values[key]}
                 allValues={values}
                 anchorRecord={anchorRecord}
                 pageRecord={pageRecord}
                 activity={activity}
+                refusals={refusals}
                 onChange={val => onValue(key, val)}
               />
             ) : (
@@ -1148,16 +1195,4 @@ function CompositeField({ attr, values, waived, anchorRecord, pageRecord, activi
       })}
     </div>
   );
-}
-
-function toOption(item: unknown, keyField: string, displayField: string): ListOption {
-  if (item !== null && typeof item === 'object') {
-    // DslRecord ({id, type, fields}) or a projected row (plain object)
-    const record = item as { id?: unknown; fields?: Record<string, unknown> };
-    const bag = record.fields ?? (item as Record<string, unknown>);
-    const value = keyField === 'id' && record.id !== undefined ? record.id : bag[keyField];
-    const label = bag[displayField] ?? value;
-    return { value: String(value ?? ''), label: String(label ?? '') };
-  }
-  return { value: String(item ?? ''), label: String(item ?? '') };
 }

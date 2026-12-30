@@ -421,18 +421,16 @@ describe('DSL editor: error position capture (§9, §10)', () => {
 
 describe('the raw values forWire exists to correct', () => {
   it('a Date would cross as a UTC instant if nothing walked it', () => {
-    const { engine } = build();
+    const engine = createEngine({ store: new MemoryAdapter(config), model: config, timeZone: 'Australia/Melbourne' });
     const v = runEditor(engine, "date('2026-07-01')");
     expect(v).toBeInstanceOf(Date);
-    // What the browser actually receives: a UTC ISO string. `date('…')` parses
-    // at LOCAL midnight, so on any non-UTC server the day shifts in the grid.
+    // What the browser actually receives: a UTC ISO string. `date('…')` is
+    // midnight in the operation's zone, so ahead of UTC the grid would show
+    // 2026-06-30 for a value the model calls 2026-07-01.
     const crossed = JSON.parse(JSON.stringify({ value: v })).value;
     expect(typeof crossed).toBe('string');
     expect(crossed).toBe((v as Date).toISOString());
-    const offset = new Date('2026-07-01T00:00:00').getTimezoneOffset();
-    // Ahead of UTC ⇒ local midnight is the previous UTC day: the grid shows
-    // 2026-06-30 for a value the model calls 2026-07-01.
-    expect(crossed.slice(0, 10)).toBe(offset < 0 ? '2026-06-30' : '2026-07-01');
+    expect(crossed.slice(0, 10)).toBe('2026-06-30');
   });
 
   it('now() is a Date too, so the same applies', () => {

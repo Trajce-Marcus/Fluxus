@@ -16,7 +16,11 @@ import type { PageDef } from '../src/pageDef';
 const ACTIVITIES: Record<string, { record_map?: string }> = {
   act_get_work_orders: { record_map: 'GET' },
   act_dispatch_work_orders: { record_map: 'UPDATE' },
+  act_fill_calendar: {},
+  act_count_slots: { record_map: 'GET' },
 };
+/** The app's own: on its page's list, in no record type's workflow. */
+const OWN = new Set(['act_fill_calendar', 'act_count_slots']);
 
 type StubType = { workflow: { activities: { record_map?: string; attributes: { key: string; required?: boolean }[] }[] } };
 
@@ -44,7 +48,7 @@ const HOST: PageValidationHost = {
       ? [{ severity: 'error' as const, message: "'records' is not available here", line: 1, col: 1 }]
       : [],
   validateCallback: () => [],
-  findActivity: (id) => (ACTIVITIES[id] ? { activity: ACTIVITIES[id] } : null),
+  findActivity: (id) => (ACTIVITIES[id] ? { activity: ACTIVITIES[id], typeDef: OWN.has(id) ? null : { id: 'rt_work_orders' } } : null),
   findRecordType: (id) => RECORD_TYPES[id] ?? null,
 };
 
@@ -145,5 +149,16 @@ describe('validatePage — the record a page is about', () => {
 
   it('says nothing about a pure view that reads nothing', () => {
     expect(messages({ slotConfigs: {} })).toEqual([]);
+  });
+});
+
+describe('what a page starts as it opens', () => {
+  const said = (openingActivityId: string) => validatePage(HOST, { openingActivityId }).map((f) => f.diagnostic.message).join(' ');
+
+  it("is one of the app's own activities that is not a GET", () => {
+    expect(said('act_fill_calendar')).toBe('');
+    expect(said('act_ghost')).toMatch(/not an activity in this model/);
+    expect(said('act_dispatch_work_orders')).toMatch(/activity of rt_work_orders/);
+    expect(said('act_count_slots')).toMatch(/is a GET/);
   });
 });

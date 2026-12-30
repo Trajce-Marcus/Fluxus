@@ -8,8 +8,8 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
-import { FkPointer, PdfValue } from '@fluxus/dsl';
-import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, workflowConditions, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { FkPointer, PdfValue, clockAt, wholeDayOf } from '@fluxus/dsl';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, workflowConditions, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type RecordInstance, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, messages, publicAccess, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept, refuseMisplacedFiles } from './files';
@@ -615,7 +615,7 @@ export const appRouter = t.router({
         }
       }),
     create: t.procedure
-      .input(z.object({ id: z.string().min(1), solutionId: z.string().min(1), name: z.string().min(1) }))
+      .input(z.object({ id: z.string().min(1), solutionId: z.string().min(1), name: z.string().min(1), timeZone: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
         try {
           // Org admin: "create operations and assign each a solution" is
@@ -1476,14 +1476,21 @@ export const appRouter = t.router({
           attributes: z.record(z.string(), jsonValue).default({}),
           waived: z.record(z.string(), z.string()).optional(),
           acknowledgedWarnings: z.boolean().optional(),
+          /** The app's page is being opened and names this as the activity it
+           *  starts (`openingActivityId`, BOOKING §8.6): one of the app's own.
+           *  With its conditions not met, nothing runs and nothing is refused:
+           *  the answer is `not-started`. */
+          opening: z.literal(true).optional(),
         }),
       )
-      .mutation(async ({ ctx, input }): Promise<RunActivityResult & { becameUser?: string }> => {
+      .mutation(async ({ ctx, input }): Promise<(RunActivityResult & { becameUser?: string }) | { status: 'not-started' }> => {
         try {
           // Roles resolve per operation before the engine exists — the
           // availability gate may read context.user.roles. A visitor runs
           // only in their session (PUBLIC_ACCESS §7.2), as Public user.
           const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          // A visitor who has not confirmed their email yet starts nothing.
+          if (visitor && !visitor.row && input.opening) return { status: 'not-started' };
           const session = visitor ? requireSession(visitor) : null;
           const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
           const { readable, app } = visitor
@@ -1521,6 +1528,7 @@ export const appRouter = t.router({
               throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is an app's own ${activity.record_map} — an app's own activities only log or read` });
             }
           } else {
+            if (input.opening) throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.id}' is not one of the app's own activities, so a page cannot start it as it opens` });
             if (app && input.typeId === undefined) {
               throw new TRPCError({ code: 'BAD_REQUEST', message: `A run through an app names the record type it is about (typeId)` });
             }
@@ -1533,6 +1541,20 @@ export const appRouter = t.router({
             if (activity.record_map !== 'CREATE' && !input.recordId) {
               throw new TRPCError({ code: 'BAD_REQUEST', message: `'${input.activityId}' needs a recordId to anchor on` });
             }
+          }
+
+          // Whether an opening page's activity is to start. A condition that
+          // cannot be worked out is an error, for the page's banner: the
+          // author has nowhere else to hear of it.
+          const wanted = async (on: RecordInstance): Promise<boolean> => {
+            const { available, error } = await host.engine.activityAvailabilityAsync(activity, on, condition);
+            if (error) throw new TRPCError({ code: 'BAD_REQUEST', message: `'${activity.name}' could not be checked: ${error}` });
+            return available;
+          };
+          if (input.opening) {
+            // Asked first without holding the app's record: most openings
+            // start nothing, and people opening one page do not take turns.
+            if (!(await wanted(await host.store.getRecord(app!.id)))) return { status: 'not-started' };
           }
 
           // A visitor (PUBLIC_ACCESS §7.3, §8.1, §8.4): a create only while the
@@ -1575,9 +1597,17 @@ export const appRouter = t.router({
           try {
             // An app's own activity runs on its app's record because the
             // server puts it there, never because the caller named it (§2.3).
-            let anchorRecord = appsOwn ? await host.store.getRecord(app!.id) : null;
+            let anchorRecord = appsOwn ? await host.store.lockRecord(app!.id) : null;
+            // Asked again now that it is this one's turn: someone who opened
+            // the page a moment before may have done the work already.
+            if (input.opening && !(await wanted(anchorRecord!))) {
+              await host.store.rollback();
+              return { status: 'not-started' };
+            }
             if (input.recordId) {
-              anchorRecord = await host.store.getRecord(input.recordId); // throws → BAD_REQUEST via rethrow
+              // Held until this activity is saved: a second one on the record
+              // waits here, then works from what this one saved (BOOKING §8.4).
+              anchorRecord = await host.store.lockRecord(input.recordId); // throws → BAD_REQUEST via rethrow
               // Unreadable anchor ⇒ access denied, checked BEFORE the run gate
               // (2026-10-12; not-found before). Reuses the already-loaded
               // config + resolved roles. An operation's app is never a run's
@@ -1991,7 +2021,7 @@ export const appRouter = t.router({
               quotas: { maxRows: 100_000, maxSteps: 2_000_000, timeoutMs: 15_000 },
             });
             return {
-              value: forWire(value),
+              value: forWire(value, host.engine.timeZone),
               rowCount: Array.isArray(value) ? value.length : undefined,
               elapsedMs: Date.now() - started,
             };
@@ -2022,44 +2052,41 @@ export type AppRouter = typeof appRouter;
  * Render a script's result for the wire.
  *
  * `JSON.stringify` turns a Date into a **UTC instant**, which is the wrong
- * representation for these values: what persists in a record is the raw ISO
- * string the user typed, and `date('2026-07-01')` parses at *local* midnight
- * (`evaluator.ts`, `bridge.ts`). On a server ahead of UTC that round-trips as
- * `2026-06-30T14:00:00.000Z` — the tool reporting the day before the one the
- * record holds, which is how a wrong conclusion gets drawn off a result set.
+ * representation for these values: a record holds `2026-07-01`, and a script
+ * reads it as midnight in the operation's time zone — ahead of UTC, that
+ * round-trips as `2026-06-30T14:00:00.000Z`, the tool reporting the day before
+ * the one the record holds, which is how a wrong conclusion gets drawn off a
+ * result set.
  *
- * So Dates go back as wall-clock text, the form they are stored and displayed
- * in everywhere else. A tRPC transformer would not have fixed this: it
- * preserves the Date and the browser then renders it in the *browser's* zone,
- * which moves the shift rather than removing it.
+ * So Dates go back as the operation's clock shows them (OPERATION_TIME_ZONE
+ * §2.3). A tRPC transformer would not have fixed this: it preserves the Date
+ * and the browser then renders it in the *browser's* zone, which moves the
+ * shift rather than removing it.
  *
  * `FkPointer` is a class, so it would serialise as a bare
  * `{ targetType, id }` and draw as raw JSON in a cell. Only the id is of use.
  */
-export function forWire(value: unknown, depth = 0): unknown {
+export function forWire(value: unknown, timeZone: string, depth = 0): unknown {
   // Records nest a couple of levels at most ({ id, type, fields }); the guard
   // is against a cycle a host value could carry, not against depth itself.
   if (depth > 12) return value;
   if (value === null || typeof value !== 'object') return value;
-  if (value instanceof Date) return wallClock(value);
+  if (value instanceof Date) return wallClock(value, timeZone);
   if (value instanceof FkPointer) return value.id;
   // A PDF never leaves the server as a script's result (PDF_SERVICE §2.3).
   if (value instanceof PdfValue) throw new Error('A PDF cannot be returned — pass it on to be saved as a file');
-  if (Array.isArray(value)) return value.map((v) => forWire(v, depth + 1));
+  if (Array.isArray(value)) return value.map((v) => forWire(v, timeZone, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    out[k] = forWire(v, depth + 1);
+    out[k] = forWire(v, timeZone, depth + 1);
   }
   return out;
 }
 
-/** `YYYY-MM-DD` when the time is midnight, otherwise with the time — local
- *  fields, matching how the value was parsed. */
-function wallClock(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  const date = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return date;
-  return `${date}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+/** `YYYY-MM-DD` when the moment is midnight in the zone, otherwise with the
+ *  zone's clock time. */
+function wallClock(d: Date, timeZone: string): string {
+  return wholeDayOf(d, timeZone) ?? clockAt(d, timeZone).toISOString().slice(0, 19);
 }
 
 /**

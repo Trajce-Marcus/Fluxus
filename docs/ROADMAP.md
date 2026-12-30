@@ -39,8 +39,9 @@ in git history.*
   guiding design agreed 2026-12-30. Next: try the three-way comparison, then two
   specs, the test operation first. The workflow testing view follows, with its own
   spec.
-- Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) — and the
-  operation settings it needs.
+- Operation time zone — [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md): built
+  and cold-tested 2026-12-31. Changing it waits for operation settings
+  (BLUEPRINT *Operation settings*).
 - A non-local dev deployment — among other things so SES's reports
   ([EMAIL_SERVICE](EMAIL_SERVICE.md) Part 2, built) have a server to reach;
   and a page component that opens a file saved on a record (BLUEPRINT

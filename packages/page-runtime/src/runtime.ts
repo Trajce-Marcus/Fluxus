@@ -107,6 +107,9 @@ export function createPageRuntime(
 ): PageRuntime {
   const store = client.adapter;
   const config = client.model;
+  // Every script a page runs reads dates in the operation's zone, as the
+  // server does (OPERATION_TIME_ZONE §2.2).
+  const { timeZone } = client;
 
   // The page's door to a GET activity (DATA_THROUGH_ACTIVITIES step 2): the
   // page names the activity, the model answers. Since step 3 the page's own
@@ -152,7 +155,8 @@ export function createPageRuntime(
   // A visitor's client (PUBLIC_ACCESS §8): the code first, files after it.
   const visitor = client.visitor ? createPublicAccess(client, captchaSiteKey ?? null) : null;
   const captureHost: CaptureHost = {
-    evaluate: (source, script) => evaluateCapture(store, config, source, script),
+    evaluate: (source, script) => evaluateCapture(store, config, source, script, timeZone),
+    timeZone,
     query,
     uploads: visitor ? visitor.uploads : client.uploads,
     ...(visitor ? { publicAccess: visitor.host } : {}),
@@ -174,9 +178,9 @@ export function createPageRuntime(
     findRecordType,
     getPage: (path) => (client.pages.get(path) as PageDef | undefined) ?? null,
     listPagePaths: () => [...client.pages.keys()].sort(),
-    evaluateExpression: (source, pageCtx) => evaluatePageExpression(store, config, source, pageCtx, query),
+    evaluateExpression: (source, pageCtx) => evaluatePageExpression(store, config, source, pageCtx, query, timeZone),
     runCallback: (source, callbackData, pageCtx, handlers) =>
-      runPageCallback(store, config, source, callbackData, pageCtx, handlers),
+      runPageCallback(store, config, source, callbackData, pageCtx, handlers, timeZone),
     validateExpression: (source) => validatePageExpression(config, source),
     validateExpressionWithoutRecords: (source) => validatePageExpressionWithoutRecords(config, source),
     validateCallback: (source) => validatePageCallback(config, source),

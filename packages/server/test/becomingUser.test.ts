@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { createDb, type Db } from '../src/db/client';
-import { addOpUser, appointOpAdmin, createOperation, ensureOrg, ensureSolution, expireUser, getUser, inviteUser, isOpUser, putModel, putUserRoles } from '../src/host';
+import { addOpUser, appointOpAdmin, createOperation, ensureOrg, ensureSolution, expireUser, getUser, inviteUser, isOpUser, putModel, putUserRoles, setUserStatus } from '../src/host';
 import { appRouter, type AppContext } from '../src/router';
 import { createDbRolesResolver } from '../src/auth';
 import { publicAccess, records, userRoles } from '../src/db/schema';
@@ -30,6 +30,10 @@ const activities = [
   // Starts the one that adds them.
   act('act_outer', 'UPDATE', ['note'], `context.record.addActivity('act_accept', { note: 'n' })`),
   act('act_mail', 'UPDATE', ['note'], `services.notify.email({ to: context.record.access_email, subject: 'Welcome', body: 'Sign in:\n\n' + services.users.signInLink() })`),
+  // One email to each person who holds the role the form names.
+  act('act_tell', 'UPDATE', ['note'], `for each address in services.users.withRole(attributes.note) {
+    services.notify.email({ to: address, subject: 'Days off', body: 'n' })
+  }`),
   // The role to give comes from the form, for the mistakes.
   act('act_role', 'UPDATE', ['note'], `services.users.add({ email: context.record.access_email, roleIds: [attributes.note] })`),
 ];
@@ -83,7 +87,7 @@ beforeAll(async () => {
   await ensureOrg(db, ORG, 'Bayside');
   await ensureSolution(db, SOL, 'Becoming', ORG);
   await putModel(db, SOL, config);
-  await createOperation(db, { id: OP, solutionId: SOL, name: 'Bayside office' });
+  await createOperation(db, { id: OP, solutionId: SOL, name: 'Bayside office', timeZone: 'Australia/Melbourne' });
   await inviteUser(db, { email: 'boss@example.com', orgId: ORG });
   await appointOpAdmin(db, { operationId: OP, email: 'boss@example.com', orgId: ORG });
   const open = appRouter.createCaller({ db });
@@ -215,5 +219,53 @@ describe('services.users.signInLink (CODE_SIGN_IN §6)', () => {
     await expect(saving({ before_hook: `let a = services.users.signInLink()` })).rejects.toThrow(/after hook/);
     await expect(saving({ after_hook: `queue services.users.signInLink()` })).rejects.toThrow(/without queue/);
     await expect(saving({ show_condition: `services.users.signInLink() != ''` })).rejects.toThrow(/signInLink|after hook/i);
+  });
+});
+
+describe('services.users.withRole (BOOKING §8.7)', () => {
+  const ELSEWHERE = 'test/becoming-elsewhere';
+  const give = async (email: string, roleIds: string[], operationId = OP) => {
+    await inviteUser(db, { email, orgId: ORG });
+    await addOpUser(db, { operationId, email, orgId: ORG });
+    await putUserRoles(db, { operationId, email, roleIds });
+  };
+  async function told(note: string, about: string): Promise<string[]> {
+    const { token, recordId } = await enquired(about);
+    sent = [];
+    await run(token, 'act_tell', recordId, { note });
+    await settleMessageSends();
+    return sent.map((email) => email.to as string).sort();
+  }
+
+  it('is the people who hold the role in this operation and can enter it', async () => {
+    await db.delete(userRoles).where(eq(userRoles.operationId, OP));
+    expect(await told('role_staff', 'w1@example.com')).toEqual([]);
+
+    await createOperation(db, { id: ELSEWHERE, solutionId: SOL, name: 'Elsewhere', timeZone: 'Australia/Melbourne' });
+    await give('staff-a@example.com', ['role_staff', 'role_client']);
+    await give('staff-b@example.com', ['role_staff']);
+    await give('client-only@example.com', ['role_client']);
+    await give('paused@example.com', ['role_staff']);
+    await setUserStatus(db, { email: 'paused@example.com', status: 'suspended', orgId: ORG });
+    await give('elsewhere@example.com', ['role_staff'], ELSEWHERE);
+    // A role with no entry to the operation, and an administrator who holds one.
+    await inviteUser(db, { email: 'no-entry@example.com', orgId: ORG });
+    await putUserRoles(db, { operationId: OP, email: 'no-entry@example.com', roleIds: ['role_staff'] });
+    await putUserRoles(db, { operationId: OP, email: 'boss@example.com', roleIds: ['role_staff'] });
+
+    expect(await told('role_staff', 'w2@example.com')).toEqual(['boss@example.com', 'staff-a@example.com', 'staff-b@example.com']);
+  });
+
+  it('refuses a role the solution does not declare, and Public user', async () => {
+    const { token, recordId } = await enquired('w3@example.com');
+    await expect(run(token, 'act_tell', recordId, { note: 'role_nobody' })).rejects.toThrow(/declares no role 'role_nobody'/);
+    await expect(run(token, 'act_tell', recordId, { note: 'sys_role_public' })).rejects.toThrow(/never granted/);
+  });
+
+  it('is for an after hook only, without queue', async () => {
+    const saving = (change: Partial<ActivityRawDef>) =>
+      putModel(db, SOL, { ...config, activities: activities.map((a) => (a.id === 'act_accept' ? { ...a, after_hook: null, ...change } : a)) });
+    await expect(saving({ before_hook: `let a = services.users.withRole('role_staff')` })).rejects.toThrow(/after hook/);
+    await expect(saving({ after_hook: `queue services.users.withRole('role_staff')` })).rejects.toThrow(/without queue/);
   });
 });

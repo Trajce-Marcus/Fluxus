@@ -97,7 +97,7 @@ describe('the code', () => {
     // As the provider keeps them.
     await db.execute(sql`create table neon_auth.verification (id uuid primary key default gen_random_uuid(), identifier text not null, value text not null, "expiresAt" timestamptz not null, "createdAt" timestamptz not null default now(), "updatedAt" timestamptz not null default now())`);
     await ensureSolution(db, 'inspections', 'Inspections', ORG);
-    await db.execute(sql`insert into operations (id, org_id, solution_id, name) values (${OP}, ${ORG}, 'inspections', 'Bayside office')`);
+    await db.execute(sql`insert into operations (id, org_id, solution_id, name, time_zone) values (${OP}, ${ORG}, 'inspections', 'Bayside office', 'Australia/Melbourne')`);
     for (const name of ['cus', 'other', 'pass', 'refused', 'unset', 'changed', 'busy', 'twice']) await inviteUser(db, { email: `${name}@example.com`, orgId: ORG });
     await addOpUser(db, { operationId: OP, email: 'cus@example.com', orgId: ORG });
   });

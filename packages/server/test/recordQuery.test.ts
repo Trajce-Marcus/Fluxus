@@ -7,8 +7,8 @@
 // text, dates with and without offsets, booleans both ways.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
-import { executeScriptAsync, type DslRecord } from '@fluxus/dsl';
+import { and, eq, sql } from 'drizzle-orm';
+import { evaluateExpression, evaluateExpressionAsync, executeScriptAsync, type DslRecord } from '@fluxus/dsl';
 import { buildEvalHost, buildTimeModule, createEngine, MemoryAdapter, type RecordInstance, type SolutionModel } from '@fluxus/engine';
 import { createDb, type Db } from '../src/db/client';
 import { DatabaseStore, ensureOperation, ensureSolution, loadOperationHost, putModel } from '../src/host';
@@ -259,6 +259,82 @@ describe('memory agrees on ordinary cases (§5.4)', () => {
       expect(inMemory(expr)).toEqual(await inDb(expr));
     });
   }
+});
+
+describe("dates in the operation's time zone (OPERATION_TIME_ZONE §2.3)", () => {
+  const MELBOURNE = 'Australia/Melbourne';
+  const inZone = async (expr: string, timeZone: string) => {
+    const host = await loadOperationHost(db, OP);
+    return shape(await evaluateExpressionAsync(expr, buildEvalHost(host.store, host.model, { timeZone })));
+  };
+  const inZoneMemory = (expr: string, timeZone: string) => {
+    const initialRecords = ROWS.map(([id, typeRef, customFields]): [string, RecordInstance] => [
+      id, { id, typeRef, customFields: structuredClone(customFields), activityHistory: [] },
+    ]);
+    return shape(evaluateExpression(expr, buildEvalHost(new MemoryAdapter(config, { initialRecords }), config, { timeZone })));
+  };
+
+  const cases: [string, unknown][] = [
+    // a date is midnight there: 14:00 the day before, in UTC
+    ["records.jobs.where(due = date('2026-08-31T14:00:00Z'))", ['j01']],
+    ["records.jobs.where(due <= date('2026-08-31T13:59:59Z'))", ['j02']],
+    ["records.jobs.where(due = '2026-09-01')", ['j01']],
+    // no offset: on its clock. With one: where it always was
+    ["records.jobs.where(starts = date('2026-08-31T14:30:00Z'))", ['j02']],
+    ["records.jobs.where(starts = date('2026-09-01T00:00:00Z'))", ['j01']],
+    ["records.groups.where(since = date('2021-01-01'))", ['g3']],
+    // 1 September plus 40 days crosses the start of daylight saving
+    ["records.jobs.where(due.addDays(40) = date('2026-10-11'))", ['j01']],
+    ["records.jobs.where(due.addDays(40) = date('2026-10-10T13:00:00Z'))", ['j01']],
+    ["records.jobs.where(due.addMonths(2) = date('2026-11-01'))", ['j01']],
+    ["records.jobs.where(due.addYears(-6) = date('2020-12-31'))", ['j06']],
+  ];
+  for (const [expr, expected] of cases) {
+    it(`${expr}, in the database and in memory`, async () => {
+      expect(await inZone(expr, MELBOURNE)).toEqual(expected);
+      expect(inZoneMemory(expr, MELBOURNE)).toEqual(expected);
+    });
+  }
+
+  // Past the end of a month the days run over, as a script's do.
+  it('months and years moved in a query land where a script puts them', async () => {
+    const days = ['2026-01-31', '2024-02-29', '2026-08-31', '2026-12-31', '2026-10-03', '2026-04-30'];
+    await db.delete(records).where(eq(records.operationId, OP));
+    await db.insert(records).values(days.map((due) => ({ id: due, operationId: OP, typeRef: 'rt_jobs', customFields: { due }, activityHistory: [] })));
+    try {
+      for (const move of ['addMonths(1)', 'addMonths(-1)', 'addMonths(18)', 'addYears(1)', 'addYears(-1)']) {
+        for (const day of days) {
+          const moved = evaluateExpression(`date('${day}').${move}`, { timeZone: MELBOURNE }) as Date;
+          expect([move, day, await inZone(`records.jobs.where(due.${move} = date('${moved.toISOString()}')).values(id)`, MELBOURNE)])
+            .toEqual([move, day, expect.arrayContaining([day])]);
+        }
+      }
+    } finally {
+      await seed();
+    }
+  });
+
+  // Every quarter hour around each kind of change, a skipped and a repeated
+  // midnight included, and moved by a day.
+  it('the database and the zone module agree on every clock time', async () => {
+    const days: [string, string][] = [
+      [MELBOURNE, '2026-10-04'], [MELBOURNE, '2026-04-05'], ['Australia/Perth', '2026-10-04'], ['Australia/Lord_Howe', '2026-10-04'],
+      ['America/New_York', '2026-03-08'], ['America/New_York', '2026-11-01'], ['America/Santiago', '2026-09-06'], ['America/Havana', '2026-11-01'], ['UTC', '2026-01-01'],
+    ];
+    for (const [zone, day] of days) {
+      const start = Date.parse(`${day}T00:00:00Z`) - 6 * 3_600_000;
+      const texts = Array.from({ length: 72 }, (_, i) => new Date(start + i * 900_000).toISOString().slice(0, 19));
+      const answer = await db.execute(sql`
+        SELECT v AS clock, (v::timestamp AT TIME ZONE ${zone}::text) AS at,
+               ((v::timestamp AT TIME ZONE ${zone}::text) AT TIME ZONE ${zone}::text + interval '1 day') AT TIME ZONE ${zone}::text AS next
+        FROM jsonb_array_elements_text(${JSON.stringify(texts)}::jsonb) AS v`);
+      for (const row of answer.rows as { clock: string; at: string; next: string }[]) {
+        const host = { timeZone: zone };
+        expect([zone, row.clock, evaluateExpression(`date('${row.clock}')`, host)]).toEqual([zone, row.clock, new Date(row.at)]);
+        expect([zone, row.clock, evaluateExpression(`date('${row.clock}').addDays(1)`, host)]).toEqual([zone, row.clock, new Date(row.next)]);
+      }
+    }
+  });
 });
 
 describe("a hook's writes are seen by its later queries", () => {

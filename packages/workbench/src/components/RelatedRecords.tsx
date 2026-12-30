@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useHeldLists, useWorkbench } from '../WorkbenchContext';
-import { fieldLabel } from '@fluxus/engine';
+import { fieldLabel, listText } from '@fluxus/engine';
 import type { RecordInstance, RecordTypeDef, WorkflowDef } from '@fluxus/engine';
 
 interface Props {
@@ -129,7 +129,7 @@ function RelatedRecordsTable({ records, typeDef, sourceTypeId, navigateTo }: Tab
               onMouseLeave={e => { e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#fafafa'; }}
             >
               {customFields.map(cf => {
-                const raw = String(record.customFields[cf.key] ?? '');
+                const raw = listText(record.customFields[cf.key]) || String(record.customFields[cf.key] ?? '');
                 const display = cf.type === 'fk_ref' && raw
                   ? resolveDisplayLabel(cf.fk_record_type!, cf.fk_display_field, raw)
                   : raw;

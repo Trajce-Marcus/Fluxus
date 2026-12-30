@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Db } from './db/client';
 import type { AuthUser, RolesResolver } from './auth';
 import type { BlobStore } from './services/blob';
+import type { DriveTimes } from './services/googleRoutes';
 import type { PdfConverter } from './services/docraptor';
 import type { UserMessageSink } from './services/notify';
 import { sesSender, type EmailSender } from './services/email';
@@ -59,6 +60,9 @@ export interface AppContext {
   /** The sender for `services.notify.sms` (SMS_SERVICE 2.4) — AWS SMS from
    *  the environment when absent; tests pass their own, or null for none. */
   smsSender?: SmsSender | null;
+  /** The driving times for `services.travel` (BOOKING §8.3) — Google's from
+   *  the environment when absent; tests pass their own, or null for none. */
+  driveTimes?: DriveTimes | null;
   /** The CAPTCHA check on sending a code (PUBLIC_ACCESS §8.5) — Turnstile
    *  from the environment when absent; tests pass their own, or null for none
    *  (sending a code is then refused). */
@@ -114,6 +118,7 @@ export const hostExtras = (ctx: AppContext) => ({
   pdfConverter: ctx.pdfConverter,
   emailSender: ctx.emailSender,
   smsSender: ctx.smsSender,
+  driveTimes: ctx.driveTimes,
   waitUntil: ctx.waitUntil,
   runtimeUrl: ctx.runtimeUrl,
 });

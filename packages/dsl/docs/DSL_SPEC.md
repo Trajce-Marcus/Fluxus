@@ -92,7 +92,7 @@ records.resources
 - Inside `where(...)`, **bare field names are scoped to the queried record type** — the SQL trick that removes the need for lambdas. Roots (`context`, `attributes`, …) remain visible for the other side of comparisons: `where(city_id = attributes.city)`.
 - `select(...)` projects and **aliases**: `select(id, title: code, start: due_date)`. Aliasing is the adapter that maps SDM fields onto a consumer's expected shape (page-builder ports, service payloads).
 - Chain set (initial): `where`, `orderBy`, `select`, `first`, `count`. Extended (later, as needed): `top/limit`, `sum/min/max`, grouping.
-- **What a query means** — declared field types, blanks as null, UTC dates, the null rules, order by id — and the forms a filter may not hold are in GRAMMAR §4.5 (2026-09-25, SERVER_DATA_LOADING §5). The save check refuses those forms (§9).
+- **What a query means** — declared field types, blanks as null, dates in the operation's time zone, the null rules, order by id — and the forms a filter may not hold are in GRAMMAR §4.5 (2026-09-25, SERVER_DATA_LOADING §5). The save check refuses those forms (§9).
 
 ### 4.3 Statements (scripts tier)
 
@@ -117,6 +117,7 @@ for each r in attributes.wo_resources {
 - `queue <service call>` — fire-and-forget; see §7. The validator rejects any use of a `queue`d call's return value.
 - **A stored date is read as a date** when compared or moved (2026-12-31, the user's ruling, in place of requiring `date(…)` round it): GRAMMAR §3.3.
 - Mutations: `r.update({...})` on the record itself; `records.<type>.create({...})` at collection level; bulk `.where(...).update({...})` as a chain terminal. Records are read-only values — field assignment errors, pointing to `.update`.
+- **Two people at the same moment** (2026-12-31): an update or delete written on a filter, `records.<type>.where(...).update({...})`, `.where(...).delete()`, or `.where(...).first.update({...})`, asks the host to hold the rows it finds (`RecordQuery.lock`). On the server a row someone else is changing is waited for, and left out if it no longer fits, so the count is the rows really changed: `if taken = 0 { fail('That time has just gone.') }`. A list kept with `let` was read earlier and is not held. In memory there is nobody else, and the host ignores it.
 - **`delete()`** (2026-09-21): `r.delete()` on a record, `records.<type>.where(...).delete()` in bulk, returning the count. It takes no argument, refuses a whole collection without a filter (`.where(true)` says it out loud), and refuses projected rows — they have no identity. It is a mutation like any other: after hooks only.
 
   **What a delete means here.** It destroys the record and its history. That is the whole point of having it: anything worth keeping is *marked* instead — a field the author declares and their queries filter on, which is what the projects solution does with `expired`. A delete is for a record that should never have existed. Ruled by the user 2026-09-21, after the alternatives (a parallel DELETED record type, one DELETED type for everything, a platform-owned live/deleted flag) were weighed and dropped: a record type is a definition of shape and behaviour, not a place to put things, and a platform flag would take a decision that belongs to the author.

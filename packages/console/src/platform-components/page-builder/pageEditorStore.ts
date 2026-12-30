@@ -8,6 +8,8 @@ import {
   savePageRecord,
   loadPageWorkflow,
   savePageWorkflow,
+  loadPageOpening,
+  savePageOpening,
   loadPageExample,
   savePageExample,
   loadPageRoles,
@@ -31,6 +33,8 @@ export interface PageEditorState {
   pageRecord: PageRecordDef | null;
   /** The page's list (`PageDef.workflowId`). */
   pageWorkflow: string | null;
+  /** What the page starts as it opens (`PageDef.openingActivityId`). */
+  pageOpening: string | null;
   /** The page's example definition, as typed (`PageDef.exampleDefinition`). */
   pageExample: string;
   /** The page's default roles (`PageDef.roleIds`). */
@@ -51,6 +55,7 @@ function getStore(pagePath: string) {
       contextSchema: loadContextSchema(pagePath),
       pageRecord: loadPageRecord(pagePath),
       pageWorkflow: loadPageWorkflow(pagePath),
+      pageOpening: loadPageOpening(pagePath),
       pageExample: loadPageExample(pagePath),
       pageRoles: loadPageRoles(pagePath),
       selectedComponentName: null,
@@ -130,6 +135,14 @@ export function setPageWorkflow(pagePath: string, workflowId: string | null): vo
   getStore(pagePath).set((prev) => {
     savePageWorkflow(pagePath, workflowId);
     return { ...prev, pageWorkflow: workflowId };
+  });
+}
+
+/** Choose what the page starts as it opens, or nothing. */
+export function setPageOpening(pagePath: string, activityId: string | null): void {
+  getStore(pagePath).set((prev) => {
+    savePageOpening(pagePath, activityId);
+    return { ...prev, pageOpening: activityId };
   });
 }
 

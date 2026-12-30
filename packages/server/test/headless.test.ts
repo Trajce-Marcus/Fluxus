@@ -197,7 +197,7 @@ describe('headless activity invocation', () => {
         recordId: woId,
         attributes: { city: city.id, suburb: foreignSuburb!.id },
       }),
-    ).rejects.toThrow(/is not in the datasource/);
+    ).rejects.toThrow(/that is no longer available\. Please choose another/);
   });
 
   it('accepts a datasource hit and writes both fields', async () => {

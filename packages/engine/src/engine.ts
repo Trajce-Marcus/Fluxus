@@ -5,7 +5,7 @@
 // the sdm workbench at the Extraction milestone; UI concerns (selection,
 // toasts, console channels) stay with the host.
 
-import { evaluateExpression, evaluateExpressionAsync, executeScriptAsync, FluxFailError, type ServiceModuleDef } from '@fluxus/dsl';
+import { DEFAULT_TIME_ZONE, evaluateExpression, evaluateExpressionAsync, executeScriptAsync, FluxFailError, type ServiceModuleDef } from '@fluxus/dsl';
 import type { ActivityDef, ActivityHistoryEntry, ActivityOption, ClientSolutionModel, ContextUser, QueryActivityResult, RecordInstance, RunActivityResult } from './types';
 import type { Store, WaitingStore } from './store';
 import { blockingReferences, buildEvalHost, coerceCaptured, compositeSubs, flattenCaptured, nestComposite, serializeFields, toComponentValue, toFormValues, type ScriptContext } from './bridge';
@@ -42,6 +42,13 @@ export interface EngineOptions<S extends WaitingStore = Store> {
    * page's scripts do. Absent for a call with no app (the Console).
    */
   app?: AppScope;
+  /**
+   * The operation's time zone, an IANA name (OPERATION_TIME_ZONE §2.2): every
+   * script this engine runs, every value submitted to it and every date it
+   * saves is read and written in it. Absent → UTC: an engine with no
+   * operation (the save check, tests).
+   */
+  timeZone?: string;
 }
 
 export interface ActivityAvailability {
@@ -115,6 +122,8 @@ function landingFields(activity: ActivityDef, typeId: string): Map<string, strin
  */
 export interface Engine<S extends WaitingStore = Store> {
   readonly store: S;
+  /** The operation's time zone this engine reads and writes dates in. */
+  readonly timeZone: string;
   /** Availability gate result — see ActivityRawDef.show_condition. The
    *  server's gate, waiting on the store. */
   activityAvailabilityAsync(activity: ActivityDef, anchorRecord: RecordInstance | null, condition?: string): Promise<ActivityAvailability>;
@@ -237,7 +246,7 @@ function capturedEntryAttributes(
   return entryAttributes;
 }
 
-export function createEngine<S extends WaitingStore = Store>({ store, model: config, services: hostServices = [], user, app }: EngineOptions<S>): Engine<S> {
+export function createEngine<S extends WaitingStore = Store>({ store, model: config, services: hostServices = [], user, app, timeZone = DEFAULT_TIME_ZONE }: EngineOptions<S>): Engine<S> {
   // services.logger — engine-owned (see services/logger.ts): lines noted
   // during a run land on the entry as the reserved `system_log` attribute —
   // only if the run commits an entry (rejected submissions leave no trace,
@@ -254,7 +263,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
   // Every script this engine runs, with the app a call came through, if any,
   // as `context.app` — beside whatever the caller put in the context itself.
   const evalHost = (script: ScriptContext) =>
-    buildEvalHost(store, config, app ? { ...script, contextExtras: { app, ...script.contextExtras } } : script, services);
+    buildEvalHost(store, config, { ...script, timeZone, ...(app ? { contextExtras: { app, ...script.contextExtras } } : {}) }, services);
 
   // A CREATE activity targets the record type whose workflow lists it —
   // derived from config here so hosts never have to say which type is
@@ -436,7 +445,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     // Parameters are attributes, so they arrive and coerce exactly as a
     // capture form's values do (DATA_THROUGH_ACTIVITIES §2).
     const stringValues = flattenCaptured(activity.attributes, captured);
-    const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues) };
+    const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues, timeZone) };
     const scriptContext: ScriptContext = {
       liveAttributes,
       anchorRecord,
@@ -494,7 +503,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       await record('ok');
       // Callers are SDM-blind (an app page, another host's fetch), so records
       // flatten to plain data on the way out — the same shaping a component gets.
-      return { data: toComponentValue(answer), warnings };
+      return { data: toComponentValue(answer, timeZone), warnings };
     } finally {
       if (log) runLog = outerLog;
     }
@@ -579,7 +588,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     } else if (!store.getRecordTypeDef(record.typeRef).workflow.activities.some((a) => a.id === activity.id)) {
       throw new Error(`'${activity.id}' is not in ${record.typeRef}'s workflow, so it cannot run on this record`);
     }
-    const anchor = activity.record_map === 'CREATE' ? null : record;
+    const anchor = activity.record_map === 'CREATE' ? null : store.lockRecord ? await store.lockRecord(record.id) : record;
 
     const named = (cause: unknown): Error => {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -589,7 +598,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
     try {
       let captured: Record<string, unknown>;
       try {
-        captured = toFormValues(activity.attributes, values);
+        captured = toFormValues(activity.attributes, values, timeZone);
         if (store.fillSubmittedFiles) captured = await store.fillSubmittedFiles(activity, captured);
         const issues = await validateSubmission(self, activity, captured, anchor);
         if (issues.length > 0) throw new Error(issues.map((i) => i.message).join(' · '));
@@ -641,7 +650,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       // Composite cells are normalised first: payloads may carry them nested or
       // as dotted flat keys; scripts always see them nested under the attribute.
       const stringValues = flattenCaptured(activity.attributes, captured);
-      const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues) };
+      const liveAttributes = { ...coerceCaptured(activity.attributes, stringValues, timeZone) };
       const initialAttributes = { ...liveAttributes };
       // Composite values are objects, so reference identity can't detect hook
       // writes into their cells — snapshot their JSON instead.
@@ -790,7 +799,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
         }
       }
       const entryAttributes = capturedEntryAttributes(activity, captured, stringValues, waived);
-      Object.assign(entryAttributes, serializeFields(hookWritten));
+      Object.assign(entryAttributes, serializeFields(hookWritten, timeZone));
       if (runLog.length > 0) entryAttributes['system_log'] = [...runLog];
       delete entryAttributes[SYSTEM_MESSAGES];
       delete entryAttributes[SYSTEM_USERS];
@@ -821,6 +830,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
 
   const self: Engine<S> = {
     store,
+    timeZone,
     activityAvailabilityAsync,
     isActivityAvailableAsync: async (activity, anchorRecord) => (await activityAvailabilityAsync(activity, anchorRecord)).available,
     offeredActivities,

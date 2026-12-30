@@ -1,6 +1,6 @@
 # A time zone per operation — spec
 
-**Status: agreed with the user 2026-12-31, and reviewed by a separate agent the same day. Not built.** Drafted
+**Status: agreed with the user 2026-12-31, and reviewed by a separate agent the same day. Built 2026-12-31 (§8), not cold-tested.** Drafted
 2026-11-23 (BLUEPRINT *Operation time zone*) for inspections Part 2's report,
 and parked by the user 2026-12-13 until something needed it. **Customer booking
 does** ([BOOKING](../solutions/inspections/docs/BOOKING.md)), so it is that
@@ -31,7 +31,7 @@ like the rest of the scope.
 
 ## 1. How dates work today
 
-Measured in code, 2026-11-23, and again 2026-12-31.
+Measured in code, 2026-11-23, and again 2026-12-31, before the build.
 
 **Stored values.** A `date` field holds `YYYY-MM-DD` — no time, no zone. A
 `datetime` field holds the moment with the offset of the browser that entered
@@ -231,3 +231,25 @@ Claude's calls, not discussed:
 - The zone is set at creation only; no way to change it is built (§2.1).
 - **Screens keep the viewer's clock** (§3).
 - `Intl`, no dependency (§2.5).
+
+## 8. As built, 2026-12-31
+
+As §2 to §4, with these details settled in the build:
+
+- **The query carries the zone** (`RecordQuery.timeZone`, from the evaluator), so
+  the database store is told nothing separately and cannot disagree.
+- **A clock time that daylight saving skips or repeats** reads as Postgres reads
+  it: a skipped one by the offset before the change, a repeated one as the second.
+  A test compares the two every quarter hour around the changes in seven zones.
+- **Where daylight saving skips midnight**, the day starts at its first moment.
+- **`date('…')` still reads other wordings** ('1 July 2026'), now on the zone's
+  clock.
+- **A public app's page gets the zone too** (`publicAccess.open`), which §2.2 left
+  out: a visitor's page never calls `operations.get`.
+- **The database is migration `0036`**, applied to dev the same day.
+
+**Found, and settled 2026-12-31:** `addMonths` and `addYears` past the end of a
+month. Moving the record's own date inside a filter, the database gave the month's
+last day (31 January plus one month was 28 February), while everywhere else the
+days run over (3 March). The user ruled that the script's answer is the one, so a
+filter now gives it too.

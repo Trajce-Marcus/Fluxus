@@ -292,6 +292,8 @@ export async function evaluatePageExpression(
   source: string,
   pageCtx: PageContext,
   query?: PageQueryFn,
+  /** The operation's (OPERATION_TIME_ZONE §2.2); absent → UTC. */
+  timeZone?: string,
 ): Promise<unknown> {
   return evaluateWithGets(
     (invoke) => evaluateExpression(source, buildEvalHost(store, config, {
@@ -302,8 +304,9 @@ export async function evaluatePageExpression(
       anchorRecord: null,
       readonlyRecords: true,
       invoke,
+      timeZone,
     })),
-    { query, anchorId: pageCtx.record?.id, label: 'Dynamic prop' },
+    { query, anchorId: pageCtx.record?.id, timeZone, label: 'Dynamic prop' },
   );
 }
 
@@ -322,6 +325,7 @@ export function evaluateCapture(
   config: ClientSolutionModel,
   source: string,
   script: CaptureScript,
+  timeZone?: string,
 ): unknown {
   return evaluateExpression(source, buildEvalHost(store, config, {
     attributes: script.attributes,
@@ -336,6 +340,7 @@ export function evaluateCapture(
     extras: script.extras,
     invoke: script.invoke,
     readonlyRecords: true,
+    timeZone,
   }));
 }
 
@@ -356,6 +361,7 @@ export function runPageCallback(
   callbackData: CallbackPayload,
   pageCtx: PageContext,
   handlers: PageServiceHandlers,
+  timeZone?: string,
 ): void {
   const host = buildEvalHost(
     store,
@@ -365,6 +371,7 @@ export function runPageCallback(
       anchorRecord: null,
       readonlyRecords: true,
       extras: { callbackData },
+      timeZone,
     },
     buildPageServices(handlers),
   );

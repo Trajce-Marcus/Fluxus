@@ -4,7 +4,8 @@ import { FluxFailError, FluxSyntaxError } from './errors';
 import { DEFAULT_QUOTAS, DslRecord, EvalHost, FkPointer, holdsPdf, MutationOp, neverQueuedMessage, PdfValue, Quotas, RecordsHost, RecordsMutationHost, ServiceFunctionDef, ServiceModuleDef, WriteThroughMutationHost } from './host';
 import type { QueryExpr, QueryFieldStep, QueryFunction, RecordQuery } from './host';
 import { analyseFilter, declaredKey, fieldValueType, REFUSED, type FilterAnalysis, type QuerySchema, type QueryValueType } from './queryFilter';
-import { addToInstant, article, convertValue, parseInstant, queryCompare, queryEquals, queryLike, queryPartType as partType, readStored, valueTypeOf } from './queryValues';
+import { DEFAULT_TIME_ZONE, moveOnCalendar, type CalendarMove } from './timeZone';
+import { article, convertValue, parseInstant, queryCompare, queryEquals, queryLike, queryPartType as partType, readMoment, readStored, valueTypeOf } from './queryValues';
 
 /** Model collections are ordinary record types under this prefix, which no
  *  script ever writes — `model.record_types` reads `sdm_record_types`. */
@@ -266,6 +267,12 @@ const MAX_CALL_DEPTH = 64;
 
 type Signal = { signal: 'return'; value: unknown } | null;
 
+/** Whether an expression is a chain `chain` answers: a filter, or the `.first` of one. */
+function endsQuery(expr: Expr): boolean {
+  if (expr.kind === 'member') return expr.name === 'first' && endsQuery(expr.object);
+  return expr.kind === 'call' && expr.callee.kind === 'member' && QUERY_STEPS.has(expr.callee.name);
+}
+
 /** What `leaf` answers for an expression that needs the full evaluator. */
 const NOT_LEAF = Symbol('not-leaf');
 
@@ -308,6 +315,8 @@ const SCRIPT_POS: Position = { line: 1, col: 1 };
 class Evaluator {
   private host: EvalHost;
   private quotas: Quotas;
+  /** The operation's zone: what dates are read and moved in. */
+  private timeZone: string;
   private mode: 'read' | 'mutate';
   /** Whether a waiting driver runs this evaluator — `settle` may then yield. */
   private waiting: boolean;
@@ -338,6 +347,7 @@ class Evaluator {
     this.mode = mode;
     this.waiting = waiting;
     this.quotas = { ...DEFAULT_QUOTAS, ...host.quotas };
+    this.timeZone = host.timeZone ?? DEFAULT_TIME_ZONE;
   }
 
   /**
@@ -855,10 +865,7 @@ class Evaluator {
   private toDate(value: unknown): Date | null {
     if (value instanceof Date) return value;
     if (typeof value !== 'string' || value[4] !== '-') return null;
-    const instant = parseInstant(value);
-    if (instant === null || this.inFilter > 0) return instant;
-    const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value); // as date() reads it
-    return Number.isNaN(parsed.getTime()) ? instant : parsed;
+    return parseInstant(value, this.timeZone);
   }
 
   /** Ordering comparison; null involvement yields null (caller maps to false). */
@@ -1051,7 +1058,9 @@ class Evaluator {
       // so the collection is never materialized just to mutate it; the inner
       // object is evaluated once and the chain resumed from it.
       let object: unknown;
-      if ((method === 'create' || method === 'update' || method === 'delete') && callee.object.kind === 'member') {
+      if ((method === 'update' || method === 'delete') && this.writeThroughHost() && endsQuery(callee.object)) {
+        object = yield* this.chain(callee.object, scope, true);
+      } else if ((method === 'create' || method === 'update' || method === 'delete') && callee.object.kind === 'member') {
         const inner = ((this.v = this.leaf(callee.object.object, scope)) !== NOT_LEAF ? this.v : yield* this.eval(callee.object.object, scope));
         if (inner instanceof RecordsRoot) {
           // The model is read-only in every host: it changes through the
@@ -1166,12 +1175,7 @@ class Evaluator {
     const date = DATE_METHODS.has(method) ? this.toDate(object) : null;
     if (date !== null) {
       const n = yield* this.numberArg(expr, scope, `${method} needs a number`);
-      if (this.inFilter > 0) return addToInstant(date, method as 'adddays' | 'addmonths' | 'addyears', n);
-      const out = new Date(date.getTime());
-      if (method === 'adddays') out.setDate(out.getDate() + n);
-      else if (method === 'addmonths') out.setMonth(out.getMonth() + n);
-      else out.setFullYear(out.getFullYear() + n);
-      return out;
+      return moveOnCalendar(date, method as CalendarMove, n, this.timeZone);
     }
 
     // Service module functions (Phase 3): registry-resolved, purity-checked
@@ -1249,8 +1253,8 @@ class Evaluator {
         const raw = ((this.v = this.leaf(args[0].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(args[0].value, scope));
         if (raw instanceof Date) return raw;
         if (typeof raw !== 'string') throw new FluxRuntimeError(`date() needs text like '2026-07-01'`, expr.pos);
-        const parsed = (this.inFilter > 0 ? parseInstant(raw) : null) ?? new Date(raw.length === 10 ? `${raw}T00:00:00` : raw);
-        if (Number.isNaN(parsed.getTime())) throw new FluxRuntimeError(`Invalid date: '${raw}'`, expr.pos);
+        const parsed = readMoment(raw, this.timeZone);
+        if (parsed === null) throw new FluxRuntimeError(`Invalid date: '${raw}'`, expr.pos);
         return parsed;
       }
       case 'exact': {
@@ -1519,13 +1523,6 @@ class Evaluator {
 
   private schemaForQueries: QuerySchema | null = null;
 
-  /**
-   * Above zero while a filter's row-independent parts are worked out: there
-   * `date('…')` and the date methods read in UTC, as the query does (ruling
-   * 18). Everywhere else they keep today's rules (§6).
-   */
-  private inFilter = 0;
-
   /** The model, as the filter walk reads it. */
   private querySchema(host: RecordsHost): QuerySchema {
     return (this.schemaForQueries ??= {
@@ -1564,16 +1561,17 @@ class Evaluator {
   }
 
   private newQuery(start: { type: string; where: QueryExpr[] }, pos: Position): RecordQuery {
-    return { type: start.type, where: [...start.where], orderBy: [], limit: null, count: false, maxRows: this.quotas.maxRows, pos };
+    return { type: start.type, where: [...start.where], orderBy: [], limit: null, count: false, maxRows: this.quotas.maxRows, timeZone: this.timeZone, pos };
   }
 
   /**
    * A chain of where / orderby / top calls, or a `.count` / `.first`, over
    * whatever its base is. The longest part the database can take — where*,
    * then orderby?, then top?, then .count / .first if nothing else followed —
-   * goes as one query; the rest runs in memory over its answer.
+   * goes as one query; the rest runs in memory over its answer. `lock` when the
+   * rows are about to be changed (`RecordQuery.lock`).
    */
-  private *chain(expr: Expr, scope: Scope): Gen<unknown> {
+  private *chain(expr: Expr, scope: Scope, lock = false): Gen<unknown> {
     let node = expr;
     let end: 'count' | 'first' | null = null;
     if (node.kind === 'member') {
@@ -1623,6 +1621,7 @@ class Evaluator {
         if (end === 'count') query.count = true;
         else query.limit = 1;
       }
+      if (lock && !query.count) query.lock = true;
       value = yield* this.runQuery(query, expr.pos, scope, inDatabase);
       if (takesEnd) return end === 'first' ? ((value as DslRecord[])[0] ?? null) : value;
     }
@@ -1682,12 +1681,7 @@ class Evaluator {
     const pos = expr.pos;
     if (!analysis.row.has(expr)) {
       let value: unknown;
-      this.inFilter++;
-      try {
-        value = (this.v = this.leaf(expr, outer)) !== NOT_LEAF ? this.v : yield* this.eval(expr, outer);
-      } finally {
-        this.inFilter--;
-      }
+      value = (this.v = this.leaf(expr, outer)) !== NOT_LEAF ? this.v : yield* this.eval(expr, outer);
       if (value instanceof FkPointer) value = value.id;
       return { kind: 'value', value, as: valueTypeOf(value), pos };
     }
@@ -1865,7 +1859,7 @@ class Evaluator {
   }
 
   private convertOrThrow(value: unknown, as: QueryValueType, pos: Position): unknown {
-    const converted = convertValue(value, as);
+    const converted = convertValue(value, as, this.timeZone);
     if ('error' in converted) throw new FluxRuntimeError(converted.error, pos);
     return converted.value;
   }
@@ -1878,7 +1872,7 @@ class Evaluator {
   /** A part that must read as `as`: a value is converted, a row part must already be one. */
   private needType(part: QueryExpr, as: QueryValueType, message: (got: string) => string): QueryExpr {
     if (part.kind === 'value') {
-      const converted = convertValue(part.value, as);
+      const converted = convertValue(part.value, as, this.timeZone);
       if ('error' in converted) throw new FluxRuntimeError(message(describe(part.value)), part.pos);
       return { kind: 'value', value: converted.value, as, pos: part.pos };
     }
@@ -2022,7 +2016,7 @@ class Evaluator {
       case 'field': {
         if (part.path.length === 1) {
           const key = part.path[0].key;
-          return key === 'id' ? row.id : readStored(row.fields[key], part.as);
+          return key === 'id' ? row.id : readStored(row.fields[key], part.as, this.timeZone);
         }
         if (this.waiting) return NOT_LEAF;
         let record: DslRecord | null = row;
@@ -2174,12 +2168,12 @@ class Evaluator {
 
   /** The id a reference step holds, or null. */
   private referenceOf(record: DslRecord, key: string): string | null {
-    return key === 'id' ? record.id : (readStored(record.fields[key], 'text') as string | null);
+    return key === 'id' ? record.id : (readStored(record.fields[key], 'text', this.timeZone) as string | null);
   }
 
   private lastStep(record: DslRecord, part: QueryExpr & { kind: 'field' }): unknown {
     const key = part.path[part.path.length - 1].key;
-    return key === 'id' ? record.id : readStored(record.fields[key], part.as);
+    return key === 'id' ? record.id : readStored(record.fields[key], part.as, this.timeZone);
   }
 
   private referencedNow(type: string, id: string, memory: MemoryQuery, pos: Position): DslRecord | null {
@@ -2290,14 +2284,14 @@ class Evaluator {
         if (a === null) return null;
         if (a instanceof Date) return a;
         if (typeof a !== 'string') throw new FluxRuntimeError(`date() needs text like '2026-07-01'`, pos);
-        return parseInstant(a);
+        return parseInstant(a, this.timeZone);
       case 'adddays':
       case 'addmonths':
       case 'addyears':
         if (a === null || b === null) return null;
         if (!(a instanceof Date)) throw new FluxRuntimeError(`${fn} needs a date, got ${describe(a)}`, pos);
         if (typeof b !== 'number') throw new FluxRuntimeError(`${fn} needs a number, got ${describe(b)}`, pos);
-        return addToInstant(a, fn, b);
+        return moveOnCalendar(a, fn, b, this.timeZone);
       case 'iif':
         return a; // answered lazily by the walkers
     }
@@ -2633,7 +2627,7 @@ interface MemoryQuery {
  * `maxRows + 1` rows, as any host's answer.
  */
 export function answerQuery(query: RecordQuery, records: DslRecord[], host: RecordsHost): DslRecord[] | number {
-  const evaluator = new Evaluator({ records: host }, 'read', false);
+  const evaluator = new Evaluator({ records: host, timeZone: query.timeZone }, 'read', false);
   const answer = runImmediate(evaluator.answerInMemory(query, records, null));
   return typeof answer === 'number' ? answer : answer.slice(0, query.maxRows + 1);
 }

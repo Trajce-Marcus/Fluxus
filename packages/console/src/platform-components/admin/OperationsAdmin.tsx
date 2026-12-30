@@ -26,6 +26,12 @@ function slug(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** The person's own zone, which a new operation starts with. */
+const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Every zone the runtime lists, with the two it may leave out: UTC and the
+ *  person's own, under whatever name their computer has for it. */
+const TIME_ZONES = [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', BROWSER_ZONE])].sort();
+
 /** Scoped to one solution (M17): the Console administers operations from
  *  inside the solution they run, so the list is filtered and the create form
  *  has no solution picker — the link is fixed by where you are. */
@@ -41,6 +47,7 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
   const [name, setName] = useState('');
   const [id, setId] = useState('');
   const [idEdited, setIdEdited] = useState(false);
+  const [timeZone, setTimeZone] = useState(BROWSER_ZONE);
   const [busy, setBusy] = useState(false);
 
   async function reload() {
@@ -65,8 +72,8 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
     setBusy(true);
     setError(null);
     try {
-      await consoleClient.createOperation({ id: opId, solutionId: scopeSolutionId, name: name.trim() });
-      setName(''); setId(''); setIdEdited(false);
+      await consoleClient.createOperation({ id: opId, solutionId: scopeSolutionId, name: name.trim(), timeZone });
+      setName(''); setId(''); setIdEdited(false); setTimeZone(BROWSER_ZONE);
       await reload();
       setCreating(false);
       setSelectedId(opId);
@@ -127,6 +134,13 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
                 placeholder="north-depot"
                 className="admin-mono"
               />
+            </label>
+            <label className="admin-field">
+              <span>Time zone</span>
+              <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+              </select>
+              <span className="admin-hint">Its days start and end at midnight here. It cannot be changed later.</span>
             </label>
             <div className="admin-row">
               <button type="submit" className="admin-btn" disabled={busy || !name.trim()}>

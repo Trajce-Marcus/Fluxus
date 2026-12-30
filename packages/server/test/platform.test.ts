@@ -183,13 +183,13 @@ describe('the org key as a boundary', () => {
 
   it('an operation inherits its solution\'s org rather than landing in "default"', async () => {
     await as(owner).solutions.create({ id: 'acme/thing', name: 'Thing', orgId: 'acme' });
-    await as(owner).operations.create({ id: 'acme/live', solutionId: 'acme/thing', name: 'Live' });
+    await as(owner).operations.create({ id: 'acme/live', solutionId: 'acme/thing', name: 'Live', timeZone: 'Australia/Melbourne' });
 
     const { getOperation } = await import('../src/host');
     expect((await getOperation(db, 'acme/live')).orgId).toBe('acme');
     // ...and creating it was the acme admin's call, not the default admin's.
     await expect(
-      as(dflt).operations.create({ id: 'acme/other', solutionId: 'acme/thing', name: 'Other' }),
+      as(dflt).operations.create({ id: 'acme/other', solutionId: 'acme/thing', name: 'Other', timeZone: 'Australia/Melbourne' }),
     ).rejects.toThrow(/organisation admin/);
   });
 });

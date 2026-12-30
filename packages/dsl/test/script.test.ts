@@ -82,7 +82,7 @@ function host(store: TestStore, extra: Partial<EvalHost> = {}): EvalHost {
     records: store.host,
     context: { record: store.data.work_orders[0], user: { id: 'u1' } },
     attributes: { qty: 2 },
-    now: () => new Date('2026-07-07T00:00:00'),
+    now: () => new Date('2026-07-07T00:00:00Z'),
     ...extra,
   };
 }

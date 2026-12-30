@@ -61,12 +61,10 @@ that group is exactly the one worth seeing.
 **A cell's `date` is a plain string, `2026-09-14`, and nothing else.** No time,
 no zone, compared as text.
 
-This matters more than it looks. A date carried as an instant in time comes
-back from a query converted to UTC — the conversion that corrects it is applied
-at one place in the server, the DSL editor, and not to the path a page uses.
-The symptom is written up in the server's own code: a date round-trips as the
-day before the one the record holds, so an Australian shift would draw one
-column to the left. Carrying no time at all means there is nothing to convert.
+This matters more than it looks. A moment that is not midnight in the
+operation's time zone arrives with a time, in UTC, so its first ten characters
+can be the day before, and an Australian shift would draw one column to the
+left. Carrying no time at all means there is nothing to convert.
 
 The GET must therefore project its dates as text. A `datetime` field handed
 straight to this component is a defect, and the component says so in place of

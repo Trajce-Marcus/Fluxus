@@ -13,11 +13,15 @@ import type { ServiceModuleDef } from '@fluxus/dsl';
 /** What anyone is told of a failure that is not theirs to fix. */
 export const SERVER_FAILURE = 'The server could not complete this — try again';
 const ALREADY_EXISTS = 'That already exists';
+/** Two activities each waited for the other, and the database stopped this one. */
+export const CHANGED_AT_ONCE = 'Someone else was changing this at the same moment. Please try again.';
 
 export class ServerFailureError extends Error {
-  /** `conflict`: the database refused a duplicate, which the caller can act on. */
-  constructor(readonly conflict: boolean) {
-    super(conflict ? ALREADY_EXISTS : SERVER_FAILURE);
+  /** Whether the caller can act on it: a duplicate, or another's change at the same moment. */
+  readonly conflict: boolean;
+  constructor(message: string) {
+    super(message);
+    this.conflict = message !== SERVER_FAILURE;
   }
 }
 
@@ -48,7 +52,7 @@ export function safeFailure(err: unknown): unknown {
   const code = codeOf(cause);
   const text = cause instanceof Error ? cause.message : String(cause ?? 'unknown');
   console.error(`[server failure]${code ? ` ${code}` : ''} ${text}${err instanceof DrizzleQueryError ? ` — in: ${err.query}` : ''}`);
-  const failure = new ServerFailureError(code === '23505');
+  const failure = new ServerFailureError(code === '23505' ? ALREADY_EXISTS : code === '40P01' ? CHANGED_AT_ONCE : SERVER_FAILURE);
   replaced.set(err as object, failure);
   return failure;
 }

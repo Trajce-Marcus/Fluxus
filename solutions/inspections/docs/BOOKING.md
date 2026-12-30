@@ -1,7 +1,7 @@
 # Booking — spec for the inspections solution
 
-**Status: agreed with the user 2026-12-31, and reviewed by a separate agent the same day. Not
-built.** It takes the place of a scheduling
+**Status: agreed with the user 2026-12-31, reviewed by a separate agent, and built the same day: the
+platform's part, and the booking itself in `inspections-dev`** (§10). It takes the place of a scheduling
 service on the platform ([SCHEDULING](../../../docs/SCHEDULING.md), parked). The name Booking Slots
 and the codes AM1 to PM3 are the user's. The other names are Claude's.
 
@@ -256,7 +256,8 @@ Any solution can use all of it.
    `at(day, time)` gives the moment of a clock time on a day, in the operation's zone.
 3. **Driving times: `services.travel.within(address, addresses, minutes)`** gives back those of the
    addresses that are within so many minutes' drive of the first, without traffic.
-   - It asks Google once, however many addresses there are (more than 50 are split up). With nothing to
+   - It asks Google once, however many addresses there are (more than 50 are split up), and once more only
+     when none of them could be found, to learn whether it is the first address that cannot be. With nothing to
      compare, it asks nothing and gives an empty list.
    - An address in the list that is blank or cannot be found is left out, so that day is not offered.
      If the first one cannot be found it gives null, and the script says what that means.
@@ -326,15 +327,37 @@ rare, and the office can move one.
 
 Each step is tested before the next.
 
-1. The operation's time zone (§8.1).
-2. The two time functions, and who holds a role (§8.2, §8.7).
+1. The operation's time zone (§8.1). *Built 2026-12-31.*
+2. The two time functions, and who holds a role (§8.2, §8.7). *Built 2026-12-31.*
 3. Two people at the same moment (§8.4), tried by a script on a throwaway Neon branch: the tests'
    in-memory database has one connection, so there the problem never shows. To try: two customers on one
    slot, a day's first two visitors, Accept Quote pressed twice, and Change Booking against Add Days Off.
-4. Driving times (§8.3). Needs the Google account.
-5. The standard form, and starting an activity as a page opens (§8.5, §8.6).
-6. This solution, on dev.
-7. Cold test, then the user tries it.
+   *Built 2026-12-31, and tried on a real Postgres on the user's own computer instead of a Neon branch,
+   with small stand-in scripts: `packages/server/scripts/try-same-moment.ts`.*
+4. Driving times (§8.3). *Built 2026-12-31, and tried with Google the same day.* Where its key is not set,
+   customers are told "Travel times are not available just now", and the office can still schedule.
+   **What Google does with a bad address:** nonsense is "not found", and the customer is told so. A wrong
+   street or number in a real suburb is placed in that suburb, near enough. But when only the state can
+   be made out, it is quietly placed in the middle of Victoria, so that customer is not told: they are
+   offered empty days, or none.
+5. The standard form, and starting an activity as a page opens (§8.5, §8.6). *Built 2026-12-31.*
+6. This solution, on dev. *Built 2026-12-31, all in one change, after being played through on an in-memory
+   copy of dev behind the real server.* Not tried in a browser.
+7. Cold test, then the user tries it. *Cold-tested 2026-12-31, by two separate agents.*
+
+**Settled while building step 6** (Claude's calls, none of them asked):
+
+- Accept Quote's email has "The next step is to book your inspection using the link below." only when the
+  customer can book online. For a longer job it says "We will contact you to arrange a time."
+- The public page now says only "Thank you, your quote is accepted."
+- Hours are shown on the office's and the inspector's Job pages.
+- The office's lists call AM1 to PM3 "Slot".
+- `act_search_inspectors`, and the attributes `scheduled_at` and `inspector`, stay in the model although
+  Schedule no longer asks for them.
+
+**Cold-tested 2026-12-31.** An address the map cannot find could be booked when there were no other jobs
+and no home addresses to measure it from; `timesFor` now asks about the address itself then. A script
+could also read another record as it was before waiting its turn (§8.4); that is fixed too.
 
 ## 11. To ask Nick
 
@@ -519,7 +542,11 @@ function timesFor(booking, additional_days) {
   let close = services.travel.within(booking.address, jobs.values(address), rules.minutes_between_jobs)
   let staff = records.inspectors.where(finish_date is null or finish_date > now())
   let homes = services.travel.within(booking.address, staff.values(home), rules.minutes_from_home)
-  if close is null or homes is null {
+  let unknown = close is null or homes is null
+  if jobs.count = 0 and staff.where(home is not null).count = 0 {
+    unknown = services.travel.within(booking.address, [booking.address], 1) is null
+  }
+  if unknown {
     fail('We could not find your address on the map. Please contact us to arrange a time.')
   }
   let able = whoDoes(staff, booking.job_type)

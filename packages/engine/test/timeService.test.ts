@@ -54,3 +54,55 @@ describe('services.time.hoursBetween', () => {
     expect(module.functions.hoursBetween.params).toEqual(['start', 'end']);
   });
 });
+
+describe('services.time.format (BOOKING §8.2)', () => {
+  const format = (value: unknown, pattern: unknown, zone?: string) => buildTimeModule(zone).functions.format.fn(value, pattern);
+
+  it("writes a moment on the operation's clock", () => {
+    const moment = new Date('2027-01-11T20:30:00Z');
+    expect(format(moment, 'EEEE d MMMM, h:mm a', 'Australia/Melbourne')).toBe('Tuesday 12 January, 7:30 am');
+    expect(format(moment, 'EEEE d MMMM, h:mm a')).toBe('Monday 11 January, 8:30 pm');
+    // Stored text: with an offset, and on the operation's clock without one.
+    expect(format('2027-01-11T20:30:00.000Z', 'EEE h:mm a', 'Australia/Melbourne')).toBe('Tue 7:30 am');
+    expect(format('2027-01-12T07:30', 'EEE h:mm a', 'Australia/Melbourne')).toBe('Tue 7:30 am');
+  });
+
+  it('writes a date, a time and a number, and blank for blank', () => {
+    expect(format('2027-01-12', 'EEEE', 'America/New_York')).toBe('Tuesday');
+    expect(format('15:00', 'h:mm a')).toBe('3:00 pm');
+    expect(format(1234.5, 'N2')).toBe('1,234.50');
+    expect(format(null, 'EEEE')).toBe('');
+  });
+
+  it('refuses what it cannot write', () => {
+    expect(() => format(new Date(), null)).toThrow(/pattern must be text/);
+    expect(() => format(['2027-01-12'], 'EEEE')).toThrow(/one date, time or number/);
+  });
+});
+
+describe('services.time.at (BOOKING §8.2)', () => {
+  const at = (day: unknown, time: unknown, zone = 'Australia/Melbourne') => buildTimeModule(zone).functions.at.fn(day, time);
+
+  it("is the moment of the clock time on that day, in the operation's zone", () => {
+    expect(at('2027-01-12', '07:30')).toEqual(new Date('2027-01-11T20:30:00Z'));
+    // Midnight there, as a date attribute arrives; and any other moment that day.
+    expect(at(new Date('2027-01-11T13:00:00Z'), '07:30')).toEqual(new Date('2027-01-11T20:30:00Z'));
+    expect(at(new Date('2027-01-12T10:00:00Z'), '7:30:15')).toEqual(new Date('2027-01-11T20:30:15Z'));
+    expect(at('2027-01-12', '07:30', 'UTC')).toEqual(new Date('2027-01-12T07:30:00Z'));
+    // Either side of the end of daylight saving, 4 April 2027.
+    expect(at('2027-04-03', '07:30')).toEqual(new Date('2027-04-02T20:30:00Z'));
+    expect(at('2027-04-04', '07:30')).toEqual(new Date('2027-04-03T21:30:00Z'));
+  });
+
+  it('is blank for blank, and refuses what is no day or no time', () => {
+    expect(at(null, '07:30')).toBeNull();
+    expect(at('2027-01-12', '')).toBeNull();
+    for (const day of ['Tuesday', 7]) expect(() => at(day, '07:30')).toThrow(/must be a date/);
+    for (const time of ['half past', '25:00', '07:30:99', 7]) expect(() => at('2027-01-12', time)).toThrow(/must be a time/);
+  });
+
+  it('both are readable from any tier', () => {
+    const { format, at: moment } = buildTimeModule().functions;
+    expect([format.kind, moment.kind]).toEqual(['read', 'read']);
+  });
+});

@@ -45,7 +45,7 @@ function host(extra: Partial<EvalHost> = {}): EvalHost {
     records: recordsHost,
     context: { record: DATA.cities[0], page: { selectedState: 'NSW' } },
     attributes: { city: 'c1', qty: 5 },
-    now: () => new Date('2026-07-07T00:00:00'),
+    now: () => new Date('2026-07-07T00:00:00Z'),
     ...extra,
   };
 }

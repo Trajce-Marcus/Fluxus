@@ -56,6 +56,14 @@ A page is built once; the components show themselves differently on a phone. `ph
 - **When the view switches in use** nothing is unmounted, so a half-filled form survives. The tabs are made again, to find the panel that scrolls now; a place saved in the other view is skipped.
 - **An activity's form fills the screen**, with a `×` only a phone shows, inert while it is submitting (`AttributesForm.onBusy`). Every rule in the renderer's css sits under `.afm-box`, `ActivityFormModal`'s own box: the Console carries this css too, and a rule without it changes the workbench's dialog around the same form in a narrow window; `!important`, because the desktop's sizes are on the elements. Boxes have 16px text, or an iPhone zooms in.
 
+## Dates (2026-12-31, [OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md))
+
+Every script a page runs — expressions, callbacks, a form's conditions, rules and
+datasources — reads dates in the operation's time zone (`client.timeZone`), never
+the browser's, so a form decides what the server will. `CaptureHost.timeZone` is
+what the form reads typed-in dates with. **What is shown** is still on the
+viewer's own clock: columns and the `datetime` input.
+
 ## The capture form (`capture/`, shared 2026-08-16)
 
 One form runs a UI activity everywhere: every attribute type, `show_condition`, `required`, `validation`, `can_waive` waivers, composites and section markers, and the before-hook warning decision. The semantics are specified in the [workbench SPEC](../../workbench/docs/SPEC.md) (where the form was built and where its rules are still described); what belongs here is the seam.
@@ -74,6 +82,12 @@ It lives in this package because a page and a record UI open the same form and o
 **Only a datasource may round-trip** ([DATA_THROUGH_ACTIVITIES step 4](../../../docs/archive/DATA_THROUGH_ACTIVITIES.md)). A list attribute's `datasource` is evaluated through the engine's `evaluateWithGets`, so it may name a GET (`invoke('act_get_crews', { region: attributes.region })`) — the same expression the server re-runs at submission, which is what makes the dropdown and its guard one declaration. One that names no GET resolves on the first round without touching the network, so the loading state shows only when something is genuinely being fetched, and a stale selection self-clears only once the options have landed. Show conditions and validation rules stay synchronous: they re-run on every keystroke and read what the host already holds.
 
 `capture/attributeWidgets.tsx` moved here with the form — the pure, context-blind capture and display widgets for the file/photo/scalar types, and (2026-09-22) `GeoPointInput` for a `geopoint`: two degree boxes whose value is the `{ lat, lng }` bag the record keeps, not two strings the form would reassemble. Half a point is no point, so the value stays blank until both boxes read as numbers, while the boxes hold what was typed so a minus sign survives the keystroke. The workbench imports the display ones (`PhotoThumbs`, `FileChips`, `PhotoCountCell`) for its grid, record view and history card. This is the `@fluxus/attribute-widgets` package the restructure sketched, landed as a directory in the package both consumers already import rather than as a fourth library. **`PhotoInput` offers JPEG, PNG and WebP only** (2026-12-14, PDF_SERVICE §4.1; `image/*` before) — the server's upload check refuses the rest, HEIC included, so every stored photo is one the PDF service's resizer can read.
+
+**Lists** (2026-12-31, BOOKING §8.5; `capture/listChoices.ts` holds the parts that need no screen):
+
+- **A list asks again only when its question changes** (`askOnce`): a GET's answer is kept by the activity and what it was given, so picking a time does not ask for the times again. A Submit the server refuses makes every list ask afresh, as what it offered may have gone.
+- **A list that takes several (`multi`) is tick boxes**, with those the record already has ticked and the attribute's description under its label. A choice that goes takes only its own tick with it.
+- **An error keeps what was chosen**, and shows the GET's own words, with nothing in front.
 
 ### Picking a record over a GET (2026-09-23, [RECORD_PICKER](RECORD_PICKER.md))
 
@@ -138,6 +152,13 @@ Every run is about exactly one record, so a page that acts — running an activi
 **Reversed 2026-10-18 (apps Part 2 step 2, [APPS_AND_INSTANCES](../../../docs/archive/APPS_AND_INSTANCES.md) §2.2): the `instances` choice.** A page used to say whether its type had `one` instance per operation — found, or created through the type's create activity the first time anyone opened the page — or `many`. `one` went: an operation's **app** does its job (it has its own record, and the same page can be two apps), and no page on dev used it. `PageRecordDef` is now `{ type, recordGetActivityId? }`; old page versions keep `instances`, and nothing reads it. `createActivityFor` went with it.
 
 The record type stays **ordinary**: nothing marks it as an app, and the same type can be a page's subject and a workbench record type at once. The only special thing is how you arrive at the record, and that is this declaration.
+
+**Start as it opens** (`openingActivityId`, 2026-12-31, BOOKING §8.6): an activity the server starts each time an app of the page is opened, if its conditions hold. `PageRenderer` waits for it (`startOpening`, `pageAnchor.ts`) before it resolves the record, so what the page shows is up to date.
+
+- Once per opening: not when the page reads its record again, or after an activity. A page opened on another record is another opening. (In development React's `StrictMode` mounts twice, so it asks twice; the server's second answer is `not-started` once the condition no longer holds.)
+- With its conditions not met nothing runs, nothing is recorded and nobody is told. When it fails, or stops on a `warn`, which nobody is there to confirm, the page opens all the same with the words in its banner, after "As this page opened".
+- Only with an app open (`client.appId`), so never in the Console's preview.
+- One of the app's own activities, on the page's list, asking for nothing: held at publish (server `checkOpeningActivity`); `validatePage` notes one that is not an activity, belongs to a record type, or is a GET.
 
 **The page's record is its record GET's answer** (built 2026-12-28, [PAGE_RECORD_DATA](../../../docs/PAGE_RECORD_DATA.md) §3) — never the whole record, so nothing the page does not show reaches the browser:
 
@@ -219,6 +240,8 @@ A column is `{ key, label?, width?, type?, format?, currency? }`. **`key` is the
 **A `geopoint` draws as degrees even where no type is declared** (2026-09-22). `geopoint` is a column type like any other, but the default case draws a point too, because the alternative is the raw JSON of the bag. That matters for a details table — one `value` column holding a different kind of thing every row, so it can declare no type at all — which is exactly what the project page's Details section is.
 
 **A `photo` column draws the first thumbnail with a count badge** (2026-09-23), now that `services.resolveUrl` exists — and **no page changed a line**, because the column shape was already the final one. One correction to how it landed: the formatter returns a string and the table renders it as text, so a thumbnail cannot come out of one. **The branch is in the table, before the formatter** — which keeps `columnFormat` pure and string-testable, and means the change is in `RecordList`. Without the host's `resolveUrl`, and for a `file` (which is not an image), the formatter's honest file name still stands. `file` is drawn alongside `photo` for the same cost: both are descriptor bags, and leaving `file` out of the type list would have rendered `[object Object]`.
+
+**A field holding several values** shows them with commas between (`drawCell`, over the engine's `listText`, 2026-12-31); an empty list is blank.
 
 ### Cards on a phone (2026-12-30, [PHONE_VIEW](../../../docs/PHONE_VIEW.md) §4)
 
@@ -368,7 +391,7 @@ One row per thing, one column per date, one small coloured square per cell. Name
 
 - **It knows nothing about shift reports.** It receives cells and rows and draws them: no idea what approval means or why a cell is absent. Everything specific — which rows are expected, what counts as done, what the colours mean — lives in the GET that supplies the data and in the `states` property. That is what lets the same component show defects raised per day without a change.
 - **The component fills in the holes, because a query cannot.** "This group, this date, nothing" is a row-by-date cross product, and the DSL has no way to multiply rows — no grouping, no list building, no union, and a named function cannot return a list of lists. So `rows` and the date range are properties in their own right and every pairing with no cell draws `missingState`. The query returns what happened; **a hole is a drawing rule, not data**. It is also why `rows` is not taken from the cells: a work group that filed nothing all week has no cells at all, and that group is exactly the one worth seeing.
-- **Dates are plain strings, `2026-09-14`, compared as text.** This matters more than it looks: a date carried as an instant comes back from a query converted to UTC, and the correction is applied in the server and the DSL editor but **not on the path a page uses** — the date round-trips as the day before, so an Australian shift would draw one column to the left. Carrying no time means there is nothing to convert. A `datetime` handed straight in is a defect, and the component **says so in place of the grid** rather than drawing something wrong; where only some cells are malformed it draws the rest and counts them in a note.
+- **Dates are plain strings, `2026-09-14`, compared as text.** This matters more than it looks: a moment that is not midnight in the operation's time zone arrives with a time, in UTC, so its first ten characters can be the day before, and an Australian shift would draw one column to the left. Carrying no time means there is nothing to convert. A `datetime` handed straight in is a defect, and the component **says so in place of the grid** rather than drawing something wrong; where only some cells are malformed it draws the rest and counts them in a note.
 - **Colours are named by the page**, not fixed here — `{ state, colour, label }`. A cell whose state is not named draws neutral grey and is **counted in a note under the grid** rather than dropped, the same rule the table uses for a row it cannot place. Colour is never the only difference: every square carries its state's label as a tooltip and the legend names every state. A red/green pair is the most common colour blindness there is and this is exactly that case, so **the legend does the real work** — a tooltip is not reachable by keyboard and screen readers treat it inconsistently.
 - **`states` declares its item shape**, without which an array property is read-only in the page builder: nothing may guess what an undeclared item holds. `cells` and `rows` need none — that rule only bites static configuration. **`from`/`to` needed nothing of their own**: the container already fills `{{ }}` holes in any static string.
 - **Clicking emits the whole cell** (the user's ruling, 2026-09-23), and the tooltip shows every other field on it as `name: value` — so a report's number and hours appear without the component knowing what either is. This is knowingly wider than the existing callbacks (`RecordList` emits a list of ids); bringing the two into line is worth doing and is not this build.

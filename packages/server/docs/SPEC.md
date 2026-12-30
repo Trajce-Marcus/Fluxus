@@ -45,7 +45,8 @@ in `WHERE`, `ORDER BY` the sort keys `NULLS LAST` then `r.id`, and `LIMIT`
 GRAMMAR §4.5: each field read by its declared type (a guarded cast, so a blank
 or unfit value is null — `pg_input_is_valid` checks dates), text compared and
 sorted `lower()`, `ILIKE … ESCAPE ''`, each comparison wrapped
-(`COALESCE(…, false)`, `IS DISTINCT FROM`), date arithmetic `AT TIME ZONE 'UTC'`,
+(`COALESCE(…, false)`, `IS DISTINCT FROM`), dates and date arithmetic
+`AT TIME ZONE` the operation's zone (`query.timeZone`, as a parameter),
 `%` as `mod(numeric, numeric)`. Inside a run's transaction a statement that
 divides runs under its own savepoint, so a division by zero is the DSL's
 "Division by zero" error, not a fault that fails the run; any other database
@@ -89,6 +90,28 @@ What commits (§4.2):
   → `CONFLICT`, ruling 17), a database error: **rolled back**. The store keeps
   the first such failure as `store.fault`, even after a hook's savepoint rolled
   it back, and `commit()` refuses while one is set.
+
+**Two people at the same moment** (BOOKING §8.4, 2026-12-31). Nothing for an
+author to do:
+
+- **Two activities on one record take turns.** `activities.run` reads the record
+  with `store.lockRecord` (`SELECT … FOR UPDATE`), an app's own activity its
+  app's record, and the engine does the same for one a hook starts. The second
+  waits until the first is saved, then works from what it saved: its condition is
+  asked of the new values. Whatever the request had read before its transaction
+  opened, of any record, is forgotten then; the held object itself is refilled in
+  place.
+- **A filtered update or delete** (`RecordQuery.lock`) adds `FOR UPDATE OF r`.
+  Postgres waits for a row someone is changing, tries the filter on it again, and
+  leaves it out if it no longer fits.
+- **If two activities each wait for the other**, the database stops one (`40P01`):
+  "Someone else was changing this at the same moment. Please try again."
+  (`db/errors.ts`), `CONFLICT`, nothing of it saved.
+- A record is held for as long as the activity takes, its services included, and
+  each one waiting keeps a database connection (ten a process).
+- `scripts/try-same-moment.ts` tries six cases, up to 40 rounds each, on an empty real
+  Postgres (`DATABASE_URL`); the tests' PGlite has one connection, so there nothing
+  ever waits. With `--without` the holding is off, and the cases go wrong.
 
 `activities.query` (a GET) and `scripts.query` open **no** transaction: they
 read, and a GET's light entry is the one-statement append at the end, written
@@ -265,7 +288,9 @@ takes `operationId?` (both default `demo/sdm`):
   names ride along for the Runtime header's identity line — solution M10, org
   M13; both fall back to their id so a missing row can't break boot)
   / **`operations.create`**
-  `{ id, solutionId, name }` (**org admin**) / **`operations.putMenu`**
+  `{ id, solutionId, name, timeZone }` (**org admin**; `timeZone` since
+  2026-12-31, required, a name both the runtime and Postgres know, refused
+  otherwise; `list` and `get` answer it) / **`operations.putMenu`**
   `{ operationId?, config }` (**op admin** since 2026-08-02) — the operation's
   **app menu** since 2026-10-18 (APPS_AND_INSTANCES §2.5): leaves
   `{ id, appId }` and groups `{ id, label, items }` of leaves, one level deep,
@@ -467,6 +492,13 @@ takes `operationId?` (both default `demo/sdm`):
   its type; only an app's record is refused (`canRead`). *Until then check 5
   covered them: a reference to a record the caller may not read was refused
   ("<label>: Record access denied").*
+  **`opening: true`** (2026-12-31, BOOKING §8.6): the app's page is being opened
+  and names this as what it starts (`openingActivityId`). It must be one of the
+  app's own. Its conditions are asked before the app's record is held, so
+  people opening a page do not take turns, and again once it is held, as someone
+  may have done the work a moment before; when they do not hold, the answer is
+  `{ status: 'not-started' }`, with nothing run or recorded. A condition that
+  cannot be worked out is an error. A visitor without a session starts nothing.
 - **`activities.query`** `{ operationId?, appId?, activityId, recordId?, attributes }`
   → `QueryActivityResult` — the read path (DSL_SPEC §5a, built 2026-08-09). A
   tRPC **query, not a mutation**: no record data changes and there is no
@@ -891,7 +923,9 @@ exists and that no record type points to (`PageListError`); a page naming a
 **record GET** (`record.recordGetActivityId`, PAGE_RECORD_DATA §3, 2026-12-28)
 must name a GET on that list — a page with no list may name none — and in the page's record type's workflow — else it
 is an app's own GET, refused a record — taking no required parameters (`checkRecordGet`,
-same error). **A page rollback**
+same error); and a page that **starts an activity as it opens**
+(`openingActivityId`, BOOKING §8.6) must name one on that list, in no record
+type's workflow, not a GET, with no attributes (`checkOpeningActivity`). **A page rollback**
 to a version from before lists carries the current list forward.
 
 **The no-app rule** (§2.3, ruled 2026-10-17): a call that names no app is
@@ -1846,8 +1880,7 @@ DSL_SPEC §7a) that the script can only pass on to be saved.
   in it is refused, naming where. A missing photo prints blank; a file that
   is not a photo fails.
 - **Helpers**: `format value "pattern" ["currency"]` — the engine's formatter,
-  dates in **UTC until the operation time zone is built** (no real report
-  before then); `photo descriptor width`.
+  dates in the operation's time zone; `photo descriptor width`.
 - **The converter** (`services/docraptor.ts`, the only file that names
   DocRaptor): `FLUXUS_DOCRAPTOR_API_KEY`, test documents unless
   `VERCEL_ENV=production`, `ignore_resource_errors: false` so a photo that
@@ -1886,8 +1919,41 @@ author's: no guard, a deliberate exception to the admin tiers.
   that a model save refuses it in a form's conditions, which the browser runs.
   It fails with `FLUXUS_RUNTIME_URL` unset; `loadOperationHost` is given it
   with the request's other parts (`hostExtras`, `trpc.ts`).
+- **`services.users.withRole(roleId)`** (BOOKING §8.7, 2026-12-31): the email
+  addresses of the people who hold the role in the operation, in order, for a
+  hook to write to; an empty list when nobody does. Left out: anyone suspended
+  or expired, and a role held without entry, which grants nothing (an operation
+  admin has entry). A role the solution does not declare, and Public user, fail
+  the hook as in `add`. `effect` and `neverQueued`, for `signInLink`'s reason.
 - The role row is written without the org, as `userRoles.put` writes it, so a
   person has one row (ROADMAP *Known defects*).
+
+### `travel` — which addresses are near by car (BOOKING §8.3, built 2026-12-31)
+
+`services.travel.within(address, addresses, minutes)`, server hosts only
+(`services/travel.ts`): those of the addresses within so many minutes' drive of
+the first, without traffic, as they were written. **`read`**, so a GET may use
+it. A form's own expression may not, though a model save accepts it there: the
+browser has no such service, and a form asks through a GET.
+
+- A blank address, or one that cannot be found, is left out. **Null when the
+  first cannot be found**, or is blank. When none is found, the first is asked
+  about itself, to tell which it is.
+- With nothing to compare it asks nothing and answers an empty list. A pair is
+  asked about once in a request, and nothing is kept beyond it.
+- **It never guesses.** With no key, a refusal, a pair left out of the answer, or
+  no answer in 5 seconds, the script fails: "Travel times are not available just
+  now. Please try again later." The reason goes to the server log, without
+  addresses.
+- **The provider** is `services/googleRoutes.ts`, the only file that names
+  Google: Compute Route Matrix, `DRIVE`, `TRAFFIC_UNAWARE`, 49 addresses to a
+  request beside the one asked from, `regionCode` `au`. Its key is
+  `FLUXUS_GOOGLE_ROUTES_API_KEY` (DEPLOYMENT). `AppContext.driveTimes` replaces
+  it, as tests do.
+- **Tried with Google 2026-12-31** (`scripts/try-travel.ts`): nonsense answers code
+  5, read as "cannot be found" (3 too). An address it can only partly read is
+  placed as near as it can, at worst in the middle of the state, and nothing in
+  its answer says so.
 
 ### `files` — the server saves a file it made (FILES_AND_AUTOMATION_ENTRIES Part 5, built 2026-12-23)
 
@@ -1921,6 +1987,16 @@ it, ignoring case.
   and `extras.blob`; model save registers it for its manifest only, as do the
   check scripts (`check-model.ts`, `check-query-filters.ts`, which also gained
   the missing `pdf`).
+
+## The operation's time zone (BUILT 2026-12-31, [OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md))
+
+`operations.time_zone` holds an IANA name, `NOT NULL` with no default (migration
+`0036`, which set the operations there were to `Australia/Melbourne`). It is set
+at creation and nothing changes it yet. `loadOperationHost` reads it with the
+operation and gives it to the engine, `services.time` and `services.pdf`; a
+record query carries it from the evaluator. `publicAccess.open` sends it to a
+visitor's page, as `operations.get` does to everyone else's. The save check has
+no operation and runs in UTC.
 
 ## Blob storage (R2)
 
@@ -2112,9 +2188,9 @@ though the script cannot mutate.
 
 **The result is walked before it is sent** (`forWire`): `Date` values go back as
 wall-clock text and `FkPointer` as its id. A Date would otherwise serialise as a
-UTC instant, and since `date('2026-07-01')` parses at *local* midnight while the
-record persists the raw wall-clock string, a server ahead of UTC would report
-the previous day. A tRPC transformer does not fix this — it preserves the Date
+UTC instant, and since `date('2026-07-01')` is midnight in the operation's time
+zone while the record persists the raw wall-clock string, an operation ahead of
+UTC would see the previous day. The text is the operation's clock. A tRPC transformer does not fix this — it preserves the Date
 and the browser renders it in the browser's zone instead.
 
 **Scripts are capped at 4,000 characters** — a tRPC query's input travels in the

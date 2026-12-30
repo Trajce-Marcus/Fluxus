@@ -107,6 +107,9 @@ export const operations = pgTable('operations', {
   // absence — there is no update path, and none may be added.
   solutionId: text('solution_id').notNull().references(() => solutions.id),
   name: text('name').notNull(),
+  /** The zone its dates are read, moved and printed in: an IANA name
+   *  (docs/OPERATION_TIME_ZONE.md §2.1). Required, so nothing guesses. */
+  timeZone: text('time_zone').notNull(),
   /** The operation's app menu (APPS_AND_INSTANCES §2.5) — its own column
    *  since migration 0024; it was `config.menu`. */
   menu: jsonb('menu').$type<MenuItem[]>().notNull().default([]),

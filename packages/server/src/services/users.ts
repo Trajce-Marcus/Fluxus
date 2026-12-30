@@ -13,6 +13,10 @@
 // script names none. An effect, though it changes nothing: as a read, a model
 // save would accept it in a form's conditions, which the browser runs, where
 // there is no such service.
+//
+// `services.users.withRole(roleId)` (BOOKING §8.7): the email addresses of the
+// people who hold a role in the operation, for a hook to write to. An effect
+// for the same reason.
 
 import { and, eq, gt } from 'drizzle-orm';
 import type { ServiceModuleDef } from '@fluxus/dsl';
@@ -20,7 +24,7 @@ import { PUBLIC_ROLE, type RunHandle, type SolutionModel } from '@fluxus/engine'
 import type { DbOrTx } from '../db/client';
 import { publicAccess } from '../db/schema';
 import { codeSignInAddress, readRuntimeUrl } from '../runtimeUrl';
-import { addOpUser, emailAddress, getUser, getUserRoles, inviteUser, normaliseEmail, putUserRoles } from '../users';
+import { addOpUser, emailAddress, emailsWithRole, getUser, getUserRoles, inviteUser, normaliseEmail, putUserRoles } from '../users';
 
 export interface UsersServiceDeps {
   operationId: string;
@@ -35,11 +39,12 @@ export interface UsersServiceDeps {
 
 const LABEL = 'services.users.add';
 const LINK_LABEL = 'services.users.signInLink';
+const ROLE_LABEL = 'services.users.withRole';
 
 export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
   return {
     name: 'users',
-    description: 'Users: add a person to this operation, and where they sign in.',
+    description: 'Users: add a person to this operation, where they sign in, and who holds a role.',
     functions: {
       add: {
         params: ['user'],
@@ -58,6 +63,13 @@ export function buildUsersModule(deps: UsersServiceDeps): ServiceModuleDef {
         neverQueued: `${LINK_LABEL} answers an address — call it without queue`,
         fn: () => codeSignInAddress(readRuntimeUrl(deps.runtimeUrl), deps.operationId),
       },
+      withRole: {
+        params: ['roleId'],
+        description: 'The email addresses of the people who hold a role in this operation, for an email; an empty list when nobody does. Call it in the after hook, without queue.',
+        kind: 'effect',
+        neverQueued: `${ROLE_LABEL} answers a list — call it without queue`,
+        fn: (roleId) => withRole(deps, roleId),
+      },
     },
   };
 }
@@ -74,12 +86,23 @@ function check(model: SolutionModel, arg: unknown): { email: string; name: strin
   if (name !== null && typeof name !== 'string') throw new Error(`${LABEL}: 'name' must be text`);
   const roleIds = given.get('roleids');
   if (!Array.isArray(roleIds) || !roleIds.every((r): r is string => typeof r === 'string')) throw new Error(`${LABEL}: 'roleIds' must be a list of role ids`);
-  if (roleIds.includes(PUBLIC_ROLE.id)) throw new Error(`${LABEL}: ${PUBLIC_ROLE.name} is never granted to a person`);
-  const declared = new Set((model.access?.roles ?? []).map((r) => r.id));
-  const unknown = roleIds.filter((r) => !declared.has(r));
-  if (unknown.length > 0) throw new Error(`${LABEL}: the solution declares no role '${unknown[0]}'`);
+  checkRoles(LABEL, model, roleIds);
 
   return { email: normaliseEmail(email), name: name?.trim() || null, roleIds: [...new Set(roleIds)] };
+}
+
+/** Roles a person can hold: any the solution declares, never Public user. */
+function checkRoles(label: string, model: SolutionModel, roleIds: string[]): void {
+  if (roleIds.includes(PUBLIC_ROLE.id)) throw new Error(`${label}: ${PUBLIC_ROLE.name} is never granted to a person`);
+  const declared = new Set((model.access?.roles ?? []).map((r) => r.id));
+  const unknown = roleIds.find((r) => !declared.has(r));
+  if (unknown !== undefined) throw new Error(`${label}: the solution declares no role '${unknown}'`);
+}
+
+async function withRole(deps: UsersServiceDeps, roleId: unknown): Promise<string[]> {
+  if (typeof roleId !== 'string') throw new Error(`${ROLE_LABEL} takes a role id, as text`);
+  checkRoles(ROLE_LABEL, deps.model, [roleId]);
+  return emailsWithRole(deps.connection(), { operationId: deps.operationId, orgId: deps.orgId, roleId });
 }
 
 async function add(deps: UsersServiceDeps, arg: unknown, activity: RunHandle | undefined): Promise<null> {

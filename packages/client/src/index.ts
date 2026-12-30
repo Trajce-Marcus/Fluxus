@@ -216,6 +216,9 @@ export interface OperationRow {
    *  solution (ruled 2026-07-27). There is deliberately no write path. */
   solutionId: string;
   name: string;
+  /** The zone its dates are in, an IANA name (OPERATION_TIME_ZONE §2.1). Set
+   *  when it is created; nothing changes it yet. */
+  timeZone: string;
   // Its app menu is not sent with it (APPS_AND_INSTANCES §2.3): the Runtime
   // gets each caller's from `apps.user`, the Console from `apps.list`.
 }
@@ -384,7 +387,7 @@ export class ConsoleClient {
   getOperation(operationId: string): Promise<OperationRow> {
     return this.trpc.operations.get.query({ operationId }) as Promise<OperationRow>;
   }
-  createOperation(input: { id: string; solutionId: string; name: string }): Promise<{ ok: true }> {
+  createOperation(input: { id: string; solutionId: string; name: string; timeZone: string }): Promise<{ ok: true }> {
     return this.trpc.operations.create.mutate(input);
   }
   putOperationMenu(operationId: string, menu: MenuItem[]): Promise<{ ok: true }> {
@@ -835,7 +838,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     // §2.3); an operation admin who is not one connects with none, and the
     // Console hides the design tools from them.
     let solutionAdmin = true;
-    const [pageRows, config] = await Promise.all([
+    const [pageRows, config, operation] = await Promise.all([
       trpc.pages.list.query({ solutionId }).catch((err) => {
         if (!(err instanceof TRPCClientError && err.data?.code === 'FORBIDDEN')) throw err;
         solutionAdmin = false;
@@ -845,6 +848,8 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
         if (err instanceof TRPCClientError && err.data?.code === 'FORBIDDEN') throw err;
         return { attributes: [], activities: [], recordTypes: [], workflows: [] } as SolutionModel;
       }),
+      // Its time zone: a condition tried here answers as the Runtime's would.
+      operationId ? trpc.operations.get.query({ operationId }) : null,
       operationId ? learnPerfSwitches(trpc, operationId) : Promise.resolve(),
     ]);
     // No records at connect (CONSOLE_RECORD_FETCHING): each workbench screen
@@ -858,6 +863,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     // already has, so the ids stand in.
     const client = new FluxusClient(trpc, operationId ?? solutionId, solutionId, config, adapter, pages, [], '', solutionId, operationId ?? '', '', [], false);
     client.solutionAdmin = solutionAdmin;
+    if (operation) client.timeZone = operation.timeZone;
     return client;
   }
 
@@ -1002,8 +1008,16 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     const orgName = (op as { orgName?: string }).orgName ?? op.orgId;
     const client = new FluxusClient(trpc, operationId, solutionId, config, adapter, pages, menu, orgName, solutionName, op.name, op.orgId, me.roles, me.authConfigured);
     client.apps = userApps.apps;
+    client.timeZone = op.timeZone;
     return client;
   }
+
+  /**
+   * The operation's time zone, an IANA name (OPERATION_TIME_ZONE §2.2): what
+   * every script run here reads dates in, as the server does. UTC when no
+   * operation is bound — the Console on a solution alone.
+   */
+  timeZone = 'UTC';
 
   /**
    * Whether this client is a visitor's on a public app (PUBLIC_ACCESS §7.4):
@@ -1161,6 +1175,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       [PUBLIC_ROLE.id], true,
     );
     client.visitor = true;
+    client.timeZone = opened.timeZone;
     client.access = access;
     client.solutionAdmin = false;
     client.apps = [opened.app];
@@ -1421,6 +1436,19 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     } finally {
       if (!becameUser) await this.refresh();
     }
+  }
+
+  /**
+   * Start the activity the open app's page names as `openingActivityId`
+   * (BOOKING §8.6). The server decides: with its conditions not met nothing
+   * runs, and this answers the same. Throws when it fails, and when it asks for
+   * a warning to be confirmed, since nobody is there to do it. No refresh: the
+   * page has read nothing yet.
+   */
+  async startOpening(activityId: string): Promise<void> {
+    const result = await this.trpc.activities.run.mutate({ operationId: this.operationId, ...this.viaApp, activityId, opening: true });
+    if (result.status === 'needs-confirmation') throw new Error(result.warnings.join(' · '));
+    if (result.status === 'done' && result.becameUser) this.onBecameUser?.(result.becameUser);
   }
 
   /**

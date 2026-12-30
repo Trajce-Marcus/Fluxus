@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { SESSION_COMPONENTS } from './sessionComponents';
-import { createPageList, loadPageLayout, pageListCandidates, recordGetCandidates, solutionRecordTypes, solutionRoles } from './persistence';
+import { createPageList, loadPageLayout, openingCandidates, pageListCandidates, recordGetCandidates, solutionRecordTypes, solutionRoles } from './persistence';
 import type { Panel } from './layout-editor/types';
 import type { SlotConfig } from './persistence';
 import {
@@ -16,6 +16,7 @@ import {
   removeContextKey,
   setPageRecord,
   setPageWorkflow,
+  setPageOpening,
   setPageExample,
   togglePageRole,
   setStaticConfig,
@@ -409,6 +410,34 @@ function PageRecordSection({ pageRecord, pageWorkflow, pagePath }: { pageRecord:
   );
 }
 
+// ── Start as it opens ────────────────────────────────────────────────────────
+// The activity the server starts each time an app of this page is opened, if
+// its conditions hold (BOOKING §8.6). The preview starts nothing. Publishing
+// checks the choice.
+
+function PageOpeningSection({ pageOpening, pageWorkflow, pagePath }: { pageOpening: string | null; pageWorkflow: string | null; pagePath: string }) {
+  const candidates = openingCandidates(pageWorkflow);
+  const known = pageOpening === null || candidates.some((a) => a.id === pageOpening);
+  return (
+    <div className="pe-config-section pe-config-divider">
+      <p className="pe-config-label">Start as it opens</p>
+      <div className="pe-ctx-form">
+        <select className="pe-ctx-select" value={pageOpening ?? ''} onChange={(e) => setPageOpening(pagePath, e.target.value || null)}>
+          <option value="">(nothing)</option>
+          {!known && <option value={pageOpening!}>{pageOpening} (cannot start as the page opens)</option>}
+          {candidates.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </div>
+      <p className="pe-config-hint">
+        {pageOpening
+          ? 'Each time someone opens an app of this page, this activity starts if its conditions hold, and the page waits for it. Not in this preview.'
+          : "One of the app's own activities on the page's list that asks for nothing."}
+      </p>
+      {!known && <p className="pe-ctx-error">'{pageOpening}' is not one of the app's own activities that asks for nothing, so publishing will be refused.</p>}
+    </div>
+  );
+}
+
 // ── The page's list ──────────────────────────────────────────────────────────
 // What the page's apps offer and run (APPS_AND_INSTANCES §2.2): a workflow no
 // record type points to, created here and filled in the Workflows editor, where
@@ -651,12 +680,13 @@ interface Col3Props {
   contextSchema: ContextKeyDef[];
   pageRecord: PageRecordDef | null;
   pageWorkflow: string | null;
+  pageOpening: string | null;
   pageExample: string;
   pageRoles: string[];
   pagePath: string;
 }
 
-function ConfigColumn({ selectedSlotId, slotConfigs, contextSchema, pageRecord, pageWorkflow, pageExample, pageRoles, pagePath }: Col3Props) {
+function ConfigColumn({ selectedSlotId, slotConfigs, contextSchema, pageRecord, pageWorkflow, pageOpening, pageExample, pageRoles, pagePath }: Col3Props) {
   const config = selectedSlotId ? (slotConfigs[selectedSlotId] ?? null) : null;
 
   return (
@@ -665,6 +695,7 @@ function ConfigColumn({ selectedSlotId, slotConfigs, contextSchema, pageRecord, 
       <div className="pe-col-scroll">
         <PageContextSection contextSchema={contextSchema} pagePath={pagePath} />
         <PageRecordSection pageRecord={pageRecord} pageWorkflow={pageWorkflow} pagePath={pagePath} />
+        <PageOpeningSection pageOpening={pageOpening} pageWorkflow={pageWorkflow} pagePath={pagePath} />
         <PageListSection pageWorkflow={pageWorkflow} pagePath={pagePath} />
         <PageExampleSection pageExample={pageExample} pagePath={pagePath} />
         <PageRolesSection pageRoles={pageRoles} pagePath={pagePath} />
@@ -749,7 +780,7 @@ function PageEditorComponent({ pagePath }: Props) {
 
   const layout = loadPageLayout(pagePath);
   const slots = layout ? collectLeafPanels(layout.root) : [];
-  const { mode, pageComponents, contextSchema, pageRecord, pageWorkflow, pageExample, pageRoles, selectedComponentName, selectedSlotId, col1Collapsed, slotConfigs } = state;
+  const { mode, pageComponents, contextSchema, pageRecord, pageWorkflow, pageOpening, pageExample, pageRoles, selectedComponentName, selectedSlotId, col1Collapsed, slotConfigs } = state;
 
   if (mode === 'layout') {
     return (
@@ -777,7 +808,7 @@ function PageEditorComponent({ pagePath }: Props) {
           <ComponentsColumn pageComponents={pageComponents} selectedComponentName={selectedComponentName} pagePath={pagePath} />
         )}
         <SlotsColumn slots={slots} selectedSlotId={selectedSlotId} selectedComponentName={selectedComponentName} slotConfigs={slotConfigs} pagePath={pagePath} />
-        <ConfigColumn selectedSlotId={selectedSlotId} slotConfigs={slotConfigs} contextSchema={contextSchema} pageRecord={pageRecord} pageWorkflow={pageWorkflow} pageExample={pageExample} pageRoles={pageRoles} pagePath={pagePath} />
+        <ConfigColumn selectedSlotId={selectedSlotId} slotConfigs={slotConfigs} contextSchema={contextSchema} pageRecord={pageRecord} pageWorkflow={pageWorkflow} pageOpening={pageOpening} pageExample={pageExample} pageRoles={pageRoles} pagePath={pagePath} />
         <PreviewColumn pagePath={pagePath} slotConfigs={slotConfigs} contextSchema={contextSchema} pageExample={pageExample} />
       </div>
     </div>

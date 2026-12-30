@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { FkDisplay } from './FkDisplay';
 import { FileChips, PhotoThumbs, isDescriptorValue } from '@fluxus/page-runtime';
 import { useWorkbench } from '../WorkbenchContext';
-import { fieldLabel, geoPointText } from '@fluxus/engine';
+import { fieldLabel, geoPointText, listText } from '@fluxus/engine';
 import type { RecordInstance, RecordTypeDef, WorkflowDef } from '@fluxus/engine';
 
 interface Props {
@@ -30,7 +30,7 @@ export function RecordDetails({ record, typeDef, navigateTo }: Props) {
         {fields.map(cf => {
           const raw = record.customFields[cf.key];
           // A geopoint is a bag, so String() would print '[object Object]'.
-          const rawValue = geoPointText(raw) || String(raw ?? '');
+          const rawValue = geoPointText(raw) || listText(raw) || String(raw ?? '');
           const isLink = cf.type === 'fk_ref' && rawValue !== '';
           return (
             <Fragment key={cf.key}>

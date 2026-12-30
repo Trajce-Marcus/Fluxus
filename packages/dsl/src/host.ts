@@ -181,6 +181,14 @@ export interface RecordQuery {
    * most `maxRows + 1` rows and answers what it read; the evaluator raises it.
    */
   maxRows: number;
+  /** The zone its dates and calendar arithmetic are in (`EvalHost.timeZone`). */
+  timeZone: string;
+  /**
+   * The rows are about to be updated or deleted (`where(…).update(…)`): a host
+   * that others write to at the same time holds them until its writes commit,
+   * and answers only those that still fit once they are held. Never with `count`.
+   */
+  lock?: boolean;
   /** Where the chain was written, for the host's errors. */
   pos: Position;
 }
@@ -327,6 +335,13 @@ export interface EvalHost {
   runHandle?: unknown;
   /** Injectable clock, so hooks are testable (GRAMMAR §6). Defaults to real time. */
   now?: () => Date;
+  /**
+   * The operation's time zone, an IANA name (OPERATION_TIME_ZONE §2.2): a
+   * calendar date is midnight there, and `addDays` and its like count on its
+   * calendar. UTC when the host names none — never the computer's own zone.
+   * Not a root: scripts cannot read it.
+   */
+  timeZone?: string;
   quotas?: Partial<Quotas>;
   /**
    * Additional roots injected per embedding point (DSL_SPEC §3) — e.g. `value`

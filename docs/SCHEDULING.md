@@ -359,12 +359,13 @@ The provider sits behind one seam, as DocRaptor does for PDFs. Only this service
   They allow using them without a Google map, but not beside another company's map.
 - **Addresses are sent to Google; names never are.** The privacy wording customers see should
   say so.
-- A vague address may be placed wrongly, and nothing would show it. What Google answers for
-  one it cannot find is not in its documentation: it is the first thing to try once there is
-  an account.
+- A vague address may be placed wrongly, and nothing would show it. Tried 2026-12-31: nonsense is
+  "not found", and an address of which only the state can be made out is placed in the middle
+  of it.
 - A lookup that takes more than 10 seconds is given up, and counts as "not available".
-- **Needs a Google Cloud account with billing**, and a key per environment, set up by the user,
-  with a daily limit on each key so that a fault cannot run up a bill. At 322 results a day it
+- **Needs a Google Cloud account with billing**, and a project and key per environment, set up by
+  the user, with a daily limit on each project (Google has none per key; checked 2026-12-31) so
+  that a fault cannot run up a bill. At 322 results a day it
   can never cost anything; at 1,000 a day, never more than about US$105 a month. Past the
   limit, nobody can book until the next day. With no key set, travel times are "not
   available".
@@ -400,7 +401,7 @@ booking, the two could overlap.
 ### 8.3 The operation's time zone
 
 "Late morning on Tuesday" means nothing without a time zone, and the deployed server runs on
-UTC. [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md) is drafted and waiting.
+UTC. *Since built, 2026-12-31: [OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md). What follows was written before.*
 
 *Proposed:* build only its §2.1 (the operation holds its zone) and §2.4 (services are given it)
 now. The rest, how scripts and queries read dates, stays waiting. Scripts still never name a

@@ -38,6 +38,14 @@ const config: SolutionModel = {
     planDay,
     act('act_count_regions', { record_map: 'GET', returns: 'records.jobs.where(region = context.app.definition.region).count' }),
     act('act_hidden_step'),
+    // What a page starts as it opens: while the region has no job.
+    act('act_first_job', {
+      show_condition: 'records.jobs.where(region = context.app.definition.region).count = 0',
+      after_hook: 'records.jobs.create({ region: context.app.definition.region })',
+    }),
+    act('act_broken_gate', { show_condition: 'context.app.definition.region.addDays(1) = null' }),
+    act('act_failing', { after_hook: "fail('The calendar could not be filled')" }),
+    act('act_unsure', { before_hook: "warn('Really?')" }),
   ],
   workflows: [
     wf('wf_jobs', ['act_create_jobs', 'act_list_jobs']),
@@ -154,6 +162,58 @@ describe('the model a Runtime user receives', () => {
     const model = await as().model.getForOperation({ operationId: OP });
     expect(model.workflows.map((w) => w.id)).not.toContain('wf_app_board');
     expect(model.activities.map((a) => a.id)).not.toContain('act_plan_day');
+    await putUserRoles(db, { operationId: OP, email: 'crew@example.com', roleIds: ['role_crew'] });
+  });
+});
+
+// What a page starts as it opens (`openingActivityId`, BOOKING §8.6).
+describe('an activity a page starts as it opens', () => {
+  let east: string;
+  const opening = (activityId: string, appId = east) => as().activities.run({ operationId: OP, appId, activityId, opening: true });
+  const own = async (id: string) => (await historyOf(id)).filter((a) => !a.startsWith('sys_'));
+
+  beforeAll(async () => {
+    await open().model.putWorkflow({
+      solutionId: SOL,
+      def: { ...boardList, activities: [...boardList.activities, ...['act_first_job', 'act_broken_gate', 'act_failing', 'act_unsure'].map((activity_ref) => ({ activity_ref }))] },
+    });
+    ({ id: east } = await open().apps.put({ operationId: OP, pageId: 'pages/board', label: 'East board', roleIds: ['role_crew'], definition: '{"region":"east"}' }));
+  });
+
+  it('starts while its condition holds, with its entry on the app', async () => {
+    await expect(opening('act_first_job')).resolves.toMatchObject({ status: 'done' });
+    expect((await regions()).filter((r) => r === 'east')).toHaveLength(1);
+    expect(await own(east)).toEqual(['act_first_job']);
+  });
+
+  it('otherwise starts nothing, records nothing and refuses nothing', async () => {
+    await expect(opening('act_first_job')).resolves.toEqual({ status: 'not-started' });
+    // The list's condition on it counts as well as its own.
+    await expect(opening('act_hidden_step')).resolves.toEqual({ status: 'not-started' });
+    expect((await regions()).filter((r) => r === 'east')).toHaveLength(1);
+    expect(await own(east)).toEqual(['act_first_job']);
+  });
+
+  it('pressed instead of opened, it is refused as ever', async () => {
+    await expect(as().activities.run({ operationId: OP, appId: east, activityId: 'act_first_job' })).rejects.toThrow(/not available/);
+  });
+
+  it('says so when it fails, and when its condition cannot be worked out', async () => {
+    await expect(opening('act_failing')).rejects.toThrow(/could not be filled/);
+    await expect(opening('act_broken_gate')).rejects.toThrow(/could not be checked/);
+    expect(await own(east)).toEqual(['act_first_job']);
+  });
+
+  it('a warning is left unconfirmed, and nothing is saved', async () => {
+    await expect(opening('act_unsure')).resolves.toMatchObject({ status: 'needs-confirmation', warnings: ['Really?'] });
+    expect(await own(east)).toEqual(['act_first_job']);
+  });
+
+  it("is one of the app's own, of an app they may run", async () => {
+    await expect(opening('act_create_jobs')).rejects.toThrow(/not one of the app's own/);
+    await expect(open().activities.run({ operationId: OP, activityId: 'act_first_job', opening: true })).rejects.toThrow(/runs only through its app/);
+    await putUserRoles(db, { operationId: OP, email: 'crew@example.com', roleIds: ['role_other'] });
+    await expect(opening('act_first_job')).rejects.toThrow();
     await putUserRoles(db, { operationId: OP, email: 'crew@example.com', roleIds: ['role_crew'] });
   });
 });

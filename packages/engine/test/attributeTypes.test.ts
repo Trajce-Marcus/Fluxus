@@ -10,28 +10,28 @@ import type { SolutionModel } from '../src/types';
 
 describe('coerceValue — new scalar types', () => {
   it('datetime parses to a Date (offset-bearing ISO)', () => {
-    const v = coerceValue('datetime', '2026-07-18T14:30:00+10:00');
+    const v = coerceValue('datetime', '2026-07-18T14:30:00+10:00', 'UTC');
     expect(v).toBeInstanceOf(Date);
     expect((v as Date).toISOString()).toBe('2026-07-18T04:30:00.000Z');
   });
   it('decimal parses to a number', () => {
-    expect(coerceValue('decimal', '3.14')).toBe(3.14);
+    expect(coerceValue('decimal', '3.14', 'UTC')).toBe(3.14);
   });
   it('time stays a string (zone-less HH:MM)', () => {
-    expect(coerceValue('time', '09:30')).toBe('09:30');
+    expect(coerceValue('time', '09:30', 'UTC')).toBe('09:30');
   });
   it('empty is null', () => {
-    expect(coerceValue('decimal', '')).toBeNull();
+    expect(coerceValue('decimal', '', 'UTC')).toBeNull();
   });
 });
 
 describe('coerceCapturedValue — structured values', () => {
   it('maps a multi array element-wise', () => {
-    expect(coerceCapturedValue('int', ['1', '2', '3'])).toEqual([1, 2, 3]);
+    expect(coerceCapturedValue('int', ['1', '2', '3'], 'UTC')).toEqual([1, 2, 3]);
   });
   it('passes a descriptor bag through by-value', () => {
     const bag = { storage_key: 'k', name: 'a.jpg', mime: 'image/jpeg', size: 10, hash: 'h' };
-    expect(coerceCapturedValue('photo', bag)).toBe(bag);
+    expect(coerceCapturedValue('photo', bag, 'UTC')).toBe(bag);
   });
 });
 

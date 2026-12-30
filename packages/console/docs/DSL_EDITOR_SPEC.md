@@ -391,9 +391,9 @@ No column or type metadata in v1.
 **The value is walked before it is sent** (`forWire`). Two things would
 otherwise be wrong:
 
-- **A `Date` would serialise as a UTC instant.** `date('2026-07-01')` parses at
-  *local* midnight and a date field read in a script is coerced the same way, so
-  on a server ahead of UTC the tool would report `2026-06-30T14:00:00.000Z` —
+- **A `Date` would serialise as a UTC instant.** `date('2026-07-01')` is
+  midnight in the operation's time zone (2026-12-31), so for an operation ahead
+  of UTC the tool would report `2026-06-30T14:00:00.000Z` —
   the day before the one the record holds. What persists in a record is the raw
   wall-clock string, so that is what goes back: `YYYY-MM-DD`, with the time when
   there is one.

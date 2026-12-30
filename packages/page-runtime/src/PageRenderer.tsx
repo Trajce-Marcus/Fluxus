@@ -6,7 +6,7 @@ import type { PageRuntime } from './runtime';
 import { componentManifests } from './componentManifests';
 import { ComponentContainer } from './ComponentContainer';
 import type { PageAppContext, PageContext } from './pageHost';
-import { resolvePageAnchor } from './pageAnchor';
+import { resolvePageAnchor, startOpening } from './pageAnchor';
 import { PHONE, usePhone } from './phone';
 import { canScroll, collectTabNames, hiddenBySwitch, scrollToTab, watchTabs, type PageTabs } from './pageTabs';
 import { createPageReadiness, type PageReadiness } from './pageReady';
@@ -235,6 +235,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
   const def = runtime.getPage(pagePath);
   const layout = def?.layout ?? null;
   const declaredRecord = def?.record;
+  const openingActivityId = def?.openingActivityId;
 
   // The page's tabs: its slots' `tabName`s, and a click scrolling to one
   // inside this page's own element (pageTabs.ts).
@@ -301,6 +302,11 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
     const ready = createPageReadiness(runtime.client.pageOpen(pagePath));
     readiness.current = ready;
     void (async () => {
+      // What the page starts as it opens (BOOKING §8.6), before it reads
+      // anything. The page opens whether or not it worked.
+      const failure = await startOpening(runtime, openingActivityId);
+      if (cancelled) return;
+      if (failure) setErrors((prev) => [...prev, { pageKey, componentName: 'As this page opened', message: failure }]);
       try {
         const record = await resolvePageAnchor(runtime, { record: declaredRecord }, recordId);
         if (!cancelled) setAnchor({ pageKey, anchor: { status: 'ready', record } });
@@ -317,7 +323,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
       ready.cancel(); // a page that went away before it was ready is not a slow page
       if (readiness.current === ready) readiness.current = null;
     };
-  }, [runtime, pageKey, recordId, declaredRecord?.type, declaredRecord?.recordGetActivityId]);
+  }, [runtime, pageKey, recordId, declaredRecord?.type, declaredRecord?.recordGetActivityId, openingActivityId]);
 
   // After the commit that mounts the components, so their first "loading"
   // reports (child effects run before this one) are already counted.

@@ -58,6 +58,22 @@ export async function resolvePageAnchor(
   return { id: recordId, typeRef: declared.type, customFields: data, activityHistory: [] };
 }
 
+/**
+ * Start what the page names as `openingActivityId` (BOOKING §8.6), and answer
+ * what went wrong, or null: a failure never keeps the page from opening. Only
+ * with an app open, so never in the Console's preview, where opening a page
+ * must not change anything.
+ */
+export async function startOpening(runtime: PageRuntime, activityId: string | undefined): Promise<string | null> {
+  if (!activityId || !runtime.client.appId) return null;
+  try {
+    await runtime.client.startOpening(activityId);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 /** The page's record as expressions see it: its data as a plain object, plus
  *  `id`. Null on a pure view. */
 export function pageRecordValue(record: RecordInstance | null | undefined): Record<string, unknown> | null {

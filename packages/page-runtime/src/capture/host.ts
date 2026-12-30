@@ -92,6 +92,12 @@ export interface CaptureHost {
    *  waiting on GET answers is the form's, through `evaluateWithGets`. */
   evaluate(source: string, script: CaptureScript): unknown;
   /**
+   * The operation's time zone (OPERATION_TIME_ZONE §2.2): a date typed into
+   * the form is midnight there, as it is when the server checks it — never the
+   * browser's own zone. `evaluate` uses the same one.
+   */
+  timeZone: string;
+  /**
    * How a datasource that names a GET reaches it. Absent ⇒ `invoke` fails
    * loudly and such a datasource reports its error in place of the dropdown.
    */

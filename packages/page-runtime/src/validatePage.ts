@@ -27,7 +27,7 @@ export interface PageValidationHost {
    */
   validateExpressionWithoutRecords(source: string): Diagnostic[];
   validateCallback(source: string): Diagnostic[];
-  findActivity(activityId: string): { activity: { record_map?: string } } | null;
+  findActivity(activityId: string): { activity: { record_map?: string }; typeDef?: { id: string } | null } | null;
   /** The record type a page declares itself about, with the workflow that
    *  says how one is created. Null when the model has no such type. */
   findRecordType(typeId: string): {
@@ -43,6 +43,7 @@ export function validatePage(host: PageValidationHost, def: PageDef): PageFindin
   const findings: PageFinding[] = [];
 
   checkPageRecord(host, def, findings);
+  checkOpeningActivity(host, def, findings);
 
   for (const [slotId, config] of Object.entries(def.slotConfigs ?? {})) {
     if (!config) continue;
@@ -177,6 +178,18 @@ function checkPageRecord(host: PageValidationHost, def: PageDef, findings: PageF
     if (!found) note(findings, where, `Record GET '${declared.recordGetActivityId}' is not an activity in this model`);
     else if (found.activity.record_map !== 'GET') note(findings, where, `Record GET '${declared.recordGetActivityId}' is not a GET`);
   }
+}
+
+/** *Start as it opens* (BOOKING §8.6): what can be seen here. Its place on the
+ *  page's list is held when the page is published. */
+function checkOpeningActivity(host: PageValidationHost, def: PageDef, findings: PageFinding[]): void {
+  const id = def.openingActivityId;
+  if (!id) return;
+  const where = 'start as it opens';
+  const found = host.findActivity(id);
+  if (!found) note(findings, where, `'${id}' is not an activity in this model`);
+  else if (found.typeDef) note(findings, where, `'${id}' is an activity of ${found.typeDef.id} — only one of the app's own can start as the page opens`);
+  else if (found.activity.record_map === 'GET') note(findings, where, `'${id}' is a GET — it only reads`);
 }
 
 /**

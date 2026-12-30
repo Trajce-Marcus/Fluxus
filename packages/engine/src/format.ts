@@ -14,6 +14,8 @@
 // Pure — value in, string out — and it never throws: a value that does not
 // read as its kind is shown as it is.
 
+import { readMoment } from '@fluxus/dsl';
+
 /** The one language values are written in (PDF_SERVICE §3). */
 export const FORMAT_LOCALE = 'en-AU';
 
@@ -59,6 +61,7 @@ export function formatNumber(value: unknown, pattern: string | undefined, opts: 
 // ── dates and times ─────────────────────────────────────────────────────────
 
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** The parts a pattern is laid out from — month 1–12, hour 0–23. */
@@ -68,13 +71,16 @@ interface DateParts { year: number; month: number; day: number; hour: number; mi
 // learns ours (RECORD_LIST_DESIGN §2.3). One mercy on top: in a pattern with
 // no hour token, lowercase `mm`/`m` mean the month, because `dd/mm/yyyy` is
 // how people write a date. With an hour present they mean minutes, as ICU says.
-const DATE_TOKEN = /yyyy|yy|MMMM|MMM|MM|M|dd|d|HH|H|hh|h|mm|m|ss|s|a/g;
+const DATE_TOKEN = /EEEE|EEE|yyyy|yy|MMMM|MMM|MM|M|dd|d|HH|H|hh|h|mm|m|ss|s|a/g;
 
 function layOut(p: DateParts, pattern: string): string {
   const monthly = !/[Hh]/.test(pattern);
   const h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
+  const weekday = () => DAYS_LONG[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
   return pattern.replace(DATE_TOKEN, (token) => {
     switch (token) {
+      case 'EEEE': return weekday();
+      case 'EEE': return weekday().slice(0, 3);
       case 'yyyy': return String(p.year);
       case 'yy': return pad(p.year % 100);
       case 'MMMM': return MONTHS_LONG[p.month - 1];
@@ -115,7 +121,8 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}/;
 /**
  * An instant (ISO date-time text or a `Date`), or a calendar date
  * (`YYYY-MM-DD`, laid out from its text — a date has no zone to shift it).
- * No pattern: the short date and time, or the short date alone.
+ * Text with a clock but no offset is on `timeZone`'s clock, as everywhere a
+ * script reads one. No pattern: the short date and time, or the short date alone.
  */
 export function formatDateTime(value: unknown, pattern: string | undefined, timeZone?: string): string {
   const text = value instanceof Date ? '' : String(value).trim();
@@ -127,8 +134,8 @@ export function formatDateTime(value: unknown, pattern: string | undefined, time
     if (p) return layOut({ year, month, day, hour: 0, minute: 0, second: 0 }, p);
     return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(FORMAT_LOCALE, { dateStyle: 'short', timeZone: 'UTC' });
   }
-  const d = value instanceof Date ? value : new Date(text);
-  if (Number.isNaN(d.getTime())) return String(value);
+  const d = value instanceof Date ? value : timeZone ? readMoment(text, timeZone) : new Date(text);
+  if (d === null || Number.isNaN(d.getTime())) return String(value);
   if (p) return layOut(partsIn(d, timeZone), p);
   return d.toLocaleString(FORMAT_LOCALE, { dateStyle: 'short', timeStyle: 'short', timeZone });
 }
@@ -151,6 +158,13 @@ const isTrue = (v: unknown): boolean => v === true || v === 1 || /^(true|yes|y|1
 export function formatBoolean(value: unknown, pattern: string | undefined): string {
   const [yes = 'Yes', no = 'No'] = pattern && pattern.includes('/') ? pattern.split('/') : [];
   return isTrue(value) ? yes : no;
+}
+
+/** Several plain values as one text, with commas between them (a list that
+ *  takes several); `''` for anything that is not such a list. */
+export function listText(value: unknown): string {
+  if (!Array.isArray(value) || value.some((v) => v !== null && typeof v === 'object')) return '';
+  return value.map((v) => String(v ?? '')).join(', ');
 }
 
 // ── a value whose kind is read from it ──────────────────────────────────────

@@ -34,6 +34,10 @@ const config: SolutionModel = {
     act('act_get_elsewhere', 'GET'),
     act('act_start_jobs', 'UPDATE'),
     act('act_get_unowned', 'GET'),
+    act('act_fill_calendar'),
+    { ...act('act_count_jobs', 'GET'), returns: 'records.jobs.count' },
+    act('act_ask_first', undefined, [{ attribute_ref: 'note' }]),
+    act('act_off_list'),
   ],
   workflows: [
     wf('wf_jobs', ['act_get_job', 'act_get_by_region', 'act_get_elsewhere', 'act_start_jobs']),
@@ -79,5 +83,41 @@ describe("publishing a page's record GET", () => {
 
   it('refuses one with a required parameter', async () => {
     await expect(publishWith('act_get_by_region')).rejects.toThrow(/requires region/);
+  });
+});
+
+// What a page starts as it opens (BOOKING §8.6), checked when it is published:
+// one of the app's own activities, on the page's list, asking for nothing.
+describe('publishing what a page starts as it opens', () => {
+  const publishStarting = async (openingActivityId: unknown) => {
+    await open().pages.put({ solutionId: SOL, path: 'pages/opens', def: { workflowId: 'wf_app_job', openingActivityId } });
+    return open().pages.publish({ solutionId: SOL, path: 'pages/opens', readme: 'x' });
+  };
+
+  beforeAll(async () => {
+    // Only a list a page names may hold an app's own activities.
+    await publishWith('act_get_job');
+    await open().model.putWorkflow({
+      solutionId: SOL,
+      def: wf('wf_app_job', ['act_get_job', 'act_get_by_region', 'act_start_jobs', 'act_count_jobs', 'act_fill_calendar', 'act_ask_first']),
+    });
+  });
+
+  it("publishes one of the app's own that asks for nothing", async () => {
+    await expect(publishStarting('act_fill_calendar')).resolves.toMatchObject({ version: expect.any(Number) });
+  });
+
+  it('refuses one that is not an activity, not on the list, or on a page with no list', async () => {
+    await expect(publishStarting('act_ghost')).rejects.toThrow(/no such activity/);
+    await expect(publishStarting(7)).rejects.toThrow(/no such activity/);
+    await expect(publishStarting('act_off_list')).rejects.toThrow(/not on the page's list/);
+    await open().pages.put({ solutionId: SOL, path: 'pages/bare', def: { openingActivityId: 'act_fill_calendar' } });
+    await expect(open().pages.publish({ solutionId: SOL, path: 'pages/bare', readme: 'x' })).rejects.toThrow(/the page has no list/);
+  });
+
+  it("refuses a record type's activity, a GET, and one that asks for something", async () => {
+    await expect(publishStarting('act_start_jobs')).rejects.toThrow(/in rt_jobs's workflow/);
+    await expect(publishStarting('act_count_jobs')).rejects.toThrow(/is a GET/);
+    await expect(publishStarting('act_ask_first')).rejects.toThrow(/asks for attributes/);
   });
 });

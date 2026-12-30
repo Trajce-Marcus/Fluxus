@@ -5,6 +5,7 @@
 
 import { FkPointer, type QueryExpr } from './host';
 import type { QueryValueType } from './queryFilter';
+import { momentOf } from './timeZone';
 
 /**
  * Text a query reads as a number. The same pattern guards the SQL cast, so a
@@ -14,7 +15,8 @@ export const NUMBER_TEXT = '^\\s*[-+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][-+]?[0
 
 /**
  * Text a query reads as a date or a date-time: `YYYY-MM-DD`, optionally with a
- * time, optionally with an offset. No offset means UTC (ruling 18).
+ * time, optionally with an offset. No offset means the operation's time zone
+ * (OPERATION_TIME_ZONE §2.3).
  */
 export const INSTANT_TEXT =
   '^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)?)?$';
@@ -22,15 +24,18 @@ export const INSTANT_TEXT =
 const NUMBER_RE = new RegExp(NUMBER_TEXT);
 const INSTANT_RE = new RegExp(INSTANT_TEXT);
 
-/** A date or date-time text as an instant, or null when it is not one (§5.3). */
-export function parseInstant(text: string): Date | null {
+/**
+ * A date or date-time text as an instant, or null when it is not one (§5.3): a
+ * date is midnight in the zone, a time without an offset is on the zone's clock.
+ */
+export function parseInstant(text: string, timeZone: string): Date | null {
   if (!INSTANT_RE.test(text)) return null;
   const [datePart, rest] = [text.slice(0, 10), text.slice(11)];
   const [y, m, d] = datePart.split('-').map(Number);
   // A calendar check: Postgres refuses 2026-02-30, where Date would roll over.
   const day = new Date(Date.UTC(y, m - 1, d));
   if (day.getUTCFullYear() !== y || day.getUTCMonth() !== m - 1 || day.getUTCDate() !== d) return null;
-  if (text.length === 10) return day;
+  if (text.length === 10) return momentOf(day, timeZone);
   const offset = /(Z|z|[+-]\d{2}(:?\d{2})?)$/.exec(rest);
   let time = offset ? rest.slice(0, rest.length - offset[0].length) : rest;
   const [hh, mm] = time.split(':').map(Number);
@@ -43,7 +48,26 @@ export function parseInstant(text: string): Date | null {
     zone = `${raw.slice(0, 3)}:${raw.length > 3 ? raw.slice(3) : '00'}`;
   }
   const parsed = new Date(`${datePart}T${time}${zone}`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  if (Number.isNaN(parsed.getTime())) return null;
+  return offset ? parsed : momentOf(parsed, timeZone);
+}
+
+/**
+ * Text as a moment, as `date('…')` and a submitted value read it: the forms
+ * above, and any other the runtime can read ('1 July 2026') — on the zone's
+ * clock unless it carries a zone of its own. Null when it is no date.
+ */
+export function readMoment(text: string, timeZone: string): Date | null {
+  const instant = parseInstant(text, timeZone);
+  if (instant) return instant;
+  const carriesZone = /(\dZ|\b(GMT|UTC)([+-]\d{1,2}(:?\d{2})?)?|:\d{2}(\.\d+)?\s*[+-]\d{2}:?\d{2})\s*(\([^)]*\))?$/i.test(text);
+  if (carriesZone) {
+    const own = new Date(text);
+    return Number.isNaN(own.getTime()) ? null : own;
+  }
+  // Ten characters can only be YYYY-MM-DD, so '12/07/2026' is refused, not guessed at.
+  const clock = new Date(text.length === 10 ? `${text}T00:00:00Z` : `${text} UTC`);
+  return Number.isNaN(clock.getTime()) ? null : momentOf(clock, timeZone);
 }
 
 /**
@@ -59,7 +83,7 @@ function blankBag(value: unknown): boolean {
  * blank (null, or `''` stored before blanks were null) or a value that does not
  * fit the type reads as null (ruling 12).
  */
-export function readStored(value: unknown, as: QueryValueType): unknown {
+export function readStored(value: unknown, as: QueryValueType, timeZone: string): unknown {
   switch (as) {
     case 'text':
       if (typeof value === 'string') return value === '' ? null : value;
@@ -70,7 +94,7 @@ export function readStored(value: unknown, as: QueryValueType): unknown {
       if (typeof value === 'string' && NUMBER_RE.test(value)) return Number(value);
       return null;
     case 'instant':
-      if (typeof value === 'string') return parseInstant(value);
+      if (typeof value === 'string') return parseInstant(value, timeZone);
       return null;
     case 'bool':
       if (typeof value === 'boolean') return value;
@@ -105,7 +129,7 @@ function isDslRecordLike(value: unknown): value is { id: string } {
  * text against a date field becomes a date. Null stays null. Answers a message
  * when the value does not convert — an error in the query.
  */
-export function convertValue(value: unknown, as: QueryValueType): { value: unknown } | { error: string } {
+export function convertValue(value: unknown, as: QueryValueType, timeZone: string): { value: unknown } | { error: string } {
   if (value === null || value === undefined) return { value: null };
   if (value instanceof FkPointer) value = value.id;
   else if (isDslRecordLike(value)) value = value.id;
@@ -123,7 +147,7 @@ export function convertValue(value: unknown, as: QueryValueType): { value: unkno
     case 'instant': {
       if (value instanceof Date) return { value };
       if (typeof value === 'string') {
-        const parsed = parseInstant(value);
+        const parsed = parseInstant(value, timeZone);
         return parsed ? { value: parsed } : { error: `Invalid date: '${value}'` };
       }
       break;
@@ -195,16 +219,6 @@ export function queryLike(pattern: string): RegExp {
     else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   return new RegExp(out + '$', 'iu');
-}
-
-/** A date method on an instant, in UTC (ruling 18). */
-export function addToInstant(date: Date, method: 'adddays' | 'addmonths' | 'addyears', n: number): Date {
-  const out = new Date(date.getTime());
-  const whole = Math.trunc(n);
-  if (method === 'adddays') out.setUTCDate(out.getUTCDate() + whole);
-  else if (method === 'addmonths') out.setUTCMonth(out.getUTCMonth() + whole);
-  else out.setUTCFullYear(out.getUTCFullYear() + whole);
-  return out;
 }
 
 /** The type a query part reads as, or null where nothing says. */

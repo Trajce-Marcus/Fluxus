@@ -34,7 +34,9 @@ the portal: a separate session with its own spec, next after this step and
 components as they are. **The phone view was built 2026-12-30**, with no change to
 these pages: [PHONE_VIEW](../../../docs/PHONE_VIEW.md).
 
-Not in this step: the phone view, booking (its own design session), emails to the office, a
+**Booking was built 2026-12-31**: [BOOKING](BOOKING.md). What it changed here is marked where it stands.
+
+Not in this step: the phone view, booking, emails to the office, a
 customer changing their name or email, the report and payment.
 
 ## 2. Platform changes and names
@@ -130,8 +132,9 @@ email and belongs to visitors.
 > bookmark the link so you can come back to it.
 
 When an Admin accepted for them it opens "Your quote has been accepted, and a job
-has been created for your inspection." The user's wording, with "We will be in
-touch…" standing in until booking exists.
+has been created for your inspection." The user's wording. Since
+2026-12-31 it also says "The next step is to book your inspection using the link below.", or for a job
+too long to book online "We will contact you to arrange a time."
 
 **After accepting on the public page** the customer goes straight to the sign-in
 screen with a code on its way (built in step 2), so they get two emails: the code
@@ -154,10 +157,11 @@ cancelled, and "Not quoted yet." until there is a price.
 | --- | --- |
 | `pages/customer-portal` | Title "Customer Portal". **Enquiries**: Address, Service, Status, Price, Open; button "Make an enquiry"; "No enquiries to show." when empty. **Jobs**: Job, Address, Status, Appointment, Open; "No jobs to show." when empty |
 | `pages/customer-enquiry` | Back arrow, the address, its status. Accept Quote and Decline Quote when offered. Then price ("Not quoted yet" until there is one), service, address, details and photos |
-| `pages/customer-job` | Back arrow, the address. Job number, status, appointment. No actions |
+| `pages/customer-job` | Back arrow, the address. Job number, status, appointment. No actions until 2026-12-31; since then Book or Change Booking, and a line saying what they can do ([BOOKING](BOOKING.md) §6) |
 
 Each page's activity list: the portal has the new CREATE and the two lists; the
-enquiry has Accept Quote, Decline Quote and its GET; the job has its GET only.
+enquiry has Accept Quote, Decline Quote and its GET; the job has its GET only
+(since 2026-12-31 also Book, Change Booking and Check Booking Slots).
 The two enquiry GETs and the CREATE join `wf_enquiries`; the two job GETs join
 `wf_jobs`. Default roles: Customer.
 
@@ -179,8 +183,8 @@ role. The other two are not in the menu; the portal's lists open them.
   office types (as in step 1).
 - A customer already signed in when they are made Inactive loses everything at
   the next read, not at that instant.
-- Appointment times show in the browser's own time zone until
-  [OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md) is built.
+- Appointment times show in the browser's own time zone, as every screen does
+  ([OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md) §3).
 - Emails reach only addresses verified in Amazon SES until it is out of its test
   mode.
 - **To stop a customer, the office makes them Inactive**, which leaves their login
@@ -354,6 +358,8 @@ records.enquiries.where(lower(customer.email) = lower(context.user.email) and cu
 records.jobs.where(lower(customer.email) = lower(context.user.email) and customer.status = 'Active').orderBy(id desc).select(id, job_no, address, status, scheduled_at)
 ```
 
+Since 2026-12-31 it gives the day and part of the day in place of `scheduled_at` ([BOOKING](BOOKING.md) §12).
+
 **Get Customer Enquiry Page** and **Get Customer Job Page** — allowed when:
 
 ```
@@ -383,3 +389,6 @@ Get Customer Job Page returns:
   scheduled_at: context.record.scheduled_at
 }
 ```
+
+Since 2026-12-31 it gives the hours, the appointment in words and a line saying what the customer can do
+about the booking, in place of `scheduled_at` ([BOOKING](BOOKING.md) §12).

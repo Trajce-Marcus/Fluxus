@@ -72,6 +72,13 @@ export interface WaitingStore extends ModelStore {
    * a failing hook rolls back to it, undoing only its own writes.
    */
   savepoint?(): Promise<Savepoint>;
+  /**
+   * A record an activity is about to run on, held until the store's writes
+   * commit or roll back: another activity on it waits, and reads what this one
+   * saved. Read afresh, even if the store had read it already. On a store
+   * others write to at the same time — the server's.
+   */
+  lockRecord?(recordId: string): Promise<RecordInstance>;
   /** With `savepoint`: run `fn` once the store's writes commit; never if they roll back. */
   afterCommit?(fn: () => void): void;
   /**

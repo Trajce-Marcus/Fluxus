@@ -107,7 +107,7 @@ describe('DSL ↔ SDM wiring', () => {
     const check = (raw: string) =>
       evaluateExpression(rule, buildEvalHost(adapter, config, {
         attributes: {},
-        extras: { value: coerceValue('date', raw) },
+        extras: { value: coerceValue('date', raw, 'UTC') },
       }));
     expect(check('2020-01-01')).toBe(true);
     expect(check('2099-01-01')).toBe(false);
@@ -153,7 +153,7 @@ describe('DSL Phase 2 — hooks through the SDM wiring', () => {
     executeScript(
       complete.after_hook!,
       buildEvalHost(adapter, config, {
-        attributes: { completed_date: new Date('2026-07-01T00:00:00') },
+        attributes: { completed_date: new Date('2026-07-01T00:00:00Z') },
         anchorRecord: wo,
       }),
       { mode: 'mutate' },
@@ -279,7 +279,7 @@ describe('DSL Phase 3 — services through the SDM wiring', () => {
     executeScript(
       complete.after_hook!,
       buildEvalHost(adapter, config, {
-        attributes: { completed_date: new Date('2026-07-01T00:00:00') },
+        attributes: { completed_date: new Date('2026-07-01T00:00:00Z') },
         anchorRecord: wo,
       }),
       { mode: 'mutate' },

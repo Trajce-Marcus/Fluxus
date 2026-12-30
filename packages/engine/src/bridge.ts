@@ -5,7 +5,7 @@
 
 import type { RunHandle } from './services/notify';
 import { withModelTypes, resolvedCaptureLists } from './modelProjection';
-import { FkPointer, PdfValue, parseFunction, servicesSchema, type DslRecord, type DslSchema, type EvalHost, type QueryExpr, type Quotas, type RecordQuery, type RecordsHost, type RecordsMutationHost, type ServiceModuleDef, type WriteThroughMutationHost } from '@fluxus/dsl';
+import { DEFAULT_TIME_ZONE, FkPointer, PdfValue, dayOf, parseFunction, readMoment, servicesSchema, wholeDayOf, type DslRecord, type DslSchema, type EvalHost, type QueryExpr, type Quotas, type RecordQuery, type RecordsHost, type RecordsMutationHost, type ServiceModuleDef, type WriteThroughMutationHost } from '@fluxus/dsl';
 import type {
   ActivityRawDef,
   AttributeDef,
@@ -66,22 +66,24 @@ export function activityHooks(activity: ClientActivityRawDef): { before: string 
  * every consumer outside the DSL is SDM-blind: a page component, and now a
  * GET activity's caller. Records flatten to `{ id, ...fields }`, pointers to
  * their raw id. Moved here from page-runtime when GET landed, so the server
- * and the page host shape results identically.
+ * and the page host shape results identically. A moment becomes the text it
+ * would be saved as (OPERATION_TIME_ZONE §2.3).
  */
-export function toComponentValue(value: unknown): unknown {
+export function toComponentValue(value: unknown, timeZone: string): unknown {
   if (value instanceof FkPointer) return value.id;
-  if (Array.isArray(value)) return value.map(toComponentValue);
+  if (value instanceof Date) return dateText(value, timeZone);
+  if (Array.isArray(value)) return value.map((v) => toComponentValue(v, timeZone));
   if (value !== null && typeof value === 'object') {
     const maybe = value as { id?: unknown; type?: unknown; fields?: unknown };
     if (typeof maybe.type === 'string' && maybe.fields !== null && typeof maybe.fields === 'object') {
       const flat: Record<string, unknown> = { id: maybe.id };
       for (const [k, v] of Object.entries(maybe.fields as Record<string, unknown>)) {
-        flat[k] = toComponentValue(v);
+        flat[k] = toComponentValue(v, timeZone);
       }
       return flat;
     }
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, toComponentValue(v)]),
+      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, toComponentValue(v, timeZone)]),
     );
   }
   return value;
@@ -109,32 +111,26 @@ export function functionSignatures(config: ClientSolutionModel): Record<string, 
   return out;
 }
 
-/**
- * Script values → stored field values. Dates persist as strings: date-only for
- * local midnight (matching hand-entered form values), full ISO otherwise.
- */
-function serializeFieldValue(value: unknown): unknown {
+/** A moment as stored text: `YYYY-MM-DD` when it is midnight in the operation's
+ *  zone (matching hand-entered form values), the full moment otherwise. */
+const dateText = (value: Date, timeZone: string): string => wholeDayOf(value, timeZone) ?? value.toISOString();
+
+/** Script values → stored field values. Dates persist as strings (`dateText`). */
+function serializeFieldValue(value: unknown, timeZone: string): unknown {
   // Never written anywhere (PDF_SERVICE §2.3) — the evaluator refuses first;
   // this is the last line, so a PDF cannot reach a record or its history.
   if (value instanceof PdfValue) throw new Error('A PDF cannot be stored in a field — pass it on to be saved as a file');
-  if (value instanceof Date) {
-    if (value.getHours() === 0 && value.getMinutes() === 0 && value.getSeconds() === 0) {
-      const mm = String(value.getMonth() + 1).padStart(2, '0');
-      const dd = String(value.getDate()).padStart(2, '0');
-      return `${value.getFullYear()}-${mm}-${dd}`;
-    }
-    return value.toISOString();
-  }
-  if (Array.isArray(value)) return value.map(serializeFieldValue);
+  if (value instanceof Date) return dateText(value, timeZone);
+  if (Array.isArray(value)) return value.map((v) => serializeFieldValue(v, timeZone));
   if (value !== null && typeof value === 'object') {
     // Nested bags (composite attribute values) — serialize each cell
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, serializeFieldValue(v)]));
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, serializeFieldValue(v, timeZone)]));
   }
   return value;
 }
 
-export function serializeFields(fields: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, serializeFieldValue(v)]));
+export function serializeFields(fields: Record<string, unknown>, timeZone: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, serializeFieldValue(v, timeZone)]));
 }
 
 export function buildDslSchema(config: ClientSolutionModel, services: ServiceModuleDef[] = []): DslSchema {
@@ -174,7 +170,7 @@ export function toDslRecord(record: RecordInstance): DslRecord {
  * MemoryAdapter every answer is plain, over the database store a promise the
  * waiting evaluator awaits (SERVER_DATA_LOADING §4).
  */
-export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionModel, addActivity?: StartActivity): RecordsHost {
+export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionModel, addActivity?: StartActivity, timeZone: string = DEFAULT_TIME_ZONE): RecordsHost {
   const byShortName = new Map(config.recordTypes.map((rt) => [shortName(rt.id), rt]));
 
   return {
@@ -217,7 +213,7 @@ export function buildRecordsHost(adapter: WaitingStore, config: ClientSolutionMo
     query: adapter.queryRecords
       ? (query) => mapMaybe(adapter.queryRecords!(storeQuery(query)), (answer) => (typeof answer === 'number' ? answer : answer.map(toDslRecord)))
       : undefined,
-    mutate: adapter.savepoint ? writeThroughMutations(adapter, byShortName, addActivity) : stagedMutations(adapter, byShortName),
+    mutate: adapter.savepoint ? writeThroughMutations(adapter, byShortName, timeZone, addActivity) : stagedMutations(adapter, byShortName, timeZone),
   };
 }
 
@@ -277,16 +273,16 @@ function refuseApp(type: string): void {
 }
 
 /** Staged mutations (DSL Phase 2): validate/shape now, persist on commit. */
-function stagedMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName): RecordsMutationHost {
+function stagedMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName, timeZone: string): RecordsMutationHost {
   return {
     prepareCreate: (type, fields) => {
       const rt = byShortName.get(type);
       if (!rt) throw new Error(`Unknown record type '${type}'`);
-      return mapMaybe(adapter.buildRecord(rt.id, serializeFields(fields)), toDslRecord);
+      return mapMaybe(adapter.buildRecord(rt.id, serializeFields(fields, timeZone)), toDslRecord);
     },
     prepareUpdate: (type, id, fields) => {
       refuseApp(type);
-      return adapter.validateUpdate(String(id), serializeFields(fields));
+      return adapter.validateUpdate(String(id), serializeFields(fields, timeZone));
     },
     prepareDelete: (type, id) =>
       settle(
@@ -326,11 +322,11 @@ function stagedMutations(adapter: WaitingStore, byShortName: RecordTypesByShortN
               yield adapter.insertRecord({
                 id: op.record.id,
                 typeRef: fullId(op.type),
-                customFields: serializeFields(op.record.fields),
+                customFields: serializeFields(op.record.fields, timeZone),
                 activityHistory: [],
               });
             } else if (op.op === 'update') {
-              yield adapter.updateRecord(op.id, serializeFields(op.fields));
+              yield adapter.updateRecord(op.id, serializeFields(op.fields, timeZone));
             } else {
               // The row and its embedded history both go. The reporting rows
               // projected from that history are NOT touched here — deciding
@@ -352,7 +348,7 @@ function stagedMutations(adapter: WaitingStore, byShortName: RecordTypesByShortN
  * set (a subtree may go; a parent something still points at may not), and by
  * then the children deleted with it are already gone.
  */
-function writeThroughMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName, startActivity?: StartActivity): WriteThroughMutationHost {
+function writeThroughMutations(adapter: WaitingStore, byShortName: RecordTypesByShortName, timeZone: string, startActivity?: StartActivity): WriteThroughMutationHost {
   let savepoint: Savepoint | null = null;
   return {
     // Only where the engine supplied a way to start a run — an activity run's
@@ -374,11 +370,11 @@ function writeThroughMutations(adapter: WaitingStore, byShortName: RecordTypesBy
     create: (type, fields) => {
       const rt = byShortName.get(type);
       if (!rt) throw new Error(`Unknown record type '${type}'`);
-      return mapMaybe(adapter.createRecord(rt.id, serializeFields(fields)), toDslRecord);
+      return mapMaybe(adapter.createRecord(rt.id, serializeFields(fields, timeZone)), toDslRecord);
     },
     update: (type, id, fields) => {
       refuseApp(type);
-      return adapter.updateRecord(String(id), serializeFields(fields));
+      return adapter.updateRecord(String(id), serializeFields(fields, timeZone));
     },
     delete: (type, id) =>
       settle(
@@ -467,6 +463,12 @@ export interface ScriptContext {
    * never a root a script can read.
    */
   runHandle?: RunHandle;
+  /**
+   * The operation's time zone (OPERATION_TIME_ZONE §2.2): what the script's
+   * dates are read, moved and saved in. An engine supplies its own; a host
+   * that builds its evaluations itself passes it here. Absent → UTC.
+   */
+  timeZone?: string;
   /**
    * Per-call interpreter limits, merged over DEFAULT_QUOTAS. Absent → the
    * defaults, which is what hooks and page evaluation use. The DSL editor's
@@ -575,7 +577,7 @@ export function nestComposite(
  * script access like `attributes.access_permission.ok` is total. Section
  * pseudo-defs carry no value and are skipped.
  */
-export function coerceCaptured(defs: AttributeDef[], values: Record<string, unknown>): Record<string, unknown> {
+export function coerceCaptured(defs: AttributeDef[], values: Record<string, unknown>, timeZone: string): Record<string, unknown> {
   const byKey = new Map(defs.map((d) => [d.key, d]));
   const out: Record<string, unknown> = {};
   for (const def of defs) {
@@ -583,7 +585,7 @@ export function coerceCaptured(defs: AttributeDef[], values: Record<string, unkn
     if (!subs) continue;
     const row: Record<string, unknown> = {};
     for (const sub of subs) {
-      row[sub.key] = coerceCapturedValue(sub.type, values[`${def.key}.${sub.key}`]);
+      row[sub.key] = coerceCapturedValue(sub.type, values[`${def.key}.${sub.key}`], timeZone);
     }
     out[def.key] = row;
   }
@@ -591,7 +593,7 @@ export function coerceCaptured(defs: AttributeDef[], values: Record<string, unkn
     if (key.includes('.')) continue; // composite cells — handled above
     const def = byKey.get(key);
     if (def?.type === 'section') continue;
-    out[key] = coerceCapturedValue(def?.type, raw);
+    out[key] = coerceCapturedValue(def?.type, raw, timeZone);
   }
   return out;
 }
@@ -601,22 +603,22 @@ export function coerceCaptured(defs: AttributeDef[], values: Record<string, unkn
  * element-wise; descriptor bags (photo/file, §4) are typed JSON already and
  * pass through by-value. Everything else falls to coerceValue on its string.
  */
-export function coerceCapturedValue(type: string | undefined, value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => coerceCapturedValue(type, item));
+export function coerceCapturedValue(type: string | undefined, value: unknown, timeZone: string): unknown {
+  if (Array.isArray(value)) return value.map((item) => coerceCapturedValue(type, item, timeZone));
   if (value !== null && value !== undefined && typeof value === 'object') return value;
-  return coerceValue(type, value === null || value === undefined ? '' : String(value));
+  return coerceValue(type, value === null || value === undefined ? '' : String(value), timeZone);
 }
 
-export function coerceValue(type: string | undefined, raw: string): unknown {
+export function coerceValue(type: string | undefined, raw: string, timeZone: string): unknown {
   if (raw === '') return null;
   switch (type) {
     case 'date':
     case 'datetime': {
       // datetime carries a local offset (§1); Date preserves the instant so
       // `value <= now()` works. The raw ISO string is what persists — the entry
-      // and record field keep the wall-clock the user saw (offset intact).
-      const parsed = new Date(raw.length === 10 ? `${raw}T00:00:00` : raw);
-      return Number.isNaN(parsed.getTime()) ? raw : parsed;
+      // and record field keep the wall-clock the user saw (offset intact). A
+      // date is midnight in the operation's zone.
+      return readMoment(raw, timeZone) ?? raw;
     }
     case 'int':
     case 'decimal':
@@ -641,7 +643,7 @@ export function coerceValue(type: string | undefined, raw: string): unknown {
  * run's file check. A PDF is refused. A key the activity does not declare is
  * passed on as given, for the submission check to report.
  */
-export function toFormValues(defs: AttributeDef[], values: Record<string, unknown>): Record<string, unknown> {
+export function toFormValues(defs: AttributeDef[], values: Record<string, unknown>, timeZone: string): Record<string, unknown> {
   const byKey = new Map(defs.map((d) => [d.key, d]));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
@@ -650,10 +652,10 @@ export function toFormValues(defs: AttributeDef[], values: Record<string, unknow
     if (subs && value !== null && typeof value === 'object' && !Array.isArray(value) && !isScriptRecord(value)) {
       const subTypes = new Map(subs.map((s) => [s.key, s.type]));
       out[key] = Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([sub, cell]) => [sub, toFormValue(subTypes.get(sub), cell)]),
+        Object.entries(value as Record<string, unknown>).map(([sub, cell]) => [sub, toFormValue(subTypes.get(sub), cell, timeZone)]),
       );
     } else {
-      out[key] = toFormValue(def?.type, value);
+      out[key] = toFormValue(def?.type, value, timeZone);
     }
   }
   return out;
@@ -663,20 +665,16 @@ function isScriptRecord(value: unknown): value is DslRecord {
   return value !== null && typeof value === 'object' && 'id' in value && 'type' in value && 'fields' in value;
 }
 
-function toFormValue(type: string | undefined, value: unknown): unknown {
+function toFormValue(type: string | undefined, value: unknown, timeZone: string): unknown {
   if (value === null || value === undefined) return '';
   if (value instanceof PdfValue) throw new Error('A PDF cannot be an attribute value — save it as a file first');
   if (value instanceof FkPointer) return String(value.id);
   if (isScriptRecord(value)) return value.id;
-  if (Array.isArray(value)) return value.map((item) => toFormValue(type, item));
+  if (Array.isArray(value)) return value.map((item) => toFormValue(type, item, timeZone));
   if (value instanceof Date) {
-    if (type === 'date') {
-      const mm = String(value.getMonth() + 1).padStart(2, '0');
-      const dd = String(value.getDate()).padStart(2, '0');
-      return `${value.getFullYear()}-${mm}-${dd}`;
-    }
+    if (type === 'date') return dayOf(value, timeZone);
     if (type === 'datetime') return value.toISOString();
-    return serializeFieldValue(value);
+    return serializeFieldValue(value, timeZone);
   }
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return value; // text, or a file's object
@@ -700,7 +698,8 @@ export function buildEvalHost(
     }
   }
 
-  let records = buildRecordsHost(adapter, config, script.addActivity);
+  const timeZone = script.timeZone ?? DEFAULT_TIME_ZONE;
+  let records = buildRecordsHost(adapter, config, script.addActivity, timeZone);
   if (script.readonlyRecords) delete records.mutate;
   if (script.modelTypes) {
     records = withModelTypes(records, config as SolutionModel, {
@@ -727,6 +726,7 @@ export function buildEvalHost(
     onQueuedFailure: (label, message) => console.warn(`[queued ${label}] failed: ${message}`),
     extras: script.extras,
     quotas: script.quotas,
+    timeZone,
   };
 }
 

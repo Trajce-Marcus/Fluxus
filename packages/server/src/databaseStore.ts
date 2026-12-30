@@ -86,6 +86,8 @@ export class DatabaseStore implements WaitingStore {
   }
   private transaction: { finish: (commit: boolean) => void; done: Promise<void> } | null = null;
   private readonly held = new Map<string, RecordInstance>();
+  /** Read before the transaction opened: one of these missing now has been deleted meanwhile. */
+  private readonly readBefore = new Set<string>();
   private readonly undoLogs: UndoLog[] = [];
   private savepointSeq = 0;
   private afterCommitQueue: (() => unknown)[] = [];
@@ -143,10 +145,14 @@ export class DatabaseStore implements WaitingStore {
 
   /**
    * Open the run's transaction. Everything the store reads and writes goes
-   * through it until `commit` or `rollback`.
+   * through it until `commit` or `rollback`. What was read before is forgotten:
+   * by the time the activity gets its turn, someone else may have changed it
+   * (BOOKING §8.4).
    */
   async begin(): Promise<void> {
     if (this.transaction) throw new Error('The run already holds a transaction');
+    for (const id of this.held.keys()) this.readBefore.add(id);
+    this.held.clear();
     let opened!: (tx: DbOrTx) => void;
     const ready = new Promise<DbOrTx>((resolve) => {
       opened = resolve;
@@ -276,7 +282,10 @@ export class DatabaseStore implements WaitingStore {
 
   async getRecord(recordId: string): Promise<RecordInstance> {
     const record = await this.findRecord(recordId);
-    if (!record) throw new Error(`Record not found: ${recordId}`);
+    if (!record) {
+      if (this.readBefore.has(recordId)) this.deletedMeanwhile(recordId);
+      throw new Error(`Record not found: ${recordId}`);
+    }
     return record;
   }
 
@@ -293,6 +302,27 @@ export class DatabaseStore implements WaitingStore {
     );
     if (rows.length === 0) return null;
     return (await this.holdAll(rows))[0];
+  }
+
+  /**
+   * The record an activity runs on, held until the transaction ends (BOOKING
+   * §8.4): a second activity on it waits here, then reads what the first saved.
+   * Always read from the database, whatever was read earlier in the request.
+   */
+  async lockRecord(recordId: string): Promise<RecordInstance> {
+    if (!this.transaction) throw new Error('A record is held only inside a run, and this request opened none');
+    const rows = await this.run(
+      this.handle
+        .select(COLUMNS)
+        .from(records)
+        .where(and(eq(records.operationId, this.operationId), eq(records.id, recordId)))
+        .for('update'),
+    );
+    if (rows.length === 0) {
+      if (this.held.has(recordId) || this.readBefore.has(recordId)) this.deletedMeanwhile(recordId);
+      throw new Error(`Record not found: ${recordId}`);
+    }
+    return (await this.holdAll(rows, true))[0];
   }
 
   /**
@@ -368,6 +398,7 @@ export class DatabaseStore implements WaitingStore {
     if (query.count) return Number(rows[0]?.n ?? 0);
     return this.holdAll(
       rows.map((row) => ({ id: row.id as string, typeRef: row.type_ref as string, customFields: parseJson(row.custom_fields) })),
+      query.lock,
     );
   }
 
@@ -514,13 +545,16 @@ export class DatabaseStore implements WaitingStore {
   /**
    * Rows as held records, their files given their details first — one query of
    * attachments for all of them (FILES_AND_AUTOMATION_ENTRIES 3.3). A row already
-   * held keeps the object it has.
+   * held keeps the object it has — and, unless the rows are `locked`, what it
+   * said when it was read. Locked rows are the latest, so it says that instead.
    */
-  private async holdAll(rows: { id: string; typeRef: string; customFields: Record<string, unknown> }[]): Promise<RecordInstance[]> {
-    const fresh = rows.filter((row) => !this.held.has(row.id));
+  private async holdAll(rows: { id: string; typeRef: string; customFields: Record<string, unknown> }[], locked = false): Promise<RecordInstance[]> {
+    const fresh = locked ? rows : rows.filter((row) => !this.held.has(row.id));
     const fields = await this.run(fillStoredFiles(this.handle, this.operationId, fresh.map((row) => row.customFields)));
     fresh.forEach((row, i) => {
       row.customFields = fields[i];
+      const held = this.held.get(row.id);
+      if (held) replaceFields(held, row.customFields);
     });
     return rows.map((row) => this.hold(row));
   }
@@ -567,8 +601,7 @@ export class DatabaseStore implements WaitingStore {
         continue;
       }
       const { record, customFields, historyLength } = before;
-      for (const key of Object.keys(record.customFields)) delete record.customFields[key];
-      Object.assign(record.customFields, customFields);
+      replaceFields(record, customFields);
       record.activityHistory = record.activityHistory.slice(0, historyLength);
       this.held.set(id, record); // deleted inside the savepoint comes back
     }
@@ -669,6 +702,12 @@ export async function appendHistoryEntry(handle: DbOrTx, operationId: string, re
     SELECT count(*)::int AS appended FROM appended
   `);
   return Number((result as unknown as { rows: { appended: number }[] }).rows[0]?.appended ?? 0);
+}
+
+/** A held record's fields, changed in place: whoever holds the record sees them. */
+function replaceFields(record: RecordInstance, fields: Record<string, unknown>): void {
+  for (const key of Object.keys(record.customFields)) delete record.customFields[key];
+  Object.assign(record.customFields, fields);
 }
 
 /** Postgres's division_by_zero, however the driver wraps it. */

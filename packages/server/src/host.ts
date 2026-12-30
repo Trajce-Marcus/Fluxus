@@ -9,6 +9,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { and, asc, desc, eq, inArray, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { isTimeZone } from '@fluxus/dsl';
 import {
   APPS_RECORD_TYPE,
   createEngine,
@@ -49,6 +50,8 @@ import { buildFilesModule } from './services/files';
 import { withSafeFailures } from './db/errors';
 import { buildUsersModule } from './services/users';
 import { docRaptorConverter, type PdfConverter } from './services/docraptor';
+import { googleDriveTimes, type DriveTimes } from './services/googleRoutes';
+import { buildTravelModule } from './services/travel';
 import type { BlobStore } from './services/blob';
 
 export { DatabaseStore, RecordDeletedMeanwhileError, type WriteCounts } from './databaseStore';
@@ -161,6 +164,8 @@ export interface OperationRow {
   orgId: string;
   solutionId: string;
   name: string;
+  /** An IANA name (OPERATION_TIME_ZONE §2.1). */
+  timeZone: string;
   /** The app menu as stored (`readMenu` keeps only items in its shape). */
   menu: unknown[];
 }
@@ -170,7 +175,7 @@ export async function getOperation(db: Db, operationId: string): Promise<Operati
   const rows = await db.select().from(operations).where(eq(operations.id, operationId));
   if (rows.length === 0) throw new OperationNotFoundError(operationId);
   const r = rows[0];
-  return { id: r.id, orgId: r.orgId, solutionId: r.solutionId, name: r.name, menu: r.menu };
+  return { id: r.id, orgId: r.orgId, solutionId: r.solutionId, name: r.name, timeZone: r.timeZone, menu: r.menu };
 }
 
 /**
@@ -188,18 +193,22 @@ export async function loadOperationHost(
    *  What `services.notify.email` needs (EMAIL_SERVICE 1.4): the sender — SES
    *  from the environment unless given — and the request's `waitUntil`; and
    *  for `services.notify.sms` (SMS_SERVICE 2.4), AWS SMS likewise. And the
-   *  Runtime's address, for `services.users.signInLink` (CODE_SIGN_IN §6). */
+   *  Runtime's address, for `services.users.signInLink` (CODE_SIGN_IN §6).
+   *  And the driving times for `services.travel` (BOOKING §8.3) — Google's
+   *  from the environment unless given. */
   extras: {
     blob?: BlobStore;
     pdfConverter?: PdfConverter | null;
     emailSender?: EmailSender | null;
     smsSender?: SmsSender | null;
+    driveTimes?: DriveTimes | null;
     waitUntil?: (promise: Promise<unknown>) => void;
     runtimeUrl?: string | null;
   } = {},
 ): Promise<OperationHost> {
   return withSpan('host_load', operationId, async () => {
     const op = await getOperation(db, operationId);
+    const { timeZone } = op;
     const config = await getSolutionModel(db, op.solutionId);
     const store = new DatabaseStore(db, operationId, config);
     const pdf = buildPdfModule({
@@ -208,6 +217,7 @@ export async function loadOperationHost(
       getTemplate: (id) => getTemplate(store.connection, op.solutionId, id),
       blob: extras.blob,
       convert: extras.pdfConverter !== undefined ? extras.pdfConverter : docRaptorConverter(),
+      timeZone,
     });
     // services.files (FILES_AND_AUTOMATION_ENTRIES Part 5): the save's
     // database calls go on a connection of their own, outside the run's
@@ -233,12 +243,13 @@ export async function loadOperationHost(
     }));
     // services.users (PUBLIC_ACCESS §11): written on the activity's transaction.
     const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection, runtimeUrl: extras.runtimeUrl });
-    const services = withSafeFailures([notify, buildGeoModule(store), buildTimeModule(), buildMathModule(), pdf, files, people]);
+    const travel = buildTravelModule({ driveTimes: extras.driveTimes !== undefined ? extras.driveTimes : googleDriveTimes() });
+    const services = withSafeFailures([notify, buildGeoModule(store), buildTimeModule(timeZone), buildMathModule(), pdf, files, people, travel]);
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {
       operationId, orgId: op.orgId, solutionId: op.solutionId, model: config, store,
-      engine: createEngine({ store, model: config, services, user }),
-      useApp: (app) => { host.engine = createEngine({ store, model: config, services, user, app: appScope(app) }); },
+      engine: createEngine({ store, model: config, services, user, timeZone }),
+      useApp: (app) => { host.engine = createEngine({ store, model: config, services, user, timeZone, app: appScope(app) }); },
     };
     return host;
   });
@@ -365,6 +376,10 @@ async function checkPageList(db: Db, solutionId: string, path: string, def: unkn
     if (getId !== undefined && getId !== null) {
       throw new PageListError(`'${path}' names '${String(getId)}' as its record GET, but it is not on the page's list — the page has no list`);
     }
+    const openingId = (def as { openingActivityId?: unknown } | null)?.openingActivityId;
+    if (openingId !== undefined && openingId !== null) {
+      throw new PageListError(`'${path}' starts '${String(openingId)}' as it opens, but it is not on the page's list — the page has no list`);
+    }
     return;
   }
   const config = await getSolutionModel(db, solutionId);
@@ -374,6 +389,30 @@ async function checkPageList(db: Db, solutionId: string, path: string, def: unkn
   const owner = config.recordTypes.find((rt) => rt.workflow_ref === workflowId);
   if (owner) throw new PageListError(`'${path}' names '${workflowId}' as its list, but it is the workflow of ${owner.id} — a page's list is its own`);
   checkRecordGet(config, path, def, workflowId);
+  checkOpeningActivity(config, path, def, workflowId);
+}
+
+/**
+ * What a page starts as it opens (`openingActivityId`, BOOKING §8.6), checked
+ * when it is published: one of the app's own activities — on the page's list,
+ * in no record type's workflow — that may write, and asks for nothing, as
+ * nobody is there to answer.
+ */
+function checkOpeningActivity(config: SolutionModel, path: string, def: unknown, workflowId: string): void {
+  const id = (def as { openingActivityId?: unknown } | null)?.openingActivityId;
+  if (id === undefined || id === null) return;
+  const refuse = (why: string) => new PageListError(`'${path}' starts '${String(id)}' as it opens, ${why}`);
+  const activity = config.activities.find((a) => a.id === id);
+  if (!activity) throw refuse('and there is no such activity');
+  if (!config.workflows.find((w) => w.id === workflowId)?.activities.some((u) => u.activity_ref === id)) {
+    throw refuse("but it is not on the page's list");
+  }
+  const type = config.recordTypes.find((rt) => config.workflows.find((w) => w.id === rt.workflow_ref)?.activities.some((u) => u.activity_ref === id));
+  if (type) throw refuse(`but it is in ${type.id}'s workflow — only one of the app's own activities can start as a page opens`);
+  if (activity.record_map === 'GET') throw refuse('but it is a GET, which only reads');
+  if (activity.attributes.some((u) => 'attribute_ref' in u)) {
+    throw refuse('but it asks for attributes — nobody is there to fill them in');
+  }
 }
 
 /**
@@ -522,8 +561,8 @@ export async function ensureSolution(db: Db, id: string, name: string, orgId = '
   await db.insert(solutions).values({ id, name, orgId }).onConflictDoUpdate({ target: solutions.id, set: { name } });
 }
 
-export async function ensureOperation(db: Db, id: string, solutionId: string, name: string): Promise<void> {
-  await db.insert(operations).values({ id, solutionId, name }).onConflictDoUpdate({ target: operations.id, set: { name } });
+export async function ensureOperation(db: Db, id: string, solutionId: string, name: string, timeZone = 'UTC'): Promise<void> {
+  await db.insert(operations).values({ id, solutionId, name, timeZone }).onConflictDoUpdate({ target: operations.id, set: { name } });
 }
 
 /** Display name for an org (Runtime header, M13); falls back to the id so a
@@ -706,11 +745,20 @@ export async function listOperations(db: Db): Promise<OperationRow[]> {
   // unordered read (Postgres heap order, which moves as rows are written) made
   // "which records the workbench shows" nondeterministic between loads.
   const rows = await db.select().from(operations).orderBy(asc(operations.name));
-  return rows.map((r) => ({ id: r.id, orgId: r.orgId, solutionId: r.solutionId, name: r.name, menu: r.menu }));
+  return rows.map((r) => ({ id: r.id, orgId: r.orgId, solutionId: r.solutionId, name: r.name, timeZone: r.timeZone, menu: r.menu }));
+}
+
+/** Whether both the runtime and Postgres know a zone by this name
+ *  (OPERATION_TIME_ZONE §2.1): scripts use the one, queries the other. */
+async function isKnownTimeZone(db: Db, name: string): Promise<boolean> {
+  if (!isTimeZone(name)) return false;
+  const found = await db.execute(sql`SELECT 1 FROM pg_timezone_names WHERE name = ${name}`);
+  return found.rows.length > 0;
 }
 
 /** Create an operation against an existing solution (the linked FK is enforced). */
-export async function createOperation(db: Db, input: { id: string; solutionId: string; name: string }): Promise<void> {
+export async function createOperation(db: Db, input: { id: string; solutionId: string; name: string; timeZone: string }): Promise<void> {
+  if (!(await isKnownTimeZone(db, input.timeZone))) throw new Error(`No time zone '${input.timeZone}' — use a name like Australia/Melbourne`);
   const sol = await db.select({ id: solutions.id, orgId: solutions.orgId }).from(solutions).where(eq(solutions.id, input.solutionId));
   if (sol.length === 0) throw new SolutionNotFoundError(input.solutionId);
   // The operation INHERITS the solution's org rather than taking one as input
@@ -719,7 +767,7 @@ export async function createOperation(db: Db, input: { id: string; solutionId: s
   // and one source of truth means no call site can disagree about whose
   // operation this is. Until now nothing passed an org at all and every
   // operation landed in 'default' — invisible while 'default' was the only org.
-  await db.insert(operations).values({ id: input.id, solutionId: input.solutionId, name: input.name, orgId: sol[0].orgId });
+  await db.insert(operations).values({ id: input.id, solutionId: input.solutionId, name: input.name, timeZone: input.timeZone, orgId: sol[0].orgId });
 }
 
 /** Which org owns a solution — the gate lookup for every solution-scoped admin
@@ -839,13 +887,14 @@ async function validateModelGraph(
   const engine = createEngine({
     store: adapter,
     model: config,
-    // `pdf`, `files` and `users` for their manifests only — nothing runs at save.
+    // `pdf`, `files`, `users` and `travel` for their manifests only — nothing runs at save.
     services: [
       buildNotifyModule({ user: (message) => sink.user(message), email: () => { throw new Error('notify.email does not run at model save'); }, sms: () => { throw new Error('notify.sms does not run at model save'); } }),
       buildGeoModule(adapter), buildTimeModule(), buildMathModule(),
       buildPdfModule({ getTemplate: async () => null }),
       buildFilesModule({ operationId: '', model: config, connection: () => { throw new Error('files.save does not run at model save'); } }),
       buildUsersModule({ operationId: '', orgId: '', model: config, connection: () => { throw new Error('users.add does not run at model save'); } }),
+      buildTravelModule({ driveTimes: null }),
     ],
   });
   const errors = engine.validateModel({ appLists: new Set(lists.keys()) }).filter((f) => f.diagnostic.severity === 'error');

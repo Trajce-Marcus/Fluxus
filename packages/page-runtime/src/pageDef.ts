@@ -85,6 +85,14 @@ export interface PageDef {
    */
   workflowId?: string;
   /**
+   * *Start as it opens* (BOOKING §8.6): the activity the server starts each
+   * time an app of this page is opened, if its conditions hold. The page waits
+   * for it, so what it shows is up to date. One of the app's own activities, on
+   * the page's list, asking for nothing: checked when the page is published.
+   * Nothing starts in the Console's preview, which has no app open.
+   */
+  openingActivityId?: string;
+  /**
    * An example of an app's definition, as JSON text (APPS_AND_INSTANCES §3.1):
    * the page editor's preview runs with it as `context.app.definition`, and a
    * new app made from the page starts with a copy. No app reads it at run time,

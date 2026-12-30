@@ -232,6 +232,72 @@ describe('the anchor is one object for the whole request', () => {
   });
 });
 
+// Two connections are needed to see one activity wait for another: that is
+// scripts/try-same-moment.ts, on a real Postgres. Here: what is held is read afresh.
+describe('two people at the same moment (BOOKING §8.4)', () => {
+  const rename = (id: string, name: string) =>
+    db.update(records).set({ customFields: { name } }).where(and(eq(records.operationId, OP), eq(records.id, id)));
+
+  it('an activity holds the record it runs on; a GET holds nothing', async () => {
+    const item = await create('act_create_items', { name: 'Held' });
+    const held = vi.spyOn(DatabaseStore.prototype, 'lockRecord');
+    await runOn('act_rename_items', item, { name: 'Held again' });
+    expect(held.mock.calls).toEqual([[item]]);
+    held.mockClear();
+    await caller().activities.query({ operationId: OP, activityId: 'act_get_items', recordId: item, attributes: {} });
+    expect(held).not.toHaveBeenCalled();
+  });
+
+  it('what the request read before its transaction is forgotten, whichever record it was', async () => {
+    const item = await create('act_create_items', { name: 'Before' });
+    const { store } = await loadOperationHost(db, OP);
+    await store.getRecord(item);
+    await rename(item, 'After');
+    expect((await store.getRecord(item)).customFields.name).toBe('Before');
+    await store.begin();
+    expect((await store.getRecord(item)).customFields.name).toBe('After');
+    await store.rollback();
+  });
+
+  it('a held record is read afresh, though the activity had read it already, and stays one object', async () => {
+    const item = await create('act_create_items', { name: 'Before' });
+    const { store } = await loadOperationHost(db, OP);
+    await store.begin();
+    const early = await store.getRecord(item);
+    await store.connection.update(records).set({ customFields: { name: 'After' } }).where(eq(records.id, item));
+    expect((await store.getRecord(item)).customFields.name).toBe('Before');
+    expect(await store.lockRecord(item)).toBe(early);
+    expect(early.customFields).toEqual({ name: 'After' });
+    await store.rollback();
+  });
+
+  it('so are the rows a filtered change holds', async () => {
+    const item = await create('act_create_items', { name: 'Before' });
+    const { store } = await loadOperationHost(db, OP);
+    await store.begin();
+    const early = await store.getRecord(item);
+    await store.connection.update(records).set({ customFields: { name: 'After' } }).where(eq(records.id, item));
+    const query = { type: 'rt_items', where: [], orderBy: [], limit: null, count: false, maxRows: 100, timeZone: 'UTC', pos: { line: 1, col: 1 } };
+    await store.queryRecords(query);
+    expect(early.customFields.name).toBe('Before');
+    await store.queryRecords({ ...query, lock: true });
+    expect(early.customFields.name).toBe('After');
+    await store.rollback();
+  });
+
+  it('a record deleted since it was read fails the run; one that never was is not found', async () => {
+    const item = await create('act_create_items', { name: 'Going' });
+    const { store } = await loadOperationHost(db, OP);
+    await store.begin();
+    await store.getRecord(item);
+    await store.connection.delete(records).where(eq(records.id, item));
+    await expect(store.lockRecord('nothing')).rejects.toThrow(/Record not found: nothing/);
+    expect(store.fault).toBeNull();
+    await expect(store.lockRecord(item)).rejects.toThrow(/deleted meanwhile/);
+    await store.rollback();
+  });
+});
+
 describe('what commits (§4.2)', () => {
   it('needs-confirmation writes nothing', async () => {
     const id = await create('act_create_items', { name: 'Unchanged' });

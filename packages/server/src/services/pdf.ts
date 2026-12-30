@@ -23,8 +23,8 @@ export interface PdfServiceDeps {
   /** The converter; absent = not configured. */
   convert?: PdfConverter | null;
   /**
-   * The zone dates are written in. **UTC until the operation time zone is
-   * built** (OPERATION_TIME_ZONE) — no real report goes out before then.
+   * The zone dates are written in: the operation's (OPERATION_TIME_ZONE §2.4).
+   * UTC only where there is no operation — a model being checked.
    */
   timeZone?: string;
 }

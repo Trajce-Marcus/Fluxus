@@ -11,7 +11,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryAdapter, type ClientSolutionModel } from '@fluxus/engine';
-import { pageRecordValue, resolvePageAnchor } from '../src/pageAnchor';
+import { pageRecordValue, resolvePageAnchor, startOpening } from '../src/pageAnchor';
 import type { PageRuntime } from '../src/runtime';
 
 const CONFIG: ClientSolutionModel = {
@@ -144,5 +144,30 @@ describe('resolvePageAnchor', () => {
     const { runtime } = harness();
     await expect(resolvePageAnchor(runtime, { record: { type: 'rt_gone' } }, 'x'))
       .rejects.toThrow(/not a record type in this model/);
+  });
+});
+
+// What a page starts as it opens (BOOKING §8.6). Whether it runs is the
+// server's to decide; the browser only asks, once, and never without an app.
+describe('startOpening', () => {
+  const runtimeWith = (startOpening: () => Promise<void>, appId: string | null = 'app1') =>
+    ({ client: { appId, startOpening } }) as unknown as PageRuntime;
+
+  it('asks the server to start it', async () => {
+    const ask = vi.fn(async () => undefined);
+    expect(await startOpening(runtimeWith(ask), 'act_fill')).toBeNull();
+    expect(ask).toHaveBeenCalledExactlyOnceWith('act_fill');
+  });
+
+  it("starts nothing when the page names nothing, or with no app open, as in the Console's preview", async () => {
+    const ask = vi.fn(async () => undefined);
+    expect(await startOpening(runtimeWith(ask), undefined)).toBeNull();
+    expect(await startOpening(runtimeWith(ask, null), 'act_fill')).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('answers what went wrong instead of throwing, so the page still opens', async () => {
+    expect(await startOpening(runtimeWith(async () => { throw new Error('The calendar could not be filled'); }), 'act_fill'))
+      .toBe('The calendar could not be filled');
   });
 });

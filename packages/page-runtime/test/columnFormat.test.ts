@@ -166,3 +166,14 @@ describe('geopoint', () => {
     expect(drawCell(null, 'geopoint', undefined, undefined)).toBe(BLANK_CELL);
   });
 });
+
+describe('a list of several values (BOOKING §8.5)', () => {
+  it('is written with commas between them, whatever the column says', () => {
+    expect(drawCell(['Monday', 'Tuesday'], undefined, undefined, undefined)).toBe('Monday, Tuesday');
+    expect(drawCell(['Monday'], 'text', undefined, undefined)).toBe('Monday');
+    expect(drawCell([1, 2.5], 'decimal', 'N2', undefined)).toBe('1, 2.5');
+    expect(drawCell([], 'text', undefined, undefined)).toBe(BLANK_CELL);
+    // A list of files is still files.
+    expect(drawCell([{ name: 'a.pdf' }, { name: 'b.pdf' }], 'file', undefined, undefined)).toBe('a.pdf +1');
+  });
+});

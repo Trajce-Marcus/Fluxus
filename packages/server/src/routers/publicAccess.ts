@@ -35,6 +35,8 @@ export interface PublicAppOpened {
   orgName: string;
   solutionName: string;
   operationName: string;
+  /** The operation's zone: what the page's scripts read dates in. */
+  timeZone: string;
   app: { id: string; label: string; pageId: string; definition: string };
   /** Its page's published definition, without what only authoring reads. */
   page: { path: string; def: unknown };
@@ -45,7 +47,7 @@ export interface PublicAppOpened {
 
 /** A public app found by its id alone (index `records_apps_id`, §6.4), in
  *  whichever operation holds it — or "not available". */
-async function findPublicApp(db: Db, appId: string): Promise<{ app: App; operation: { id: string; orgId: string; solutionId: string; name: string } }> {
+async function findPublicApp(db: Db, appId: string): Promise<{ app: App; operation: { id: string; orgId: string; solutionId: string; name: string; timeZone: string } }> {
   const rows = await db.select().from(records)
     .where(and(eq(records.id, appId), eq(records.typeRef, APPS_RECORD_TYPE)))
     .limit(2);
@@ -53,7 +55,7 @@ async function findPublicApp(db: Db, appId: string): Promise<{ app: App; operati
   const app = appFromRow(rows[0]);
   if (app.status !== 'active' || !isPublicApp(app.roleIds)) throw new TRPCError({ code: 'NOT_FOUND', message: NOT_AVAILABLE });
   const op = await getOperation(db, rows[0].operationId);
-  return { app, operation: { id: op.id, orgId: op.orgId, solutionId: op.solutionId, name: op.name } };
+  return { app, operation: { id: op.id, orgId: op.orgId, solutionId: op.solutionId, name: op.name, timeZone: op.timeZone } };
 }
 
 /** Whether a public app can be opened now: found, and its page published. */
@@ -92,6 +94,7 @@ async function openPublicApp(db: Db, appId: string): Promise<PublicAppOpened> {
     orgName,
     solutionName,
     operationName: op.name,
+    timeZone: op.timeZone,
     app: { id: app.id, label: app.label, pageId: app.pageId, definition: app.definition },
     page: { path: page.path, def: withoutAuthoring(page.def) },
     model,

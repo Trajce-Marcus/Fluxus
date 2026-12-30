@@ -154,6 +154,9 @@ context.record.delete()
 | \`services.notify.user('message')\` | A notice inside the app |
 | \`services.pdf.render('tpl_…', { … })\` then \`services.files.save(pdf, 'attribute', 'Name.pdf')\` | Make a document and keep it |
 | \`services.users.add({ email, name?, roleIds })\`, \`services.users.signInLink()\` | Give a person access |
+| \`services.users.withRole('role_…')\` | The email addresses of the people who hold a role, for an after hook to write to |
+| \`services.time.format(value, 'EEEE d MMMM, h:mm a')\`, \`services.time.at(day, '07:30')\` | A date or time in words; the moment of a clock time on a day |
+| \`services.travel.within(address, addresses, 30)\` | Those of the addresses within so many minutes' drive of the first; null when it cannot be found. Server only: a form asks through a GET |
 | \`services.time.hoursBetween('08:00', '16:30')\`, \`services.math.distribute(weights, total, places)\` | Sums |
 | \`services.logger.note('…')\` | A line on the activity history entry |
 

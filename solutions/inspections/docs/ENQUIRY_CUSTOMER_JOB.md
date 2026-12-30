@@ -152,7 +152,7 @@ The public page's words, by status:
 | no enquiry yet | Tell us about the property you would like inspected. When you send the form, we email you a code to confirm your email address, then a link to your enquiry. Use the link to see your quote and accept or decline it. |
 | New | We have your enquiry and are preparing your quote. We will email you when it is ready. |
 | Quoted | Your quote is ready. You can accept or decline it below. |
-| Accepted | Thank you, your quote is accepted. We will contact you to book the inspection. |
+| Accepted | Thank you, your quote is accepted. (Until 2026-12-31 it went on: We will contact you to book the inspection.) |
 | Declined | You declined this quote. Thank you for letting us know why. |
 | Cancelled | This enquiry has been cancelled. |
 

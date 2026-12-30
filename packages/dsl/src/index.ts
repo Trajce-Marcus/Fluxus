@@ -15,5 +15,6 @@ export type { Token } from './tokens';
 export type { DslRecord, MaybePromise, RecordsHost, RecordsMutationHost, WriteThroughMutationHost, MutationOp, EvalHost, Quotas, ServiceModuleDef, ServiceFunctionDef, RecordQuery, QueryExpr, QueryFieldStep, QueryFunction } from './host';
 export { fieldValueType, REFUSED } from './queryFilter';
 export type { QueryValueType } from './queryFilter';
-export { NUMBER_TEXT, INSTANT_TEXT, queryPartType } from './queryValues';
+export { NUMBER_TEXT, INSTANT_TEXT, queryPartType, readMoment } from './queryValues';
+export { DEFAULT_TIME_ZONE, clockAt, dayOf, isTimeZone, wholeDayOf } from './timeZone';
 export type * from './ast';

@@ -36,7 +36,7 @@ beforeAll(async () => {
   db = await createDb();
   await ensureSolution(db, SOL, 'Failures');
   await putModel(db, SOL, model);
-  await createOperation(db, { id: SOL, solutionId: SOL, name: 'Failures' });
+  await createOperation(db, { id: SOL, solutionId: SOL, name: 'Failures', timeZone: 'Australia/Melbourne' });
   await db.insert(records).values({ operationId: SOL, id: 'N1', typeRef: 'rt_notes', customFields: {}, activityHistory: [] });
 });
 beforeEach(() => {
@@ -71,7 +71,7 @@ describe('a failed statement', () => {
   });
 
   it('a duplicate says so', async () => {
-    expect(await told(createOperation(db, { id: SOL, solutionId: SOL, name: 'Again' }).catch((err) => { throw safeFailure(err); }))).toBe('That already exists');
+    expect(await told(createOperation(db, { id: SOL, solutionId: SOL, name: 'Again', timeZone: 'Australia/Melbourne' }).catch((err) => { throw safeFailure(err); }))).toBe('That already exists');
   });
 
   it('is not in the performance log either', async () => {
@@ -88,6 +88,11 @@ describe('safeFailure', () => {
   it('leaves a message written for the caller alone', () => {
     const err = new Error('Note is required');
     expect(safeFailure(err)).toBe(err);
+  });
+
+  it('says so when the database stopped one of two that each waited for the other', () => {
+    const deadlock = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+    expect(safeFailure(deadlock)).toMatchObject({ message: 'Someone else was changing this at the same moment. Please try again.', conflict: true });
   });
 
   it("covers the services' own queries", async () => {

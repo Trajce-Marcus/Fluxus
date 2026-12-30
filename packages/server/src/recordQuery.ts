@@ -6,7 +6,8 @@
 //   - a field reads by its declared type; a blank (`''`) or a value that does
 //     not fit the type reads as null;
 //   - text compares and sorts by its lower-cased form; `like` is ILIKE with no
-//     escape character; dates and date-times are instants read in UTC;
+//     escape character; dates and date-times are instants, read in the
+//     operation's time zone (`query.timeZone`, OPERATION_TIME_ZONE §2.3);
 //   - comparisons are wrapped so SQL's three-valued logic never shows: `=`,
 //     `in`, `like` and ordering never match null, `!=` is IS DISTINCT FROM;
 //   - nulls sort last whichever the direction, ties by id, and without an
@@ -18,9 +19,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { INSTANT_TEXT, NUMBER_TEXT, queryPartType as partType, type QueryExpr, type QueryValueType, type RecordQuery } from '@fluxus/dsl';
 
-/** Build the statement: rows as `id, type_ref, custom_fields`, or `n` for a count. */
+/**
+ * Build the statement: rows as `id, type_ref, custom_fields`, or `n` for a
+ * count. With `query.lock` the rows are held to the transaction's end; Postgres
+ * tries the filter again on a row it had to wait for, and leaves it out when it
+ * no longer fits.
+ */
 export function recordQuerySql(query: RecordQuery, operationId: string): SQL {
-  const compiler = new Compiler(operationId);
+  const compiler = new Compiler(operationId, query.timeZone);
   const where = [sql`r.operation_id = ${operationId}`, sql`r.type_ref = ${query.type}`];
   for (const condition of query.where) where.push(sql`COALESCE(${compiler.part(condition)}, false)`);
   const order = query.orderBy.map(({ key, desc }) => {
@@ -33,7 +39,7 @@ export function recordQuerySql(query: RecordQuery, operationId: string): SQL {
   if (query.count) return sql`SELECT count(*)::int AS n ${from} WHERE ${filter}`;
   order.push(sql`r.id`);
   const limit = Math.min(query.limit ?? Infinity, query.maxRows + 1);
-  return sql`SELECT r.id, r.type_ref, r.custom_fields ${from} WHERE ${filter} ORDER BY ${sql.join(order, sql`, `)} LIMIT ${limit}`;
+  return sql`SELECT r.id, r.type_ref, r.custom_fields ${from} WHERE ${filter} ORDER BY ${sql.join(order, sql`, `)} LIMIT ${limit}${query.lock ? sql` FOR UPDATE OF r` : sql``}`;
 }
 
 /** Whether running the statement can fail on a row's values — a division or a remainder by zero. */
@@ -67,7 +73,7 @@ class Compiler {
   readonly joins: SQL[] = [];
   private aliases = new Map<string, string>();
 
-  constructor(private operationId: string) {}
+  constructor(private operationId: string, private timeZone: string) {}
 
   part(p: QueryExpr): SQL {
     switch (p.kind) {
@@ -113,14 +119,14 @@ class Compiler {
       if (next === undefined) {
         next = `j${this.aliases.size + 1}`;
         this.aliases.set(key, next);
-        const id = read(alias, p.path[i].key, 'text');
+        const id = read(alias, p.path[i].key, 'text', this.timeZone);
         this.joins.push(
           sql`LEFT JOIN records ${sql.raw(next)} ON ${sql.raw(next)}.operation_id = ${this.operationId} AND ${sql.raw(next)}.type_ref = ${p.path[i + 1].type} AND ${sql.raw(next)}.id = ${id}`,
         );
       }
       alias = next;
     }
-    return read(alias, p.path[p.path.length - 1].key, p.as);
+    return read(alias, p.path[p.path.length - 1].key, p.as, this.timeZone);
   }
 
   private comparable(p: QueryExpr, text: boolean): SQL {
@@ -186,15 +192,20 @@ class Compiler {
       case 'exact':
         return sql`COALESCE(${args[0]} = ${args[1]}, false)`;
       case 'date':
-        return instant(args[0]);
+        return instant(args[0], this.timeZone);
       case 'iif':
         return sql`(CASE WHEN COALESCE(${args[0]}, false) THEN ${args[1]} ELSE ${args[2]} END)`;
       case 'adddays':
       case 'addmonths':
       case 'addyears': {
-        const unit = p.fn === 'adddays' ? 'days' : p.fn === 'addmonths' ? 'months' : 'years';
-        // Calendar arithmetic in UTC, whatever the session's time zone (ruling 18).
-        return sql`(((${args[0]}) AT TIME ZONE 'UTC') + make_interval(${sql.raw(unit)} => trunc(${args[1]})::int)) AT TIME ZONE 'UTC'`;
+        // On the operation's calendar, whatever the session's time zone.
+        const clock = sql`((${args[0]}) AT TIME ZONE ${this.timeZone}::text)`;
+        const by = (unit: string) => sql`make_interval(${sql.raw(unit)} => trunc(${args[1]})::int)`;
+        if (p.fn === 'adddays') return sql`((${clock} + ${by('days')}) AT TIME ZONE ${this.timeZone}::text)`;
+        // Moved from the month's first day, so that days past the end of a
+        // month run over, as in a script: 31 January plus one is 3 March.
+        const month = sql`date_trunc('month', ${clock})`;
+        return sql`((${month} + ${by(p.fn === 'addmonths' ? 'months' : 'years')} + (${clock} - ${month})) AT TIME ZONE ${this.timeZone}::text)`;
       }
     }
   }
@@ -227,7 +238,7 @@ function sqlType(as: QueryValueType): string {
  * A stored field as a query reads it (§5.3). `id` is the row's own id. A key
  * goes in as a parameter.
  */
-function read(alias: string, key: string, as: QueryValueType): SQL {
+function read(alias: string, key: string, as: QueryValueType, timeZone: string): SQL {
   const a = sql.raw(alias);
   if (key === 'id') return sql`${a}.id`;
   const json = sql`(${a}.custom_fields -> ${key}::text)`;
@@ -238,7 +249,7 @@ function read(alias: string, key: string, as: QueryValueType): SQL {
     case 'number':
       return sql`(CASE jsonb_typeof(${json}) WHEN 'number' THEN (${text})::float8 WHEN 'string' THEN (CASE WHEN ${text} ~ ${NUMBER_TEXT} THEN (${text})::float8 END) END)`;
     case 'instant':
-      return sql`(CASE WHEN jsonb_typeof(${json}) = 'string' THEN ${instant(text)} END)`;
+      return sql`(CASE WHEN jsonb_typeof(${json}) = 'string' THEN ${instant(text, timeZone)} END)`;
     case 'bool':
       return sql`(CASE WHEN jsonb_typeof(${json}) IN ('boolean', 'string') THEN (CASE lower(${text}) WHEN 'true' THEN true WHEN 'false' THEN false END) END)`;
     case 'opaque':
@@ -250,10 +261,12 @@ function read(alias: string, key: string, as: QueryValueType): SQL {
 
 /**
  * Text as an instant, or null when it is not a date or a date-time (§5.3): the
- * shape first, then the calendar (2026-02-30 is no date). Without an offset it
- * is UTC.
+ * shape first, then the calendar (2026-02-30 is no date). A date is midnight in
+ * the zone, and a time without an offset is on the zone's clock. The date alone
+ * is asked first, since its `-31` reads as an offset.
  */
-function instant(text: SQL): SQL {
-  const zoned = sql`(CASE WHEN ${text} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ${text} || 'T00:00:00Z' WHEN ${text} ~ '(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)$' THEN ${text} ELSE ${text} || 'Z' END)`;
-  return sql`(CASE WHEN ${text} ~ ${INSTANT_TEXT} AND pg_input_is_valid(${zoned}, 'timestamptz') THEN (${zoned})::timestamptz END)`;
+function instant(text: SQL, timeZone: string): SQL {
+  const placed = sql`(CASE WHEN pg_input_is_valid(${text}, 'timestamp') THEN (${text})::timestamp AT TIME ZONE ${timeZone}::text END)`;
+  const exact = sql`(CASE WHEN pg_input_is_valid(${text}, 'timestamptz') THEN (${text})::timestamptz END)`;
+  return sql`(CASE WHEN ${text} !~ ${INSTANT_TEXT} THEN NULL WHEN ${text} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ${placed} WHEN ${text} ~ '(Z|z|[+-][0-9]{2}(:?[0-9]{2})?)$' THEN ${exact} ELSE ${placed} END)`;
 }

@@ -75,8 +75,9 @@ src/evaluateWithGets.ts — the waiting loop for a host whose GET answers are a
 src/validateSubmission.ts — headless payload validation (DSL Phase 4): the
                      attribute trio + datasource membership as one check
 src/services/geo.ts — shared geo module (Store-backed, host-agnostic)
-src/services/time.ts — duration arithmetic over 'HH:MM' clock times; pure,
-                     no store, no host state
+src/services/time.ts — duration arithmetic over 'HH:MM' clock times, a date
+                     written in words (`format`) and a clock time on a day (`at`);
+                     no store, the operation's time zone given by the host
 src/services/notify.ts — the one notify definition (EMAIL_SERVICE 1.5):
                      manifest + email and sms shape checks; hosts supply
                      the sink
@@ -413,7 +414,7 @@ An app-triggered run and a workbench run are then the same run.
   store. `kind: 'read'` deliberately, so it is callable from any hook;
   lines are discarded when no entry commits (rejected gate, cancelled soft
   stop, DELETE).
-- **`services.time`** — engine-owned, pure: `hoursBetween(start, end)` gives
+- **`services.time`** — engine-owned, pure. `hoursBetween(start, end)` gives
   the decimal hours from one `'HH:MM'` to another, treating an end at or before
   the start as the next day, so a night shift 18:00→06:00 is 12 rather than an
   error. It exists because the language cannot do it: a `time` field holds a
@@ -427,8 +428,14 @@ An app-triggered run and a workbench run are then the same run.
   than failing, because a half-filled draft is ordinary and a hook that threw
   on one could not be run at all; the result is rounded to two decimals, since
   every caller multiplies it by a rate and ten minutes is otherwise 0.1666….
-  No dependency: the module is itself the boundary, so a date library slots in
-  behind it if this ever grows into parsing, formatting or time zones.
+  Two more since 2026-12-31 (booking's §8.2), both `kind: 'read'`, both on the
+  clock of the operation's time zone, which `buildTimeModule` is given:
+  `format(value, pattern)` writes a date, time or number with the formatter
+  below, blank for blank, and refuses a list, a record or a pattern that is not
+  text; `at(day, time)` is the moment of a clock time (`'07:30'`) on a day (a
+  date, or any moment in that day), blank when either side is, an error when
+  one does not read. No dependency: the module is itself the boundary, so a
+  date library would slot in behind it.
 - **`services.math`** — engine-owned, pure: `distribute(weights, total,
   precision)` splits `total` across `weights` so the parts, at `precision`
   decimal places, sum to exactly `total`. It normalises the weights, applies
@@ -527,17 +534,41 @@ where the server asks for them (publishing, importing, the save check) — the
 model loaded for a request leaves them out. The engine defines the shape and
 never reads it; Handlebars stays out of the engine.
 
+### Dates in the operation's time zone (2026-12-31, [OPERATION_TIME_ZONE](../../../docs/OPERATION_TIME_ZONE.md))
+
+`createEngine({ timeZone })` — an IANA name, UTC when absent — is the zone of
+every script the engine runs, every value submitted to it and every date it
+saves; `engine.timeZone` says which. A host that builds its own evaluations
+passes `ScriptContext.timeZone`. The conversion itself is `@fluxus/dsl`'s.
+
+- **In** (`coerceCaptured`): a date is midnight in the zone, a date-time without
+  an offset is on its clock.
+- **Out** (`serializeFields`, `toFormValues`): a moment that is midnight in the
+  zone is saved as `YYYY-MM-DD`, any other as the full moment. A `date`
+  attribute given a moment by `addActivity` takes the day it falls on there.
+- **To a component or a GET's caller** (`toComponentValue`): the same text as
+  when saved. Until 2026-12-31 a moment was lost here and arrived as `{}`.
+  `evaluateWithGets` takes the zone too, for a GET's parameters and its answer.
+
+These functions take the zone as a required argument, so a caller cannot forget it.
+
 ### Formatting values for people (`src/format.ts`, 2026-12-16)
 
 Numbers, dates, times and true/false written with the page columns' codes
-(`N2`, `C2`, `P1`, `dd/MM/yyyy`, `d MMMM yyyy`, `h:mm a`, `Yes/No`) — moved
+(`N2`, `C2`, `P1`, `dd/MM/yyyy`, `EEEE d MMMM yyyy`, `h:mm a`, `Yes/No`) — moved
 from page-runtime's `columnFormat` so page columns and document templates
-(`{{format …}}`, PDF_SERVICE §3) share it. Always **English (`en-AU`)**. An
+(`{{format …}}`, PDF_SERVICE §3) share it, and scripts since 2026-12-31
+(`services.time.format`). `EEEE` is the day's name, `EEE` its first three
+letters. Always **English (`en-AU`)**. An
 instant's parts are read in a **given time zone** (`Intl.DateTimeFormat`; none
 = the machine's); a date (`YYYY-MM-DD`) and a time (`HH:MM`) are laid out
-from their text, never through a `Date`. `formatValue` reads a value's kind
+from their text, never through a `Date`; a date with a clock but no offset is
+on the given zone's clock. `formatValue` reads a value's kind
 from the value itself (a template has no column type) and gives blank for
 blank. Pure; never throws — what does not read as its kind is shown as it is.
+`listText(value)` (2026-12-31) is how a field holding several values is
+written, with commas between; null for anything that is not such a list. Page
+tables and the workbench share it.
 
 ### RBAC config surface (RBAC_COMPACT; enforced outside the engine)
 
@@ -573,6 +604,10 @@ transaction, and a hook runs inside a savepoint so a failing hook undoes only
 its own writes. The bridge then gives the evaluator a write-through mutation
 host instead of the staged one (see *A hook may delete* and the DSL SPEC §7).
 The server's `DatabaseStore` (@fluxus/server) is the one write-through store.
+Such a store may also have `lockRecord(id)` (2026-12-31): the record an activity
+is about to run on, held until the writes commit and read afresh. The host calls
+it for a person's activity, and the engine for one a hook starts with
+`addActivity`.
 
 **Record queries (2026-09-25, SERVER_DATA_LOADING §5).** A `WaitingStore` may
 also answer a record query itself — `queryRecords?(query)`, taking the DSL's
@@ -632,6 +667,12 @@ unknown keys, values supplied for hidden attributes, list values outside
 their datasource (fail closed on datasource errors), and dangling references
 are all rejected. The workbench form keeps its interactive per-field checks;
 folding it onto this function is an open cleanup.
+
+**Its words are for the person at the form** (2026-12-31, BOOKING §8.5): a value
+the list no longer offers is "Time: that is no longer available. Please choose
+another." (several at once: "one of these is no longer available. Please choose
+again."), and a datasource that fails says why in its own words after the
+label, so a GET's `fail(…)` reaches them as it was written.
 
 **A datasource may name a GET (DATA_THROUGH_ACTIVITIES step 4, 2026-08-16).**
 `invoke` is supplied in the script context here, so a producer written as

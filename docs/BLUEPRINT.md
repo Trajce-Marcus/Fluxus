@@ -574,12 +574,12 @@ is hosted.
 
 ### Operation time zone
 
-**Each operation names its time zone** (agreed 2026-11-23, spec
-[OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md), agreed 2026-12-31, to be built
-first for customer booking) — a named zone such as `Australia/Melbourne`, so
-daylight saving is handled. Today the server has no zone: dates are stored and
-compared in UTC, which the browser hides. Anything made on the server shows it:
-a PDF prints a 9am inspection on 23 November as 10pm on 22 November. *Considered and not chosen:* one zone for the platform.
+**Each operation names its time zone** (agreed 2026-11-23, built 2026-12-31,
+[OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md)) — a named zone such as
+`Australia/Melbourne`, so daylight saving is handled. A calendar date is midnight
+there, in every script and query, and what the server prints is on its clock;
+screens keep the viewer's own. It is given when the operation is created.
+*Considered and not chosen:* one zone for the platform.
 *Later, if needed:* a record's own zone overriding the operation's.
 
 ### Operation settings
@@ -740,11 +740,11 @@ Separate operations stay walled, and connect only the flows that must cross;
 org-wide reporting is meant to look across operations, which absorbs most of
 the demand for combining.
 
-## Customer booking — *Direction* (agreed 2026-12-31)
+## Customer booking — *Built* (agreed and built 2026-12-31)
 
 Customers book their own appointments. **It is built in the solution that needs it,
 not in the platform**: first inspections,
-[BOOKING](../solutions/inspections/docs/BOOKING.md) (agreed and reviewed, not built).
+[BOOKING](../solutions/inspections/docs/BOOKING.md) (built in `inspections-dev`).
 
 - **Times are ordinary records**, a few fixed slots on each of a person's usual
   working days. A booking fills one. They are kept two weeks ahead by a check that
@@ -1121,6 +1121,9 @@ it went, and why. The current rule is in the section named.
 - **Test runs before the assistant** (agreed 2026-12-30) → reversed the same day
   by the user: testing helps people first, and the assistant can read and propose
   without it, so it should not wait. *Building by AI assistance.*
+- **Queries read dates in UTC** (SERVER_DATA_LOADING ruling 18, 2026-09-25) →
+  the operation's time zone, 2026-12-31: a date turned over at 11 in the morning in
+  Melbourne. *Operation time zone.*
 - **A platform scheduling service** (agreed 2026-12-30: given the crew, the jobs
   and the settings, it would return the times to offer) → parked 2026-12-31 by
   the user, before any of it was built: a general design drawn from one solution,

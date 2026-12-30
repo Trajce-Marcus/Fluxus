@@ -1,6 +1,7 @@
 import { v7 as uuidv7 } from 'uuid';
 import type { Store } from './store';
 import type { ActivityDef, AttributeDef, AttributeUsageDef, RecordTypeDef, WorkflowDef, RecordInstance, ActivityHistoryEntry, ClientSolutionModel, ReverseRefEntry } from './types';
+import { DEFAULT_TIME_ZONE } from '@fluxus/dsl';
 import { activityHooks, coerceValue, joinScript } from './bridge';
 import { RecordAccessDeniedError } from './errors';
 
@@ -379,7 +380,7 @@ export function coerceFieldValues(rt: RecordTypeDef, fields: Record<string, unkn
       continue;
     }
     if (!numeric.has(key)) continue;
-    const coerced = coerceValue('decimal', value.trim());
+    const coerced = coerceValue('decimal', value.trim(), DEFAULT_TIME_ZONE); // a number: the zone plays no part
     if (typeof coerced === 'number') out[key] = coerced;
   }
   return out;

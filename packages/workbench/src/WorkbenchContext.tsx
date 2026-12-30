@@ -127,8 +127,9 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
       createEngine({
         store: adapter,
         model: client.model,
-        services: [buildNotifyModule(notifySink(new NotificationLog())), buildGeoModule(adapter), buildTimeModule(), buildMathModule()],
+        services: [buildNotifyModule(notifySink(new NotificationLog())), buildGeoModule(adapter), buildTimeModule(client.timeZone), buildMathModule()],
         user,
+        timeZone: client.timeZone,
       }),
     [client, adapter, user]
   );
@@ -235,6 +236,7 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
   // warnings go where this host's warnings go — the console.
   const captureHost = useMemo<CaptureHost>(() => ({
     evaluate: (source, script) => engine.evaluate(source, script),
+    timeZone: engine.timeZone,
     query: async (activityId, params, recordId) => {
       const result = await client.query({ activityId, attributes: params, recordId });
       for (const warning of result.warnings) console.warn(`[invoke ${activityId}] ${warning}`);

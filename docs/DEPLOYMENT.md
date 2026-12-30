@@ -347,6 +347,24 @@ The Console's assistant ([AI_ASSISTANT](AI_ASSISTANT.md)) calls Claude from the 
   answer there comes all at once, look there first.
 - Anthropic may keep what it is sent for up to 30 days.
 
+## Google Routes (driving times)
+
+`services.travel` asks Google's Routes API (SCHEDULING §8.1).
+
+- **Key:** `FLUXUS_GOOGLE_ROUTES_API_KEY`: in `packages/server/.env` for dev; on
+  Vercel for Preview and Production. Not set: "Travel times are not available
+  just now".
+- **One Google Cloud project per environment**, each with billing on, the Routes
+  API enabled, and a key restricted to that API. Google's daily limits belong to
+  the project, not to the key.
+- **A daily limit of 300** on Compute Route Matrix elements, if Google allows one
+  (Google Maps Platform → Quotas; the user's dev account would not let it be
+  edited, 2026-12-31, perhaps because it is on the free trial): 10,000 a month are free, and Google says a limit takes a
+  little while to bite, so it is set below 322. Past it nobody can book until the
+  next day.
+- **To try it:** `npx tsx --env-file=.env scripts/try-travel.ts` in
+  `packages/server`.
+
 ## DocRaptor (PDF reports)
 
 The PDF service (docs/archive/PDF_SERVICE.md) sends report HTML to DocRaptor.

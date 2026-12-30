@@ -102,7 +102,7 @@ export async function validateSubmission(
   }
   if (issues.length > 0) return issues;
 
-  const typed = coerceCaptured(activity.attributes, flat);
+  const typed = coerceCaptured(activity.attributes, flat, engine.timeZone);
   const scriptBase = {
     liveAttributes: typed,
     anchorRecord,
@@ -130,15 +130,19 @@ export async function validateSubmission(
     try {
       const result = await engine.evaluateAsync(datasource, scriptBase);
       if (!Array.isArray(result)) {
-        issues.push({ attribute: key, message: `'${key}' datasource did not return a list` });
+        issues.push({ attribute: key, message: `${label}: its choices did not come back as a list` });
         return;
       }
+      // Said once, however many went, and in words for whoever is filling in
+      // the form: what was sent may be a record's id.
       const allowed = new Set(result.map(item => optionValue(item, keyField)));
-      for (const value of submitted) {
-        if (!allowed.has(value)) issues.push({ attribute: key, message: `'${value}' is not in the datasource for '${label}'` });
+      if (submitted.some(value => !allowed.has(value))) {
+        issues.push({ attribute: key, message: submitted.length > 1
+          ? `${label}: one of these is no longer available. Please choose again.`
+          : `${label}: that is no longer available. Please choose another.` });
       }
     } catch (err) {
-      issues.push({ attribute: key, message: `'${key}' datasource failed: ${err instanceof Error ? err.message : String(err)}` });
+      issues.push({ attribute: key, message: `${label}: ${err instanceof Error ? err.message : String(err)}` });
     }
   };
 
@@ -187,7 +191,7 @@ export async function validateSubmission(
         for (const m of valueShapeIssues(sub.type, cellVal, cellLabel)) issues.push({ attribute: path, message: m });
         if (sub.validation) {
           try {
-            const ok = await engine.evaluateAsync(sub.validation, { ...scriptBase, extras: { value: coerceCapturedValue(sub.type, cellVal) } });
+            const ok = await engine.evaluateAsync(sub.validation, { ...scriptBase, extras: { value: coerceCapturedValue(sub.type, cellVal, engine.timeZone) } });
             if (ok !== true) issues.push({ attribute: path, message: sub.validation_message ?? `${cellLabel} is invalid` });
           } catch (err) {
             issues.push({ attribute: path, message: `${cellLabel}: ${err instanceof Error ? err.message : String(err)}` });
@@ -198,8 +202,8 @@ export async function validateSubmission(
         }
         if (sub.type === 'list') {
           const datasource = sub.type_config?.datasource;
-          if (!datasource) issues.push({ attribute: path, message: `'${path}' has no datasource` });
-          else await checkListMembership(cellLabel, path, datasource, sub.type_config?.key_field ?? 'id', [cellStr]);
+          if (!datasource) issues.push({ attribute: path, message: `${cellLabel}: no choices are set up for this` });
+          else await checkListMembership(cellLabel, path, datasource, sub.type_config?.key_field ?? 'id', Array.isArray(cellVal) ? cellVal.map(v => String(v ?? '')) : [cellStr]);
         }
       }
       continue;
@@ -280,26 +284,13 @@ export async function validateSubmission(
     if (attr.type === 'list') {
       const datasource = attr.type_config?.datasource;
       if (!datasource) {
-        issues.push({ attribute: attr.key, message: `'${attr.key}' has no datasource` });
+        issues.push({ attribute: attr.key, message: `${attr.label}: no choices are set up for this` });
         continue;
       }
-      try {
-        const result = await engine.evaluateAsync(datasource, scriptBase);
-        if (!Array.isArray(result)) {
-          issues.push({ attribute: attr.key, message: `'${attr.key}' datasource did not return a list` });
-          continue;
-        }
-        const keyField = attr.type_config?.key_field ?? 'id';
-        const allowed = new Set(result.map(item => optionValue(item, keyField)));
-        const submitted = Array.isArray(typed[attr.key])
-          ? (typed[attr.key] as unknown[]).map(v => String(v ?? ''))
-          : [raw];
-        for (const value of submitted) {
-          if (!allowed.has(value)) issues.push({ attribute: attr.key, message: `'${value}' is not in the datasource for '${attr.label}'` });
-        }
-      } catch (err) {
-        issues.push({ attribute: attr.key, message: `'${attr.key}' datasource failed: ${err instanceof Error ? err.message : String(err)}` });
-      }
+      const submitted = Array.isArray(typed[attr.key])
+        ? (typed[attr.key] as unknown[]).map(v => String(v ?? ''))
+        : [raw];
+      await checkListMembership(attr.label, attr.key, datasource, attr.type_config?.key_field ?? 'id', submitted);
     }
 
     // Reference existence — the form's picker guarantees this by construction.

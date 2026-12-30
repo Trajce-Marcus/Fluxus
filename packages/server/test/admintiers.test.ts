@@ -161,9 +161,9 @@ describe('org admin owns identity', () => {
 
   it('only an org admin creates solutions and operations', async () => {
     await expect(as(solBoss).solutions.create({ id: 'test/nope', name: 'Nope' })).rejects.toThrow(forbidden);
-    await expect(as(opBoss).operations.create({ id: 'test/nope', solutionId: SOL, name: 'Nope' })).rejects.toThrow(forbidden);
+    await expect(as(opBoss).operations.create({ id: 'test/nope', solutionId: SOL, name: 'Nope', timeZone: 'Australia/Melbourne' })).rejects.toThrow(forbidden);
     await expect(as(boss).solutions.create({ id: 'test/new', name: 'New' })).resolves.toEqual({ ok: true });
-    await expect(as(boss).operations.create({ id: 'test/new-op', solutionId: SOL, name: 'New Op' })).resolves.toEqual({ ok: true });
+    await expect(as(boss).operations.create({ id: 'test/new-op', solutionId: SOL, name: 'New Op', timeZone: 'Australia/Melbourne' })).resolves.toEqual({ ok: true });
   });
 
   it('only an org admin appoints sol admins', async () => {
@@ -350,7 +350,7 @@ describe('listing organisations, solutions and operations', () => {
   beforeEach(async () => {
     await ensureOrg(db, OTHER, 'Other Org');
     await ensureSolution(db, 'other/sol', 'Other', OTHER);
-    await createOperation(db, { id: 'other/op', solutionId: 'other/sol', name: 'Other' });
+    await createOperation(db, { id: 'other/op', solutionId: 'other/sol', name: 'Other', timeZone: 'Australia/Melbourne' });
     await addOpUser(db, { operationId: OP, email: 'worker@example.com' });
   });
   const operationIds = async (user: ContextUser) => (await as(user).operations.list()).map((o) => o.id);

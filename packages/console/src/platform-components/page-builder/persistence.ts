@@ -115,6 +115,30 @@ export function savePageWorkflow(path: string, workflowId: string | null): void 
 }
 
 /**
+ * *Start as it opens* (BOOKING §8.6): the activity the server starts each time
+ * an app of the page is opened, if its conditions hold. None is stored absent.
+ */
+export function loadPageOpening(path: string): string | null {
+  return loadPage(path)?.openingActivityId ?? null;
+}
+
+export function savePageOpening(path: string, activityId: string | null): void {
+  const existing = loadPage(path) ?? {};
+  savePage(path, { ...existing, openingActivityId: activityId ?? undefined });
+}
+
+/** The activities a page may start as it opens: on its list, in no record
+ *  type's workflow, not a GET, and asking for nothing. */
+export function openingCandidates(workflowId: string | null): { id: string; name: string }[] {
+  if (!workflowId) return [];
+  const { workflows, recordTypes, activities } = sdmClient.model;
+  const refs = (id: string) => workflows.find((w) => w.id === id)?.activities.map((u) => u.activity_ref) ?? [];
+  const typed = new Set(recordTypes.flatMap((rt) => refs(rt.workflow_ref)));
+  const listed = new Set(refs(workflowId));
+  return activities.filter((a) => listed.has(a.id) && !typed.has(a.id) && a.record_map !== 'GET' && !a.attributes.some((u) => 'attribute_ref' in u));
+}
+
+/**
  * The page's example definition (APPS_AND_INSTANCES §3.1): JSON text the
  * preview runs with as `context.app.definition`, and a new app starts with.
  * Blank is stored absent.

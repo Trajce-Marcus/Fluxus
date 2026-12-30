@@ -174,6 +174,32 @@ for (const driver of DRIVERS) {
       expect(seen[0]).toMatchObject({ limit: 5, count: false });
     });
 
+    // BOOKING §8.4: rows about to be changed are held while they are.
+    it('asks for the rows a filtered update or delete changes to be held, and for no others', async () => {
+      const writing: EvalHost = {
+        ...host,
+        records: {
+          ...answering,
+          mutate: {
+            writesThrough: true, begin: () => undefined, create: (_type, fields) => ({ type: 'jobs', id: 'new', fields }), update: () => undefined,
+            delete: () => undefined, finish: () => undefined, undo: () => undefined, afterCommit: () => undefined,
+          },
+        },
+      };
+      const locks = async (source: string) => {
+        seen.length = 0;
+        await driver.execute(source, writing, { mode: 'mutate' });
+        return seen.map((q) => q.lock ?? false);
+      };
+      expect(await locks("records.jobs.where(qty > 1).update({ name: 'x' })")).toEqual([true]);
+      expect(await locks('records.jobs.where(qty > 1).orderby(name).top(1).delete()')).toEqual([true]);
+      expect(await locks("records.jobs.where(qty > 1).first.update({ name: 'x' })")).toEqual([true]);
+      expect(await locks("records.groups.first.jobs.where(qty > 1).update({ name: 'x' })")).toEqual([false, true]);
+      // Read, not changed; and a list read earlier.
+      expect(await locks('warn(records.jobs.where(qty > 1).count)')).toEqual([false]);
+      expect(await locks("let jobs = records.jobs.where(qty > 1)\njobs.update({ name: 'x' })")).toEqual([false]);
+    });
+
     it('a where after top runs in memory over the answer', async () => {
       await run("records.jobs.top(5).where(services.util.shout(name) = 'GAMMA')");
       expect(seen[0].where).toEqual([]);

@@ -105,7 +105,9 @@ review's ("yes recommendations work for me"):
     `.count` has no row limit.
 17. **A run that changes a record another request has just deleted fails** —
     "record … was deleted meanwhile" — and nothing of the run is written.
-18. **Dates and times are read in UTC**, fixed.
+18. ~~**Dates and times are read in UTC**, fixed.~~ *Reversed 2026-12-31: they are
+    read in the operation's time zone, inside a query and outside one*
+    ([OPERATION_TIME_ZONE](../OPERATION_TIME_ZONE.md)).
 19. **Ties are ordered by id**, so a query's order is always the same.
 20. **The time budget counts evaluation only**, not time waiting on the
     database — it exists to stop runaway scripts, not slow databases.

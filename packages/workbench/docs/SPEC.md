@@ -92,6 +92,8 @@ grid, record view and history card.
 - **Display**: `PhotoThumbs`, `FileChips` (history + record details),
   `PhotoCountCell` (grid cell: first thumbnail + count badge). All resolve
   presigned GET URLs lazily through the injected service.
+- **A field holding several values** shows them with commas between, in the
+  grid, the record and its activity history (engine `listText`, 2026-12-31).
 - **Form state** is `Record<string, unknown>`: scalars stay strings, but
   file/photo attributes hold descriptor objects (arrays when `multi`). The
   `isBlank` engine helper is the shared emptiness test (required / validation).
@@ -118,6 +120,8 @@ grid, record view and history card.
   for `ActivityFormModal`'s box, and this package has a dialog of its own.
 
 ## Services (DSL Phase 3)
+
+The engine and `services.time` are given the operation's time zone (`client.timeZone`, 2026-12-31), so a condition here reads dates as the server does.
 
 `WorkbenchContext` composes two service modules (DSL_SPEC §7a) into its engine, registered with both the evaluator and the validator:
 

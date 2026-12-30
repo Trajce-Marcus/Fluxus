@@ -19,6 +19,7 @@
 // same thing: two callers, one loop, and the engine is what both already
 // depend on. The caller supplies how to evaluate; this supplies the waiting.
 
+import { DEFAULT_TIME_ZONE } from '@fluxus/dsl';
 import { toComponentValue } from './bridge';
 
 /** How a host reaches a GET activity — the client's `query`, bound by the host. */
@@ -66,6 +67,9 @@ export interface EvaluateWithGetsOptions {
   query?: GetQueryFn;
   /** The record the reads anchor on: where the server lands each light entry. */
   anchorId?: string;
+  /** The operation's time zone: how a moment is written in a GET's parameters
+   *  and in the answer. Absent → UTC, as for the evaluation itself. */
+  timeZone?: string;
   /** What to call the thing being evaluated, in the error a runaway produces. */
   label?: string;
 }
@@ -78,7 +82,7 @@ export interface EvaluateWithGetsOptions {
  */
 export async function evaluateWithGets(
   runRound: (invoke: RoundInvoke) => unknown,
-  { query, anchorId, label = 'Expression' }: EvaluateWithGetsOptions = {},
+  { query, anchorId, timeZone = DEFAULT_TIME_ZONE, label = 'Expression' }: EvaluateWithGetsOptions = {},
 ): Promise<unknown> {
   const answers = new Map<string, unknown>();
 
@@ -95,7 +99,7 @@ export async function evaluateWithGets(
       // Parameters cross the wire, so they get the same flattening the answer
       // does — a record reaches the server as its plain fields, never as a
       // DslRecord the attribute trio could not coerce.
-      const params = toComponentValue(rawParams) as Record<string, unknown>;
+      const params = toComponentValue(rawParams, timeZone) as Record<string, unknown>;
       const key = requestKey(activityId, params);
       if (answers.has(key)) return answers.get(key);
       pending.set(key, { activityId, params });
@@ -119,7 +123,7 @@ export async function evaluateWithGets(
       // asked for something — but a symbol reaching a caller would be a
       // baffling bug, so it stops here.
       if (isTainted(value)) throw new Error(`${label} resolved to an unfetched GET answer`);
-      return toComponentValue(value);
+      return toComponentValue(value, timeZone);
     }
     if (round >= MAX_ROUNDS) {
       throw new Error(
