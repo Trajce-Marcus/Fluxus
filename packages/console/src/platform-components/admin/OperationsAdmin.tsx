@@ -187,11 +187,12 @@ export const css = `
   }
   .admin-form-title { margin: 0 0 4px; font-size: 0.9rem; font-weight: 600; }
   .admin-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--color-text-muted); }
-  .admin-field input, .admin-field select {
+  .admin-field textarea:not([class]) { resize: vertical; line-height: 1.45; }
+  .admin-field input, .admin-field select, .admin-field textarea:not([class]) {
     background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 4px;
     color: var(--color-text); padding: 6px 8px; font-size: 0.85rem; font-family: inherit;
   }
-  .admin-field input:focus, .admin-field select:focus { outline: 1px solid var(--color-accent); border-color: var(--color-accent); }
+  .admin-field input:focus, .admin-field select:focus, .admin-field textarea:not([class]):focus { outline: 1px solid var(--color-accent); border-color: var(--color-accent); }
   .admin-btn {
     align-self: flex-start; margin-top: 4px;
     background: var(--color-accent); color: #fff; border: none; border-radius: 4px;

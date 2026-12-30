@@ -18,6 +18,7 @@ import type { AssistantModel } from './assistant/claude';
 import { emailAddress } from './users/types';
 import { safeFailure, ServerFailureError } from './db/errors';
 import {
+  ModelChangedMeanwhileError,
   ModelValidationError,
   NotImplementedError,
   OperationNotFoundError,
@@ -30,8 +31,7 @@ import { AppNotFoundError } from './apps';
 import {
   classifyOutcome,
   currentCtx,
-  flushSpans,
-  getSettings,
+  flushRequest,
   newTraceId,
   parseTraceHeader,
   runRequest,
@@ -206,27 +206,6 @@ const perfMiddleware = baseT.middleware(async ({ path, ctx, next }) => {
   });
 });
 
-/** Decide, now that the request's operation is known, whether this request is
- *  logged at all — and write it if so. Its own function (not inline in the
- *  middleware's `finally`) so no early `return` can replace the procedure's
- *  result. Never throws: a logging failure must not fail the request. */
-async function flushRequest(db: Db, operationId: string | null, collector: SpanRow[]): Promise<void> {
-  const settings = await getSettings(db, operationId).catch(() => null);
-  if (!settings || !settings.enabled || !settings.server) return; // dropped — nothing measured is written
-  const rows = settings.dbCounts
-    ? collector
-    : collector.filter((s) => s.kind !== 'db_connect').map((s) => ({ ...s, counts: stripDbCounts(s.counts) }));
-  await flushSpans(db, rows).catch((err) => {
-    console.warn(`[perf] failed to write spans: ${err instanceof Error ? err.message : String(err)}`);
-  });
-}
-
-function stripDbCounts(counts: Record<string, number> | null): Record<string, number> | null {
-  if (!counts) return counts;
-  const { db_queries: _q, db_ms: _m, ...rest } = counts;
-  return Object.keys(rest).length > 0 ? rest : null;
-}
-
 /**
  * The calls a visitor may make (PUBLIC_ACCESS §7.2) — the one place a
  * procedure is marked visitor-callable. Every other procedure refuses a call
@@ -270,6 +249,7 @@ export function rethrow(err: unknown): never {
   if (err instanceof OrgNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
   if (err instanceof OrgExistsError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof RecordDeletedMeanwhileError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
+  if (err instanceof ModelChangedMeanwhileError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof ModelValidationError) throw new TRPCError({ code: 'BAD_REQUEST', message: err.message });
   if (err instanceof AppNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
   if (err instanceof TRPCError) throw err;

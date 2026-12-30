@@ -3,18 +3,38 @@
 // New chat, or when another solution is opened.
 
 import { useEffect, useState } from 'react';
-import type { AssistantAbout, AssistantChat, AssistantReview } from '@fluxus/client';
+import type { AssistantAbout, AssistantChat, AssistantProgress, AssistantProposal, AssistantReview } from '@fluxus/client';
+import { withItemChanges } from '@fluxus/engine';
+import type { ItemChange, ReadingApp, SolutionModel } from '@fluxus/engine';
 import { createContextStore } from '../../store/contextStore';
 import { administeredOperations, consoleClient, currentSolutionId, sdmClient } from '../../sdm-runtime/engine';
 import { shellStore } from '../shell/store';
+import { refreshSolutionViews } from '../sdm-builder/useSolutionModel';
 import { groupWorkflows } from '../workflow-viewer/groups';
-import { viewerStore } from '../workflow-viewer/store';
+import { viewer, viewerStore } from '../workflow-viewer/store';
 import { pageLists } from '../workflow-viewer/useReading';
+import { isConflict, proposalCheck } from './checkProposal';
 
-export type ChatEntry =
+/** A change put to the person, and what became of it. */
+export interface Proposed {
+  words: Omit<AssistantProposal, 'call' | 'put' | 'delete'>;
+  changes: ItemChange[];
+  problems: string[];
+  /** `replaced`: a newer proposal took its place. `refused`: someone changed one of its items first. */
+  state: 'open' | 'saving' | 'approved' | 'undone' | 'discarded' | 'replaced' | 'refused';
+  error: string | null;
+}
+
+export type ChatEntry = { id: number } & (
   | { from: 'person'; text: string }
-  | { from: 'assistant'; text: string; review: AssistantReview | null }
-  | { from: 'trouble'; text: string };
+  /** `workflowId`: the one that was open, which a review is about. */
+  | { from: 'assistant'; text: string; review: AssistantReview | null; workflowId: string | null; proposed: Proposed | null }
+  | { from: 'trouble'; text: string }
+);
+type NewEntry = ChatEntry extends infer E ? (E extends { id: number } ? Omit<E, 'id'> : never) : never;
+
+/** The model as a proposal would make it, for the viewer to draw. */
+export interface Preview { entryId: number; base: SolutionModel; model: SolutionModel; changed: Set<string> }
 
 export interface AssistantState {
   solutionId: string | null;
@@ -29,16 +49,35 @@ export interface AssistantState {
   draft: string;
   /** When it began on the answer it is working on. */
   since: number | null;
+  /** What it is thinking about, and what it has written so far. */
+  doing: string | null;
+  soFar: Omit<Extract<AssistantProgress, { type: 'so_far' }>, 'type'> | null;
+  preview: Preview | null;
 }
 
 const start = (open = false): AssistantState => ({
-  solutionId: currentSolutionId, open, menuShown: false, listShown: false, ready: null, entries: [], draft: '', since: null,
+  solutionId: currentSolutionId, open, menuShown: false, listShown: false, ready: null, entries: [], draft: '', since: null, doing: null, soFar: null, preview: null,
 });
 const store = createContextStore<AssistantState>(start());
 const patch = (next: Partial<AssistantState>) => store.set((prev) => ({ ...prev, ...next }));
 
 let chat: AssistantChat | null = null;
 let working: AbortController | null = null;
+let lastId = 0;
+
+const withEntry = (entry: NewEntry): ChatEntry[] => [...store.get().entries, { ...entry, id: ++lastId } as ChatEntry];
+const proposedOf = (id: number): Proposed | null => {
+  const entry = store.get().entries.find((e) => e.id === id);
+  return entry?.from === 'assistant' ? entry.proposed : null;
+};
+const patchProposed = (id: number, next: Partial<Proposed>) => patch({
+  entries: store.get().entries.map((e) => (e.id === id && e.from === 'assistant' && e.proposed ? { ...e, proposed: { ...e.proposed, ...next } } : e)),
+});
+/** A new proposal takes the place of any still open. */
+function propose(entry: Extract<NewEntry, { from: 'assistant' }>): void {
+  for (const e of store.get().entries) if (proposedOf(e.id)?.state === 'open') patchProposed(e.id, { state: 'replaced' });
+  patch({ entries: withEntry(entry), preview: null });
+}
 
 function reset(open: boolean): void {
   working?.abort();
@@ -53,13 +92,21 @@ function checkReady(): void {
   const solutionId = currentSolutionId;
   sdmClient.assistantReady().then(
     (ready) => { if (store.get().solutionId === solutionId) patch({ ready }); },
-    (err: unknown) => { if (store.get().solutionId === solutionId) patch({ entries: [...store.get().entries, { from: 'trouble', text: messageOf(err) }] }); },
+    (err: unknown) => { if (store.get().solutionId === solutionId) patch({ entries: withEntry({ from: 'trouble', text: messageOf(err) }) }); },
   );
 }
 
+/** What the viewer draws: a proposal being shown, unless the model has been
+ *  saved since, or the model itself. */
+export const shownPreview = (): Preview | null => {
+  const { preview } = store.get();
+  return preview?.base === sdmClient.model ? preview : null;
+};
+export const shownModel = (): SolutionModel => shownPreview()?.model ?? sdmClient.model;
+
 /** The workflow on screen: what the viewer shows when none was picked is its first. */
 export function openWorkflow(): { id: string; name: string } | null {
-  const entries = groupWorkflows(sdmClient.model).flatMap((g) => g.entries);
+  const entries = groupWorkflows(shownModel()).flatMap((g) => g.entries);
   const entry = entries.find((e) => e.workflow.id === viewerStore.get().workflowId) ?? entries[0];
   return entry ? { id: entry.workflow.id, name: entry.name } : null;
 }
@@ -82,14 +129,15 @@ function onScreen(operationName: string | null): string {
 }
 
 /** The design as it is now, and the chosen operation's apps. */
-async function about(): Promise<AssistantAbout> {
+async function about(): Promise<AssistantAbout & { apps: ReadingApp[] | null }> {
   const operation = administeredOperations.find((o) => o.id === viewerStore.get().operationId);
-  const apps = operation && await consoleClient.listApps(operation.id).then((r) => r.apps, () => null);
+  const apps = operation ? await consoleClient.listApps(operation.id).then((r) => r.apps.filter((a) => a.status === 'active'), () => null) : null;
   return {
+    apps,
     model: sdmClient.model,
     pages: pageLists(),
     operation: operation && apps
-      ? { name: operation.name || operation.id, apps: apps.filter((a) => a.status === 'active').map((a) => ({ name: a.label, pageId: a.pageId, roleIds: a.roleIds })) }
+      ? { name: operation.name || operation.id, apps: apps.map((a) => ({ name: a.label, pageId: a.pageId, roleIds: a.roleIds })) }
       : null,
   };
 }
@@ -111,24 +159,122 @@ export const assistant = {
     if (!text || working) return;
     const mine = new AbortController();
     working = mine;
-    patch({ entries: [...store.get().entries, { from: 'person', text }], since: Date.now() });
+    patch({ entries: withEntry({ from: 'person', text }), since: Date.now(), doing: null, soFar: null });
     chat ??= sdmClient.assistantChat();
-    const say = (entry: ChatEntry) => patch({ entries: [...store.get().entries, entry], since: null });
+    const done = { since: null, doing: null, soFar: null };
+    const workflowId = openWorkflow()?.id ?? null;
+    const onProgress = (p: AssistantProgress) => {
+      if (working !== mine) return;
+      patch(p.type === 'doing' ? { doing: p.doing } : { soFar: p });
+    };
     try {
-      const known = await about();
-      const turn = await chat.send(text, known, onScreen(known.operation?.name ?? null), mine.signal);
-      if (working === mine) say({ from: 'assistant', ...turn });
+      const { apps, ...known } = await about();
+      const { check, found } = proposalCheck(apps);
+      const { proposal, ...turn } = await chat.send(text, known, onScreen(known.operation?.name ?? null), {
+        signal: mine.signal,
+        onProgress,
+        check: (p) => {
+          if (working === mine) patch({ doing: 'Checking the change', soFar: null });
+          return check(p);
+        },
+      });
+      if (working !== mine) return;
+      const checked = proposal && found();
+      const entry = { from: 'assistant' as const, ...turn, workflowId, proposed: null };
+      if (checked) propose({ ...entry, proposed: { words: proposal, ...checked, state: 'open', error: null } });
+      else patch({ entries: withEntry(entry) });
+      patch(done);
     } catch (err) {
       // What was asked goes back in the box, to send again.
       if (working === mine) {
-        say({ from: 'trouble', text: mine.signal.aborted ? 'Stopped.' : messageOf(err) });
+        patch({ entries: withEntry({ from: 'trouble', text: mine.signal.aborted ? 'Stopped.' : messageOf(err) }), ...done });
+        if (isConflict(err)) await refreshSolutionViews(); // the design here is behind
         if (!store.get().draft) patch({ draft: text });
       }
     } finally {
       if (working === mine) working = null;
     }
   },
+
+  /** Offer a review's "How it works" as the workflow's description. */
+  useAsDescription: (entryId: number) => {
+    const entry = store.get().entries.find((e) => e.id === entryId);
+    if (entry?.from !== 'assistant' || !entry.review) return;
+    const workflow = sdmClient.model.workflows.find((w) => w.id === entry.workflowId);
+    if (!workflow) return;
+    propose({
+      from: 'assistant', text: '', review: null, workflowId: workflow.id,
+      proposed: {
+        words: {
+          understood: `Use “How it works” as the description of the ${workflow.name || workflow.id} workflow.`, assumed: [],
+          what_changes: ['The description shown at the top of the Workflow viewer, which every review reads first'],
+          worth_knowing: ['It says what the workflow does now. Fix what is wrong first, or correct it here: the next review takes the description as what is meant.'],
+        },
+        changes: [{ collection: 'workflows', before: workflow, after: { ...workflow, description: entry.review.how_it_works } }],
+        problems: [], state: 'open', error: null,
+      },
+    });
+  },
+  /** Reword an item's description before approving. */
+  describe: (entryId: number, index: number, description: string) => {
+    const proposed = proposedOf(entryId);
+    if (proposed) patchProposed(entryId, { changes: proposed.changes.map((c, i) => (i === index && c.after ? { ...c, after: { ...c.after, description } } : c)) });
+  },
+  /** Draw the workflow as the proposal would make it, or stop. */
+  preview: (entryId: number) => {
+    const proposed = proposedOf(entryId);
+    if (!proposed || shownPreview()?.entryId === entryId) { patch({ preview: null }); return; }
+    const model = withItemChanges(sdmClient.model, proposed.changes);
+    const changed = new Set(proposed.changes.flatMap(({ collection, after }) => (after && collection === 'activities' ? [(after as { id: string }).id] : [])));
+    // Somewhere the change can be seen: the open workflow, if it is there.
+    const touched = model.workflows.filter((w) => w.activities.some((a) => changed.has(a.activity_ref)) || proposed.changes.some((c) => c.collection === 'workflows' && (c.after as { id: string } | null)?.id === w.id));
+    if (touched.length > 0 && !touched.some((w) => w.id === openWorkflow()?.id)) viewer.openWorkflow(touched[0].id);
+    patch({ preview: { entryId, base: sdmClient.model, model, changed } });
+  },
+  discard: (entryId: number) => {
+    const proposed = proposedOf(entryId);
+    if (!proposed) return;
+    chat?.note(`They discarded the proposal "${proposed.words.understood}".`);
+    patchProposed(entryId, { state: 'discarded' });
+    patch({ preview: null });
+  },
+  approve: (entryId: number) => save(entryId, 'approved'),
+  undo: (entryId: number) => save(entryId, 'undone'),
 };
+
+async function save(entryId: number, to: 'approved' | 'undone'): Promise<void> {
+  const proposed = proposedOf(entryId);
+  if (!proposed || proposed.state !== (to === 'approved' ? 'open' : 'approved')) return;
+  const { understood } = proposed.words;
+  const undoing = to === 'undone';
+  const changes = undoing ? proposed.changes.map((c) => ({ ...c, before: c.after, after: c.before })) : proposed.changes;
+  patchProposed(entryId, { state: 'saving', error: null });
+  try {
+    await sdmClient.changeModel(changes, undoing ? `Undone: ${understood}` : understood);
+  } catch (err) {
+    // Refused for good once someone else has changed an item: it can only be asked for again.
+    const refused = !undoing && isConflict(err);
+    patchProposed(entryId, { state: refused ? 'refused' : proposed.state, error: `${messageOf(err)}${refused ? '. Ask for it again to have it made from the newer design.' : ''}` });
+    if (refused) patch({ preview: null });
+    if (isConflict(err)) await refreshSolutionViews();
+    return;
+  }
+  chat?.note(undoing ? `They undid the change "${understood}".` : `They approved the change "${understood}", and it is saved.`);
+  patchProposed(entryId, { state: to });
+  patch({ preview: null });
+  await refreshSolutionViews();
+}
+
+/** The proposal the viewer is to draw, if any. */
+export function usePreview(): Preview | null {
+  const [preview, setPreview] = useState(shownPreview);
+  useEffect(() => {
+    const update = () => setPreview(shownPreview());
+    update();
+    return store.subscribe(update);
+  }, []);
+  return preview;
+}
 
 /** The chat, and whether it shows: open, and on the Workflow viewer. */
 export function useAssistant(): AssistantState & { showing: boolean } {

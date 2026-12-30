@@ -1,8 +1,9 @@
 # The AI assistant — Spec
 
 **Written 2026-12-30, agreed by the user 2026-12-31, cold-reviewed the same day**
-and corrected. The date fix (§6) and part 1 (§8) are built. Part 1's
-first real review passed (§8). Proposing changes (part 2) is not built.
+and corrected. Built the same day: the date fix (§6), reviewing and chat
+(part 1), and proposing changes (part 2). Part 2 has not been used in a browser or
+cold-tested yet (§8).
 
 **This is a trial version, most likely thrown away** (the user, 2026-12-31). It is
 for finding out how close the assistant gets to being useful, so it is kept small:
@@ -31,10 +32,9 @@ Everything else is shared, so the page builder comes next by supplying its own
 four. This spec covers the Workflow viewer only.
 
 **What the trial settled** ([results](drafts/assistant-trial-results.md)): the
-guide, the review instructions and the [change](drafts/assistant-changes.md)
-instructions work. The guide and the review instructions are now in the server
-package (`src/assistant/`), and a test puts the guide's examples through the real
-save check. The change instructions join them in part 2.
+guide, the review instructions and the change instructions work. All three are now
+in the server package (`src/assistant/`), and a test puts the guide's examples
+through the real save check.
 
 ## 2. The panel
 
@@ -43,8 +43,11 @@ save check. The change instructions join them in part 2.
   leave room; a button brings each back.
 - Two ways to start: **Review this workflow**, or type a question or a request.
 - While it works, the panel shows how long it has been, with **Stop**. Stop only
-  stops waiting: the call may still finish and be charged. The answer arrives whole, not word by word. In the trial a review took under a
-  minute and a change about three.
+  stops waiting: the call still finishes, is charged and is counted.
+- **The answer shows as it comes** (the user, 2026-12-31, after waiting over a minute
+  on a first review): first a short title of what it is thinking about, then the
+  answer as it is written. It can't be acted on until it is finished. A review takes
+  about a minute, a change one to three.
 - The chat belongs to the solution, not to one workflow. It survives a save and
   moving between screens. It is gone on reload, on **New chat**, or when another
   solution is opened. It is stored nowhere on our side.
@@ -59,6 +62,11 @@ buttons:
 - **It's meant to be like that**: it proposes a sentence for the description, so
   the next review doesn't raise it again. That is approved like any change.
 - **Discuss**: carries on in the chat about that issue.
+
+**Use as the description**, under *How it works*, offers that text as the workflow's
+description, through the same steps as any change (§3) but without a call to Claude.
+The description is where a review starts, and is taken as what is *meant*, while *How
+it works* is what the workflow does now. So the offer says to fix what is wrong first.
 
 ## 3. A change
 
@@ -75,7 +83,9 @@ buttons:
    still there, the person sees it with the proposal, pages by name, and may approve
    anyway: often the page is what gets changed next.
 4. The person sees *What I understood*, *I assumed*, *What changes* and *Worth
-   knowing*. Each changed item opens to show before and after. **Show in the
+   knowing*. Each changed item opens to show before and after. **A description it
+   changes can be edited there** before approving (the user, 2026-12-31), and it is told
+   to keep descriptions true whenever a change makes one wrong. **Show in the
    viewer** draws the workflow as it would be, with the changed activities marked
    and a line across the top saying it is not saved.
 5. **Approve** saves everything or nothing. **Discard** drops it. Typing carries
@@ -150,7 +160,7 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
   service would keep the chats and adds a workspace this has no use for.
 - **The browser runs the loop**, one call to the server at a time, because the
   change is drawn and its pages checked there. The server adds the key and the
-  instructions. Vercel ends a call at 300 seconds unless set otherwise, and the paid
+  instructions, and streams the reply back. Vercel ends a call at 300 seconds unless set otherwise, and the paid
   plan allows 800. The server stops a call shortly before the limit, which is one
   setting, and the panel says so.
 - **The assistant has two tools**: give a review, and propose a change. The server
@@ -163,7 +173,7 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
   the panel says to start a new one.
 - **An answer that is refused or cut off is reported as that**, never shown as a
   finished review or proposal.
-- **One new server call for changes**, used to check, approve and undo. It takes
+- **One new server call for changes** (`model.change`), used to check, approve and undo. It takes
   the items and what each was before, under the same lock as any model save. A
   check is the same save, not kept. The rule against deleting record types and roles
   is on the assistant's tool, not here, since Undo may need to remove one it added.
@@ -183,13 +193,19 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
    cents, on one run. What it had to do: all nine planted faults found, neither
    deliberate oddity reported. This also retests the two instructions reworded
    after the trial, and measures the cost and the time.
-2. **Proposing and approving**, with undo. The trial's three requests again, plus
-   a conversation, two people changing one item, and a refused save.
+2. **Proposing and approving**, with undo: built 2026-12-31. The trial's three requests
+   went through the real assistant again, with a three-message conversation
+   (`try-assistant.ts`), one run each. Every proposal passed the save check first time,
+   and the two the trial had played on the engine worked. The biggest took 134 seconds
+   and 42 cents; the six calls came to about a dollar. For the automatic text it said
+   a timer is not configuration and offered a button instead. Two people changing one
+   item, a refused save, a change that breaks a page and undo were run through the
+   Console's own code against a server in memory, with a stand-in for Claude.
 3. Cold test against this spec, then the page builder with its own four things.
 
 **Not in this version:** trying a change before proposing it (waits for test
 operations, [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md)), changing pages, keeping chats,
-answers appearing word by word, and building a whole solution from a description.
+and building a whole solution from a description.
 
 ## 9. Where the design comes from
 
@@ -201,8 +217,8 @@ answers appearing word by word, and building a whole solution from a description
     by hand does today.
   - The description is enough of a spec for changing a workflow. The blueprint's
     *no spec, no build* applies to building a whole solution.
-  - Answers arrive whole. Word by word needs a change to how our server replies,
-    and is added only if the wait bothers people.
+  - Answers arrive whole, until the wait bothers people. It did, on the user's first
+    review, so they now show as they are written (§2).
   - Every approved change becomes a version in the model's history.
   - The trial's made-up library stays in the repo as test material, so the assistant
     can be tried again whenever its instructions or the Claude model change. An
@@ -213,6 +229,9 @@ answers appearing word by word, and building a whole solution from a description
   refusing it.
 - **Suggested by Claude, agreed by the user 2026-12-31:** the daily limit. A monthly
   one with Anthropic isn't needed while credit is prepaid.
+- **The user, 2026-12-31:** *How it works* is worth keeping as documentation, and a
+  description can be edited before it is saved. **Claude's:** keeping it in the
+  workflow's description rather than somewhere new, and the button for it.
 - **From the cold review:** the page check, versions in the same
   transaction, and what happens to an open chat when we deploy.
 

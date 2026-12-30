@@ -5,7 +5,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { validateExpression, validateFunction, validateScript } from '@fluxus/dsl';
-import { AssistantUnavailableError, type AssistantModel, type AssistantReply, type ChatMessage } from '../src/assistant/claude';
+import { AssistantUnavailableError, type AssistantModel, type AssistantProgress, type AssistantReply, type ChatMessage } from '../src/assistant/claude';
 import { guide } from '../src/assistant/guide';
 import { INSTRUCTIONS_VERSION } from '../src/assistant/instructions';
 import { ASSISTANT_DAILY_LIMIT_USD, costOf } from '../src/assistant/spending';
@@ -14,22 +14,34 @@ import { perfSpans } from '../src/db/schema';
 import { ensureOrg, ensureSolution } from '../src/host';
 import { deleteSettings, setSettings } from '../src/perf';
 import { appRouter, type AppContext } from '../src/router';
+import type { AssistantEvent } from '../src/routers/assistant';
 
 const SOLUTION = 'city/library';
 let db: Db;
 let asked: ChatMessage[][] = [];
 let reply: Partial<AssistantReply> | Error;
+let progress: AssistantProgress[] = [];
 const usage = { input_tokens: 10, output_tokens: 20, cache_creation_input_tokens: 30, cache_read_input_tokens: 40 };
 const assistant: AssistantModel = {
-  async ask(messages) {
+  async ask(messages, tell) {
     asked.push(messages);
+    progress.forEach((p) => tell?.(p));
     if (reply instanceof Error) throw reply;
     return { stop_reason: 'end_turn', usage, content: [], ...reply } as AssistantReply;
   },
 };
 const caller = (over: Partial<AppContext> = {}) => appRouter.createCaller({ db, assistant, ...over });
 const messages = [{ role: 'user' as const, content: [{ type: 'text', text: 'Can they renew?' }] }];
-const ask = (over: Partial<AppContext> = {}, version?: string) => caller(over).assistant.ask({ solutionId: SOLUTION, messages, version });
+async function hear(over: Partial<AppContext> = {}, version?: string): Promise<AssistantEvent[]> {
+  const heard: AssistantEvent[] = [];
+  for await (const event of await caller(over).assistant.ask({ solutionId: SOLUTION, messages, version })) heard.push(event);
+  return heard;
+}
+async function ask(over: Partial<AppContext> = {}, version?: string) {
+  const last = (await hear(over, version)).at(-1);
+  if (last?.type !== 'answer') throw new Error('no answer came last');
+  return last.answer;
+}
 const review = {
   how_it_works: 'Members borrow items.',
   issues: [{ title: 'Nobody can renew', activity_ids: ['act_renew_loans'], status: null, what_happens: 'a', why: 'b', suggested_change: 'c' }],
@@ -42,12 +54,12 @@ beforeAll(async () => {
   await ensureOrg(db, 'default', 'City');
   await ensureSolution(db, SOLUTION, 'Library');
 });
-beforeEach(() => { asked = []; reply = { content: [{ type: 'text', text: 'Twice.' }] as AssistantReply['content'] }; });
+beforeEach(() => { asked = []; progress = []; reply = { content: [{ type: 'text', text: 'Twice.' }] as AssistantReply['content'] }; });
 
 describe('asking', () => {
   it('answers, with the turn to send back next time', async () => {
     expect(await ask()).toEqual({
-      version: INSTRUCTIONS_VERSION, content: [{ type: 'text', text: 'Twice.' }], text: 'Twice.', review: null, toolResults: [], again: false,
+      version: INSTRUCTIONS_VERSION, content: [{ type: 'text', text: 'Twice.' }], text: 'Twice.', review: null, proposal: null, toolResults: [], again: false,
     });
     expect(asked).toEqual([messages]);
   });
@@ -93,6 +105,31 @@ describe('the answer', () => {
     await expect(ask()).rejects.toThrow('would not answer');
     reply = { content: [] };
     await expect(ask()).rejects.toThrow('no answer');
+  });
+
+  it('proposes a change, in the right shape or not at all', async () => {
+    const proposal = { understood: 'u', assumed: [], what_changes: ['w'], worth_knowing: [], put: { activities: [{ id: 'act_a', name: 'A' }], attributes: [{ key: 'k' }] } };
+    const proposes = (over: object) => ({ ...gives({ ...proposal, ...over }), content: [{ type: 'tool_use', id: 't1', name: 'propose_change', input: { ...proposal, ...over } }] }) as unknown as AssistantReply;
+    reply = proposes({});
+    expect(await ask()).toMatchObject({ again: false, proposal: { call: 't1', ...proposal, delete: {} }, toolResults: [{ tool_use_id: 't1', content: expect.stringContaining('Nothing is saved') }] });
+    for (const [over, why] of [
+      [{ delete: { roles: ['role_a'] } }, 'roles'], [{ delete: { recordTypes: ['rt_a'] } }, 'recordTypes'],
+      [{ put: { activities: [{ name: 'A' }] } }, 'needs its id'], [{ delete: { activities: ['act_a'] } }, 'more than once: act_a'], [{ what_changes: undefined }, 'what_changes'],
+    ] as const) {
+      reply = proposes(over);
+      const answer = await ask();
+      expect(answer).toMatchObject({ again: true, proposal: null, toolResults: [{ is_error: true }] });
+      expect(JSON.stringify(answer.toolResults)).toContain(why);
+    }
+  });
+
+  it('is shown as it is written', async () => {
+    progress = [{ doing: 'Following a loan' }, { tool: 'give_review', input: { how_it_works: 'Members bor', issues: [{ title: 'Nobody can renew', why: 'be' }, {}] } }];
+    reply = gives(review);
+    expect((await hear()).slice(0, 2)).toEqual([
+      { type: 'doing', doing: 'Following a loan' },
+      { type: 'so_far', text: '', proposal: null, review: { how_it_works: 'Members bor', questions: [], issues: [{ title: 'Nobody can renew', activity_ids: [], status: null, what_happens: '', why: 'be', suggested_change: '' }] } },
+    ]);
   });
 
   it('passes on why there is none', async () => {
@@ -149,6 +186,15 @@ describe('the daily limit', () => {
     await deleteSettings(db, 'platform');
     expect(asked).toEqual([]);
   });
+});
+
+it('counts a call nobody waited for', async () => {
+  await db.delete(perfSpans);
+  const answer = await caller().assistant.ask({ solutionId: SOLUTION, messages });
+  progress = [{ doing: 'Reading' }];
+  await answer.next();
+  await answer.return(undefined);
+  await expect.poll(async () => (await db.select().from(perfSpans).where(eq(perfSpans.kind, 'assistant'))).length).toBe(1);
 });
 
 describe('the scripts in the guide', () => {

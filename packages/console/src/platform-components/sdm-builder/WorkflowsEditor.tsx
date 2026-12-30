@@ -194,7 +194,7 @@ export function WorkflowsEditor() {
             <label className="admin-field"><span>Name</span>
               <input value={wf.name} onChange={(e) => editWf({ name: e.target.value })} placeholder="Assets" /></label>
             <label className="admin-field"><span>Description</span>
-              <input value={wf.description} onChange={(e) => editWf({ description: e.target.value })} /></label>
+              <textarea rows={6} value={wf.description} onChange={(e) => editWf({ description: e.target.value })} /></label>
 
             <p className="admin-hint">{usedBy(wf.id)}</p>
             <div className="sdm-fields">

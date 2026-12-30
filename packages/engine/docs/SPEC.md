@@ -64,7 +64,7 @@ src/bridge.ts      — SDM ↔ DSL translation (schema, hosts, coercion, four ro
 src/validateModel.ts — config-save-time validation of every FluxScript script
 src/workflowReading.ts, conditionReading.ts, hookReading.ts
                    — what a workflow says, without running it
-src/modelChanges.ts — what differs between two models, item by item
+src/modelChanges.ts — changes to a model as whole items
 src/formGets.ts    — a form's GETs: the literal `invoke` ids on each
                      datasource's path, and those a set of activities' forms
                      call (an app's list counts them)
@@ -1032,7 +1032,9 @@ tool, never the Runtime's.
 
 `modelChanges(before, after)` → the items that are new or different, whole, and the
 ids of those gone; null when nothing is. The assistant's chat uses it to tell Claude
-what was saved since it was given the design.
+what was saved since it was given the design. `itemChanges(model, changes)` sets proposed
+items against the model, as before and after, leaving out what is already so; and
+`withItemChanges(model, changes)` is the model with them made, for drawing.
 
 ## The platform's apps (APPS_AND_INSTANCES Part 2, 2026-10-18)
 

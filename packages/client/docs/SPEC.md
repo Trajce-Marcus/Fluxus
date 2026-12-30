@@ -341,14 +341,18 @@ defines it.
 
 `src/assistantChat.ts`. `FluxusClient.assistantReady()` says whether the server has it
 set up; `assistantChat()` starts an `AssistantChat`, whose
-`send(words, about, open, signal?)` → `{ text, review }`.
+`send(words, about, open, { signal?, onProgress?, check? })` → `{ text, review,
+proposal }`. `changeModel(changes, note)` checks (no note) or saves a proposal.
 
 - **It holds the chat and only adds to it.** The first message carries the whole
   design (`about`); later ones carry what was saved since (`modelChanges`).
 - **A failed or stopped send leaves no trace**, so the same words can be sent again.
 - **A review in the wrong shape** goes back to be corrected, twice at most.
-- **`assistant.*` calls are sent alone** (`splitLink` to an unbatched `httpLink`), so
-  nothing else waits minutes behind one.
+- **`check` looks at a proposal before it is shown**: what is wrong with it goes back to
+  be corrected; throwing gives up. `note(words)` is said with the next message, such as
+  that a proposal was approved.
+- **`assistant.*` calls are sent alone and streamed** (`splitLink` to an
+  `httpBatchStreamLink` of one), so nothing else waits minutes behind one.
 
 ## Browser performance logging (BUILT 2026-09-25, [docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md))
 

@@ -33,6 +33,7 @@ import {
   putOrgProfile,
   getSolutionModel,
   modelCollections,
+  changeModel,
   deleteModelEntity,
   putModelEntity,
   listModelVersions,
@@ -825,6 +826,27 @@ export const appRouter = t.router({
     deleteRole: t.procedure
       .input(z.object({ solutionId: solutionInput, id: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => entityDelete(ctx, input.solutionId, modelCollections.roles, input.id)),
+
+    // Several items at once, all or nothing: what the AI assistant proposes
+    // (AI_ASSISTANT §3). No `note`, and it is only checked.
+    change: t.procedure
+      .input(z.object({
+        solutionId: solutionInput,
+        changes: z.array(z.object({
+          collection: z.enum(['attributes', 'activities', 'workflows', 'recordTypes', 'functions', 'roles']),
+          before: z.record(z.unknown()).nullable(),
+          after: z.record(z.unknown()).nullable(),
+        })).min(1),
+        note: z.string().min(1).nullable(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          await requireSolAdmin(ctx, input.solutionId);
+          await changeModel(ctx.db, input.solutionId, input.changes, input.note, { author: ctx.user?.email ?? null, publishedBy: ctx.user?.id ?? DEMO_USER.id }, ctx.sink);
+        } catch (err) {
+          rethrow(err);
+        }
+      }),
 
     // Document templates (PDF_SERVICE §1). Not on `model.get` — the model is
     // loaded without them — so the Console's Document templates section reads

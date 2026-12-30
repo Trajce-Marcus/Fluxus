@@ -1,6 +1,6 @@
-// What differs between two copies of a solution's model, as whole items: the
-// AI assistant's chat is told what was saved since it was given the model
-// (docs/AI_ASSISTANT.md §7).
+// Changes to a solution's model as whole items (docs/AI_ASSISTANT.md §7): what
+// differs between two copies, for telling the AI assistant what was saved since
+// it was given the model, and what it proposes against the one there is.
 
 import type { ActivityRawDef, AttributeDef, FunctionDef, RecordTypeDef, RoleDef, SolutionModel, WorkflowRawDef } from './types';
 
@@ -45,4 +45,49 @@ export function modelChanges(before: SolutionModel, after: SolutionModel): Model
     if (removed.length > 0) gone[kind] = removed;
   }
   return Object.keys(put).length + Object.keys(gone).length === 0 ? null : { put: put as ModelChanges['put'], delete: gone };
+}
+
+/** One item as it is and as it would be; null where there is none. */
+export interface ItemChange {
+  collection: keyof ModelItems;
+  before: object | null;
+  after: object | null;
+}
+
+/** What `changes` would do to the model. Leaves out what is the same already,
+ *  and deleting what is not there. */
+export function itemChanges(model: SolutionModel, changes: ModelChanges): ItemChange[] {
+  const items = itemsOf(model);
+  return (Object.keys(items) as (keyof ModelItems)[]).flatMap((collection) => {
+    const now = new Map((items[collection] as object[]).map((item) => [idOf(item), item]));
+    return [
+      ...((changes.put[collection] ?? []) as object[]).map((after) => ({ collection, before: now.get(idOf(after)) ?? null, after })),
+      ...(changes.delete[collection] ?? []).flatMap((id) => (now.has(id) ? [{ collection, before: now.get(id)!, after: null }] : [])),
+    ].filter(({ before, after }) => sorted(before) !== sorted(after));
+  });
+}
+
+/** The database keeps an item's parts in its own order, so order says nothing. */
+const sorted = (item: unknown): string => JSON.stringify(item, (_key, value: unknown) => (value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
+
+/** The model with the changes made: a copy, the rest shared. */
+export function withItemChanges(model: SolutionModel, changes: ItemChange[]): SolutionModel {
+  const items = itemsOf(model) as Record<keyof ModelItems, object[]>;
+  for (const { collection, before, after } of changes) {
+    const id = idOf((after ?? before)!);
+    const at = items[collection].findIndex((item) => idOf(item) === id);
+    const list = [...items[collection]];
+    if (at < 0) { if (after) list.push(after); }
+    else list.splice(at, 1, ...(after ? [after] : []));
+    items[collection] = list;
+  }
+  const { roles, functions, ...rest } = items as unknown as ModelItems;
+  return {
+    ...model,
+    ...rest,
+    // Absent stays absent: no roles at all is what switches access rules off.
+    ...(functions.length > 0 || model.functions ? { functions } : {}),
+    ...(roles.length > 0 || model.access ? { access: { ...model.access, roles } } : {}),
+  };
 }

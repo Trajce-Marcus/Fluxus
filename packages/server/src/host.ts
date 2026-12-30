@@ -6,7 +6,8 @@
 // The transaction an activity run holds is the router's to open and close;
 // see DatabaseStore.
 
-import { and, asc, eq, inArray, not, sql } from 'drizzle-orm';
+import { isDeepStrictEqual } from 'node:util';
+import { and, asc, desc, eq, inArray, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   APPS_RECORD_TYPE,
@@ -1213,6 +1214,8 @@ async function editModel(
   solutionId: string,
   sink: UserMessageSink,
   writeRows: (tx: DbOrTx) => Promise<void>,
+  /** Runs last, on the model as it is now saved. */
+  after?: (tx: DbOrTx, next: SolutionModel) => Promise<void>,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [solution] = await tx
@@ -1225,7 +1228,88 @@ async function editModel(
     await writeRows(tx);
     const next = await getSolutionModel(tx, solutionId, { templates: true });
     await validateModelGraph(tx, solutionId, next, sink, new Set(before.map((r) => r.id)));
+    await after?.(tx, next);
   });
+}
+
+/** One item of the model as it was and as it should be; null where there is none. */
+export interface ModelItemChange {
+  collection: Exclude<keyof typeof modelCollections, 'templates'>;
+  before: unknown;
+  after: unknown;
+}
+
+/** The items were not as the change expects: someone saved them meanwhile. */
+export class ModelChangedMeanwhileError extends Error {
+  constructor(public items: string[]) {
+    super(`Changed by someone else meanwhile, so nothing was saved: ${items.join(', ')}`);
+  }
+}
+
+/** Ends a check's transaction, so that nothing it wrote is kept. */
+class CheckPassed extends Error {}
+
+const itemName = (item: unknown): string => {
+  const { name, label, id, key } = item as Record<string, unknown>;
+  return String(name || label || id || key);
+};
+
+/**
+ * Several items at once, all or nothing: the AI assistant's changes
+ * (AI_ASSISTANT §3). Refused if any is no longer as `before` says. With `note`
+ * it is saved, and published as a version with that note; what was saved but
+ * never published gets a version of its own first. Without, it is only checked:
+ * the same save, not kept. Undoing is the same call the other way round.
+ */
+export async function changeModel(
+  db: Db,
+  solutionId: string,
+  changes: ModelItemChange[],
+  note: string | null,
+  by: { author: string | null; publishedBy: string },
+  sink: UserMessageSink = consoleNotifySink,
+): Promise<void> {
+  const inOrder = COLLECTIONS_IN_FK_ORDER.flatMap((collection) => changes
+    .filter((change) => modelCollections[change.collection] === collection)
+    .map((change) => {
+      const [before, after] = [change.before, change.after].map((item) => (item == null ? null : { item, id: identityOf(collection, item) }));
+      if (!before && !after) throw new ModelValidationError([`${collection.name}: a change needs the item before, after or both`]);
+      if (before && after && before.id !== after.id) throw new ModelValidationError([`${collection.name}: '${before.id}' cannot become '${after.id}' in one change`]);
+      return { collection, id: (after ?? before)!.id, before: before?.item ?? null, after: after?.item ?? null };
+    }));
+  try {
+    await editModel(db, solutionId, sink, async (tx) => {
+      const lists = new Map<ModelCollection<unknown>, Map<string, unknown>>();
+      for (const collection of new Set(inOrder.map((c) => c.collection))) {
+        lists.set(collection, new Map((await collection.list(tx, solutionId)).map((item) => [identityOf(collection, item), item])));
+      }
+      const moved = inOrder.filter((c) => !isDeepStrictEqual(lists.get(c.collection)!.get(c.id) ?? null, c.before));
+      if (moved.length > 0) throw new ModelChangedMeanwhileError(moved.map((c) => itemName(c.before ?? c.after)));
+
+      if (note !== null) await publishIfUnpublished(tx, solutionId, by.publishedBy);
+      // Puts first, so that nothing being deleted is still pointed at.
+      for (const c of inOrder) if (c.after) await c.collection.put(tx, solutionId, c.id, c.after, by.author);
+      for (const c of [...inOrder].reverse()) if (!c.after) await c.collection.remove(tx, solutionId, c.id);
+    }, async (tx, next) => {
+      if (note === null) throw new CheckPassed();
+      await appendModelVersion(tx, solutionId, next, note, by.publishedBy);
+    });
+  } catch (err) {
+    if (!(err instanceof CheckPassed)) throw err;
+  }
+}
+
+/** Keep what is saved now as a version, if the latest one is not the same. */
+async function publishIfUnpublished(tx: DbOrTx, solutionId: string, publishedBy: string): Promise<void> {
+  const now = await getSolutionModel(tx, solutionId, { templates: true });
+  const [latest] = await tx
+    .select({ model: sdmModelVersions.model })
+    .from(sdmModelVersions)
+    .where(eq(sdmModelVersions.solutionId, solutionId))
+    .orderBy(desc(sdmModelVersions.version))
+    .limit(1);
+  if (isEmptyModel(now) || isDeepStrictEqual(latest?.model, now)) return;
+  await appendModelVersion(tx, solutionId, now, 'Changes saved but not published before the assistant’s change', publishedBy);
 }
 
 /** Add or replace one entity of a collection, by the identity its def carries. */
@@ -1269,7 +1353,7 @@ export class ModelDraftNotFoundError extends Error {
 }
 
 /** Append `config` as the next immutable version of a solution's model. */
-async function appendModelVersion(db: Db, solutionId: string, config: SolutionModel, readme: string, publishedBy: string): Promise<{ version: number }> {
+async function appendModelVersion(db: DbOrTx, solutionId: string, config: SolutionModel, readme: string, publishedBy: string): Promise<{ version: number }> {
   const [row] = await db
     .select({ maxV: sql<number | null>`MAX(${sdmModelVersions.version})` })
     .from(sdmModelVersions)
@@ -1278,6 +1362,14 @@ async function appendModelVersion(db: Db, solutionId: string, config: SolutionMo
   await db.insert(sdmModelVersions).values({ solutionId, version, model: config, readme, publishedBy });
   return { version };
 }
+
+const isEmptyModel = (config: SolutionModel): boolean => config.attributes.length === 0
+  && config.activities.length === 0
+  && config.recordTypes.length === 0
+  && config.workflows.length === 0
+  && (config.functions?.length ?? 0) === 0
+  && (config.access?.roles?.length ?? 0) === 0
+  && (config.templates?.length ?? 0) === 0;
 
 /**
  * Snapshot the solution's current draft config into a new immutable version.
@@ -1291,14 +1383,7 @@ async function appendModelVersion(db: Db, solutionId: string, config: SolutionMo
 export async function publishModel(db: Db, solutionId: string, readme: string, publishedBy: string): Promise<{ version: number }> {
   // A version is the whole model, templates included (PDF_SERVICE §1.1).
   const config = await getSolutionModel(db, solutionId, { templates: true });
-  const empty = config.attributes.length === 0
-    && config.activities.length === 0
-    && config.recordTypes.length === 0
-    && config.workflows.length === 0
-    && (config.functions?.length ?? 0) === 0
-    && (config.access?.roles?.length ?? 0) === 0
-    && (config.templates?.length ?? 0) === 0;
-  if (empty) throw new ModelDraftNotFoundError(solutionId);
+  if (isEmptyModel(config)) throw new ModelDraftNotFoundError(solutionId);
   return appendModelVersion(db, solutionId, config, readme, publishedBy);
 }
 

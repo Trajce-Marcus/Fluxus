@@ -6,7 +6,8 @@
 import { useMemo, useState } from 'react';
 import type { SolutionModel, WorkflowRawDef, WorkflowReading } from '@fluxus/engine';
 import { administeredOperations, sdmClient } from '../../sdm-runtime/engine';
-import { assistant, useAssistant } from '../assistant/store';
+import { assistant, useAssistant, usePreview } from '../assistant/store';
+import type { Preview } from '../assistant/store';
 import { InnerPanel, PanelItem } from '../shell/InnerPanel';
 import { ActivityGrid } from './ActivityGrid';
 import { Buttons } from './Buttons';
@@ -30,11 +31,12 @@ function AssistantButton() {
 
 export function WorkflowViewer() {
   const state = useViewer();
-  const model = sdmClient.model;
+  const preview = usePreview();
+  const model = preview?.model ?? sdmClient.model;
   const [filter, setFilter] = useState('');
   const groups = useMemo(() => groupWorkflows(model), [model]);
   const operationId = administeredOperations.some((o) => o.id === state.operationId) ? state.operationId : null;
-  const { reading, appsKnown, loading, error } = useReading(operationId);
+  const { reading, appsKnown, loading, error } = useReading(operationId, model);
 
   const entries = groups.flatMap((g) => g.entries);
   // What a save removed is dropped: the first workflow, and no activity.
@@ -58,14 +60,15 @@ export function WorkflowViewer() {
         {shownGroups.length === 0 && <div className="panel-empty">{entries.length === 0 ? 'No workflows yet.' : 'Nothing matches.'}</div>}
       </InnerPanel>
       {open && (
-        <Open key={open.workflow.id} name={open.name} workflow={open.workflow} model={model} reading={reading}
+        <Open key={open.workflow.id} preview={preview} name={open.name} workflow={open.workflow} model={model} reading={reading}
           operationId={operationId} appsKnown={appsKnown} loading={loading} error={error} names={new Map(entries.map((e) => [e.workflow.id, e.name]))} />
       )}
     </div>
   );
 }
 
-function Open({ name, workflow, model, reading, operationId, appsKnown, loading, error, names }: {
+function Open({ preview, name, workflow, model, reading, operationId, appsKnown, loading, error, names }: {
+  preview: Preview | null;
   name: string;
   workflow: WorkflowRawDef;
   model: SolutionModel;
@@ -107,6 +110,12 @@ function Open({ name, workflow, model, reading, operationId, appsKnown, loading,
   return (
     <>
       <div className="wv-main">
+        {preview && (
+          <div className="wv-preview">
+            <span>This is a proposed change. It is not saved.</span>
+            <button className="panel-btn" onClick={() => assistant.preview(preview.entryId)}>Stop showing</button>
+          </div>
+        )}
         <div className="wv-top">
           <AssistantButton />
           <h2 className="wv-title">{name}</h2>
@@ -126,7 +135,7 @@ function Open({ name, workflow, model, reading, operationId, appsKnown, loading,
           </label>
           <Buttons groups={groups} roles={roles} hasCreates={reading.hasCreates(workflow.id)} selection={selection} />
         </div>
-        <ActivityGrid workflowId={workflow.id} activities={activities} listed={listed} reading={reading} selectedId={selected?.id ?? null} readsOpen={state.readsOpen} />
+        <ActivityGrid workflowId={workflow.id} activities={activities} listed={listed} reading={reading} changed={preview?.changed ?? null} selectedId={selected?.id ?? null} readsOpen={state.readsOpen} />
         <Follows workflowId={workflow.id} activity={selected} shownId={state.shownActivityId} reading={reading} activityById={activityById} homeOf={homeOf} names={names} />
       </div>
       <Details workflow={workflow} workflowName={name} activity={shown} selected={shown === selected} model={model} reading={reading}

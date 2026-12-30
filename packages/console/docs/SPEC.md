@@ -128,10 +128,10 @@ Workflow viewer** after Workflows, so solution admins only. Read-only. Full spec
 - **`Script.tsx`** colours scripts with the word lists in
   `fluxscriptLanguage.ts`, not Monaco.
 
-## The assistant (part 1 BUILT 2026-12-31)
+## The assistant (BUILT 2026-12-31)
 
 `platform-components/assistant/`: a chat beside the Workflow viewer, opened by the
-**Assistant** button by the title. It reviews and answers; it changes nothing. Spec:
+**Assistant** button by the title. It reviews, answers and proposes changes. Spec:
 [AI_ASSISTANT](../../../docs/AI_ASSISTANT.md).
 
 - **It is mounted in `Shell.tsx` outside the part keyed by `scopeVersion`**, so a
@@ -141,8 +141,15 @@ Workflow viewer** after Workflows, so solution admins only. Read-only. Full spec
   lists, the chosen operation's apps, and what is open in the viewer.
 - **While it shows, the left menu and the workflows list fold away.** **Menu** and
   **Workflows**, beside the button, bring them back.
-- **An issue's activities are links** that select them in the viewer. **Discuss**
-  starts a message about the issue.
+- **An issue's activities are links** that select them in the viewer.
+- **`checkProposal.ts` checks a proposal before it is shown**: the server's save check
+  (corrected up to three times), then the viewer's checks and the page check over every
+  draft page, both on the model as it would be. Problems it adds go back once; any left
+  are shown with it.
+- **`Proposal.tsx`** shows it, item by item, before and after, with descriptions
+  editable. **Approve** saves and rebuilds the screens; **Undo** saves the reverse.
+- **Show in the viewer** puts a changed copy of the model in the store (`usePreview`),
+  which the viewer draws instead of the saved one. It lapses when the model is saved.
 
 ## DSL Editor (BUILT 2026-09-21)
 

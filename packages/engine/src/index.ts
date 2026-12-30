@@ -79,8 +79,8 @@ export {
 } from './activityPool';
 export { formGetIds } from './formGets';
 export { createWorkflowReading } from './workflowReading';
-export { modelChanges } from './modelChanges';
-export type { ModelChanges, ModelItems } from './modelChanges';
+export { itemChanges, modelChanges, withItemChanges } from './modelChanges';
+export type { ItemChange, ModelChanges, ModelItems } from './modelChanges';
 export type {
   Check, CheckKind, Follower, Followers, PageList, ReadingApp, ReadingSelection,
   TypeStatuses, WayOffered, WorkflowReading, WorkflowReadingInput, WorkflowSummary,

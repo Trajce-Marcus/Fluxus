@@ -6,17 +6,19 @@ import { readHook } from '@fluxus/engine';
 import { viewer, type DetailSection } from './store';
 import { does } from './words';
 
-export function ActivityGrid({ workflowId, activities, listed, reading, selectedId, readsOpen }: {
+export function ActivityGrid({ workflowId, activities, listed, reading, changed, selectedId, readsOpen }: {
   workflowId: string;
   activities: ActivityRawDef[];
   listed: Set<string>;
   reading: WorkflowReading;
+  /** The activities a proposal being shown changes. */
+  changed: Set<string> | null;
   selectedId: string | null;
   readsOpen: boolean;
 }) {
   const steps = activities.filter((a) => a.record_map !== 'GET' && listed.has(a.id));
   const reads = activities.filter((a) => a.record_map === 'GET' && listed.has(a.id));
-  const row = (a: ActivityRawDef) => <Row key={a.id} workflowId={workflowId} activity={a} reading={reading} selected={a.id === selectedId} />;
+  const row = (a: ActivityRawDef) => <Row key={a.id} workflowId={workflowId} activity={a} reading={reading} changed={changed?.has(a.id) ?? false} selected={a.id === selectedId} />;
   return (
     <div className="wv-grid">
       <table>
@@ -42,7 +44,7 @@ export function ActivityGrid({ workflowId, activities, listed, reading, selected
   );
 }
 
-function Row({ workflowId, activity, reading, selected }: { workflowId: string; activity: ActivityRawDef; reading: WorkflowReading; selected: boolean }) {
+function Row({ workflowId, activity, reading, changed, selected }: { workflowId: string; activity: ActivityRawDef; reading: WorkflowReading; changed: boolean; selected: boolean }) {
   const isRead = activity.record_map === 'GET';
   const refuses = reading.canRefuse(activity.id);
   /** Select it and open one part of its details. */
@@ -62,6 +64,7 @@ function Row({ workflowId, activity, reading, selected }: { workflowId: string; 
     <tr className={selected ? 'selected' : undefined} onClick={() => viewer.select(selected ? null : activity.id)}>
       <td>
         <button type="button" className="wv-name" aria-pressed={selected}>{activity.name || activity.id}</button>
+        {changed && <span className="wv-changed">changed</span>}
         <div className="wv-sub">{does(activity)}</div>
       </td>
       <td className="wv-hooks">{hook('before', activity.before_hook, refuses.before)}{hook('after', activity.after_hook, refuses.after)}</td>

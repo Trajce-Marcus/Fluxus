@@ -406,8 +406,10 @@ rather than a new one per screen (the user, 2026-12-29). This screen is first,
 then the page builder. The person makes no edits; it proposes and they approve.
 It works from the model itself, not from this screen: the viewer is for a person
 to review by (the user, 2026-12-30), though the assistant may use the answers in
-§4 where that is handy. Its spec is [AI_ASSISTANT](AI_ASSISTANT.md); reviewing and
-chat are built (2026-12-31), opened by the **Assistant** button beside the title.
+§4 where that is handy. Its spec is [AI_ASSISTANT](AI_ASSISTANT.md); it is
+built (2026-12-31), opened by the **Assistant** button beside the title. A change it
+proposes can be drawn here before it is saved, with a line across the top saying so
+and the changed activities marked.
 
 It comes before the test operation (the user, 2026-12-30, reversing the order agreed
 earlier that day). Trying a change before proposing it is added once that exists.

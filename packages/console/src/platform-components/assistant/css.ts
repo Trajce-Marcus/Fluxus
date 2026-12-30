@@ -24,7 +24,25 @@ export const css = `
   .as-where { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 6px; color: var(--color-text-muted); }
   .as-link { background: none; border: none; padding: 0; color: #4daafc; cursor: pointer; font-size: inherit; }
   .as-link:hover { text-decoration: underline; }
-  .as-working { display: flex; align-items: center; justify-content: space-between; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .as-working { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--color-border); color: var(--color-text-muted); }
+  .as-time { font-variant-numeric: tabular-nums; margin-left: 4px; }
+
+  .as-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .as-approve { background: var(--color-accent); border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 0.75rem; padding: 4px 12px; }
+  .as-list ul { margin: 0 0 8px; padding-left: 18px; }
+  .as-item { margin-bottom: 6px; border: 1px solid var(--color-border); border-radius: 6px; padding: 6px 10px; background: rgba(255,255,255,0.04); }
+  .as-item summary { cursor: pointer; }
+  .as-tag { font-size: 0.68rem; border: 1px solid var(--color-border); border-radius: 3px; padding: 0 5px; margin-right: 4px; }
+  .as-tag.gone { color: #e06c6c; border-color: #e06c6c; }
+  .as-kind, .as-side, .as-was, .as-ended { color: var(--color-text-muted); }
+  .as-kind, .as-side { font-size: 0.72rem; }
+  .as-part { margin-top: 8px; }
+  .as-part-name { font-weight: 600; font-size: 0.75rem; }
+  .as-part .wv-script { max-height: 260px; overflow: auto; }
+  .as-was { text-decoration: line-through; }
+  .as-item textarea { width: 100%; resize: vertical; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 4px; padding: 6px 8px; font-size: 0.78rem; line-height: 1.45; }
+  .as-problems { margin-top: 8px; color: #c9922f; }
+  .as-error { color: #e06c6c; }
 
   .as-foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--color-border); }
   .as-foot textarea { resize: vertical; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 4px; padding: 6px 8px; font-size: 0.8rem; line-height: 1.45; }

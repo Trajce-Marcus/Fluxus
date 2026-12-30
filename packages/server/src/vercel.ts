@@ -30,6 +30,7 @@ import { waitUntil } from '@vercel/functions';
 import { createDb } from './db/client';
 import { createApp } from './app';
 import { createBlobStore } from './services/blob';
+import { respond } from './respond';
 
 let appReady: Promise<Hono> | undefined;
 
@@ -85,10 +86,9 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
       passThroughOnException: () => undefined,
       props: {},
     });
-    res.statusCode = response.status;
-    response.headers.forEach((value, key) => res.setHeader(key, value));
-    res.end(Buffer.from(await response.arrayBuffer()));
+    await respond(res, response);
   } catch (err) {
+    if (res.headersSent) { res.destroy(); return; } // part of it has gone: only the connection can say so
     res.statusCode = 500;
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ error: 'server request failed', detail: String(err) }));

@@ -343,6 +343,8 @@ The Console's assistant ([AI_ASSISTANT](AI_ASSISTANT.md)) calls Claude from the 
   (`ASSISTANT_DAILY_LIMIT_USD`), which needs performance logging switched on.
 - **A call may take up to 280 seconds** (`ASSISTANT_TIME_LIMIT_MS`), under Vercel's
   300.
+- **Its replies are streamed** (`src/respond.ts`). Not yet tried on Vercel: if the
+  answer there comes all at once, look there first.
 - Anthropic may keep what it is sent for up to 30 days.
 
 ## DocRaptor (PDF reports)

@@ -2134,22 +2134,36 @@ gate (the user's ruling, 2026-09-22, the same one that set this endpoint's
 access): operation users have no Console access. The wider-door caveat already
 recorded for this endpoint applies to model content too.
 
-## The AI assistant (part 1 BUILT 2026-12-31, [docs/AI_ASSISTANT.md](../../../docs/AI_ASSISTANT.md))
+## The AI assistant (BUILT 2026-12-31, [docs/AI_ASSISTANT.md](../../../docs/AI_ASSISTANT.md))
 
-Reviewing and chat; it changes nothing. Solution admins only, checked on every call.
+It reviews, answers and proposes; it saves nothing itself. Solution admins only,
+checked on every call.
 
 - **`assistant.ready({ solutionId })`** → `{ ready }`: whether
   `FLUXUS_ANTHROPIC_API_KEY` is set.
-- **`assistant.ask({ solutionId, version?, messages })`** → `AssistantAnswer`. The
+- **`assistant.ask({ solutionId, version?, messages })`** → a stream of
+  `AssistantEvent`: `doing` (a title of what it is thinking about), `so_far` (what is
+  written, at most twice a second) and last `answer`, an `AssistantAnswer`. The
   Console holds the chat and sends it whole; the server adds the key, the
   instructions and the tools. **Nothing is stored**, and `content` must come back
   unchanged next time, since Claude refuses a chat whose earlier part was altered.
 - **`version`** (`INSTRUCTIONS_VERSION`) comes from the instructions and tools
   themselves. A chat begun under other ones is refused (CONFLICT): start a new one.
-- **A review comes through a tool**, `give_review`, checked here (`readReview`). One in
-  the wrong shape comes back `again: true`, with the `toolResults` that say why.
+- **A review and a proposed change come through tools**, `give_review` and
+  `propose_change`, whose shape is checked here (`readReview`, `readProposal`: a
+  proposal can't delete a record type or a role). One in the wrong shape comes back `again: true`, with the `toolResults` that say why.
 - **An answer that was refused, cut off or timed out is an error with a plain
   message**, never shown as finished (`AssistantUnavailableError` → SERVICE_UNAVAILABLE).
+- **The call to Claude goes on to its end if nobody is listening**, so that it is
+  counted; its spans are written when it ends (`runApart`), not with the request's.
+- **On Vercel the reply goes through `respond.ts`**, which passes a streamed one on as
+  it comes.
+- **`model.change({ solutionId, changes: [{ collection, before, after }], note })`**
+  (`changeModel` in host.ts) saves several items, all or nothing, under the lock and
+  check of any model save. It is refused (CONFLICT, naming the items) if one is no
+  longer as `before` says. With a `note` it publishes a version, after one for whatever
+  was saved but unpublished; with `note: null` it only checks. Undo is the same call
+  the other way round.
 - **The model and effort are set once**, in `claude.ts`, with the 280-second limit.
 - **US$5 a day for everyone** (`spending.ts`, `requireSpendingLeft`): before each call
   the day's `assistant` spans are added up and priced, the day starting at midnight in

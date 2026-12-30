@@ -8,7 +8,7 @@ import { AssistantChat, type AssistantAbout } from '../src/assistantChat';
 const model = { attributes: [], recordTypes: [], workflows: [], activities: [{ id: 'act_lend_items', name: 'Lend' }] } as unknown as SolutionModel;
 const about: AssistantAbout = { model, pages: [], operation: null };
 const answer = (over: Partial<AssistantAnswer> = {}): AssistantAnswer => ({
-  version: 'v1', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Yes.' }], text: 'Yes.', review: null, toolResults: [], again: false, ...over,
+  version: 'v1', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Yes.' }], text: 'Yes.', review: null, proposal: null, toolResults: [], again: false, ...over,
 });
 const result = { type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' };
 
@@ -18,7 +18,7 @@ function chatWith(...answers: (AssistantAnswer | Error)[]) {
     asked.push(structuredClone(input) as (typeof asked)[number]);
     const next = answers.shift()!;
     if (next instanceof Error) throw next;
-    return next;
+    return (async function* () { yield { type: 'doing' as const, doing: 'Reading' }; yield { type: 'answer' as const, answer: next }; })();
   });
   const words = (i: number) => asked[i].messages.at(-1)!.content.map((b) => b.text ?? b.type);
   return { chat, asked, words };
@@ -27,7 +27,7 @@ function chatWith(...answers: (AssistantAnswer | Error)[]) {
 describe('a chat', () => {
   it('gives the design once, and sends back every turn unchanged', async () => {
     const { chat, asked, words } = chatWith(answer(), answer());
-    expect(await chat.send('Can they renew?', about, 'the Loans workflow')).toEqual({ text: 'Yes.', review: null });
+    expect(await chat.send('Can they renew?', about, 'the Loans workflow')).toEqual({ text: 'Yes.', review: null, proposal: null });
     expect(words(0)).toEqual([expect.stringContaining('act_lend_items'), expect.stringContaining('"operation":null'), 'Open on their screen: the Loans workflow', 'Can they renew?']);
     await chat.send('Twice?', about, 'the Loans workflow');
     expect(asked[1].version).toBe('v1');
@@ -57,6 +57,30 @@ describe('a chat', () => {
     expect(once.asked[1].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     const never = chatWith(bad, bad, bad);
     await expect(never.chat.send('Review', about, 'x')).rejects.toThrow('unreadable');
+  });
+
+  it('passes on what comes before the answer', async () => {
+    const heard: unknown[] = [];
+    await chatWith(answer()).chat.send('Hello', about, 'x', { onProgress: (p) => heard.push(p) });
+    expect(heard).toEqual([{ type: 'doing', doing: 'Reading' }]);
+  });
+
+  it('has a proposal corrected until the check passes, and gives up when the check does', async () => {
+    const proposal = { call: 't1', understood: 'u' } as unknown as AssistantAnswer['proposal'];
+    const proposes = answer({ proposal, toolResults: [result] });
+    const { chat, asked } = chatWith(proposes, proposes, answer());
+    const problems = ['no such field', null];
+    expect((await chat.send('Fix it', about, 'x', { check: async () => problems.shift()! })).proposal).toEqual(proposal);
+    expect(asked[1].messages.at(-1)!.content).toEqual([{ ...result, is_error: true, content: 'no such field' }]);
+    chat.note('They approved it.');
+    await chat.send('Thanks', about, 'x');
+    expect(asked[2].messages.at(-1)!.content.slice(0, 2)).toEqual([result, { type: 'text', text: 'They approved it.' }]);
+    await expect(chatWith(proposes).chat.send('Fix it', about, 'x', { check: async () => { throw new Error('enough'); } })).rejects.toThrow('enough');
+  });
+
+  it('says so when the connection drops before the answer', async () => {
+    const chat = new AssistantChat(async () => (async function* () { yield { type: 'doing' as const, doing: 'Reading' }; })());
+    await expect(chat.send('Hello', about, 'x')).rejects.toThrow('connection was lost');
   });
 
   it('forgets a message that got no answer', async () => {

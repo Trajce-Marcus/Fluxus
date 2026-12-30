@@ -7,7 +7,7 @@
 // adapter identity never changes — hosts wire their engine and subscriptions
 // to it once and refresh flows through Store.subscribe.
 
-import { createTRPCClient, httpBatchLink, httpLink, splitLink, TRPCClientError, type TRPCLink } from '@trpc/client';
+import { createTRPCClient, httpBatchLink, httpBatchStreamLink, splitLink, TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { MemoryAdapter, PUBLIC_ROLE } from '@fluxus/engine';
 import type {
@@ -17,6 +17,7 @@ import type {
   AttributeDef,
   ClientSolutionModel,
   FunctionDef,
+  ItemChange,
   TemplateDef,
   QueryActivityResult,
   ActivityValues,
@@ -47,8 +48,8 @@ export { sha256Hex, readExif, dmsToDecimal, runUpload } from './upload';
 export type { MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 export type { PageOpenHandle } from './perf';
 export { AssistantChat } from './assistantChat';
-export type { AssistantAbout, AssistantTurn } from './assistantChat';
-export type { AssistantReview } from '@fluxus/server';
+export type { AssistantAbout, AssistantProgress, AssistantSendOptions, AssistantTurn } from './assistantChat';
+export type { AssistantProposal, AssistantReview } from '@fluxus/server';
 export { createHostAuth, PASSWORD_MAX, PASSWORD_MIN } from './auth';
 export type { AuthAnswer, AuthSession, HostAuth } from './auth';
 export { DEFAULT_URL } from './url';
@@ -106,7 +107,8 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, access
         // The assistant takes minutes to answer, so its calls go alone: in a
         // batch, everything asked for at the same moment would wait for it.
         condition: (op) => op.path.startsWith('assistant.'),
-        true: httpLink({ url, headers: authorization }),
+        // Streamed, to show the answer as it is written.
+        true: httpBatchStreamLink({ url, headers: authorization, maxItems: 1 }),
         false: httpBatchLink({
         url,
         // Bearer JWT on every call (RBAC_DESIGN §0.1) — resolved per request
@@ -929,6 +931,12 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   }
   async deleteRole(id: string): Promise<void> {
     await this.trpc.model.deleteRole.mutate({ solutionId: this.solutionId, id });
+  }
+
+  /** Several items of the model at once, all or nothing (AI_ASSISTANT §3).
+   *  Saved, and published as a version with the note; no note only checks. */
+  async changeModel(changes: ItemChange[], note: string | null): Promise<void> {
+    await this.trpc.model.change.mutate({ solutionId: this.solutionId, changes: changes as { collection: ItemChange['collection']; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[], note });
   }
 
   /** Whether the AI assistant is set up on the server (AI_ASSISTANT §5). */

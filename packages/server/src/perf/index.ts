@@ -26,5 +26,6 @@ export {
   type ResolvedSettings,
   type SwitchValue,
 } from './settings';
+export { flushRequest, runApart } from './flush';
 export { flushSpans, resetSweepClock } from './store';
 export { buildReport, type ReportInput, type ReportResult } from './report';
