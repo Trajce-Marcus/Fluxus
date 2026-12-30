@@ -1,11 +1,12 @@
 # A time zone per operation — spec
 
-**Status: DRAFT 2026-11-23, WAITING.** Not reviewed, not built. Direction
-agreed the same day (BLUEPRINT *Operation time zone*), for inspections Part
-2's report. **Parked by the user, 2026-12-13**: today's only visible effect is
-expiry taking effect mid-morning, so it waits until the server prints dates —
-it must be built before the first real report goes out. The PDF service's
-spec comes first. §6's four proposals are still unanswered.
+**Status: agreed with the user 2026-12-31, and reviewed by a separate agent the same day. Not built.** Drafted
+2026-11-23 (BLUEPRINT *Operation time zone*) for inspections Part 2's report,
+and parked by the user 2026-12-13 until something needed it. **Customer booking
+does** ([BOOKING](../solutions/inspections/docs/BOOKING.md)), so it is that
+work's first step: its scripts compare days, and until 11 each morning in
+Melbourne (10 in winter) the server is still on the day before. §1 was checked
+against the code again 2026-12-31.
 
 ## What this changes, in one paragraph
 
@@ -30,41 +31,50 @@ like the rest of the scope.
 
 ## 1. How dates work today
 
-Measured in code, 2026-11-23.
+Measured in code, 2026-11-23, and again 2026-12-31.
 
 **Stored values.** A `date` field holds `YYYY-MM-DD` — no time, no zone. A
 `datetime` field holds the moment with the offset of the browser that entered
-it (`2026-11-23T09:00:00+11:00`, `attributeWidgets.tsx:126-134`), so it is
+it (`2026-11-23T09:00:00+11:00`, `toOffsetIso` in `attributeWidgets.tsx`), so it is
 already an exact moment. `now()` is an exact moment.
 
-**Reading a date as a moment** happens in three places, and they disagree:
+**Reading a date as a moment** happens in these places, and they disagree:
 
 | Where | A `YYYY-MM-DD` becomes | File |
 | --- | --- | --- |
-| A query sent to the database (a filter in a GET, a picker's search) | midnight **UTC** — "dates and times are read in UTC" | `server/src/recordQuery.ts:253-259`; SERVER_DATA_LOADING ruling 18 |
+| A query sent to the database (a filter in a GET, a picker's search) | midnight **UTC** — "dates and times are read in UTC" | `server/src/recordQuery.ts:252-260`; SERVER_DATA_LOADING ruling 18 |
 | A query run in memory | midnight **UTC**, to match | `dsl/src/queryValues.ts:26-48` |
-| Everywhere else in a script — a field read, `date('…')` outside a query | midnight in **the computer's own zone** | `engine/src/bridge.ts:575`; `dsl/src/evaluator.ts:1195` |
+| Everywhere else in a script — an activity's value, `date('…')`, a stored date compared or moved (since 2026-12-31) | midnight in **the computer's own zone** | `engine/src/bridge.ts:618`; `dsl/src/evaluator.ts:1252`; `dsl/src/evaluator.ts:855-862` |
 
 The computer's own zone is Melbourne on the user's Mac and UTC on Vercel, so
 the same script can give a different answer in development than on the
-server.
+server. An activity's values are read this way in three places: when it runs
+(`engine/src/engine.ts:439, 644`), when they are checked
+(`engine/src/validateSubmission.ts:105, 190`), and in the form in the browser
+(`page-runtime/src/capture/AttributesForm.tsx:233, 314, 880, 1013`).
 
 **Date arithmetic** (`adddays`, `addmonths`, `addyears`) is UTC calendar
-arithmetic in a query (`recordQuery.ts:192-198`, `queryValues.ts:200-208`) and
-the computer's own zone elsewhere (`evaluator.ts:1121-1128`). It matters across
+arithmetic in a query (`recordQuery.ts:192-198`, `queryValues.ts:201-208`) and
+the computer's own zone elsewhere (`evaluator.ts:1166-1175`). It matters across
 a daylight-saving change.
 
-**Turning a moment back into a date** — a script saving a moment into a field,
-or the server sending one to the browser — writes `YYYY-MM-DD` when the moment
-is midnight in the computer's own zone, the full moment otherwise
-(`bridge.ts:115-123`, `router.ts:1586-1592`).
+**Turning a moment back into a date** — a script saving a moment into a field
+(`bridge.ts:116-126`), handing one to an activity it starts (`toFormValue`,
+`bridge.ts:666-683`), or the DSL Editor showing one (`wallClock`, `router.ts`) —
+writes `YYYY-MM-DD` when the moment is midnight in the computer's own zone, the
+full moment otherwise. **A GET that answers with a moment loses it**: it
+arrives as `{}` (`toComponentValue`, `bridge.ts:71-90`). A stored date or time
+is text, and arrives whole.
 
 **What a person sees on screen** — a page column, an activity's history, a
 `datetime` input — is in the browser's zone (`columnFormat.ts`,
-`ActivityCard.tsx:81`, `attributeWidgets.tsx:136-142`).
+`ActivityCard.tsx:81`, `toLocalInput` in `attributeWidgets.tsx`).
 
-**Nothing formats a date as words** on the server. A moment turned into text in
-a script comes out as `toISOString()` — UTC (`evaluator.ts:856`).
+**A date in words** is written by the engine's formatter (`format.ts`, since
+2026-12-16), which takes a zone. A PDF gives it UTC until this is built
+(`server/src/services/pdf.ts:58`), and a page column none, so the browser's own.
+A script cannot call it yet (BOOKING §8.2): a moment turned into text there
+comes out as `toISOString()` — UTC (`evaluator.ts:894`).
 
 ## 2. The design
 
@@ -75,7 +85,7 @@ The `operations` table gains a column holding an IANA zone name
 operation has one, so nothing has to guess.
 
 - **Existing operations**: the migration sets `Australia/Melbourne` on all
-  seven. All are Victorian (measured 2026-11-23: demo/sdm, inspections-dev,
+  seven. All are Victorian (measured 2026-11-23, the same seven 2026-12-31: demo/sdm, inspections-dev,
   lower-pelnt-primary, lower-plenty-primary, nicks-inspection-business,
   projects-dev, thomastown-primary). Migrations here are hand-written and
   apply on connect.
@@ -86,7 +96,9 @@ operation has one, so nothing has to guess.
 - **Changing it later is not in this spec.** Nothing about an operation can be
   changed after creation today — there is no rename either (measured
   2026-11-23) — so changing the zone would mean building operation settings
-  first. Until someone needs it, a wrong zone is corrected in the database by
+  first. The blueprint's *Operation settings* (agreed 2026-12-14) names the zone
+  as the first of them. Booking needs only a zone that is there and right, so
+  the screen for changing it stays with that work. Until someone needs it, a wrong zone is corrected in the database by
   hand. (Changing it would move every stored `YYYY-MM-DD` to midnight in the
   new zone; stored moments would not move.)
 - **A name is valid** when both the server's runtime and Postgres know it.
@@ -99,8 +111,10 @@ The host hands the zone to the evaluator with the other things it supplies
 (`EvalHost`, beside `now`). Every host that runs scripts for an operation
 passes the operation's zone: the server (hooks, GET activities, availability
 conditions, the DSL Editor), and the browser's client (attribute show
-conditions, page expressions). The client receives it on connect, alongside
-the operation's name (`operations.get`).
+conditions, the values typed into a form, page expressions). If the form is
+missed, it reads a date in the browser's zone while the server reads it in the
+operation's. The client receives the zone on connect, alongside the operation's
+name (`operations.get`).
 
 A host that passes none — a test, a script with no operation — gets **UTC**,
 which is what queries do today. No evaluation reads the computer's own zone
@@ -117,7 +131,8 @@ operation's zone, and calendar arithmetic is done in the operation's zone.**
 | A query run in memory | the same as the database, in UTC | the same as the database, in the zone |
 | A field read, `date('…')` | midnight in the computer's own zone | midnight in the zone |
 | `adddays` etc. outside a query | the computer's own zone | the zone |
-| A moment saved into a field, or sent to the browser | `YYYY-MM-DD` when midnight in the computer's zone | `YYYY-MM-DD` when midnight in the zone |
+| A moment saved into a field, handed to an activity, or shown in the DSL Editor | `YYYY-MM-DD` when midnight in the computer's zone | `YYYY-MM-DD` when midnight in the zone |
+| A moment in a GET's answer | lost: `{}` | the same as when it is saved |
 
 Ruling 18 in SERVER_DATA_LOADING changes from "read in UTC" to "read in the
 operation's zone" — recorded there as a reversal.
@@ -129,9 +144,16 @@ Melbourne on the expiry date. An inspector's finish date likewise.
 
 A service module the server builds for an activity run is given the
 operation's zone, so a service that prints a date — the PDF service, an
-email — prints it in the zone. **How a date is formatted as words** ("23
-November 2026, 9:00am") is not this spec's: the PDF service's spec decides it.
-This spec only makes sure the zone is there to use.
+email — prints it in the zone. The PDF service already takes one
+(`PdfServiceDeps.timeZone`), so it only has to be handed over. How a date is
+formatted as words is the formatter's, not this spec's.
+
+`services.time` needs it too, for booking's `format` and `at` (BOOKING §8.2).
+`buildTimeModule()` takes nothing today and is built in four places. Two run
+scripts for an operation and pass its zone: the server's host for a call
+(`server/src/host.ts`) and `workbench/src/WorkbenchContext.tsx`. Two only check
+a model, where UTC will do: when one is saved (`server/src/host.ts`) and when
+the Runtime opens (`runtime/src/host.ts`).
 
 ### 2.5 How the conversion is done
 
@@ -169,8 +191,13 @@ ZONE <zone>`, the zone passed as a parameter.
 - **dsl** — the zone on `EvalHost`; the one zone module; the evaluator's
   `date()`, date methods and in-memory query (`queryValues.ts`) use it;
   DSL_SPEC updated.
-- **engine** — `coerceValue` and `serializeFieldValue` (`bridge.ts`) take the
-  zone. SPEC updated.
+- **engine** — `coerceValue`, `serializeFieldValue`, `toFormValue` and
+  `toComponentValue` (`bridge.ts`), `validateSubmission` and `buildTimeModule`
+  take the zone. SPEC updated.
+- **page-runtime** — the form passes it (`AttributesForm.tsx`), and so do the
+  hosts a page builds for its expressions, forms and callbacks
+  (`pageHost.ts:297, 326, 360`). SPEC updated.
+- **workbench** — passes it to `services.time`. SPEC updated.
 - **client** — holds the zone from connect and passes it to the browser
   evaluator.
 - **console** — the zone in the create-operation dialog.
@@ -181,14 +208,14 @@ ZONE <zone>`, the zone passed as a parameter.
 
 - **A record's own zone**, for an operation across zones (BLUEPRINT, later).
 - **Changing an operation's zone** after creation (§2.1).
-- **Formatting dates as words** — the PDF service's spec.
+- **Formatting dates as words** — the engine's formatter (§1).
 - **Screens in the operation's zone** — §3; raised only if someone asks.
 - **A script reading the zone's name.** Nothing needs it; scripts are
   scope-blind.
 
-## 6. Proposals awaiting the user's OK
+## 6. Agreed by the user, 2026-12-31
 
-Names and schema are not introduced without an explicit OK:
+Claude proposed these:
 
 1. **The column name**: `time_zone` on `operations`.
 2. **The host field**: `timeZone` on `EvalHost`.

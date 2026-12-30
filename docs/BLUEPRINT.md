@@ -575,11 +575,11 @@ is hosted.
 ### Operation time zone
 
 **Each operation names its time zone** (agreed 2026-11-23, spec
-[OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md), draft) — a named zone such as
-`Australia/Melbourne`, so daylight saving is handled. Today the server has no
-zone: dates are stored and compared in UTC, which the browser hides. Anything
-made on the server shows it: a PDF prints a 9am inspection on 23 November as
-10pm on 22 November. *Considered and not chosen:* one zone for the platform.
+[OPERATION_TIME_ZONE](OPERATION_TIME_ZONE.md), agreed 2026-12-31, to be built
+first for customer booking) — a named zone such as `Australia/Melbourne`, so
+daylight saving is handled. Today the server has no zone: dates are stored and
+compared in UTC, which the browser hides. Anything made on the server shows it:
+a PDF prints a 9am inspection on 23 November as 10pm on 22 November. *Considered and not chosen:* one zone for the platform.
 *Later, if needed:* a record's own zone overriding the operation's.
 
 ### Operation settings
@@ -717,7 +717,10 @@ pages — owned by its designer and installed into a solution.
 This splits two trades: people who build solutions, and people who build
 modules for them. **Sequencing (ruled 2026-09-22): modules wait** until a
 solution can do everything it needs on its own; until then a solution needing
-bespoke UI gets a component built in the repo registry. **The component supply
+bespoke UI gets a component built in the repo registry. **Whether they are built at
+all is open** (the user, 2026-12-30): with an AI doing the copying, what solutions
+repeat may be small enough to live with. Customer booking is the test (below). **The
+component supply
 chain is unaddressed**: how someone else builds, distributes and versions a
 component — only the posture (no automatic updates, pinning) exists.
 
@@ -736,6 +739,28 @@ component — only the posture (no automatic updates, pinning) exists.
 Separate operations stay walled, and connect only the flows that must cross;
 org-wide reporting is meant to look across operations, which absorbs most of
 the demand for combining.
+
+## Customer booking — *Direction* (agreed 2026-12-31)
+
+Customers book their own appointments. **It is built in the solution that needs it,
+not in the platform**: first inspections,
+[BOOKING](../solutions/inspections/docs/BOOKING.md) (agreed and reviewed, not built).
+
+- **Times are ordinary records**, a few fixed slots on each of a person's usual
+  working days. A booking fills one. They are kept two weeks ahead by a check that
+  runs when someone uses the booking system, at most once a day.
+- **Everything that keeps it running is in the solution too**: inspectors change
+  their own working days and days off, and each one's types of job are ticked on
+  their form.
+- **The first booking sets a day's area**: later customers are offered that day only
+  when they are a short drive from every job already on it.
+- **The platform supplies only what any solution can use**: the operation's time
+  zone, dates written in words, driving times between addresses, keeping two
+  people from taking the same thing at the same moment, tick boxes on a form, a
+  page starting an activity as it opens, and who holds a role.
+- **A platform service for it is parked** ([SCHEDULING](SCHEDULING.md)), until a
+  second solution needs the same thing and what is really shared can be seen, or a
+  team is too big for a script to work out the times.
 
 ## Components over their own backend — *Direction* (agreed 2026-08-04)
 
@@ -1096,6 +1121,10 @@ it went, and why. The current rule is in the section named.
 - **Test runs before the assistant** (agreed 2026-12-30) → reversed the same day
   by the user: testing helps people first, and the assistant can read and propose
   without it, so it should not wait. *Building by AI assistance.*
+- **A platform scheduling service** (agreed 2026-12-30: given the crew, the jobs
+  and the settings, it would return the times to offer) → parked 2026-12-31 by
+  the user, before any of it was built: a general design drawn from one solution,
+  which needs much less. *Customer booking.*
 - **The assistant as an agent on the server that saves and runs activities**
   (agreed 2026-09-13) → changed 2026-12-31, before any of it was built: the Console
   runs the conversation, since checking and drawing a change happen there, and it

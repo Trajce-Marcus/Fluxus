@@ -96,7 +96,7 @@ pages and apps in §5 and §6; the activities in §4.
 
 | Activity | Name | Kind | What |
 | --- | --- | --- | --- |
-| `act_submit_customer_enquiries` | Make an Enquiry | CREATE | service and address (required), details, photos. Name and email come from the customer record, so they are not asked |
+| `act_submit_customer_enquiries` | Make an Enquiry | CREATE | service and address (required), storeys, year built, bedrooms, living rooms (added 2026-12-30), details, photos. Name and email come from the customer record, so they are not asked |
 | `act_list_customer_enquiries` | List Customer Enquiries | GET | newest first: address, service, status, price |
 | `act_list_customer_jobs` | List Customer Jobs | GET | newest first: job number, address, status, appointment |
 | `act_get_customer_enquiry_page` | Get Customer Enquiry Page | GET | service, address, details, photos, status, price |

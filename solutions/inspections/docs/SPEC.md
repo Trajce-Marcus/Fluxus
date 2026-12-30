@@ -472,6 +472,7 @@ name, email, start date and finish date.
 | `customer_email` | text | from the public form, the confirmed `access_email` |
 | `service` | text (pick list) | what they are asking for; one choice so far, "Pre-purchase inspection". Becomes the job's type. Blank on enquiries before 2026-12-29's change |
 | `address` | text | |
+| `storeys`, `year_built`, `bedrooms`, `living_rooms` | int | the house (2026-12-30), asked on all three enquiry forms, optional for now. To be used to estimate the job's hours. Nick is to supply the full list and which are mandatory |
 | `details` | text, multiline | |
 | `photos` | photo, multi | from the public form |
 | `notes` | text, multiline | the office's; never shown to the customer |
@@ -610,8 +611,8 @@ the way existing solutions do it.
 
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
-| `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, service, address (required); details, photos | no record — the public page | New |
-| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, service, address (required); details, notes | no record — the Enquiries page | New |
+| `act_submit_enquiries` | Submit Enquiry | CREATE | customer name, `access_email`, service, address (required); storeys, year built, bedrooms, living rooms, details, photos | no record — the public page | New |
+| `act_create_enquiries` | Create Enquiry | CREATE | customer name, customer email, service, address (required); storeys, year built, bedrooms, living rooms, details, notes | no record — the Enquiries page | New |
 | `act_quote_enquiries` | Quote | UPDATE | quoted amount (required), quote notes | New; an Admin | Quoted |
 | `act_requote_enquiries` | Requote | UPDATE | the same | Quoted; an Admin | Quoted |
 | `act_accept_enquiries` | Accept Quote | UPDATE | — | Quoted; an Admin, or the customer from their link | Accepted |
