@@ -6,36 +6,26 @@
 import { useMemo, useState } from 'react';
 import type { SolutionModel, WorkflowRawDef, WorkflowReading } from '@fluxus/engine';
 import { administeredOperations, sdmClient } from '../../sdm-runtime/engine';
+import { assistant, useAssistant } from '../assistant/store';
 import { InnerPanel, PanelItem } from '../shell/InnerPanel';
 import { ActivityGrid } from './ActivityGrid';
 import { Buttons } from './Buttons';
 import { Details } from './Details';
 import { Follows } from './Follows';
+import { groupWorkflows, type Entry } from './groups';
 import { pageLists, useReading } from './useReading';
 import { useViewer, viewer } from './store';
 
-interface Entry { workflow: WorkflowRawDef; name: string }
-interface Group { title: string; entries: Entry[] }
-
-export const pageName = (pageId: string): string => pageId.replace(/^pages\//, '');
-
-/** The workflows by what uses them. A record type's is never also a page's. */
-function groupWorkflows(model: SolutionModel): Group[] {
-  const lists = pageLists();
-  const types: Entry[] = [], pages: Entry[] = [], unused: Entry[] = [];
-  for (const workflow of model.workflows) {
-    const using = model.recordTypes.filter((t) => t.workflow_ref === workflow.id);
-    const pagesUsing = lists.filter((l) => l.workflowId === workflow.id);
-    if (using.length > 0) types.push({ workflow, name: using.map((t) => t.name || t.id).join(', ') });
-    else if (pagesUsing.length > 0) pages.push({ workflow, name: pagesUsing.map((l) => pageName(l.pageId)).join(', ') });
-    else unused.push({ workflow, name: workflow.name || workflow.id });
-  }
-  const sorted = (entries: Entry[]) => entries.sort((a, b) => a.name.localeCompare(b.name));
-  return [
-    { title: 'Record types', entries: sorted(types) },
-    { title: 'Pages', entries: sorted(pages) },
-    { title: 'Not used', entries: sorted(unused) },
-  ].filter((g) => g.entries.length > 0);
+/** Opens the assistant, and while it is open brings back what folded away. */
+function AssistantButton() {
+  const { showing, menuShown, listShown } = useAssistant();
+  return (
+    <div className="wv-assistant">
+      {showing && <button className={`wv-toggle${menuShown ? ' on' : ''}`} onClick={assistant.toggleMenu}>Menu</button>}
+      {showing && <button className={`wv-toggle${listShown ? ' on' : ''}`} onClick={assistant.toggleList}>Workflows</button>}
+      <button className={`wv-toggle${showing ? ' on' : ''}`} onClick={assistant.toggle}>Assistant</button>
+    </div>
+  );
 }
 
 export function WorkflowViewer() {
@@ -118,6 +108,7 @@ function Open({ name, workflow, model, reading, operationId, appsKnown, loading,
     <>
       <div className="wv-main">
         <div className="wv-top">
+          <AssistantButton />
           <h2 className="wv-title">{name}</h2>
           {workflow.description && <p className="wv-description">{workflow.description}</p>}
           <label className="wv-row">

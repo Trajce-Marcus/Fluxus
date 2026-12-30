@@ -1,7 +1,8 @@
 # The AI assistant — Spec
 
 **Written 2026-12-30, agreed by the user 2026-12-31, cold-reviewed the same day**
-and corrected. The date fix (§6) is done; the assistant itself is not built.
+and corrected. The date fix (§6) and part 1 (§8) are built. Part 1 has not yet been
+tried with a real key. Proposing changes (part 2) is not built.
 
 **This is a trial version, most likely thrown away** (the user, 2026-12-31). It is
 for finding out how close the assistant gets to being useful, so it is kept small:
@@ -30,11 +31,10 @@ Everything else is shared, so the page builder comes next by supplying its own
 four. This spec covers the Workflow viewer only.
 
 **What the trial settled** ([results](drafts/assistant-trial-results.md)): the
-[guide](drafts/assistant-guide.md), the [review](drafts/assistant-review.md)
-instructions and the [change](drafts/assistant-changes.md) instructions work.
-They move into the server package, with the guide's examples tested against the
-real save check. Part 1 adapts them: answers go through the two tools (§7) and name
-activities by id, and they cover plain questions and the three buttons (§2).
+guide, the review instructions and the [change](drafts/assistant-changes.md)
+instructions work. The guide and the review instructions are now in the server
+package (`src/assistant/`), and a test puts the guide's examples through the real
+save check. The change instructions join them in part 2.
 
 ## 2. The panel
 
@@ -174,8 +174,9 @@ chat does go to Anthropic, which may keep what it is sent for up to 30 days.
 ## 8. Order
 
 0. The date fix (§6): done 2026-12-31.
-1. **Reviewing and chat.** The API key is needed from here. Run the trial's
-   library through the real assistant: all nine planted faults found, neither
+1. **Reviewing and chat: built 2026-12-31**, with **Discuss** the only button on an
+   issue until part 2. Still to do, once there is an API key: run the trial's
+   library through the real assistant (`packages/server/scripts/try-assistant.ts`): all nine planted faults found, neither
    deliberate oddity reported. This also retests the two instructions reworded
    after the trial, and measures the cost and the time.
 2. **Proposing and approving**, with undo. The trial's three requests again, plus

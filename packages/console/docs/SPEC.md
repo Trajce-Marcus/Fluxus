@@ -120,13 +120,29 @@ Workflow viewer** after Workflows, so solution admins only. Read-only. Full spec
 - **Not inside `SdmView`**: nothing to publish, and no draft to guard on leaving.
 - **`store.ts` holds what is open** — workflow, activity, buttons, operation —
   since a model save remounts the screen. It starts afresh for another solution,
-  and anything a save removed is ignored when drawn. The assistant is to use the
-  same store.
+  and anything a save removed is ignored when drawn. The assistant uses the same
+  store.
 - **The operation picker is this screen's own**: it starts on the workbench's
   choice and never changes it. It needs only the operation's apps
   (`listApps`, active ones), not its records.
 - **`Script.tsx`** colours scripts with the word lists in
   `fluxscriptLanguage.ts`, not Monaco.
+
+## The assistant (part 1 BUILT 2026-12-31)
+
+`platform-components/assistant/`: a chat beside the Workflow viewer, opened by the
+**Assistant** button by the title. It reviews and answers; it changes nothing. Spec:
+[AI_ASSISTANT](../../../docs/AI_ASSISTANT.md).
+
+- **It is mounted in `Shell.tsx` outside the part keyed by `scopeVersion`**, so a
+  model save does not cut off an answer. Leaving the viewer hides it and keeps the
+  chat; opening another solution clears it.
+- **`store.ts` holds the chat** and gathers what is sent: the model, the pages'
+  lists, the chosen operation's apps, and what is open in the viewer.
+- **While it shows, the left menu and the workflows list fold away.** **Menu** and
+  **Workflows**, beside the button, bring them back.
+- **An issue's activities are links** that select them in the viewer. **Discuss**
+  starts a message about the issue.
 
 ## DSL Editor (BUILT 2026-09-21)
 

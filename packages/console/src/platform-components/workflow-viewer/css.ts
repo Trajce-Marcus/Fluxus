@@ -7,6 +7,7 @@ export const css = `
 
   .wv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
   .wv-top { flex-shrink: 0; max-height: 45%; overflow-y: auto; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
+  .wv-assistant { float: right; display: flex; gap: 5px; margin-left: 12px; }
   .wv-title { margin: 0; font-size: 1rem; font-weight: 600; }
   .wv-description { margin: 4px 0 0; font-size: 0.8rem; white-space: pre-wrap; }
   .wv-row { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }

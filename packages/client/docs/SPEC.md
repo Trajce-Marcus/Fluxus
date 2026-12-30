@@ -337,6 +337,19 @@ Two things about its posture:
 `ScriptQueryResult` is re-exported from `@fluxus/server`, where the procedure
 defines it.
 
+## The assistant's chat (2026-12-31, [docs/AI_ASSISTANT.md](../../../docs/AI_ASSISTANT.md))
+
+`src/assistantChat.ts`. `FluxusClient.assistantReady()` says whether the server has it
+set up; `assistantChat()` starts an `AssistantChat`, whose
+`send(words, about, open, signal?)` → `{ text, review }`.
+
+- **It holds the chat and only adds to it.** The first message carries the whole
+  design (`about`); later ones carry what was saved since (`modelChanges`).
+- **A failed or stopped send leaves no trace**, so the same words can be sent again.
+- **A review in the wrong shape** goes back to be corrected, twice at most.
+- **`assistant.*` calls are sent alone** (`splitLink` to an unbatched `httpLink`), so
+  nothing else waits minutes behind one.
+
 ## Browser performance logging (BUILT 2026-09-25, [docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md))
 
 `src/perf.ts`. One `BrowserPerf` per tRPC client (kept in a `WeakMap` beside it,

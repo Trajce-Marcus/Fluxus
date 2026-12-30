@@ -21,6 +21,7 @@ export async function flushSpans(db: Db, spans: SpanRow[]): Promise<void> {
       side: s.side,
       kind: s.kind,
       name: s.name,
+      orgId: s.orgId ?? null,
       operationId: s.operationId,
       userEmail: s.userEmail,
       startedAt: s.startedAt,

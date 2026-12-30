@@ -21,6 +21,9 @@ export interface SpanRow {
   side: Side;
   kind: string;
   name: string;
+  /** Only where the call says whose it is: the assistant's, so its tokens can
+   *  be counted for each organisation (AI_ASSISTANT §5). */
+  orgId?: string | null;
   operationId: string | null;
   userEmail: string | null;
   startedAt: Date;
@@ -34,6 +37,7 @@ export interface Ctx {
   traceId: string;
   /** The current span's own id — the parent id the next nested span gets. */
   spanId: string | null;
+  orgId?: string | null;
   operationId: string | null;
   userEmail: string | null;
   /** Shared by reference across every span in this request (§4's db_queries/
@@ -85,11 +89,12 @@ export function runRequest<T>(
  *  for — called once the handler knows (router.ts's `resolveUser`). A no-op
  *  outside a request context (headless callers with no trace wrapping, tests
  *  that build a caller directly). */
-export function setScope(operationId?: string | null, userEmail?: string | null): void {
+export function setScope(operationId?: string | null, userEmail?: string | null, orgId?: string): void {
   const ctx = als.getStore();
   if (!ctx) return;
   if (operationId !== undefined) ctx.operationId = operationId;
   if (userEmail !== undefined) ctx.userEmail = userEmail;
+  if (orgId !== undefined) ctx.orgId = orgId;
 }
 
 /** The live context, for trpc.ts to read `operationId`/`userEmail`/`collector`
@@ -167,6 +172,7 @@ export async function withSpan<T>(
       side: 'server',
       kind,
       name,
+      orgId: child.orgId,
       operationId: child.operationId,
       userEmail: child.userEmail,
       startedAt,

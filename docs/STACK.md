@@ -23,6 +23,7 @@ prod path).
 | `zod` | ^3.25 | server | Input validation (tRPC procedures) | 🟢 Bedrock — ubiquitous; v3 is the mature line |
 | `monaco-editor` | ^0.55 | console | The VS Code editor (FluxScript editing) | 🟢 Established — Microsoft-maintained; `0.x` scheme is decade-stable |
 | `@trpc/server` + `@trpc/client` | ^11.4 | server, client | The API surface | 🟡 Modern — popular, maintained; a real architectural commitment |
+| `@anthropic-ai/sdk` | ^1.25 | server | Calls Claude, for the AI assistant | 🟢 Anthropic's own SDK; behind the `AssistantModel` seam (`src/assistant/claude.ts`) |
 | `hono` | ^4.8 | server | HTTP shell (one app on Node + Lambda) | 🟡 Modern — widely adopted; fetch-native design enables the dual runtime |
 | `@hono/node-server` | ^1.14 | server | Hono's Node adapter | 🟡 Modern — tied to Hono |
 | `@monaco-editor/react` | ^4.7 | console | React wrapper for Monaco | 🟡 Community wrapper — popular but a smaller third-party project |
@@ -45,7 +46,7 @@ prod path).
 
 ## Posture summary
 
-- 9 of 10 shipping deps are green or modern-but-proven; nothing in prod is exotic.
+- 10 of 11 shipping deps are green or modern-but-proven; nothing in prod is exotic.
 - **One genuine watch-item — `drizzle-orm` (pre-1.0)** — mitigated by the storage
   seam (`Store` / `RecordsHost`) and deliberately shallow usage.
 - Two "good to know, low risk": **PGlite** (young but dev-only) and

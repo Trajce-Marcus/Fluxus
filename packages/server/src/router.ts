@@ -65,6 +65,7 @@ import {
   usersRouter,
 } from './routers/users';
 import { signInRouter } from './routers/signIn';
+import { assistantRouter } from './routers/assistant';
 import { newMagicLinkKey, publicAccessRouter, requireRuntimeUrl, sendMagicLinkEmail } from './routers/publicAccess';
 import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { publicListFindings } from './publicAccess';
@@ -1989,6 +1990,7 @@ export const appRouter = t.router({
   // intake, the switches, and the Platform app's dashboard queries.
   publicAccess: publicAccessRouter,
   signIn: signInRouter,
+  assistant: assistantRouter,
   perf: perfRouter,
 });
 

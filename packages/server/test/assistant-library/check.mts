@@ -1,10 +1,10 @@
-// The real save check: putModel on an in-memory PGlite database. usage: check.mts model.json [proposal.json]
+// The real save check: putModel on an in-memory PGlite database. usage, from packages/server: npx tsx test/assistant-library/check.mts <model.json> [proposal.json]
 import fs from 'node:fs';
 if (process.env.DATABASE_URL) throw new Error('refusing: DATABASE_URL is set');
-const R = '/Users/trajcetosevski/dev/fluxus/packages';
-const { createDb } = await import(`${R}/server/src/db/client.ts`);
-const { ensureOrg, ensureSolution, putModel } = await import(`${R}/server/src/host.ts`);
-const { createEngine, MemoryAdapter, createWorkflowReading } = await import(`${R}/engine/src/index.ts`);
+const R = new URL('../../..', import.meta.url).pathname;
+const { createDb } = await import(`${R}server/src/db/client.ts`);
+const { ensureOrg, ensureSolution, putModel } = await import(`${R}server/src/host.ts`);
+const { createEngine, MemoryAdapter, createWorkflowReading } = await import(`${R}engine/src/index.ts`);
 const raw = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const model = raw.model ?? raw;
 const name: any = { attributes: 'key' };

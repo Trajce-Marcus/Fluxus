@@ -363,7 +363,7 @@ takes judgement. That is the assistant's job (§7).
   (`createContextStore`), not in the component, because a model save remounts
   every solution screen (`Shell.tsx:30-33`). The store keeps the solution's id
   and starts afresh when that differs. Anything chosen that a save removed is
-  dropped. The assistant will read and set the same store.
+  dropped. The assistant reads and sets the same store.
 - **Scripts** are shown as coloured text, not in Monaco, using the word lists in
   `page-builder/fluxscriptLanguage.ts`.
 - **Width:** the details panel is 360px and the grid takes the rest, so it fits
@@ -406,7 +406,8 @@ rather than a new one per screen (the user, 2026-12-29). This screen is first,
 then the page builder. The person makes no edits; it proposes and they approve.
 It works from the model itself, not from this screen: the viewer is for a person
 to review by (the user, 2026-12-30), though the assistant may use the answers in
-§4 where that is handy. It needs its own spec.
+§4 where that is handy. Its spec is [AI_ASSISTANT](AI_ASSISTANT.md); reviewing and
+chat are built (2026-12-31), opened by the **Assistant** button beside the title.
 
 It comes before the test operation (the user, 2026-12-30, reversing the order agreed
 earlier that day). Trying a change before proposing it is added once that exists.

@@ -1,0 +1,135 @@
+// The AI assistant's server half (docs/AI_ASSISTANT.md), with a stand-in for
+// Claude: who may ask, what is refused, what is shown, what is counted — and
+// that the scripts in its guide are right.
+
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { validateExpression, validateFunction, validateScript } from '@fluxus/dsl';
+import { AssistantUnavailableError, type AssistantModel, type AssistantReply, type ChatMessage } from '../src/assistant/claude';
+import { guide } from '../src/assistant/guide';
+import { INSTRUCTIONS_VERSION } from '../src/assistant/instructions';
+import { createDb, type Db } from '../src/db/client';
+import { perfSpans } from '../src/db/schema';
+import { ensureOrg, ensureSolution } from '../src/host';
+import { appRouter, type AppContext } from '../src/router';
+
+const SOLUTION = 'city/library';
+let db: Db;
+let asked: ChatMessage[][] = [];
+let reply: Partial<AssistantReply> | Error;
+const usage = { input_tokens: 10, output_tokens: 20, cache_creation_input_tokens: 30, cache_read_input_tokens: 40 };
+const assistant: AssistantModel = {
+  async ask(messages) {
+    asked.push(messages);
+    if (reply instanceof Error) throw reply;
+    return { stop_reason: 'end_turn', usage, content: [], ...reply } as AssistantReply;
+  },
+};
+const caller = (over: Partial<AppContext> = {}) => appRouter.createCaller({ db, assistant, ...over });
+const messages = [{ role: 'user' as const, content: [{ type: 'text', text: 'Can they renew?' }] }];
+const ask = (over: Partial<AppContext> = {}, version?: string) => caller(over).assistant.ask({ solutionId: SOLUTION, messages, version });
+const review = {
+  how_it_works: 'Members borrow items.',
+  issues: [{ title: 'Nobody can renew', activity_ids: ['act_renew_loans'], status: null, what_happens: 'a', why: 'b', suggested_change: 'c' }],
+  questions: [],
+};
+const gives = (input: unknown) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'give_review', input }] }) as unknown as AssistantReply;
+
+beforeAll(async () => {
+  db = await createDb();
+  await ensureOrg(db, 'default', 'City');
+  await ensureSolution(db, SOLUTION, 'Library');
+});
+beforeEach(() => { asked = []; reply = { content: [{ type: 'text', text: 'Twice.' }] as AssistantReply['content'] }; });
+
+describe('asking', () => {
+  it('answers, with the turn to send back next time', async () => {
+    expect(await ask()).toEqual({
+      version: INSTRUCTIONS_VERSION, content: [{ type: 'text', text: 'Twice.' }], text: 'Twice.', review: null, toolResults: [], again: false,
+    });
+    expect(asked).toEqual([messages]);
+  });
+
+  it('is for solution admins', async () => {
+    const roles = { isSolAdmin: async (email: string) => email === 'ann@example.com' } as unknown as AppContext['roles'];
+    const as = (email: string) => ({ authConfigured: true, roles, user: { id: email, name: email, email, roles: [] } }) as unknown as Partial<AppContext>;
+    await expect(ask(as('bob@example.com'))).rejects.toThrow('admin of this solution');
+    await expect(caller(as('bob@example.com')).assistant.ready({ solutionId: SOLUTION })).rejects.toThrow('admin of this solution');
+    expect(asked).toEqual([]);
+    expect((await ask(as('ann@example.com'))).text).toBe('Twice.');
+  });
+
+  it('says when it is not set up', async () => {
+    expect(await caller({ assistant: null }).assistant.ready({ solutionId: SOLUTION })).toEqual({ ready: false });
+    expect(await caller().assistant.ready({ solutionId: SOLUTION })).toEqual({ ready: true });
+    await expect(ask({ assistant: null })).rejects.toThrow('not set up');
+  });
+
+  it('does not go on with a chat begun under other instructions', async () => {
+    expect((await ask({}, INSTRUCTIONS_VERSION)).text).toBe('Twice.');
+    await expect(ask({}, 'older')).rejects.toThrow('Start a new chat');
+  });
+});
+
+describe('the answer', () => {
+  it('gives a review, and what the next message answers it with', async () => {
+    reply = gives(review);
+    expect(await ask()).toMatchObject({ review, again: false, toolResults: [{ type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' }] });
+  });
+
+  it('asks again for a review in the wrong shape, saying what is wrong', async () => {
+    reply = gives({ ...review, issues: [{ title: 'x' }] });
+    const answer = await ask();
+    expect(answer).toMatchObject({ review: null, again: true, toolResults: [{ is_error: true, tool_use_id: 't1' }] });
+    expect(JSON.stringify(answer.toolResults)).toContain('issues.0.why');
+  });
+
+  it('never shows one that was refused or cut off', async () => {
+    reply = { ...gives(review), stop_reason: 'max_tokens' };
+    await expect(ask()).rejects.toThrow('cut off');
+    reply = { content: [{ type: 'text', text: 'Half' }] as AssistantReply['content'], stop_reason: 'refusal' };
+    await expect(ask()).rejects.toThrow('would not answer');
+    reply = { content: [] };
+    await expect(ask()).rejects.toThrow('no answer');
+  });
+
+  it('passes on why there is none', async () => {
+    reply = new AssistantUnavailableError('its credit has run out');
+    await expect(ask()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', message: 'its credit has run out' });
+  });
+});
+
+it('counts the tokens for the organisation', async () => {
+  await db.delete(perfSpans);
+  await ask();
+  const [span] = await db.select().from(perfSpans).where(eq(perfSpans.kind, 'assistant'));
+  expect(span).toMatchObject({ orgId: 'default', outcome: 'ok', counts: { input_tokens: 10, output_tokens: 20, cache_write_tokens: 30, cache_read_tokens: 40 } });
+});
+
+describe('the scripts in the guide', () => {
+  const schema = { types: {
+    employees: { fields: { email: { type: 'text' }, allowance: { type: 'int' }, days_taken: { type: 'int' } } },
+    requests: { fields: { status: { type: 'text' }, approved_by: { type: 'text' }, start_date: { type: 'date' }, employee: { type: 'fk_ref', fkTarget: 'employees' } } },
+    absences: { fields: { status: { type: 'text' }, day: { type: 'date' }, employee: { type: 'fk_ref', fkTarget: 'employees' }, request: { type: 'fk_ref', fkTarget: 'requests' } } },
+  } };
+  const on = { anchorType: 'requests' };
+  const blocks = [...guide.matchAll(/```\n([\s\S]*?)```/g)].map((m) => m[1].trim());
+  const errors = (found: { severity: string; message: string }[]) => found.filter((d) => d.severity === 'error').map((d) => d.message);
+
+  it('pass the save check', () => {
+    expect(blocks).toHaveLength(4);
+    const [query, before, fn, after] = blocks;
+    expect(errors(validateExpression(query, schema, on))).toEqual([]);
+    expect(errors(validateScript(before, schema, { ...on, mode: 'before' }))).toEqual([]);
+    expect(errors(validateFunction(fn, schema))).toEqual([]);
+    expect(errors(validateScript(after, schema, on))).toEqual([]);
+  });
+
+  it('and so do the ones in its sentences', () => {
+    const inline = [...guide.matchAll(/`(context\.record\.[^`\n]+)`/g)].map((m) => m[1]).filter((s) => !s.includes('…') && !s.includes(" = 'Approved'"));
+    expect(inline.length).toBeGreaterThan(4);
+    // Each is about a request or, where it follows what points at a record, an employee.
+    const right = (script: string) => ['requests', 'employees'].some((anchorType) => errors(validateExpression(script, schema, { anchorType })).length === 0);
+    expect(inline.filter((script) => !right(script))).toEqual([]);
+  });
+});

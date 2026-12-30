@@ -9,6 +9,9 @@ import { initRouter } from './router';
 import { css as pagesSectionCss } from '../page-builder/PagesSection';
 import { css as adminViewCss } from '../admin/AdminView';
 import { css as sdmViewCss } from '../sdm-builder/SdmView';
+import { AssistantPanel } from '../assistant/AssistantPanel';
+import { css as assistantCss } from '../assistant/css';
+import { useAssistant } from '../assistant/store';
 
 // Page bootstrapping moved to api.ts (backend stage 2): savePage validates
 // against the fetched SDM config, so it must run after initSdmRuntime — not
@@ -16,6 +19,8 @@ import { css as sdmViewCss } from '../sdm-builder/SdmView';
 
 function ShellComponent() {
   const { scopeVersion } = useShellState(['scopeVersion']);
+  const assistant = useAssistant();
+  const folded = assistant.showing ? `${assistant.menuShown ? '' : ' menu-folded'}${assistant.listShown ? '' : ' list-folded'}` : '';
 
   // Hash routing (M16): boot applies the landing hash, then hash and state
   // stay in step both ways. Idempotent across StrictMode double-mount is not
@@ -30,6 +35,7 @@ function ShellComponent() {
       {/* Keyed by scopeVersion: opening/switching a solution (or an SDM config
           save) remounts the nav + main so every view re-reads the fresh
           design snapshot (sdmClient/pageRuntime). */}
+      <div className={`shell-row${folded}`}>
       <div className="shell-body" key={scopeVersion}>
         <div className="shell-nav">
           <SideNav />
@@ -40,6 +46,9 @@ function ShellComponent() {
         <div className="shell-main">
           <ContentArea />
         </div>
+      </div>
+      {/* Outside the keyed part, so a save does not cut off an answer. */}
+      {assistant.showing && <AssistantPanel />}
       </div>
     </div>
   );
@@ -60,6 +69,7 @@ const css = `
   ${pagesSectionCss}
   ${adminViewCss}
   ${sdmViewCss}
+  ${assistantCss}
 
   *, *::before, *::after { box-sizing: border-box; }
 
@@ -91,8 +101,13 @@ const css = `
     flex-shrink: 0;
   }
 
+  .shell-row { flex: 1; display: flex; min-height: 0; }
+  /* The assistant needs the width (AI_ASSISTANT §2). */
+  .shell-row.menu-folded .shell-nav, .shell-row.list-folded .inner-panel { display: none; }
+
   .shell-body {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: row;
     overflow: hidden;

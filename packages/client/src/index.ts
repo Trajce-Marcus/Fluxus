@@ -7,7 +7,7 @@
 // adapter identity never changes — hosts wire their engine and subscriptions
 // to it once and refresh flows through Store.subscribe.
 
-import { createTRPCClient, httpBatchLink, TRPCClientError, type TRPCLink } from '@trpc/client';
+import { createTRPCClient, httpBatchLink, httpLink, splitLink, TRPCClientError, type TRPCLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { MemoryAdapter, PUBLIC_ROLE } from '@fluxus/engine';
 import type {
@@ -32,6 +32,7 @@ import type { AppRouter, MessageRow, OperationMessageRow, ScriptQueryResult } fr
 import { runUpload, type Descriptor, type PresignRequest, type Presigned, type UploadService } from './upload';
 import { DEFAULT_URL } from './url';
 import { BrowserPerf, perfLink, type PageOpenHandle } from './perf';
+import { AssistantChat } from './assistantChat';
 
 export type {
   Descriptor,
@@ -45,6 +46,9 @@ export type {
 export { sha256Hex, readExif, dmsToDecimal, runUpload } from './upload';
 export type { MessageRow, OperationMessageRow, ScriptQueryResult } from '@fluxus/server';
 export type { PageOpenHandle } from './perf';
+export { AssistantChat } from './assistantChat';
+export type { AssistantAbout, AssistantTurn } from './assistantChat';
+export type { AssistantReview } from '@fluxus/server';
 export { createHostAuth, PASSWORD_MAX, PASSWORD_MIN } from './auth';
 export type { AuthAnswer, AuthSession, HostAuth } from './auth';
 export { DEFAULT_URL } from './url';
@@ -90,11 +94,20 @@ function linkEndedLink(access: VisitorAccess): TRPCLink<AppRouter> {
 
 function createTrpc(url: string, getToken?: () => Promise<string | null>, access?: VisitorAccess) {
   const perf = new BrowserPerf();
+  const authorization = async (): Promise<Record<string, string>> => {
+    const token = await getToken?.();
+    return token ? { authorization: `Bearer ${token}` } : {};
+  };
   const client = createTRPCClient<AppRouter>({
     links: [
       perfLink(perf),
       ...(access ? [linkEndedLink(access)] : []),
-      httpBatchLink({
+      splitLink({
+        // The assistant takes minutes to answer, so its calls go alone: in a
+        // batch, everything asked for at the same moment would wait for it.
+        condition: (op) => op.path.startsWith('assistant.'),
+        true: httpLink({ url, headers: authorization }),
+        false: httpBatchLink({
         url,
         // Bearer JWT on every call (RBAC_DESIGN §0.1) — resolved per request
         // because session tokens are short-lived. No token → no header; the
@@ -105,15 +118,15 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, access
         // one — a batch comes from one page, and the server's spans for every
         // procedure in it hang under that call.
         headers: async ({ opList }) => {
-          const token = await getToken?.();
           // A visitor's session token (PUBLIC_ACCESS §7.1), once it has one.
           const trace = opList.map((o) => o.context?.fluxusTrace).find((t): t is string => typeof t === 'string');
           return {
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
+            ...(await authorization()),
             ...(access?.token ? { 'x-fluxus-access': access.token } : {}),
             ...(trace ? { 'x-fluxus-trace': trace } : {}),
           };
         },
+        }),
       }),
     ],
   });
@@ -916,6 +929,15 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
   }
   async deleteRole(id: string): Promise<void> {
     await this.trpc.model.deleteRole.mutate({ solutionId: this.solutionId, id });
+  }
+
+  /** Whether the AI assistant is set up on the server (AI_ASSISTANT §5). */
+  async assistantReady(): Promise<boolean> {
+    return (await this.trpc.assistant.ready.query({ solutionId: this.solutionId })).ready;
+  }
+  /** A new chat with it about this solution. Nothing keeps it but the caller. */
+  assistantChat(): AssistantChat {
+    return new AssistantChat((input, signal) => this.trpc.assistant.ask.mutate({ solutionId: this.solutionId, ...input }, { signal }));
   }
 
   /**

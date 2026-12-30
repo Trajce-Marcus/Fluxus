@@ -1,0 +1,71 @@
+// One chat with the AI assistant (docs/AI_ASSISTANT.md §7): only ever added to.
+
+import { describe, expect, it } from 'vitest';
+import type { SolutionModel } from '@fluxus/engine';
+import type { AssistantAnswer } from '@fluxus/server';
+import { AssistantChat, type AssistantAbout } from '../src/assistantChat';
+
+const model = { attributes: [], recordTypes: [], workflows: [], activities: [{ id: 'act_lend_items', name: 'Lend' }] } as unknown as SolutionModel;
+const about: AssistantAbout = { model, pages: [], operation: null };
+const answer = (over: Partial<AssistantAnswer> = {}): AssistantAnswer => ({
+  version: 'v1', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'Yes.' }], text: 'Yes.', review: null, toolResults: [], again: false, ...over,
+});
+const result = { type: 'tool_result', tool_use_id: 't1', content: 'Shown to the person.' };
+
+function chatWith(...answers: (AssistantAnswer | Error)[]) {
+  const asked: { version?: string; messages: { role: string; content: Record<string, unknown>[] }[] }[] = [];
+  const chat = new AssistantChat(async (input) => {
+    asked.push(structuredClone(input) as (typeof asked)[number]);
+    const next = answers.shift()!;
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  const words = (i: number) => asked[i].messages.at(-1)!.content.map((b) => b.text ?? b.type);
+  return { chat, asked, words };
+}
+
+describe('a chat', () => {
+  it('gives the design once, and sends back every turn unchanged', async () => {
+    const { chat, asked, words } = chatWith(answer(), answer());
+    expect(await chat.send('Can they renew?', about, 'the Loans workflow')).toEqual({ text: 'Yes.', review: null });
+    expect(words(0)).toEqual([expect.stringContaining('act_lend_items'), expect.stringContaining('"operation":null'), 'Open on their screen: the Loans workflow', 'Can they renew?']);
+    await chat.send('Twice?', about, 'the Loans workflow');
+    expect(asked[1].version).toBe('v1');
+    expect(asked[1].messages.slice(0, 2)).toEqual([asked[0].messages[0], { role: 'assistant', content: answer().content }]);
+    expect(words(1)).toEqual(['Open on their screen: the Loans workflow', 'Twice?']);
+  });
+
+  it('says what was saved since', async () => {
+    const { chat, words } = chatWith(answer(), answer());
+    await chat.send('Hello', about, 'x');
+    const saved = { ...model, activities: [{ ...model.activities[0], name: 'Lend item' }] };
+    await chat.send('And now?', { ...about, model: saved, operation: { name: 'City', apps: [] } }, 'x');
+    expect(words(1).slice(0, 2)).toEqual([expect.stringContaining('Lend item'), expect.stringContaining('City')]);
+  });
+
+  it('opens the next message with the answer to a review', async () => {
+    const { chat, asked } = chatWith(answer({ toolResults: [result] }), answer());
+    await chat.send('Review', about, 'x');
+    await chat.send('Why?', about, 'x');
+    expect(asked[1].messages.at(-1)!.content[0]).toEqual(result);
+  });
+
+  it('has a review in the wrong shape given again, and gives up in the end', async () => {
+    const bad = answer({ again: true, toolResults: [{ ...result, is_error: true }] });
+    const once = chatWith(bad, answer());
+    expect((await once.chat.send('Review', about, 'x')).text).toBe('Yes.');
+    expect(once.asked[1].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    const never = chatWith(bad, bad, bad);
+    await expect(never.chat.send('Review', about, 'x')).rejects.toThrow('unreadable');
+  });
+
+  it('forgets a message that got no answer', async () => {
+    const { chat, asked, words } = chatWith(answer(), new Error('busy'), answer());
+    await chat.send('One', about, 'x');
+    const saved = { ...model, activities: [] };
+    await expect(chat.send('Two', { ...about, model: saved }, 'x')).rejects.toThrow('busy');
+    await chat.send('Three', { ...about, model: saved }, 'x');
+    expect(asked[2].messages).toHaveLength(3);
+    expect(words(2)).toEqual([expect.stringContaining('"delete":{"activities":["act_lend_items"]}'), 'Open on their screen: x', 'Three']);
+  });
+});

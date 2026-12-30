@@ -175,8 +175,12 @@ src/router.ts          — the tRPC router: orgs.get/putProfile,
                          + the per-entity model writes (putAttribute…
                          deleteRole), apps.*, pages.*, page.activities,
                          records.*, activities.run, files.*, perf.*
-                         (routers/perf.ts);
+                         (routers/perf.ts), assistant.* (routers/assistant.ts);
                          DEFAULT_ORG/DEFAULT_SOLUTION/DEFAULT_OPERATION
+src/assistant/         — the AI assistant (below): claude.ts (the one call to
+                         Claude, behind the `AssistantModel` seam),
+                         instructions.ts (what it is told, and its tools),
+                         guide.ts (its guide to workflows and FluxScript)
 src/services/blob.ts   — the blob-store seam (R2): the ONLY module touching the
                          S3 client; presign helpers, exists/read/write, key
                          generation, cost constants. Unconfigured when
@@ -2129,6 +2133,27 @@ gate (the user's ruling, 2026-09-22, the same one that set this endpoint's
 access): operation users have no Console access. The wider-door caveat already
 recorded for this endpoint applies to model content too.
 
+## The AI assistant (part 1 BUILT 2026-12-31, [docs/AI_ASSISTANT.md](../../../docs/AI_ASSISTANT.md))
+
+Reviewing and chat; it changes nothing. Solution admins only, checked on every call.
+
+- **`assistant.ready({ solutionId })`** → `{ ready }`: whether
+  `FLUXUS_ANTHROPIC_API_KEY` is set.
+- **`assistant.ask({ solutionId, version?, messages })`** → `AssistantAnswer`. The
+  Console holds the chat and sends it whole; the server adds the key, the
+  instructions and the tools. **Nothing is stored**, and `content` must come back
+  unchanged next time, since Claude refuses a chat whose earlier part was altered.
+- **`version`** (`INSTRUCTIONS_VERSION`) comes from the instructions and tools
+  themselves. A chat begun under other ones is refused (CONFLICT): start a new one.
+- **A review comes through a tool**, `give_review`, checked here (`readReview`). One in
+  the wrong shape comes back `again: true`, with the `toolResults` that say why.
+- **An answer that was refused, cut off or timed out is an error with a plain
+  message**, never shown as finished (`AssistantUnavailableError` → SERVICE_UNAVAILABLE).
+- **The model and effort are set once**, in `claude.ts`, with the 280-second limit.
+- `AppContext.assistant` replaces Claude in tests. The guide's examples go through the
+  real save check in `test/assistant.test.ts`. `scripts/try-assistant.ts` runs the
+  real one on the made-up library in `test/assistant-library/`; it costs money.
+
 ## Performance logging (BUILT 2026-09-25, [docs/archive/PERFORMANCE_LOGGING.md](../../../docs/archive/PERFORMANCE_LOGGING.md))
 
 Timing about the platform, **entirely disconnected from working data**: never in
@@ -2136,7 +2161,8 @@ a record's history, never audit, never projected to reporting. Migration
 `0021_performance_logging` (a pure addition) adds two tables.
 
 - **`perf_spans`** — one row per span: `trace_id`, `span_id`, `parent_id`, `side`
-  (`server`|`browser`), `kind`, `name`, `org_id` (always null so far),
+  (`server`|`browser`), `kind`, `name`, `org_id` (filled only on
+  requests that call the assistant),
   `operation_id`, `user_email`, `started_at`, `duration_ms`, `outcome`
   (`ok`|`refused`|`error`), `message`, `counts` (jsonb). Indexed on `started_at`,
   `(kind, name, started_at)` and `trace_id`. Spans older than 30 days are deleted
@@ -2164,7 +2190,9 @@ result. Logging is never allowed to fail a request.
 (activity id; **the commit** of an activity run since 2026-09-25 — the writes
 themselves land inside `engine`; `created`/`changed`/`deleted` as the store
 counted them, `store.commit()` returns them). A GET and `scripts.query` have no
-`write_back`: they commit nothing. `db_connect` is pushed by the pool hook. `request`
+`write_back`: they commit nothing. `assistant` (name = the Claude
+model; its tokens as `input_tokens`, `output_tokens`, `cache_write_tokens`,
+`cache_read_tokens`) is one call to Claude. `db_connect` is pushed by the pool hook. `request`
 carries `db_queries`/`db_ms` when the request made any.
 
 **Scope is learned in `resolveUser`** (`setScope`), which every operation-scoped

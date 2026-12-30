@@ -14,6 +14,7 @@ import type { UserMessageSink } from './services/notify';
 import { sesSender, type EmailSender } from './services/email';
 import type { SmsSender } from './services/sms';
 import type { CaptchaVerifier } from './services/captcha';
+import type { AssistantModel } from './assistant/claude';
 import { emailAddress } from './users/types';
 import { safeFailure, ServerFailureError } from './db/errors';
 import {
@@ -62,6 +63,9 @@ export interface AppContext {
    *  from the environment when absent; tests pass their own, or null for none
    *  (sending a code is then refused). */
   captcha?: CaptchaVerifier | null;
+  /** The model behind the AI assistant (AI_ASSISTANT §7) — Claude from the
+   *  environment when absent; tests pass their own, or null for none. */
+  assistant?: AssistantModel | null;
   /** The Runtime's address, which a magic link (PUBLIC_ACCESS §9.1) and the
    *  code sign-in's address (CODE_SIGN_IN §6) start with —
    *  `FLUXUS_RUNTIME_URL` when absent; tests pass their own, or null for none

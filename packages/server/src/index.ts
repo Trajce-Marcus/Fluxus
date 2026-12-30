@@ -30,3 +30,5 @@ export { app, db };
 // Type-only surface for @fluxus/client (erased at compile time — importing
 // the type never boots this entry).
 export type { AppRouter, MessageRow, OperationMessageRow, ScriptQueryResult } from './router';
+export type { AssistantAnswer } from './routers/assistant';
+export type { AssistantReview } from './assistant/instructions';
