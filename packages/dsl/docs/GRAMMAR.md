@@ -118,6 +118,7 @@ The right side of `in` accepts a list value (`['a', 'b']`, a variable, a query r
 - **`=` is comparison in expression position** (assignment exists only in statement position, §5). `==`, `<>` are silent aliases; canonical form `=` / `!=`.
 - **Null-safe navigation:** a dotted path through null yields null: `context.record.contract_id.contact_email` is null when contract_id is. Arithmetic with null yields null.
 - **Comparisons are total — no SQL three-valued logic.** `x = null` is a genuine null check (true/false), `null = null` → true, ordering comparisons against null → false. `is null` / `is not null` accepted as readable aliases. This deliberately removes SQL's `= NULL` trap. ⚑ D5
+- **A stored date is a date.** Records hold dates as text, and a script reads one as the date it holds (2026-12-31): `context.record.due_date < now()` compares dates and `context.record.due_date.addDays(3)` moves one, in a function too, where nothing says what a parameter is. It goes by the text, so text that holds no date is still an error. Two stored date-times compare by the moment, whatever their offsets; `exact()` compares the text. Everywhere else, joined to text or copied to a field, it is the text as stored. `date(…)` round it is allowed and changes nothing. A date cannot be subtracted, multiplied or divided: an error at save where the field is known, and when run.
 - **FK auto-dereference:** dotting past an `fk_ref` field transparently fetches the target record (the SDM tells the engine which fields are FKs).
 - **`+` concatenates when either operand is a string**, formatting the other operand — no cast needed: `attributes.qty + ' attributes'` → `'5 attributes'`. Other type mismatches in arithmetic are validation errors when statically known, runtime errors otherwise — no JS-style silent coercion.
 - **`in`** accepts a list literal, parenthesised list, query result, or any list value. **`between`** is inclusive. **`like`** uses `%` (any run) and `_` (one char), case-insensitive like all string comparison. ⚑ D4
@@ -337,7 +338,7 @@ Small by design; grows only on demonstrated need.
 | Function | Meaning |
 |---|---|
 | `iif(cond, a, b)` | conditional expression |
-| `date(str)` | ISO string → date |
+| `date(str)` | ISO string → date; a date is returned as it is |
 | `now()` | current timestamp (host-injected, so hooks are testable) |
 | `exact(a, b)` | case-sensitive string equality |
 | `len(x)` | string length / list length |

@@ -829,10 +829,36 @@ class Evaluator {
   private looseEquals(a: unknown, b: unknown): boolean {
     if (a === null && b === null) return true;
     if (a === null || b === null) return false;
-    if (typeof a === 'string' && typeof b === 'string') return a.toLowerCase() === b.toLowerCase();
-    if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+    if (typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()) return true;
+    const dates = this.asDates(a, b);
+    if (dates) return dates[0].getTime() === dates[1].getTime();
     if (isRecord(a) && isRecord(b)) return a.type === b.type && a.id === b.id;
     return a === b;
+  }
+
+  /**
+   * The two sides as dates, when they are to be compared as dates (GRAMMAR
+   * §3.3): a stored date is text, so text holding a date meets a date as one,
+   * and two texts that both hold dates compare as dates once either has a time
+   * (their offsets may differ). Null when it is not a comparison of dates.
+   */
+  private asDates(a: unknown, b: unknown): [Date, Date] | null {
+    if (typeof a === 'string' && typeof b === 'string') {
+      if (a.length <= 10 && b.length <= 10) return null; // days sort as text
+    } else if (!(a instanceof Date) && !(b instanceof Date)) return null;
+    const x = this.toDate(a);
+    const y = x && this.toDate(b);
+    return x && y ? [x, y] : null;
+  }
+
+  /** A date, or text holding one, as a date; null for anything else. */
+  private toDate(value: unknown): Date | null {
+    if (value instanceof Date) return value;
+    if (typeof value !== 'string' || value[4] !== '-') return null;
+    const instant = parseInstant(value);
+    if (instant === null || this.inFilter > 0) return instant;
+    const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value); // as date() reads it
+    return Number.isNaN(parsed.getTime()) ? instant : parsed;
   }
 
   /** Ordering comparison; null involvement yields null (caller maps to false). */
@@ -841,15 +867,15 @@ class Evaluator {
     const b = unwrap(rawB);
     if (a === null || b === null) return null;
     if (typeof a === 'number' && typeof b === 'number') return a === b ? 0 : a < b ? -1 : 1;
+    const dates = this.asDates(a, b);
+    if (dates) {
+      const [ta, tb] = [dates[0].getTime(), dates[1].getTime()];
+      return ta === tb ? 0 : ta < tb ? -1 : 1;
+    }
     if (typeof a === 'string' && typeof b === 'string') {
       const la = a.toLowerCase();
       const lb = b.toLowerCase();
       return la === lb ? 0 : la < lb ? -1 : 1;
-    }
-    if (a instanceof Date && b instanceof Date) {
-      const ta = a.getTime();
-      const tb = b.getTime();
-      return ta === tb ? 0 : ta < tb ? -1 : 1;
     }
     throw new FluxRuntimeError(`Cannot compare ${describe(a)} with ${describe(b)}`, pos);
   }
@@ -1136,10 +1162,12 @@ class Evaluator {
       return yield* this.chainMethod(object, method, expr.args, scope, expr.pos);
     }
 
-    if (object instanceof Date && DATE_METHODS.has(method)) {
+    // A stored date is text: moving it makes it a date.
+    const date = DATE_METHODS.has(method) ? this.toDate(object) : null;
+    if (date !== null) {
       const n = yield* this.numberArg(expr, scope, `${method} needs a number`);
-      if (this.inFilter > 0) return addToInstant(object, method as 'adddays' | 'addmonths' | 'addyears', n);
-      const out = new Date(object.getTime());
+      if (this.inFilter > 0) return addToInstant(date, method as 'adddays' | 'addmonths' | 'addyears', n);
+      const out = new Date(date.getTime());
       if (method === 'adddays') out.setDate(out.getDate() + n);
       else if (method === 'addmonths') out.setMonth(out.getMonth() + n);
       else out.setFullYear(out.getFullYear() + n);
@@ -1219,6 +1247,7 @@ class Evaluator {
       case 'date': {
         need(1);
         const raw = ((this.v = this.leaf(args[0].value, scope)) !== NOT_LEAF ? this.v : yield* this.eval(args[0].value, scope));
+        if (raw instanceof Date) return raw;
         if (typeof raw !== 'string') throw new FluxRuntimeError(`date() needs text like '2026-07-01'`, expr.pos);
         const parsed = (this.inFilter > 0 ? parseInstant(raw) : null) ?? new Date(raw.length === 10 ? `${raw}T00:00:00` : raw);
         if (Number.isNaN(parsed.getTime())) throw new FluxRuntimeError(`Invalid date: '${raw}'`, expr.pos);

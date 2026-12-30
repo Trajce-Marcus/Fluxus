@@ -560,10 +560,13 @@ class Validator {
         this.check(expr.operand, itemType);
         return SCALAR;
 
-      case 'binary':
-        this.check(expr.left, itemType);
-        this.check(expr.right, itemType);
+      case 'binary': {
+        const sides = [this.check(expr.left, itemType), this.check(expr.right, itemType)];
+        if (['-', '*', '/', '%'].includes(expr.op) && sides.some((s) => s.kind === 'date')) {
+          this.error(expr, `'${expr.op}' needs numbers, not a date — to move a date, use .addDays(n), .addMonths(n) or .addYears(n)`);
+        }
         return SCALAR;
+      }
 
       case 'in':
         this.check(expr.target, itemType);
@@ -1025,7 +1028,7 @@ class Validator {
       if (!(field.fkTarget in this.schema.types)) return UNKNOWN; // broken schema — lint elsewhere
       return { kind: 'record', type: field.fkTarget }; // FK auto-deref: dots continue into the target
     }
-    if (field.type === 'date') return { kind: 'date' };
+    if (field.type === 'date' || field.type === 'datetime') return { kind: 'date' };
     return SCALAR;
   }
 

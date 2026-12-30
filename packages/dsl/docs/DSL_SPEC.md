@@ -115,6 +115,7 @@ for each r in attributes.wo_resources {
 - `fail('message')` — abort with a user-facing message (see hook semantics, §6).
 - `warn('message')` — non-blocking message to the invoking surface.
 - `queue <service call>` — fire-and-forget; see §7. The validator rejects any use of a `queue`d call's return value.
+- **A stored date is read as a date** when compared or moved (2026-12-31, the user's ruling, in place of requiring `date(…)` round it): GRAMMAR §3.3.
 - Mutations: `r.update({...})` on the record itself; `records.<type>.create({...})` at collection level; bulk `.where(...).update({...})` as a chain terminal. Records are read-only values — field assignment errors, pointing to `.update`.
 - **`delete()`** (2026-09-21): `r.delete()` on a record, `records.<type>.where(...).delete()` in bulk, returning the count. It takes no argument, refuses a whole collection without a filter (`.where(true)` says it out loud), and refuses projected rows — they have no identity. It is a mutation like any other: after hooks only.
 
