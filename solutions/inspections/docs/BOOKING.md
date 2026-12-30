@@ -127,7 +127,8 @@ the slots are made once a day at most.
 - **It catches up.** After days when nobody came, the next call makes all that is missing.
 - **It only adds.** A slot that is already there, free, booked or closed, is left as it is.
 - **Days off can be entered as far ahead as they like.** Slots not made yet are made then, already
-  closed, so those days are left alone later.
+  closed, so those days are left alone later. That is every day of the period, not only their usual
+  ones, so the leave still holds if their usual days change afterwards.
 - **An extra day** is opened by hand, and so is a day off that they will work after all.
 - **When the usual days change**, an added day is made at once, and the free slots on a dropped one
   go. Booked jobs stay, and so do extra days opened by hand.
@@ -149,9 +150,10 @@ are between their start and finish dates:
 the customer is within an hour of the inspector's home.
 
 When two free slots read the same to a customer (two inspectors, or one inspector's AM2 and AM3),
-that part of the day is shown once. The one that starts first is taken, and if they start together,
-the first inspector by name. When there is nothing to offer, or the address cannot be found, the
-customer is told so and asked to contact the office.
+that part of the day is shown once. One on a day that has jobs nearby is taken before one on an empty
+day, so ticking the box never sends a second inspector to the same area. After that it is the one that
+starts first, and if they start together, the first inspector by name. When there is nothing to offer,
+or the address cannot be found, the customer is told so and asked to contact the office.
 
 **At Submit the server works the list out again**, so a time that has gone in the meantime is
 refused and the customer picks another.
@@ -170,7 +172,7 @@ refused and the customer picks another.
 | Create and Update Inspector (today's) | as today | gain the home address, refused if the map does not know it, and the types of job. Create also asks for the usual working days |
 | Set Working Days `act_set_working_days_inspectors` | an Admin, or the inspector themselves | the weekdays they usually work, with the present ones already ticked |
 | Open Days `act_open_days_inspectors` | the same | an extra day, or a day off they will work after all: first and last day, up to two weeks at a time |
-| Add Days Off `act_add_days_off_inspectors` | the same | first and last day, up to four weeks at a time, and the type of leave; for part of a day, or a single slot, which of AM1 to PM3. The Admins are emailed when an inspector enters it (§7) |
+| Add Days Off `act_add_days_off_inspectors` | the same | first and last day, up to four weeks at a time, and the type of leave; for part of a day, or a single slot, which of AM1 to PM3. The Admins are emailed when an inspector enters their own (§7) |
 | Add Slot `act_add_slot_inspectors` | the same | day, AM1 to PM3, start time. A slot that is already there and free takes the new start time, and opens again if it was closed. Refused if it is booked, or if the day would have both AM3 and PM3 |
 | **On an app itself** | | |
 | Check Booking Slots `act_check_booking_slots` | whoever may use the app, when slots are missing | calls `topUpSlots()`. The page starts it, and nobody presses it. Its entry goes on the app, not on a job |
@@ -235,7 +237,7 @@ sets their usual days. Whoever is to hear about days off needs the Admin role in
 | the same, when it moves to someone else | the inspector it was with | that it is no longer theirs |
 | Edit Job, when it is booked | the inspector | the address, hours and instructions as they now are |
 | Cancel Job, when it was booked | the customer and the inspector | which booking is cancelled |
-| Add Days Off, entered by an inspector | everyone with the Admin role in the operation | who, which days, or which part of them, the type of leave, and how many jobs are booked then |
+| Add Days Off, entered by an inspector for themselves | everyone else with the Admin role in the operation | who, which days, or which part of them, the type of leave, and how many jobs are booked then |
 
 Without the inspector's email, nobody in the business hears of a booking.
 
@@ -358,6 +360,10 @@ Each step is tested before the next.
 **Cold-tested 2026-12-31.** An address the map cannot find could be booked when there were no other jobs
 and no home addresses to measure it from; `timesFor` now asks about the address itself then. A script
 could also read another record as it was before waiting its turn (§8.4); that is fixed too.
+
+**Fixed on dev 2026-12-31**, three more points from the cold test, agreed by the user: leave holds when the
+usual days change (§3), an Admin who is also an inspector tells the other Admins of their days off (§7), and
+ticking "See additional days" keeps the inspector who is already nearby (§4).
 
 ## 11. To ask Nick
 
@@ -568,7 +574,7 @@ function timesFor(booking, additional_days) {
   if times.count = 0 {
     fail('We have no times to offer online just now. Please contact us to arrange one.')
   }
-  let shown = eachOnce(times)
+  let shown = eachOnce(times.where(work_day in near_days), times.where(work_day not in near_days))
   return times.where(shown like '%' + id + '%').select(id, name: slotName(day, part_of_day))
 }
 ```
@@ -602,18 +608,20 @@ function isBetween(on_work_day, start, near) {
 }
 ```
 
-The ids of the slots to show, so that a day and part of the day are listed once. They are gathered in
-a text, since a script cannot add to a list:
+The ids of the slots to show, so that a day and part of the day are listed once, on a day with jobs
+nearby if there is one. They are gathered in a text, since a script cannot add to a list:
 
 ```
-function eachOnce(times) {
+function eachOnce(nearby, others) {
   let said = ''
   let ids = ''
-  for each t in times {
-    let name = slotName(t.day, t.part_of_day)
-    if not (said like '%' + name + '%') {
-      said = said + name + '; '
-      ids = ids + t.id + ' '
+  for each times in [nearby, others] {
+    for each t in times {
+      let name = slotName(t.day, t.part_of_day)
+      if not (said like '%' + name + '%') {
+        said = said + name + '; '
+        ids = ids + t.id + ' '
+      }
     }
   }
   return ids
@@ -750,11 +758,13 @@ function tellAdminsDaysOff(who, first, last, parts, leave) {
   let jobs = iif(booked = 0, 'No jobs are booked then.',
     'Jobs booked then: ' + booked + '. They are under Bookings to sort out, on the Jobs page.')
   for each address in services.users.withRole('role_admin') {
-    services.notify.email({
-      to: address,
-      subject: 'Days off: ' + who.name,
-      body: who.name + ' is off ' + days + only + ' (' + leave + '). ' + jobs
-    })
+    if lower(address) != lower(who.email) {
+      services.notify.email({
+        to: address,
+        subject: 'Days off: ' + who.name,
+        body: who.name + ' is off ' + days + only + ' (' + leave + '). ' + jobs
+      })
+    }
   }
 }
 ```
@@ -899,9 +909,7 @@ if attributes.last_day < attributes.first_day or attributes.last_day > attribute
 
 ```
 let parts = iif(attributes.parts_of_day.count > 0, attributes.parts_of_day, allParts())
-if context.record.work_days is not null {
-  makeDays(context.record.id, attributes.first_day, attributes.last_day, context.record.work_days, parts, attributes.leave_type)
-}
+makeDays(context.record.id, attributes.first_day, attributes.last_day, allDays(), parts, attributes.leave_type)
 let closed_now = records.booking_slots
   .where(inspector = context.record.id and day >= attributes.first_day and day <= attributes.last_day
     and part_of_day in parts)
@@ -909,7 +917,7 @@ let closed_now = records.booking_slots
 if closed_now = 0 {
   fail('There are no slots then, so there is nothing to take off.')
 }
-if 'role_admin' not in context.user.roles {
+if lower(context.record.email) = lower(context.user.email) {
   tellAdminsDaysOff(context.record, attributes.first_day, attributes.last_day, parts, attributes.leave_type)
 }
 ```

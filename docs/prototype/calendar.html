@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- A drawing of a calendar component, not the app. The people, jobs and addresses are made up.
+     It draws blocks (start, hours, text, person, state) and knows nothing of booking slots. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calendar — drawing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 32px 48px;background:#e8ecf1;font-family:system-ui,-apple-system,sans-serif;color:#1e293b}
+h1{font-size:22px;margin:0 0 4px} .sub{margin:0 0 20px;color:#475569;font-size:14px;max-width:900px;line-height:1.5}
+.wrap{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;flex:1 1 900px;min-width:0;max-width:1180px}
+.cap{font-size:14px;font-weight:600;margin:0 0 8px} .cap span{font-weight:400;color:#475569}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar h2{font-size:18px;margin:0 auto 0 8px}
+button,select{font:500 13px system-ui;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:6px;height:32px;padding:0 12px;cursor:pointer}
+button:hover{background:#f1f5f9} button:focus-visible,select:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.seg{display:flex} .seg button{border-radius:0;margin-left:-1px} .seg button:first-child{border-radius:6px 0 0 6px;margin-left:0} .seg button:last-child{border-radius:0 6px 6px 0}
+.seg button[aria-pressed=true]{background:#e0e7ff;border-color:#a5b4fc;color:#3730a3;position:relative}
+.key{display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.key button{height:28px;display:flex;align-items:center;gap:7px;border-radius:14px;font-size:12px} .key button[aria-pressed=false]{color:#64748b;text-decoration:line-through;background:#f8fafc}
+.sw{width:12px;height:12px;border-radius:3px}
+.head,.body{display:grid} .head div{padding:6px 8px;font-size:12px;color:#64748b;border-left:1px solid #e2e8f0} .head div:first-child{border:none}
+.head b{display:block;font-size:18px;color:#1e293b;font-weight:600} .head .today b{color:#2563eb} .head .today{color:#2563eb}
+.body{position:relative;border-top:1px solid #cbd5e1}
+.hours div{height:var(--h);font-size:11px;color:#64748b;text-align:right;padding-right:8px;transform:translateY(-7px)} .hours div:first-child{visibility:hidden}
+.day{position:relative;border-left:1px solid #e2e8f0;height:calc(var(--h)*11);background:repeating-linear-gradient(#fff 0 calc(var(--h) - 1px),#eef2f6 calc(var(--h) - 1px) var(--h))}
+.day.off{background-color:#f8fafc}
+.bl{position:absolute;border-radius:5px;padding:4px 7px;font-size:12px;line-height:1.3;overflow:hidden;text-align:left;height:auto;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+.bl b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .bl span{display:block;overflow:hidden;text-overflow:ellipsis}
+.Booked,.Booked:hover{background:#2563eb;border:1px solid #1d4ed8;color:#fff} .Booked:hover{background:#1d4ed8}
+.Free,.Free:hover{background:#f0fdf4;border:1px dashed #4ade80;color:#166534} .Free:hover{background:#dcfce7}
+.leave,.leave:hover{background:repeating-linear-gradient(135deg,#e2e8f0 0 6px,#edf1f5 6px 12px);border:1px solid #cbd5e1;color:#475569;cursor:default}
+.Travel,.Travel:hover{background:#fef3c7;border:0;border-left:3px solid #f59e0b;color:#78350f;cursor:default} .Tight,.Tight:hover{background:#fee2e2;border:0;border-left:3px solid #dc2626;color:#991b1b;cursor:default}
+.wrap .Travel,.wrap .Tight{padding:0 6px;font-size:11px;justify-content:center;border-radius:2px} .wrap .Travel b,.wrap .Tight b{font-weight:500}
+.now{position:absolute;left:0;right:0;height:2px;background:#dc2626;z-index:2} .now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#dc2626}
+.month{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid #cbd5e1;border-left:1px solid #e2e8f0} .month>div{border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;min-height:92px;padding:5px;font-size:12px;color:#475569;min-width:0}
+.month .wd{min-height:0;color:#64748b} .month .out{background:#f8fafc;color:#94a3b8} .chip{display:block;border-radius:4px;padding:1px 6px;margin-top:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph{width:390px;height:720px;background:#fff;border:1px solid #94a3b8;border-radius:26px;overflow:hidden;flex:none}
+.top{height:52px;background:#1e293b;color:#f8fafc;display:flex;align-items:center;padding:0 18px;font-weight:600}
+.ph .in{padding:14px 14px 0} .ph h2{font-size:20px;margin:0 0 12px}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px} .strip button{height:52px;padding:0;font-size:12px;color:#64748b;border-color:transparent} .strip b{display:block;font-size:17px;color:#1e293b} .strip [aria-pressed=true]{background:#2563eb;color:#dbeafe} .strip [aria-pressed=true] b{color:#fff}
+.ph .bl{font-size:14px;padding:6px 10px}
+.wrap .bl b{flex:none}
+dialog{border:1px solid #cbd5e1;border-radius:10px;padding:20px;width:380px;color:#1e293b;box-shadow:0 12px 40px #0f172a40} dialog::backdrop{background:#0f172a55} dialog h3{margin:0 0 4px;font-size:17px} dialog p{margin:0 0 16px;font-size:13px;color:#475569}
+dialog label{display:block;font-size:13px;font-weight:600;margin-bottom:6px} dialog select{width:100%;height:36px;margin-bottom:18px} dialog .end{display:flex;justify-content:flex-end;gap:8px} .go,.go:hover{background:#2563eb;border-color:#2563eb;color:#fff}
+.said{min-height:20px;margin:10px 0 0;font-size:13px;color:#475569}
+</style></head><body>
+<h1>Calendar: a drawing, not the app</h1>
+<p class="sub">Try it: choose the person, switch between day, week and month, click a colour in the key to hide or show it, and click a free slot to book a job into it. The thin yellow strips are the drives; one turns red when the drive is longer than the time allowed (Alex, Wednesday). Names, jobs and addresses are made up.</p>
+<div class="wrap">
+  <div class="card" id="desk"></div>
+  <div><p class="cap">My Jobs on a phone <span>(Sam's own calendar)</span></p><div class="ph" id="phone"></div></div>
+</div>
+<dialog id="ask" aria-label="Book a Job"></dialog>
+<script>
+const D=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], FIRST=11, FROM=7, TODAY=1;
+const S={AM1:7.5,AM2:10,PM1:12.5,PM2:15};
+const B=[]; const add=(who,day,slot,state,text,sub,hours=2,at)=>B.push({who,day,start:at??S[slot],hours,slot,state,text,sub});
+const free=(who,day,...s)=>s.forEach(x=>add(who,day,x,'Free',x+' · Free',''));
+add('Sam',0,'AM1','Booked','J-0012','4 Wattle St, Preston'); add('Sam',0,'AM2','Booked','J-0013','18 Gum Rd, Reservoir'); free('Sam',0,'PM1'); add('Sam',0,'PM2','Booked','J-0015','7 Elm Ct, Thornbury');
+free('Sam',1,'AM1'); add('Sam',1,'AM2','Booked','J-0016','22 Oak Ave, Coburg',4.5); free('Sam',1,'PM2');
+add('Sam',3,'AM1','Booked','J-0018','9 Pine St, Epping',3); add('Sam',3,'AM2','Booked','J-0019','31 Fig Ln, Mill Park'); free('Sam',3,'PM1','PM2');
+['AM1','AM2','PM1','PM2'].forEach(x=>add('Sam',4,x,'Annual leave','Annual leave',x));
+add('Alex',0,'AM1','Booked','J-0014','2 Bay Rd, Sandringham'); free('Alex',0,'AM2','PM1','PM2');
+free('Alex',2,'AM1','AM2'); add('Alex',2,'PM1','Booked','J-0017','50 Reef St, Mentone'); add('Alex',2,'PM2','Booked','J-0020','6 Dune Cl, Parkdale');
+add('Alex',3,'AM1','Booked','J-0021','15 Cove St, Black Rock'); free('Alex',3,'AM2','PM1','PM2');
+add('Alex',4,'AM1','Booked','J-0022','80 Pier Rd, Hampton'); free('Alex',4,'AM2'); add('Alex',4,'PM1','Sick leave','Sick leave','PM1'); add('Alex',4,'PM2','Sick leave','Sick leave','PM2');
+// The drive to each job, ending as the job starts, and the drive home from the last one. Made-up minutes.
+const drive=(who,day,at,min,text,tight)=>add(who,day,'',tight?'Tight':'Travel',text,'',min/60,at);
+const to=(who,day,start,min,allowed)=>{const late=allowed&&min>allowed;drive(who,day,start-(late?allowed:min)/60,late?allowed:min,min+' min drive'+(late?', '+allowed+' allowed':''),late)};
+const home=(who,day,end,min)=>drive(who,day,end,min,min+' min drive');
+to('Sam',0,7.5,25); to('Sam',0,10,20,30); to('Sam',0,15,25,180); home('Sam',0,17,35);
+to('Sam',1,10,30); home('Sam',1,14.5,30); to('Sam',3,7.5,30); home('Sam',3,12,40);
+to('Alex',0,7.5,20); home('Alex',0,9.5,20); to('Alex',2,12.5,35); to('Alex',2,15,40,30); home('Alex',2,17,30);
+to('Alex',3,7.5,20); home('Alex',3,9.5,20); to('Alex',4,7.5,25); home('Alex',4,9.5,25);
+const st={who:'Sam',view:'Week',day:TODAY,hide:new Set()}, ph={day:0};
+const kind=s=>/leave/.test(s)?'Time off':s==='Tight'?'Travel':s, cls=s=>/leave/.test(s)?'leave':s;
+const clock=h=>{const m=Math.round(h%1*60),x=Math.floor(h);return (x%12||12)+':'+String(m).padStart(2,'0')+(x<12?' am':' pm')};
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='on'?e.onclick=v:a==='css'?e.style.cssText=v:e.setAttribute(a,v);e.append(...k);return e};
+let said='';
+function shown(who,day,hide){return B.filter(b=>(who==='Everyone'||b.who===who)&&(day===null||b.day===day)&&!hide.has(kind(b.state))).sort((a,b)=>a.start-b.start||a.who.localeCompare(b.who)||b.hours-a.hours)}
+function lanes(list){let group=[],end=-1;const out=[];const flush=()=>{const n=Math.max(0,...group.map(g=>g.lane+1));group.forEach(g=>g.of=n);out.push(...group);group=[]};
+  for(const b of list){if(b.start>=end){flush();end=-1}const used=group.filter(g=>g.b.start+g.b.hours>b.start).map(g=>g.lane);let l=0;while(used.includes(l))l++;group.push({b,lane:l});end=Math.max(end,b.start+b.hours)}flush();return out}
+function column(who,day,hide,h){const c=el('div',{class:'day'+(day>4?' off':''),css:'--h:'+h+'px'});
+  for(const{b,lane,of}of lanes(shown(who,day,hide))){const t=clock(b.start)+' to '+clock(b.start+b.hours);
+    c.append(el('button',{class:'bl '+cls(b.state),title:[b.text,b.sub,t,b.who].filter(Boolean).join('\n'),css:`top:${(b.start-FROM)*h}px;height:${Math.max(b.hours*h-(kind(b.state)==='Travel'?1:3),14)}px;left:calc(${lane/of*100}% + 2px);width:calc(${100/of}% - 5px)`,on:()=>{if(b.state==='Free')return book(b);said=b.state==='Booked'?'In the app this opens '+b.text+', '+b.sub+'.':'';draw()}},
+      el('b',{},b.text),...(b.sub?[el('span',{},b.sub)]:[]),...(who==='Everyone'?[el('span',{},b.who)]:[]),...(b.state==='Booked'&&of===1?[el('span',{},(b.hours===4.5?'AM2 + PM1 · ':b.slot+' · ')+t)]:[])))}
+  if(day===TODAY)c.append(el('div',{class:'now',css:`top:${(9.6-FROM)*h}px`}));return c}
+function grid(who,days,hide,h){const cols=`grid-template-columns:58px repeat(${days.length},minmax(0,1fr))`;const hrs=el('div',{class:'hours',css:'--h:'+h+'px'});for(let i=0;i<11;i++)hrs.append(el('div',{},((FROM+i)%12||12)+(FROM+i<12?' am':' pm')));
+  return[el('div',{class:'head',css:cols},el('div'),...days.map(d=>el('div',d===TODAY?{class:'today'}:{},D[d],el('b',{},String(FIRST+d))))),el('div',{class:'body',css:cols},hrs,...days.map(d=>column(who,d,hide,h)))]}
+function month(who,hide){const m=el('div',{class:'month'},...D.map(d=>el('div',{class:'wd'},d)));for(let i=-3;i<32;i++){const n=i<1?31+i:i,c=el('div',i<1||i>31?{class:'out'}:{},String(i>31?i-31:n));const d=i-FIRST;
+  if(d>=0&&d<7){const l=shown(who,d,hide);l.slice(0,3).forEach(b=>c.append(el('span',{class:'chip '+cls(b.state)},clock(b.start).replace(':00','')+' '+b.text+(who==='Everyone'?' · '+b.who:''))));if(l.length>3)c.append(el('span',{class:'chip'},'+'+(l.length-3)+' more'))}m.append(c)}return m}
+const WAITING=[['J-0023','3 Ash St, Northcote'],['J-0024','44 Birch Rd, Fairfield'],['J-0025','12 Cedar Ave, Bundoora']];
+function book(b){const long=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][b.day]+' '+(FIRST+b.day)+' January';
+  if(!WAITING.length){said='No jobs are waiting to be booked.';return draw()}
+  const job=el('select',{id:'job'},...WAITING.map(([n,a],i)=>el('option',{value:i},n+', '+a)));
+  ask.replaceChildren(el('h3',{},'Book a Job'),el('p',{},`${long}, ${b.slot}, ${clock(b.start)}, with ${b.who}`),el('label',{for:'job'},'Job'),job,el('div',{class:'end'},el('button',{on:()=>ask.close()},'Cancel'),el('button',{class:'go',on:()=>{const[n,a]=WAITING.splice(+job.value,1)[0];Object.assign(b,{state:'Booked',text:n,sub:a});said=n+' is booked. In the app the customer and '+b.who+' are emailed.';ask.close();draw()}},'Submit')));ask.showModal()}
+function draw(){
+  const pick=el('select',{'aria-label':'Person'},...['Everyone','Sam','Alex'].map(w=>{const o=el('option',{},w);o.selected=w===st.who;return o}));pick.onchange=()=>{st.who=pick.value;st.hide=new Set(st.who==='Everyone'?['Free','Travel']:[]);said='';draw()};
+  const title=st.view==='Month'?'January 2027':st.view==='Day'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][st.day]+' '+(FIRST+st.day)+' January':'11 – 17 January 2027';
+  const step=n=>()=>{if(st.view==='Day')st.day=Math.min(6,Math.max(0,st.day+n));said=st.view==='Day'?'':'The drawing has only this one week.';draw()};
+  const key=(states,set,re)=>el('div',{class:'key'},...states.map(([s,c])=>el('button',{'aria-pressed':String(!set.has(s)),on:()=>{set.has(s)?set.delete(s):set.add(s);re()}},el('span',{class:'sw '+c}),s)));
+  desk.replaceChildren(el('div',{class:'bar'},el('button',{on:()=>{st.day=TODAY;said='';draw()}},'Today'),el('button',{'aria-label':'Back',on:step(-1)},'‹'),el('button',{'aria-label':'Forward',on:step(1)},'›'),el('h2',{},title),pick,
+    el('div',{class:'seg'},...['Day','Week','Month'].map(v=>el('button',{'aria-pressed':String(v===st.view),on:()=>{st.view=v;said='';draw()}},v)))),
+    key([['Booked','Booked'],['Free','Free'],['Time off','leave'],['Travel','Travel']],st.hide,draw),
+    ...(st.view==='Month'?[month(st.who,st.hide)]:grid(st.who,st.view==='Day'?[st.day]:[0,1,2,3,4,5,6],st.hide,50)),el('p',{class:'said',role:'status'},said));
+  phone.replaceChildren(el('div',{class:'top'},'Inspections'),el('div',{class:'in'},el('h2',{},'My calendar'),el('div',{class:'strip'},...D.map((d,i)=>el('button',{'aria-pressed':String(i===ph.day),on:()=>{ph.day=i;draw()}},d,el('b',{},String(FIRST+i))))),grid('Sam',[ph.day],new Set(),49)[1]));
+}
+const desk=document.getElementById('desk'),phone=document.getElementById('phone'),ask=document.getElementById('ask');draw();
+</script></body></html>
