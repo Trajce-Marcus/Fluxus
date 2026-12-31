@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace, readStates, readView,
+  addDays, directionsUrl, findBlocks, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace, readStates, readView,
   shownBlocks, step, timesOf, writePlace,
 } from '../src/components/calendarBlocks';
 
@@ -56,11 +56,45 @@ describe('blocks', () => {
 
   it('keep what they were given, take their own colour, and a new state joins the key', () => {
     const given = { id: 'a', state: 'Travel', colour: 'red', start: iso(9), hours: 1, text: 'one\n\ntwo', person: 'Sam', record: 'r1' };
-    const { blocks, states } = read([given, { id: 'b', state: 'Lunch', start: iso(12), hours: 1, text: ['x', null, 'y'] }]);
+    const { blocks, states } = read([given, { id: 'b', state: 'Lunch', start: iso(12), hours: 1, text: ['x', null, 'y'], time_label: 'PM1' }]);
     expect(blocks[0].given).toBe(given);
     expect([blocks[0].colour, blocks[0].state.look, blocks[0].lines]).toEqual(['red', 'strip', ['one', 'two']]);
     expect(blocks[1].lines).toEqual(['x', 'y']);
+    expect(blocks.map((b) => b.timeLabel)).toEqual(['', 'PM1']);
     expect(states.map((s) => s.name)).toEqual(['Booked', 'Free', 'Travel', 'Lunch']);
+  });
+});
+
+describe('directions', () => {
+  it('open Google Maps between two addresses, or from where the person is', () => {
+    const url = (row: object) => read([{ id: 'a', start: iso(9), hours: 1, ...row }]).blocks[0].directions;
+    const both = new URL(url({ directions_from: '1 Home St & Co', directions_to: ' 5 Gum Rd, Reservoir ' })!);
+    expect(both.origin + both.pathname).toBe('https://www.google.com/maps/dir/');
+    expect(Object.fromEntries(both.searchParams)).toEqual({ api: '1', origin: '1 Home St & Co', destination: '5 Gum Rd, Reservoir', travelmode: 'driving' });
+    expect(Object.fromEntries(new URL(url({ directions_to: '5 Gum Rd' })!).searchParams)).toEqual({ api: '1', destination: '5 Gum Rd', travelmode: 'driving' });
+    expect(url({ directions_from: '1 Home St' })).toBeNull();
+    expect(directionsUrl(null, null)).toBeNull();
+  });
+});
+
+describe('finding a block', () => {
+  const now = at(12, 0, 13);
+  const { blocks } = read([
+    { id: 'old', state: 'Booked', start: iso(9, 0, 11), hours: 2, title: 'J-0001', text: ['Pre-purchase', '5 Gum Rd'], person: 'Sam' },
+    { id: 'late', state: 'Booked', start: iso(9, 0, 12), hours: 2, title: 'J-0002', text: '9 Gum Rd', person: 'Alex' },
+    { id: 'next', state: 'Booked', start: iso(9, 0, 15), hours: 2, title: 'J-0010', text: '7 Gum Rd', person: 'Sam' },
+    { id: 'after', state: 'Booked', start: iso(9, 0, 16), hours: 2, title: 'J-0011', text: '8 Elm St', person: 'Sam' },
+    { id: 'drive', state: 'Travel', start: iso(8, 0, 15), hours: 1, title: 'J-0010 Gum' },
+  ]);
+  const find = (term: string) => findBlocks(blocks, term, now).map((b) => b.id);
+  it('looks for every word in what a block says, whatever the capitals', () => {
+    expect(find('j-0010')).toEqual(['next']);
+    expect(find('GUM sam')).toEqual(['next', 'old']);
+    expect(find('zebra')).toEqual([]);
+    expect(find('  ')).toEqual([]);
+  });
+  it('puts what is to come first, then the past, the latest first', () => {
+    expect(find('j-')).toEqual(['next', 'after', 'late', 'old']);
   });
 });
 

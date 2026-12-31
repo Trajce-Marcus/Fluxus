@@ -38,15 +38,24 @@ The inspections solution is its first user (§4). Its Calendar page and My Jobs 
 | `blocks` | data | a list of blocks, or a list of such lists, so a page can put two reads together |
 | `states` | setting | for each state: its name, colour, look, whether it can be clicked, whether it starts hidden for Everyone |
 | `view` | setting | the view it first opens in: day, week or month |
+| `search` | setting | a box that finds a block by its words, whatever is hidden, and goes to its day and marks it. It looks only through the blocks the page gave it |
 | `emptyMessage` | text | |
 
 **A block:** `id`; `state`; two of `start`, `end` and `hours` (a script cannot add hours to a time); `title`;
-`text`, one line or several; `person`; and `colour`, when this one differs from its state's. Anything else on
+`text`, one line or several, the last cut off first when there is no room; `time_label`, said before the time on
+its line; `person`; `colour`, when this one differs from its state's; and `directions_to`, with or without
+`directions_from`: addresses, which give the block a map icon (below). Anything else on
 it is left alone and handed back on a click.
 
 **Colours** are chosen from a fixed set (blue, green, grey, yellow, red, purple), so that screens match.
 They and the looks are chosen, not typed: the Console's list editor learns `choices`, which single settings have.
 **Looks:** solid, dashed, striped, or a thin strip.
+
+**The map icon** (the user, 2027-01-01) opens Google Maps on the drive, in a new tab, or in its app on a phone. With no
+`directions_from` it starts from where the person is. It is an ordinary link: no key, no cost, and a click on it is
+not a click on the block. Google's map drawn in a window of ours was the other way; it needs a key in the browser.
+
+**Its text is the size of the lists'** (the user, 2027-01-01: it read larger than the menu), a little smaller in blocks.
 
 ### What it tells the page
 
@@ -93,7 +102,7 @@ loaded separately, since a page loads the code of every component today. It also
 
 | State | Block | Look | A click |
 | --- | --- | --- | --- |
-| Booked | the job number, address, slot; the job's hours, or 2 when blank. A longer job in two slots is one block, from its own start; a job of 2 hours or less given two is drawn in each | blue | opens the job |
+| Booked | the job number, its type, any leave, the slot and time on one line, the address, and a map icon: directions there from where you are; the job's hours, or 2 when blank. A longer job in two slots is one block, from its own start; a job of 2 hours or less given two is drawn in each | blue | opens the job |
 | Free | AM1 to PM3; 2 hours; from now on, and not outside the inspector's start and finish dates | green, dashed; hidden for Everyone | the office: **Book a Job**. An inspector: nothing |
 | Time off | the type of leave; 2 hours | grey, striped | nothing |
 | Travel | §5 | a thin yellow strip; hidden for Everyone | nothing |
@@ -122,11 +131,13 @@ loaded separately, since a page loads the code of every component today. It also
 **A strip for each drive**, ending as the job starts, so its top is when to leave (a little before, for a short one). The first of the day is
 from the inspector's home, and one after the last job is the drive back. What is left white is spare time.
 
-- **"20 min drive"** in yellow, and the same words on the first and last of the day: everyone knows those
+- **"18 min, 8 km"** in yellow, and the same on the first and last of the day: everyone knows those
   are from and to home (the user). When it is longer than the time between the two jobs, the strip
-  fills that time, turns red and says **"40 min drive, 30 allowed"**.
-- **No strip is shorter than 15 minutes**, so its words can be read, and a drive of 0 is shown too: "0 min
-  drive" when the job is at the inspector's own address, or two jobs share one (the user, 2027-01-01).
+  fills that time and turns red. (Until 2027-01-01 it said "40 min drive, 30 allowed": it is always a drive,
+  and the red is enough, the user.)
+- **A map icon** on each opens that drive in Google Maps.
+- **No strip is shorter than 15 minutes**, so its words can be read, and a drive of 0 is shown too: "0 min,
+  0 km" when the job is at the inspector's own address, or two jobs share one (the user, 2027-01-01).
 - **The jobs do not move.** Their times are what the inspector was told, and nothing in booking moves by
   itself. Spacing them by the drive would show times nobody agreed to.
 - **An indication only**: driving time without traffic, going straight from one job to the next. A strip may
@@ -135,7 +146,7 @@ from the inspector's home, and one after the last job is the drive back. What is
 
 **What the platform needs: `services.travel.trips(visits)`.** Today's `within` only says whether a drive is
 under so many minutes. This one is given each visit's id, day and person, address, start, hours and home,
-and gives back the drives, each ready to draw: its own id, person, start and end, the minutes, and the
+and gives back the drives, each ready to draw: its own id, person, start and end, the minutes, the kilometres, its two addresses, and the
 minutes allowed (never below 0; none on the first and last). It has to do this itself: a script cannot add
 to a list or to a time, and matching each drive to its visit reaches a script's limit at about 200 visits.
 
@@ -148,8 +159,9 @@ to a list or to a time, and matching each drive to its visit reaches a script's 
 - **Cost:** the first 10,000 requests a month are free, then US$5 per 1,000, counted apart from
   booking's own. Two inspectors with six booked days each make 12 requests every time the calendar loads:
   about 800 loads a month free. Google's rules do not let us keep the answers, so each load asks again.
-- **Home addresses never leave the server.** `act_list_trips` is for Admins; an inspector's own is matched on
-  their email.
+- **A home address goes to the browser only for its map icon** (2027-01-01; it never did before): on the first and
+  last drives. `act_list_trips` and the Inspector page's are for Admins, who can already see it; an inspector's
+  own is matched on their email. **Clicking the icon gives the two addresses to Google**, as asking for the drive does.
 - Two reads fill the calendar, the slots and the drives (`act_list_trips`, and `act_list_own_trips` for My Jobs),
   and it appears when both are in, at most 5 seconds later.
 

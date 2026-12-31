@@ -826,8 +826,9 @@ email for the link, and what the one-time code is for. From the customer's link:
 the status, price, what they sent, their photos, and Accept Quote and Decline
 Quote while it is quoted — no button for another enquiry (the user, 2026-12-29).
 
-**Customers** (2026-12-29, Admin) — list (name, email, status), with Deactivate
-and Reactivate on each row. A row opens the Customer page.
+**Customers** (2026-12-29, Admin) — list (name, email, status). A row opens the
+Customer page, where Deactivate and Reactivate are; they were on each row until
+2027-01-01 (the user).
 
 **Customer** (2026-12-29, Admin) — the customer and their actions, then their
 enquiries and their jobs, newest first; each opens its own page. An enquiry shows
@@ -889,8 +890,10 @@ One page per sample-data file — the source of that data:
 
 Every data page's list shows the expiry date as a column.
 
-**Inspectors** — list (name, email, start date, finish date); create; update per
-row. No expiry column: inspectors finish instead.
+**Inspectors** — list (name, email, start date, finish date, types of job, usual
+working days); create. A row opens the **Inspector** page (2027-01-01, the user):
+their details, every action on them, and their calendar ([BOOKING](BOOKING.md)
+§6). No expiry column: inspectors finish instead.
 
 When Schedule became a pick list (2026-10-11), the seven jobs with "Nick
 Petrovski" typed in were pointed at his inspector record, written directly;

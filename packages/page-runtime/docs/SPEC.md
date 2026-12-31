@@ -401,9 +401,12 @@ One row per thing, one column per date, one small coloured square per cell. Name
 
 It is given blocks and draws them, by day, week or month. It knows days, times, colours and text, and tells the page what was clicked; it does not know what a booking, a job or a drive is.
 
-- **`blocks`** is a list, or lists within lists to two levels: a page puts two reads together, and a read may answer in several lists. A block: `id`, `state`, any two of `start`, `end` and `hours`, `title`, `text` (one line, several, or a list), `person`, and `colour` when this one differs from its state's. A block that does not say when it is is left out and counted in a note.
+- **`blocks`** is a list, or lists within lists to two levels: a page puts two reads together, and a read may answer in several lists. A block: `id`, `state`, any two of `start`, `end` and `hours`, `title`, `text` (one line, several, or a list), `time_label` (said before the time, on its line), `person`, `colour` when this one differs from its state's, and `directions_to` / `directions_from` (addresses). A block that does not say when it is is left out and counted in a note.
 - **`states`** say how each kind looks: `name`, `colour` (blue, green, grey, yellow, red, purple), `look` (solid, dashed, striped, strip), `clickable`, `hideForEveryone`. A state the page did not name is drawn plain and joins the key.
 - **`onSelect`** hands over the block exactly as it was given, extra fields and all, and only for a clickable state. `onSelectTime` and `onShow` are named in the spec and not built.
+- **Directions** (2027-01-01): a block with `directions_to` has a map icon, an ordinary link to Google Maps in a new tab; with no `directions_from`, from where the person is. The grid's own click handler lets it through, and it keeps Enter to itself. The fields are in snake_case because a script's own field names come out in lower case: `directionsTo` would arrive as `directionsto`.
+- **`search`** (2027-01-01) draws a box that finds a block by its words among those delivered, hidden ones too, strips never; what is to come first. Choosing one goes to its day, shows its person and state, and marks it.
+- **Text is 0.75rem**, as the lists', and 0.7rem in blocks; it had taken the page's 14px. A phone keeps its larger sizes. When a block is short of room, the last line of its `text` is cut off first.
 - **The person picker** is made from the blocks; with no `person` on any there is none, and the calendar does not count as Everyone.
 - **Times are on the viewer's clock**, as everywhere on screen.
 - **It keeps its place** (dates, view, person, hidden states) in sessionStorage, since the container loads a component again after every activity. The container passes it `place`, made of the app and the slot.

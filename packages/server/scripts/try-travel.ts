@@ -47,7 +47,7 @@ for (const [what, stops] of [
 ] as const) {
   try {
     const answers = await drives([...stops], AbortSignal.timeout(10_000));
-    console.log(`${what}: ${answers.map((s) => (s === null ? 'none' : `${Math.round(s / 60)} minutes`)).join(', ')}`);
+    console.log(`${what}: ${answers.map((s) => (s === null ? 'none' : `${Math.round(s.seconds / 60)} minutes ${Math.round(s.metres / 1000)} km`)).join(', ')}`);
   } catch (err) {
     console.log(`${what}: failed: ${err instanceof Error ? err.message : String(err)}`);
   }

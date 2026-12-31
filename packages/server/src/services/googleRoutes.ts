@@ -82,10 +82,13 @@ export function googleDriveTimes(env: NodeJS.ProcessEnv = process.env, fetchFn: 
   };
 }
 
-/** The drives along some stops in order, in seconds: one fewer than the stops.
+/** One drive along a route. */
+export interface Leg { seconds: number; metres: number }
+
+/** The drives along some stops in order: one fewer than the stops.
  *  Null where there is no road, or either end is blank or cannot be placed.
  *  Fails when Google cannot be asked, or `signal` gives up first. */
-export type RouteDrives = (stops: string[], signal: AbortSignal) => Promise<(number | null)[]>;
+export type RouteDrives = (stops: string[], signal: AbortSignal) => Promise<(Leg | null)[]>;
 
 const ROUTES_ENDPOINT = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 /** The two ends and ten between: more than that is billed at a higher price. */
@@ -96,7 +99,7 @@ interface Geocoded {
   type?: string[];
 }
 interface RouteAnswer {
-  routes?: { legs?: { duration?: string }[] }[];
+  routes?: { legs?: { duration?: string; distanceMeters?: number }[] }[];
   geocodingResults?: { origin?: Geocoded; destination?: Geocoded; intermediates?: (Geocoded & { intermediateWaypointRequestIndex?: number })[] };
 }
 
@@ -112,13 +115,13 @@ export function googleRouteDrives(env: NodeJS.ProcessEnv = process.env, fetchFn:
   const waypoint = (address: string) => ({ address });
 
   /** `again` is for the stops that remain once the ones not found are out. */
-  const ask = async (stops: string[], signal: AbortSignal, again = false): Promise<(number | null)[]> => {
+  const ask = async (stops: string[], signal: AbortSignal, again = false): Promise<(Leg | null)[]> => {
     const res = await fetchFn(ROUTES_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': key,
-        'X-Goog-FieldMask': 'routes.legs.duration,geocodingResults',
+        'X-Goog-FieldMask': 'routes.legs.duration,routes.legs.distanceMeters,geocodingResults',
       },
       body: JSON.stringify({
         origin: waypoint(stops[0]),
@@ -145,7 +148,8 @@ export function googleRouteDrives(env: NodeJS.ProcessEnv = process.env, fetchFn:
         if (lost[i] || lost[i + 1]) return null;
         const seconds = Number(/^(\d+(?:\.\d+)?)s$/.exec(leg.duration ?? '')?.[1] ?? NaN);
         if (Number.isNaN(seconds)) throw new Error('Google left a duration out of its answer');
-        return seconds;
+        // A distance of 0 is left out of the answer, as Google leaves out any 0.
+        return { seconds, metres: leg.distanceMeters ?? 0 };
       });
     }
     // One address it cannot find and it answers no drives at all, so the rest
@@ -159,8 +163,8 @@ export function googleRouteDrives(env: NodeJS.ProcessEnv = process.env, fetchFn:
 
 /** Ask about each unbroken run of stops, no longer than a request takes; a
  *  blank stop breaks the run. */
-async function along(stops: string[], ask: (run: string[]) => Promise<(number | null)[]>): Promise<(number | null)[]> {
-  const drives = new Array<number | null>(Math.max(stops.length - 1, 0)).fill(null);
+async function along(stops: string[], ask: (run: string[]) => Promise<(Leg | null)[]>): Promise<(Leg | null)[]> {
+  const drives = new Array<Leg | null>(Math.max(stops.length - 1, 0)).fill(null);
   const runs: { at: number; run: string[] }[] = [];
   for (let from = 0; from < stops.length - 1;) {
     if (stops[from].trim() === '') { from += 1; continue; }

@@ -34,6 +34,10 @@ export interface CalendarBlock {
   end: Date;
   title: string;
   lines: string[];
+  /** Said before the time, on the same line. */
+  timeLabel: string;
+  /** Where its directions open; null when it has none. */
+  directions: string | null;
   person: string | null;
   state: CalendarState;
   colour: Colour;
@@ -72,6 +76,14 @@ function moment(value: unknown): Date | null {
 
 const HOUR = 3_600_000;
 
+/** Google Maps with the drive on it. With no `from` it starts from where the
+ *  person is. Needs no key: it is an ordinary link. */
+export function directionsUrl(from: unknown, to: unknown): string | null {
+  const [origin, destination] = [text(from).trim(), text(to).trim()];
+  if (destination === '') return null;
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', ...(origin && { origin }), destination, travelmode: 'driving' })}`;
+}
+
 /** When a block is, from any two of its start, end and hours. */
 function when(row: Record<string, unknown>): { start: Date; end: Date } | null {
   const start = moment(row.start);
@@ -108,6 +120,7 @@ export function readBlocks(value: unknown, declared: readonly CalendarState[]): 
     const lines = (Array.isArray(row.text) ? row.text.map(text) : text(row.text).split('\n')).filter((l) => l.trim() !== '');
     blocks.push({
       id: text(row.id) || `block-${i}`, ...span, title: text(row.title), lines,
+      timeLabel: text(row.time_label), directions: directionsUrl(row.directions_from, row.directions_to),
       person: text(row.person) || null, state, colour: oneOf(COLOURS, row.colour, state.colour), given: row,
     });
   });
@@ -126,6 +139,19 @@ export const hiddenAtFirst = (states: readonly CalendarState[], people: readonly
 
 export const shownBlocks = (blocks: readonly CalendarBlock[], person: string | null, hidden: readonly string[]): CalendarBlock[] =>
   blocks.filter((b) => (person === null || b.person === person) && !hidden.includes(b.state.name));
+
+/** The blocks that say every word typed, whatever is hidden: those to come first,
+ *  the soonest at the top, then the past, the latest first. Strips are not looked in. */
+export function findBlocks(blocks: readonly CalendarBlock[], term: string, now: Date): CalendarBlock[] {
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const hits = blocks.filter((b) => {
+    const said = [b.title, ...b.lines, b.person ?? ''].join(' ').toLowerCase();
+    return b.state.look !== 'strip' && words.every((w) => said.includes(w));
+  });
+  const past = hits.filter((b) => b.end < now).sort((a, b) => b.start.getTime() - a.start.getTime());
+  return [...hits.filter((b) => b.end >= now), ...past];
+}
 
 // ── Days ─────────────────────────────────────────────────────────────────────
 

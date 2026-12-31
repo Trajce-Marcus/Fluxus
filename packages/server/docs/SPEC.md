@@ -1963,7 +1963,7 @@ drives between visits, and from and to home, ready to draw. **`read`**, server
 only. Each visit is `{ id, route, person, address, start, hours, home }`; those
 with the same `route` (an inspector's id and the day, say) are driven in the
 order they start, from the first one's `home` and back to it. Each drive is
-`{ id, visit, person, start, end, minutes, allowed, fits }`, declared to the
+`{ id, visit, person, start, end, minutes, km, from, to, allowed, fits }`, declared to the
 save check as `rowKeys`.
 
 - `id` is `<visit>-drive`, or `<visit>-home` for the drive back. A drive ends as
@@ -1973,7 +1973,10 @@ save check as `rowKeys`.
   the time there is.
 - **Never drawn shorter than 15 minutes**, so there is room to read it: a drive of 0 or
   5 minutes covers 15, and `minutes` still says 0 or 5 (the user, 2027-01-01: a job
-  at the inspector's own address shows "0 min drive"; it was left out before).
+  at the inspector's own address shows 0 minutes; it was left out before).
+- `km` is to the nearest one. `from` and `to` are the drive's two addresses, for
+  directions (2027-01-01). **A home is among them**, so the GET that hands them on
+  decides who may see it.
 - Left out: a drive to or from an address that is blank or cannot be found (a
   missing home among them), one with no road.
 - **It does not fail for want of an answer**, unlike `within`: with no key, a

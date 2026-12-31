@@ -14,7 +14,7 @@
 // when the provider cannot answer: an empty list, and the page still opens.
 
 import type { ServiceModuleDef } from '@fluxus/dsl';
-import type { Drive, DriveTimes, RouteDrives } from './googleRoutes';
+import type { Drive, DriveTimes, Leg, RouteDrives } from './googleRoutes';
 
 export interface TravelServiceDeps {
   /** The provider; null when none is set up. */
@@ -53,6 +53,12 @@ export type Trip = {
   start: Date;
   end: Date;
   minutes: number;
+  /** To the nearest one. */
+  km: number;
+  /** Where it starts and ends, as the visits gave them: a home is among them,
+   *  so the script decides who is given these. */
+  from: string;
+  to: string;
   /** The minutes between the two visits; null on the first drive and the last. */
   allowed: number | null;
   fits: boolean;
@@ -70,15 +76,15 @@ function visitOf(value: unknown): Visit {
   return { id: text(v.id), route: text(v.route), person: text(v.person) || null, address: text(v.address), home: text(v.home), start, end: start + hours * 60 * MINUTE };
 }
 
-/** One route's drives, from its visits in order and the seconds between stops. */
-function tripsOf(visits: Visit[], seconds: (number | null)[]): Trip[] {
+/** One route's drives, from its visits in order, the stops and what is between them. */
+function tripsOf(visits: Visit[], stops: string[], legs: (Leg | null)[]): Trip[] {
   const trips: Trip[] = [];
-  seconds.forEach((s, i) => {
-    if (s === null) return; // not known
-    const minutes = Math.round(s / 60);
+  legs.forEach((leg, i) => {
+    if (leg === null) return; // not known
+    const minutes = Math.round(leg.seconds / 60);
     const from = i === 0 ? null : visits[i - 1];
     const to = i === visits.length ? null : visits[i];
-    const known = { visit: (to ?? from)!.id, person: (to ?? from)!.person, minutes };
+    const known = { visit: (to ?? from)!.id, person: (to ?? from)!.person, minutes, km: Math.round(leg.metres / 1000), from: stops[i], to: stops[i + 1] };
     if (!to) {
       const done = Math.max(...visits.map((v) => v.end)); // where visits overlap, the last to start may not be the last to end
       trips.push({ id: `${from!.id}-home`, ...known, start: new Date(done), end: new Date(done + Math.max(minutes, LEAST_MINUTES) * MINUTE), allowed: null, fits: true });
@@ -152,8 +158,9 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
     const found = await Promise.all([...routes.values()].map(async (visits) => {
       visits.sort((a, b) => a.start - b.start);
       const { home } = visits[0];
+      const stops = [home, ...visits.map((v) => v.address), home];
       try {
-        return tripsOf(visits, await ask([home, ...visits.map((v) => v.address), home], signal));
+        return tripsOf(visits, stops, await ask(stops, signal));
       } catch (err) {
         console.error(`[travel] no drives: ${signal.aborted ? `no answer in ${TIMEOUT_MS / 1000} seconds` : err instanceof Error ? err.message : String(err)}`);
         return [];
@@ -176,9 +183,9 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
       trips: {
         params: ['visits'],
         description:
-          "The drives between visits, and from and to home, ready to draw. Each visit: { id, route, person, address, start, hours, home }; those with the same route are driven in the order they start. Each drive: { id, visit, person, start, end, minutes, allowed, fits }. One to or from an address that cannot be found is left out, and all of them when no answer comes. On the server only.",
+          "The drives between visits, and from and to home, ready to draw. Each visit: { id, route, person, address, start, hours, home }; those with the same route are driven in the order they start. Each drive: { id, visit, person, start, end, minutes, km, from, to, allowed, fits }, from and to being its two addresses. One to or from an address that cannot be found is left out, and all of them when no answer comes. On the server only.",
         kind: 'read',
-        rowKeys: ['id', 'visit', 'person', 'start', 'end', 'minutes', 'allowed', 'fits'],
+        rowKeys: ['id', 'visit', 'person', 'start', 'end', 'minutes', 'km', 'from', 'to', 'allowed', 'fits'],
         fn: trips,
       },
     },

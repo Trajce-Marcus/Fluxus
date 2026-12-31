@@ -186,16 +186,17 @@ needs the activity in that record type's workflow. In the wrong place it is refu
 | --- | --- | --- | --- |
 | Book, Change Booking | UPDATE | Jobs | the customer's Job |
 | Edit Job | UPDATE | Jobs | Job |
-| Set Working Days | UPDATE, so that the present days come ticked | Inspectors | Inspectors, My Jobs |
-| Open Days, Add Days Off, Add Slot | none | Inspectors | Inspectors, My Jobs |
+| Set Working Days | UPDATE, so that the present days come ticked | Inspectors | Inspector, My Jobs |
+| Open Days, Add Days Off, Add Slot | none | Inspectors | Inspector, My Jobs |
 | Check Booking Slots | none | no record type, so that it is the app's own | the customer's Job, Calendar, Job, My Jobs |
 | `act_list_times`, `act_list_free_booking_slots` | GET | Jobs | none needed: the forms of Book, Change Booking and Schedule ask them |
 | `act_list_bookings_to_sort_out` | GET | Jobs | Jobs |
-| Book a Job | none | Booking Slots | Calendar |
+| Book a Job | none | Booking Slots | Calendar, Inspector |
 | `act_list_booking_slots`, `act_list_trips` | GET | Booking Slots | Calendar |
 | `act_list_own_booking_slots`, `act_list_own_trips` | GET | Booking Slots | My Jobs |
 | `act_list_waiting_jobs`, `act_list_second_slots` | GET | Booking Slots | none needed: the form of Book a Job asks them |
 | `act_get_own_inspector` | GET | Inspectors | My Jobs |
+| `act_get_inspector_page`, `act_list_inspector_booking_slots`, `act_list_inspector_trips` | GET | Inspectors | Inspector |
 
 Booking Slots and the Calendar page each need a new workflow, `wf_booking_slots` and
 `wf_app_pages_calendar`.
@@ -226,7 +227,8 @@ sets their usual days. Whoever is to hear about days off needs the Admin role in
 | Calendar (new, office) | a drawn calendar ([CALENDAR](../../../docs/CALENDAR.md) §4): booked jobs and time off from four weeks back, free slots and drives from today. A booked job opens the job; a free slot starts Book a Job. Its app names the app that opens a job, `jobLinkId` |
 | Jobs (office) | *Bookings to sort out*, above the list: jobs booked on a day since taken off, or after their inspector's finish date. One leaves it when it is moved. AM1 to PM3, beside the time |
 | Job (office) | AM1 to PM3, beside the time. The buttons appear by themselves |
-| Inspectors (office) | each one's types of job and usual working days; Set Working Days, Open Days, Add Days Off and Add Slot on each |
+| Inspectors (office) | each one's types of job and usual working days, and Open. The buttons moved to the Inspector page (the user, 2027-01-01) |
+| Inspector (new 2027-01-01, office) | one inspector: Update Inspector, Set Working Days, Open Days, Add Days Off and Add Slot; their details, home address among them; and their own drawn calendar, where a free slot starts Book a Job |
 | My Jobs (inspector) | their own drawn calendar, above the list of their jobs; the same buttons, for their own record (`RecordActivities`, `record`: `invoke('act_get_own_inspector', {}).id`); AM1 to PM3, beside the time |
 
 **The check:** the customer's Job, the office's Calendar and Job, and My Jobs have *Start as it opens*
@@ -1037,6 +1039,44 @@ calendarTrips(records.inspectors.values(id), true)
 calendarTrips(records.inspectors.where(lower(email) = lower(context.user.email)).values(id), false)
 ```
 
+`act_list_inspector_booking_slots` and `act_list_inspector_trips`, offered when:
+
+```
+'role_admin' in context.user.roles
+```
+
+`act_list_inspector_booking_slots`, returns (the Inspector page's calendar):
+
+```
+calendarBlocks(records.inspectors.where(id = context.record.id).values(id), false)
+```
+
+`act_list_inspector_trips`, returns (its drives):
+
+```
+calendarTrips(records.inspectors.where(id = context.record.id).values(id), false)
+```
+
+`act_get_inspector_page`, offered when:
+
+```
+'role_admin' in context.user.roles
+```
+
+`act_get_inspector_page`, returns (the dates in words, as a page's own scripts cannot write them):
+
+```
+{
+  name: context.record.name,
+  email: context.record.email,
+  home: context.record.home,
+  start_date: iif(context.record.start_date is null, null, services.time.format(context.record.start_date, 'd MMMM yyyy')),
+  finish_date: iif(context.record.finish_date is null, null, services.time.format(context.record.finish_date, 'd MMMM yyyy')),
+  job_types: context.record.job_types,
+  work_days: context.record.work_days
+}
+```
+
 The blocks of a calendar (docs/CALENDAR.md §4), for these inspectors, as four lists: a query costs a script
 nothing for the rows it leaves out, where sorting out each row in turn reached the limit at a few hundred jobs.
 A job longer than 2 hours in two slots is drawn once, from its second slot, since the job itself says when it
@@ -1053,10 +1093,11 @@ function calendarBlocks(who, named) {
   return [
     records.booking_slots.where(inspector in who and day > since and job is not null and job not in long_jobs)
       .select(id, state: 'Booked', start: starts_at, hours: iif(job.duration_hours > 0, job.duration_hours, 2),
-        title: job.job_no, text: [job.address, part_of_day, closed], person: iif(named, inspector.name, null), record: job.id),
+        title: job.job_no, text: [job.job_type, closed, job.address], time_label: part_of_day, directions_to: job.address,
+        person: iif(named, inspector.name, null), record: job.id),
     seconds.select(id, state: 'Booked', start: job.scheduled_at, hours: job.duration_hours,
-      title: job.job_no, text: [job.address, job.part_of_day + ' + ' + part_of_day, iif(closed is null, leaveOf(job.id, first_off), closed)],
-      person: iif(named, inspector.name, null), record: job.id),
+      title: job.job_no, text: [job.job_type, iif(closed is null, leaveOf(job.id, first_off), closed), job.address],
+      time_label: job.part_of_day + ' + ' + part_of_day, directions_to: job.address, person: iif(named, inspector.name, null), record: job.id),
     records.booking_slots.where(inspector in who and starts_at > now() and job is null and closed is null
         and inspector.start_date <= day and (inspector.finish_date is null or inspector.finish_date > day))
       .select(id, state: 'Free', start: starts_at, hours: 2, title: part_of_day, person: iif(named, inspector.name, null), record: id),
@@ -1090,7 +1131,7 @@ function calendarTrips(who, named) {
       start: starts_at, hours: iif(job.duration_hours > 0, job.duration_hours, 2), home: inspector.home)
   return services.travel.trips(visits)
     .select(id, state: 'Travel', start, end, person, colour: iif(fits, null, 'red'),
-      title: minutes + ' min drive' + iif(fits, '', ', ' + allowed + ' allowed'))
+      title: minutes + ' min, ' + km + ' km', directions_from: from, directions_to: to)
 }
 ```
 
