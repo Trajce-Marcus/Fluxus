@@ -876,6 +876,25 @@ do common things in a workflow, which the assistant draws on and solutions share
 A general direction, not a rule: a solution may work its own way where that suits
 it. Not worked out.
 
+**Idea — planning a whole operation** (the user, 2026-12-31; too early to design).
+Today's assistant works on one workflow at a time. The user would give it a general
+overview of an operation and have it suggest the workflows and activities needed, then
+build each workflow with it. A whole operation needs more structure than one workflow
+does, cold reviews included; one workflow is straightforward enough without. How it
+might go (Claude's suggestion, not agreed):
+
+1. From the overview, the assistant drafts a plan: the record types, the roles, each
+   workflow and what it is for, and how they connect. The person corrects it, and it is
+   saved with the solution. This plan would be the spec above, or part of it.
+2. **A cold review of the plan** before anything is built, since a mistake in it is
+   copied into every workflow.
+3. Each workflow is built one at a time from the plan, and checked against it.
+4. **A cold review of the whole operation** at the end: real situations followed from
+   start to finish across the workflows, then tried in a test operation.
+
+The tool would run the reviews itself, so nobody has to remember to ask; the person
+decides what to do about what they find.
+
 **Load-bearing groundwork:** the component manifest is the assistant's prompt
 (single-source the three registries); validator errors must be structured (path
 and reason); docs are prompt material.
