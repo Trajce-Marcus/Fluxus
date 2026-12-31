@@ -2,7 +2,7 @@
 
 **Status: agreed with the user 2026-12-31 (§7).** Cold-reviewed the same
 day, findings folded in. Built and cold-tested 2026-12-31, its faults fixed; the
-inspections solution's part is not yet on dev.
+inspections solution's part has been on dev since 2027-01-01.
 The drawing is [prototype/calendar.html](prototype/calendar.html) (open it in a browser): made-up people
 and jobs, with travel added 2026-12-31.
 
