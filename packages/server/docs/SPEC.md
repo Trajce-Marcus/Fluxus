@@ -1970,9 +1970,12 @@ save check as `rowKeys`.
   its visit starts; the one home starts when they are all over. `allowed` is the minutes
   between the two visits, never below 0, and null on the first and last drive.
 - When a drive is longer than that, `fits` is false and its `start` and `end` cover
-  the time there is, or 15 minutes when that is less.
+  the time there is.
+- **Never drawn shorter than 15 minutes**, so there is room to read it: a drive of 0 or
+  5 minutes covers 15, and `minutes` still says 0 or 5 (the user, 2027-01-01: a job
+  at the inspector's own address shows "0 min drive"; it was left out before).
 - Left out: a drive to or from an address that is blank or cannot be found (a
-  missing home among them), one with no road, one under half a minute.
+  missing home among them), one with no road.
 - **It does not fail for want of an answer**, unlike `within`: with no key, a
   refusal, or nothing in 5 seconds, that route's drives are left out and the
   reason logged, without addresses. It is for looking at, not deciding by. A

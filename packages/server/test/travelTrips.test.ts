@@ -49,7 +49,7 @@ describe('services.travel.trips', () => {
   });
 
   it('a drive exactly as long as the time allowed fits', async () => {
-    expect((await trips(line())([visit('a', 7, 'a0'), visit('b', 10, 'a60')]))[0]).toMatchObject({ allowed: 60, minutes: 60, fits: true });
+    expect((await trips(line())([visit('a', 7, 'a0'), visit('b', 10, 'a60')]))[1]).toMatchObject({ allowed: 60, minutes: 60, fits: true });
   });
 
   it('asks once for each route, and keeps two people of one name apart', async () => {
@@ -59,11 +59,18 @@ describe('services.travel.trips', () => {
     expect(out.map((t) => t.id)).toEqual(['a-drive', 'a-home']);
   });
 
-  it('leaves out a drive to or from an address that is blank or not found, and one of no length', async () => {
+  it('leaves out a drive to or from an address that is blank or not found', async () => {
     const ids = async (...v: unknown[]) => (await trips(line())(v)).map((t) => t.id);
     expect(await ids(visit('a', 7, 'a10'), visit('b', 10, 'nowhere'), visit('c', 13, 'a30'))).toEqual(['a-drive', 'c-home']);
-    expect(await ids(visit('a', 7, 'a10'), visit('b', 10, 'a10'))).toEqual(['a-drive', 'b-home']);
     expect(await ids(visit('a', 7, 'a10', { address: null }))).toEqual([]);
+  });
+
+  it('keeps a drive of no length, and gives a short one 15 minutes to be read in', async () => {
+    expect(await trips(line())([visit('a', 7, 'a0'), visit('b', 10, 'a5')])).toEqual([
+      { id: 'a-drive', visit: 'a', person: 'Sam', start: at(6, 45), end: at(7), minutes: 0, allowed: null, fits: true },
+      { id: 'b-drive', visit: 'b', person: 'Sam', start: at(9, 45), end: at(10), minutes: 5, allowed: 60, fits: true },
+      { id: 'b-home', visit: 'b', person: 'Sam', start: at(12), end: at(12, 15), minutes: 5, allowed: null, fits: true },
+    ]);
   });
 
   it('gives an empty list when no answer comes, and loses only the route that failed', async () => {
@@ -177,7 +184,7 @@ describe('a solution using it', () => {
     const said = (data as { start: string; end: string }[]).map(({ start, end, ...b }) => ({ ...b, start: new Date(start), end: new Date(end) }));
     const known = { state: 'Travel', person: 'Sam' };
     expect(said).toEqual([
-      { ...known, id: 'J1-drive', colour: null, title: '10 min drive', start: at(6, 50), end: at(7) },
+      { ...known, id: 'J1-drive', colour: null, title: '10 min drive', start: at(6, 45), end: at(7) },
       { ...known, id: 'J2-drive', colour: 'red', title: '40 min drive, 30 allowed', start: at(9, 30), end: at(10) },
       { ...known, id: 'J2-home', colour: null, title: '50 min drive', start: at(12), end: at(12, 50) },
     ]);

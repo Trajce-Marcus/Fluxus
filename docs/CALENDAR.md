@@ -119,12 +119,14 @@ loaded separately, since a page loads the code of every component today. It also
 
 ## 5. Travel
 
-**A strip for each drive**, ending as the job starts, so its top is when to leave. The first of the day is
+**A strip for each drive**, ending as the job starts, so its top is when to leave (a little before, for a short one). The first of the day is
 from the inspector's home, and one after the last job is the drive back. What is left white is spare time.
 
 - **"20 min drive"** in yellow, and the same words on the first and last of the day: everyone knows those
   are from and to home (the user). When it is longer than the time between the two jobs, the strip
-  fills that time (or 15 minutes, when there is less), turns red and says **"40 min drive, 30 allowed"**.
+  fills that time, turns red and says **"40 min drive, 30 allowed"**.
+- **No strip is shorter than 15 minutes**, so its words can be read, and a drive of 0 is shown too: "0 min
+  drive" when the job is at the inspector's own address, or two jobs share one (the user, 2027-01-01).
 - **The jobs do not move.** Their times are what the inspector was told, and nothing in booking moves by
   itself. Spacing them by the drive would show times nobody agreed to.
 - **An indication only**: driving time without traffic, going straight from one job to the next. A strip may

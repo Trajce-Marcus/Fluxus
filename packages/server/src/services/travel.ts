@@ -30,7 +30,7 @@ const NOT_AVAILABLE = 'Travel times are not available just now. Please try again
 
 const TRIPS = 'services.travel.trips';
 const MINUTE = 60_000;
-/** A drive that does not fit is drawn over the time there is, and at least this. */
+/** No drive is drawn shorter than this, so there is room to read it. */
 const LEAST_MINUTES = 15;
 
 interface Visit {
@@ -74,19 +74,19 @@ function visitOf(value: unknown): Visit {
 function tripsOf(visits: Visit[], seconds: (number | null)[]): Trip[] {
   const trips: Trip[] = [];
   seconds.forEach((s, i) => {
-    const minutes = s === null ? 0 : Math.round(s / 60);
-    if (minutes === 0) return; // not known, or next door
+    if (s === null) return; // not known
+    const minutes = Math.round(s / 60);
     const from = i === 0 ? null : visits[i - 1];
     const to = i === visits.length ? null : visits[i];
     const known = { visit: (to ?? from)!.id, person: (to ?? from)!.person, minutes };
     if (!to) {
       const done = Math.max(...visits.map((v) => v.end)); // where visits overlap, the last to start may not be the last to end
-      trips.push({ id: `${from!.id}-home`, ...known, start: new Date(done), end: new Date(done + minutes * MINUTE), allowed: null, fits: true });
+      trips.push({ id: `${from!.id}-home`, ...known, start: new Date(done), end: new Date(done + Math.max(minutes, LEAST_MINUTES) * MINUTE), allowed: null, fits: true });
       return;
     }
     const allowed = from ? Math.max(0, Math.round((to.start - from.end) / MINUTE)) : null;
     const fits = allowed === null || minutes <= allowed;
-    const drawn = fits ? minutes : Math.max(allowed!, LEAST_MINUTES);
+    const drawn = Math.max(fits ? minutes : allowed!, LEAST_MINUTES);
     trips.push({ id: `${to.id}-drive`, ...known, start: new Date(to.start - drawn * MINUTE), end: new Date(to.start), allowed, fits });
   });
   return trips;
