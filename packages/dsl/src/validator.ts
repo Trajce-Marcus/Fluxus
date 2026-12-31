@@ -41,6 +41,8 @@ export interface ServiceFunctionSchema {
   neverQueued?: boolean | string;
   /** The keys its first argument, a map, takes (`ServiceFunctionDef.mapKeys`). */
   mapKeys?: { required: string[]; optional: string[] };
+  /** The fields of each row it returns (`ServiceFunctionDef.rowKeys`). */
+  rowKeys?: string[];
 }
 
 export interface ServiceModuleSchema {
@@ -200,6 +202,7 @@ export function servicesSchema(modules: ServiceModuleDef[]): Record<string, Serv
             kind: fn.kind,
             ...(fn.neverQueued ? { neverQueued: fn.neverQueued } : {}),
             ...(fn.mapKeys ? { mapKeys: fn.mapKeys } : {}),
+            ...(fn.rowKeys ? { rowKeys: fn.rowKeys } : {}),
           }];
         }),
       ),
@@ -354,6 +357,7 @@ class Validator {
       }
       // 'callback': waiting effect calls are the norm (UI effects), no complaint.
     }
+    if (fn.rowKeys) return { kind: 'rowList', keys: fn.rowKeys };
     return UNKNOWN;
   }
 
@@ -774,7 +778,14 @@ class Validator {
         if (handled !== null) return handled;
       }
 
-      if ((object.kind === 'recordList' || object.kind === 'rowList' || object.kind === 'scalarList') && CHAIN_METHODS.has(method)) {
+      if (object.kind === 'rowList' && CHAIN_METHODS.has(method)) {
+        // Inside the method a row's columns are bare names, as a record's fields are.
+        this.scopes.push(new Map(object.keys.map((key) => [key.toLowerCase(), UNKNOWN])));
+        const shape = this.chain(object, method, expr, itemType);
+        this.scopes.pop();
+        return shape;
+      }
+      if ((object.kind === 'recordList' || object.kind === 'scalarList') && CHAIN_METHODS.has(method)) {
         return this.chain(object, method, expr, itemType);
       }
       if (object.kind === 'date' && DATE_METHODS.has(method)) {

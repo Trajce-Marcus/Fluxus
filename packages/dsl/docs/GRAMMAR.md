@@ -225,7 +225,7 @@ A chain that starts at `records.<type>` (or `model.<name>`, or a reverse referen
 - **Errors.** Division by zero is the usual error. `and` / `or` are not promised to short-circuit in the database, so `qty != 0 and total / qty > 5` does not guard the division — write it with `iif`.
 - **Known differences in memory:** non-ASCII case folding and ordering; `trim` (all whitespace in memory, spaces in the database); `len` (UTF-16 units in memory, characters in the database); `round` of an exact half; the text form of a number joined to text with `+`; short-circuiting.
 
-Rows produced by `select` have no record type; filtering them keeps the ordinary rules. A `where` over a list held in a variable follows these rules too, in memory.
+Rows produced by `select` have no record type; filtering them keeps the ordinary rules, and their columns are bare names inside the next method (the save check refused that until 2026-12-31). So are the fields of the rows a service returns, where it declares them. A `where` over a list held in a variable follows these rules too, in memory.
 
 **Refused in a query filter or sort key** (the save check reports them; the server refuses them when they run, naming why):
 

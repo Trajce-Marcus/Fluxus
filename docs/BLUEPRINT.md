@@ -801,6 +801,16 @@ a scrolling bottom panel. **Errors are a page feature**, drawn at the foot of
 every page, reworded for end users; a refused action is always shown in full.
 The page's own control over its actions is to be specified separately.
 
+## A calendar — *Built* (2026-12-31)
+
+A standard component, `Calendar`: a page gives it blocks (when, what they say, whose,
+and their state) and it draws them by day, week or month; the page's script decides
+what a click means. **It knows nothing of bookings, jobs or drives**, so any solution
+may use it. The inspections solution is the first, with the drives between jobs from
+`services.travel.trips`. It draws with FullCalendar 7, behind one file of ours, so it
+can be replaced. Spec: [CALENDAR](CALENDAR.md). *Later, as pages need it:* clicking an
+empty time, dragging, a column per person (FullCalendar charges for that one).
+
 ## Phone and desktop — *Built* (2026-12-30)
 
 A page is built once. Each standard component knows how to show itself on a

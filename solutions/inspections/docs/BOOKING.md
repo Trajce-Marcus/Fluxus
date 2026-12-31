@@ -165,7 +165,7 @@ refused and the customer picks another.
 | **On a job** | | |
 | Book `act_book_jobs` | the job's customer, if it is no longer than 2 hours; job Accepted | takes a slot from §4's list |
 | Change Booking `act_change_booking_jobs` | the same; job Scheduled, at least 3 days away | the same |
-| Schedule `act_schedule_jobs` (today's) | Admin; Accepted or Scheduled | picks from every free slot, and a second one for a longer job, instead of typing a date and time. Nothing insists on the second |
+| Schedule `act_schedule_jobs` (today's) | Admin; Accepted or Scheduled | picks from every free slot, and a second one for a longer job, instead of typing a date and time. Nothing insists on the second, but it has to be the next slot after the first (the user, 2026-12-31): the job starts when the first one does |
 | Cancel Job `act_cancel_jobs` (today's) | as today | also frees its slots, and tells the customer and the inspector (§7) |
 | Edit Job `act_edit_jobs` | Admin; Accepted or Scheduled | address, hours, instructions. The booking stays as it is, and the inspector is told (§7). Nothing checks a new address against the day's other jobs |
 | **On an inspector** | | |
@@ -174,6 +174,8 @@ refused and the customer picks another.
 | Open Days `act_open_days_inspectors` | the same | an extra day, or a day off they will work after all: first and last day, up to two weeks at a time |
 | Add Days Off `act_add_days_off_inspectors` | the same | first and last day, up to four weeks at a time, and the type of leave; for part of a day, or a single slot, which of AM1 to PM3. The Admins are emailed when an inspector enters their own (§7) |
 | Add Slot `act_add_slot_inspectors` | the same | day, AM1 to PM3, start time. A slot that is already there and free takes the new start time, and opens again if it was closed. Refused if it is booked, or if the day would have both AM3 and PM3 |
+| **On a slot** | | |
+| Book a Job `act_book_booking_slots` | Admin; the slot has not started, and the inspector works then | from a free slot on the Calendar: picks a job that is waiting for a time (Accepted), and for a longer one the next slot after this. It then starts Schedule on that job, so the checks and emails are the same |
 | **On an app itself** | | |
 | Check Booking Slots `act_check_booking_slots` | whoever may use the app, when slots are missing | calls `topUpSlots()`. The page starts it, and nobody presses it. Its entry goes on the app, not on a job |
 
@@ -189,8 +191,10 @@ needs the activity in that record type's workflow. In the wrong place it is refu
 | Check Booking Slots | none | no record type, so that it is the app's own | the customer's Job, Calendar, Job, My Jobs |
 | `act_list_times`, `act_list_free_booking_slots` | GET | Jobs | none needed: the forms of Book, Change Booking and Schedule ask them |
 | `act_list_bookings_to_sort_out` | GET | Jobs | Jobs |
-| `act_list_booking_slots` | GET | Booking Slots | Calendar |
-| `act_list_own_booking_slots` | GET | Booking Slots | My Jobs |
+| Book a Job | none | Booking Slots | Calendar |
+| `act_list_booking_slots`, `act_list_trips` | GET | Booking Slots | Calendar |
+| `act_list_own_booking_slots`, `act_list_own_trips` | GET | Booking Slots | My Jobs |
+| `act_list_waiting_jobs`, `act_list_second_slots` | GET | Booking Slots | none needed: the form of Book a Job asks them |
 | `act_get_own_inspector` | GET | Inspectors | My Jobs |
 
 Booking Slots and the Calendar page each need a new workflow, `wf_booking_slots` and
@@ -219,11 +223,11 @@ sets their usual days. Whoever is to hear about days off needs the Admin role in
 | --- | --- |
 | Customer's job | the day and part of the day; Book or Change Booking, which appears by itself, as the buttons on their enquiry do (`RecordActivities`); beside it a line saying what they can do, `{{ context.record.note }}` |
 | Customer Portal | the Jobs list's Appointment column shows the day and part of the day |
-| Calendar (new, office) | every slot from today: day, AM1 to PM3, start time, inspector, job, and Free, Booked or the type of leave |
+| Calendar (new, office) | a drawn calendar ([CALENDAR](../../../docs/CALENDAR.md) §4): booked jobs and time off from four weeks back, free slots and drives from today. A booked job opens the job; a free slot starts Book a Job. Its app names the app that opens a job, `jobLinkId` |
 | Jobs (office) | *Bookings to sort out*, above the list: jobs booked on a day since taken off, or after their inspector's finish date. One leaves it when it is moved. AM1 to PM3, beside the time |
 | Job (office) | AM1 to PM3, beside the time. The buttons appear by themselves |
 | Inspectors (office) | each one's types of job and usual working days; Set Working Days, Open Days, Add Days Off and Add Slot on each |
-| My Jobs (inspector) | their own calendar; the same buttons, for their own record (`RecordActivities`, `record`: `invoke('act_get_own_inspector', {}).id`); AM1 to PM3, beside the time |
+| My Jobs (inspector) | their own drawn calendar, above the list of their jobs; the same buttons, for their own record (`RecordActivities`, `record`: `invoke('act_get_own_inspector', {}).id`); AM1 to PM3, beside the time |
 
 **The check:** the customer's Job, the office's Calendar and Job, and My Jobs have *Start as it opens*
 (§8.6) set to `act_check_booking_slots`.
@@ -319,7 +323,7 @@ rare, and the office can move one.
   the house, a price worked out from the hours.
 - A customer cancelling a booking themselves. They contact the office, which cancels the job.
 - Public holidays. They are taken off by hand, as days off.
-- Days and parts laid out as buttons, a drawn calendar, and looking up an address as it is typed.
+- Days and parts laid out as buttons for a customer, and looking up an address as it is typed.
 - **A big team.** With all fourteen days open and four slots in ten booked, ten inspectors were no
   trouble. For a job more than an hour from everyone's home, six were fine and eight were too much for
   a script. That, or a second solution wanting the same thing, is when the parked service is worth
@@ -659,12 +663,21 @@ function takeSlot(booking, slot_id) {
 
 ```
 function takeSecondSlot(booking, slot_id, second_id) {
-  let slot = records.booking_slots.where(id = slot_id).first
-  let taken = records.booking_slots.where(id = second_id and job is null and closed is null
-    and inspector = slot.inspector.id and day = slot.day).update({ job: booking.id })
-  if taken = 0 {
-    fail('The second time must be free, on the same day and with the same inspector.')
+  let next = nextSlot(records.booking_slots.where(id = slot_id).first)
+  let taken = 0
+  if next.id = second_id {
+    taken = records.booking_slots.where(id = second_id and job is null and closed is null).update({ job: booking.id })
   }
+  if taken = 0 {
+    fail('The second time must be the next one after the first, that day and with the same inspector, and it must be free.')
+  }
+}
+```
+
+```
+function nextSlot(slot) {
+  return records.booking_slots.where(inspector = slot.inspector.id and day = slot.day and starts_at > slot.starts_at)
+    .orderBy(starts_at).first
 }
 ```
 
@@ -956,6 +969,8 @@ if records.booking_slots.where(work_day = that_day and part_of_day = attributes.
 | `additional_days`, "Additional days" (tick box, optional), described as in §4 | the same | `['See additional days']` |
 | `booking_slot`, "Time" | Schedule | `invoke('act_list_free_booking_slots', {})` |
 | `second_booking_slot`, "Second time, for a longer job" (optional) | the same | the same |
+| `waiting_job`, "Job" | Book a Job | `invoke('act_list_waiting_jobs', {})` |
+| `next_booking_slot`, "Second time, for a longer job" (optional) | the same | `invoke('act_list_second_slots', {})` |
 | `part_of_day`, "Slot" | Add Slot | `allParts()` |
 | `parts_of_day`, "Only these slots" (tick boxes, optional), "Leave them all blank for whole days." | Add Days Off | `allParts()` |
 | `leave_type`, "Type of leave" | Add Days Off | `['Annual leave', 'Sick leave', 'Public holiday', 'Other']` |
@@ -995,17 +1010,131 @@ records.booking_slots
 `act_list_booking_slots`, returns (the office's Calendar):
 
 ```
-records.booking_slots.where(day > now().addDays(-1)).orderBy(starts_at, inspector.name)
-  .select(id, day, part_of_day, starts_at, inspector: inspector.name, job_no: job.job_no, address: job.address,
-    state: iif(closed is not null, closed, iif(job is null, 'Free', 'Booked')))
+calendarBlocks(records.inspectors.values(id), true)
 ```
 
 `act_list_own_booking_slots`, returns (the signed-in inspector's):
 
 ```
-records.booking_slots.where(day > now().addDays(-1) and lower(inspector.email) = lower(context.user.email)).orderBy(starts_at)
-  .select(id, day, part_of_day, starts_at, job_no: job.job_no, address: job.address,
-    state: iif(closed is not null, closed, iif(job is null, 'Free', 'Booked')))
+calendarBlocks(records.inspectors.where(lower(email) = lower(context.user.email)).values(id), false)
+```
+
+`act_list_trips`, offered when:
+
+```
+'role_admin' in context.user.roles
+```
+
+`act_list_trips`, returns (the office's drives):
+
+```
+calendarTrips(records.inspectors.values(id), true)
+```
+
+`act_list_own_trips`, returns (the signed-in inspector's):
+
+```
+calendarTrips(records.inspectors.where(lower(email) = lower(context.user.email)).values(id), false)
+```
+
+The blocks of a calendar (docs/CALENDAR.md §4), for these inspectors, as four lists: a query costs a script
+nothing for the rows it leaves out, where sorting out each row in turn reached the limit at a few hundred jobs.
+A job longer than 2 hours in two slots is drawn once, from its second slot, since the job itself says when it
+starts and in which slot. `record` is what a click opens, or books into. The names are for the office, whose
+calendar has a choice of person:
+
+```
+function calendarBlocks(who, named) {
+  let since = now().addDays(-29)
+  let seconds = records.booking_slots.where(inspector in who and day > since and job is not null
+    and starts_at > job.scheduled_at and job.duration_hours > 2)
+  let long_jobs = seconds.values(job)
+  let first_off = records.booking_slots.where(job in long_jobs and closed is not null and starts_at <= job.scheduled_at)
+  return [
+    records.booking_slots.where(inspector in who and day > since and job is not null and job not in long_jobs)
+      .select(id, state: 'Booked', start: starts_at, hours: iif(job.duration_hours > 0, job.duration_hours, 2),
+        title: job.job_no, text: [job.address, part_of_day, closed], person: iif(named, inspector.name, null), record: job.id),
+    seconds.select(id, state: 'Booked', start: job.scheduled_at, hours: job.duration_hours,
+      title: job.job_no, text: [job.address, job.part_of_day + ' + ' + part_of_day, iif(closed is null, leaveOf(job.id, first_off), closed)],
+      person: iif(named, inspector.name, null), record: job.id),
+    records.booking_slots.where(inspector in who and starts_at > now() and job is null and closed is null
+        and inspector.start_date <= day and (inspector.finish_date is null or inspector.finish_date > day))
+      .select(id, state: 'Free', start: starts_at, hours: 2, title: part_of_day, person: iif(named, inspector.name, null), record: id),
+    records.booking_slots.where(inspector in who and day > since and job is null and closed is not null
+        and inspector.start_date <= day and (inspector.finish_date is null or inspector.finish_date > day))
+      .select(id, state: 'Time off', start: starts_at, hours: 2, title: closed, text: part_of_day, person: iif(named, inspector.name, null))
+  ]
+}
+```
+
+The leave, when it is only the first of a job's two slots that is taken off:
+
+```
+function leaveOf(job_id, first_off) {
+  for each s in first_off {
+    if s.job.id = job_id {
+      return s.closed
+    }
+  }
+  return null
+}
+```
+
+The drives, from today on. `work_day` is the inspector and the day, so it is one route:
+
+```
+function calendarTrips(who, named) {
+  let booked = records.booking_slots.where(inspector in who and day > now().addDays(-1) and job is not null)
+  let visits = booked.where(not (starts_at > job.scheduled_at))
+    .select(id, route: work_day, person: iif(named, inspector.name, null), address: job.address,
+      start: starts_at, hours: iif(job.duration_hours > 0, job.duration_hours, 2), home: inspector.home)
+  return services.travel.trips(visits)
+    .select(id, state: 'Travel', start, end, person, colour: iif(fits, null, 'red'),
+      title: minutes + ' min drive' + iif(fits, '', ', ' + allowed + ' allowed'))
+}
+```
+
+`act_book_booking_slots` (Book a Job), offered when:
+
+```
+'role_admin' in context.user.roles and (context.record.starts_at > now()
+  and context.record.inspector.start_date <= context.record.day
+  and (context.record.inspector.finish_date is null or context.record.inspector.finish_date > context.record.day))
+```
+
+`act_book_booking_slots`, after. It holds the job first, since Schedule's own condition is not asked when another
+activity starts it:
+
+```
+if records.booking_slots.where(id = context.record.id and job is null and closed is null).count = 0 {
+  fail('That time has just gone. Please choose another.')
+}
+let held = records.jobs.where(id = attributes.waiting_job and status = 'Accepted').update({ status: 'Scheduled' })
+if held = 0 {
+  fail('That job is no longer waiting for a time.')
+}
+records.jobs.where(id = attributes.waiting_job).first.addActivity('act_schedule_jobs',
+  { booking_slot: context.record.id, second_booking_slot: attributes.next_booking_slot })
+```
+
+`act_list_waiting_jobs` and `act_list_second_slots`, offered when:
+
+```
+'role_admin' in context.user.roles
+```
+
+`act_list_waiting_jobs`, returns:
+
+```
+records.jobs.where(status = 'Accepted').orderBy(job_no)
+  .select(id, name: job_no + ', ' + address + iif(duration_hours is null, '', ', ' + duration_hours + ' hours'))
+```
+
+`act_list_second_slots`, returns (the next slot that day, when it is free):
+
+```
+records.booking_slots.where(id = nextSlot(context.record).id and job is null and closed is null)
+  .select(id, name: part_of_day + ', ' + services.time.format(starts_at, 'h:mm a'))
 ```
 
 `act_get_own_inspector`, returns (so that My Jobs can show the buttons for their own record; for someone who is no inspector, nothing):

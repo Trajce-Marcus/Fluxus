@@ -6,7 +6,7 @@
 //
 // Public places only: never a customer's address.
 
-import { googleDriveTimes, type Drive } from '../src/services/googleRoutes';
+import { googleDriveTimes, googleRouteDrives, type Drive } from '../src/services/googleRoutes';
 
 const FROM = 'Flinders Street Station, Melbourne VIC';
 const PLACES = ['Melbourne Zoo, Parkville VIC', 'Geelong Station, Geelong VIC', 'Hobart TAS', '99999 Zzyzx Nowhere Road, Qqqq VIC'];
@@ -33,5 +33,22 @@ for (const [what, from, to] of [
     to.forEach((address, i) => console.log(`  ${address}: ${said(answers[i])}`));
   } catch (err) {
     console.log(`  failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+// The drives of a day (docs/CALENDAR.md §5): Compute Routes, one request each,
+// and two or three when an address cannot be found.
+const drives = googleRouteDrives(process.env)!;
+for (const [what, stops] of [
+  ['a day it can find', [FROM, PLACES[0], PLACES[1], FROM]],
+  ['one it cannot, among others', [FROM, PLACES[0], PLACES[3], PLACES[1], FROM]],
+  ['no home', ['', PLACES[0], PLACES[1], '']],
+  ['no road', [FROM, 'Lord Howe Island NSW', FROM]],
+] as const) {
+  try {
+    const answers = await drives([...stops], AbortSignal.timeout(10_000));
+    console.log(`${what}: ${answers.map((s) => (s === null ? 'none' : `${Math.round(s / 60)} minutes`)).join(', ')}`);
+  } catch (err) {
+    console.log(`${what}: failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 }

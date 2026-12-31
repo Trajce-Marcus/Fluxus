@@ -1,4 +1,6 @@
-// Driving times — Google's Routes API, Compute Route Matrix (SCHEDULING §8.1).
+// Driving times — Google's Routes API: Compute Route Matrix, one address against
+// many (SCHEDULING §8.1), and Compute Routes, the drives of a day in order
+// (docs/CALENDAR.md §5).
 // Only the travel service imports this: nothing else in the platform names
 // Google, so another provider can replace it behind the same function.
 //
@@ -78,6 +80,97 @@ export function googleDriveTimes(env: NodeJS.ProcessEnv = process.env, fetchFn: 
     for (let i = 0; i < to.length; i += PER_REQUEST) parts.push(to.slice(i, i + PER_REQUEST));
     return (await Promise.all(parts.map((part) => ask(from, part, signal)))).flat();
   };
+}
+
+/** The drives along some stops in order, in seconds: one fewer than the stops.
+ *  Null where there is no road, or either end is blank or cannot be placed.
+ *  Fails when Google cannot be asked, or `signal` gives up first. */
+export type RouteDrives = (stops: string[], signal: AbortSignal) => Promise<(number | null)[]>;
+
+const ROUTES_ENDPOINT = 'https://routes.googleapis.com/directions/v2:computeRoutes';
+/** The two ends and ten between: more than that is billed at a higher price. */
+const STOPS_PER_REQUEST = 12;
+
+interface Geocoded {
+  geocoderStatus?: { code?: number };
+  type?: string[];
+}
+interface RouteAnswer {
+  routes?: { legs?: { duration?: string }[] }[];
+  geocodingResults?: { origin?: Geocoded; destination?: Geocoded; intermediates?: (Geocoded & { intermediateWaypointRequestIndex?: number })[] };
+}
+
+/** Not found, or only its state or country was: Google then uses the middle of it. */
+const unplaced = (g: Geocoded | undefined): boolean =>
+  (g?.geocoderStatus?.code ?? 0) !== 0 || (g?.type ?? []).some((t) => t === 'administrative_area_level_1' || t === 'country');
+
+/** Google's drives along a route, one request for up to twelve stops; null
+ *  when its key is not set. */
+export function googleRouteDrives(env: NodeJS.ProcessEnv = process.env, fetchFn: typeof fetch = fetch): RouteDrives | null {
+  const key = env.FLUXUS_GOOGLE_ROUTES_API_KEY;
+  if (!key) return null;
+  const waypoint = (address: string) => ({ address });
+
+  /** `again` is for the stops that remain once the ones not found are out. */
+  const ask = async (stops: string[], signal: AbortSignal, again = false): Promise<(number | null)[]> => {
+    const res = await fetchFn(ROUTES_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'routes.legs.duration,geocodingResults',
+      },
+      body: JSON.stringify({
+        origin: waypoint(stops[0]),
+        destination: waypoint(stops[stops.length - 1]),
+        intermediates: stops.slice(1, -1).map(waypoint),
+        travelMode: 'DRIVE',
+        routingPreference: 'TRAFFIC_UNAWARE',
+        regionCode: 'au',
+      }),
+      signal,
+    });
+    if (!res.ok) throw new Error(await refusal(res));
+    const answer = (await res.json()) as RouteAnswer;
+    const found = answer.geocodingResults;
+    const lost = stops.map((_, i) => unplaced(
+      i === 0 ? found?.origin
+        : i === stops.length - 1 ? found?.destination
+          : found?.intermediates?.find((g) => (g.intermediateWaypointRequestIndex ?? 0) === i - 1)));
+
+    const legs = answer.routes?.[0]?.legs;
+    if (legs) {
+      if (legs.length !== stops.length - 1) throw new Error('Google left a drive out of its answer');
+      return legs.map((leg, i) => {
+        if (lost[i] || lost[i + 1]) return null;
+        const seconds = Number(/^(\d+(?:\.\d+)?)s$/.exec(leg.duration ?? '')?.[1] ?? NaN);
+        if (Number.isNaN(seconds)) throw new Error('Google left a duration out of its answer');
+        return seconds;
+      });
+    }
+    // One address it cannot find and it answers no drives at all, so the rest
+    // are asked about without it. With none lost, there is no road.
+    if (again || !lost.some(Boolean)) return stops.slice(1).map(() => null);
+    return along(stops.map((s, i) => (lost[i] ? '' : s)), (run) => ask(run, signal, true));
+  };
+
+  return (stops, signal) => along(stops, (run) => ask(run, signal));
+}
+
+/** Ask about each unbroken run of stops, no longer than a request takes; a
+ *  blank stop breaks the run. */
+async function along(stops: string[], ask: (run: string[]) => Promise<(number | null)[]>): Promise<(number | null)[]> {
+  const drives = new Array<number | null>(Math.max(stops.length - 1, 0)).fill(null);
+  const runs: { at: number; run: string[] }[] = [];
+  for (let from = 0; from < stops.length - 1;) {
+    if (stops[from].trim() === '') { from += 1; continue; }
+    let to = from;
+    while (to + 1 < stops.length && stops[to + 1].trim() !== '' && to + 1 - from < STOPS_PER_REQUEST) to += 1;
+    if (to > from) runs.push({ at: from, run: stops.slice(from, to + 1) });
+    from = Math.max(to, from + 1); // the next run starts where this one ended
+  }
+  await Promise.all(runs.map(async ({ at, run }) => { (await ask(run)).forEach((d, i) => { drives[at + i] = d; }); }));
+  return drives;
 }
 
 /** Why Google refused, for the server's log: its own codes only, as its

@@ -39,6 +39,7 @@ export {
 export { componentManifests } from './componentManifests';
 export { OpenApp, RunActivity } from './components/actionComponents';
 export { AppHeader } from './components/AppHeader';
+export { Calendar } from './components/Calendar';
 export { Contributions } from './components/Contributions';
 export type { ContributionCell, ContributionRow, ContributionState } from './components/Contributions';
 export { Files } from './components/Files';

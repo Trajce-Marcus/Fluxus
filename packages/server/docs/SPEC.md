@@ -1958,6 +1958,31 @@ browser has no such service, and a form asks through a GET.
   placed as near as it can, at worst in the middle of the state, and nothing in
   its answer says so.
 
+**`services.travel.trips(visits)`** (docs/CALENDAR.md §5, built 2026-12-31): the
+drives between visits, and from and to home, ready to draw. **`read`**, server
+only. Each visit is `{ id, route, person, address, start, hours, home }`; those
+with the same `route` (an inspector's id and the day, say) are driven in the
+order they start, from the first one's `home` and back to it. Each drive is
+`{ id, visit, person, start, end, minutes, allowed, fits }`, declared to the
+save check as `rowKeys`.
+
+- `id` is `<visit>-drive`, or `<visit>-home` for the drive back. A drive ends as
+  its visit starts; the one home starts when they are all over. `allowed` is the minutes
+  between the two visits, never below 0, and null on the first and last drive.
+- When a drive is longer than that, `fits` is false and its `start` and `end` cover
+  the time there is, or 15 minutes when that is less.
+- Left out: a drive to or from an address that is blank or cannot be found (a
+  missing home among them), one with no road, one under half a minute.
+- **It does not fail for want of an answer**, unlike `within`: with no key, a
+  refusal, or nothing in 5 seconds, that route's drives are left out and the
+  reason logged, without addresses. It is for looking at, not deciding by. A
+  script's own mistake (no id, route or start; hours not above 0) still fails.
+- **The provider**: Compute Routes, one request per route, all side by side, 12
+  stops to a request. With one address not found Google answers no drives at all
+  and says which it was, so the rest are asked again in the runs left. An address
+  of which it found only the state counts as not found. `AppContext.routeDrives`
+  replaces it.
+
 ### `files` — the server saves a file it made (FILES_AND_AUTOMATION_ENTRIES Part 5, built 2026-12-23)
 
 `services.files.save(file, attribute, name)`, server hosts only

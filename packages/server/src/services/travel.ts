@@ -7,19 +7,90 @@
 // that is blank or cannot be found is left out. Null when the first cannot be
 // found, and the script says what that means. It never guesses: when the
 // provider cannot answer in time, the script fails.
+//
+// `services.travel.trips(visits)`: the drives between a day's visits, and from
+// and to home, each with its own start and end (docs/CALENDAR.md §5). An
+// indication to look at, not something to decide by, so it does the opposite
+// when the provider cannot answer: an empty list, and the page still opens.
 
 import type { ServiceModuleDef } from '@fluxus/dsl';
-import type { Drive, DriveTimes } from './googleRoutes';
+import type { Drive, DriveTimes, RouteDrives } from './googleRoutes';
 
 export interface TravelServiceDeps {
   /** The provider; null when none is set up. */
   driveTimes: DriveTimes | null;
+  /** The provider for `trips`; null when none is set up. */
+  routeDrives?: RouteDrives | null;
 }
 
 const LABEL = 'services.travel.within';
 /** Short: Submit asks while it holds the record. */
 const TIMEOUT_MS = 5_000;
 const NOT_AVAILABLE = 'Travel times are not available just now. Please try again later.';
+
+const TRIPS = 'services.travel.trips';
+const MINUTE = 60_000;
+/** A drive that does not fit is drawn over the time there is, and at least this. */
+const LEAST_MINUTES = 15;
+
+interface Visit {
+  id: string;
+  route: string;
+  person: string | null;
+  address: string;
+  home: string;
+  start: number;
+  end: number;
+}
+
+/** A drive, ready to draw. A type, not an interface, so that it is a plain
+ *  object to a script. */
+export type Trip = {
+  id: string;
+  /** The visit it leads to; the last one, for the drive home. */
+  visit: string;
+  person: string | null;
+  start: Date;
+  end: Date;
+  minutes: number;
+  /** The minutes between the two visits; null on the first drive and the last. */
+  allowed: number | null;
+  fits: boolean;
+};
+
+function visitOf(value: unknown): Visit {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${TRIPS}: each visit must be an object`);
+  // FluxScript folds an object literal's keys; a select's are as written.
+  const v = Object.fromEntries(Object.entries(value).map(([k, x]) => [k.toLowerCase(), x]));
+  const text = (x: unknown): string => (typeof x === 'string' ? x.trim() : '');
+  const start = v.start instanceof Date ? v.start.getTime() : Date.parse(text(v.start));
+  const hours = Number(v.hours);
+  if (text(v.id) === '' || text(v.route) === '') throw new Error(`${TRIPS}: each visit needs an id, and the route it is on`);
+  if (Number.isNaN(start) || v.hours === null || !(hours > 0)) throw new Error(`${TRIPS}: each visit needs a start, and hours above 0`);
+  return { id: text(v.id), route: text(v.route), person: text(v.person) || null, address: text(v.address), home: text(v.home), start, end: start + hours * 60 * MINUTE };
+}
+
+/** One route's drives, from its visits in order and the seconds between stops. */
+function tripsOf(visits: Visit[], seconds: (number | null)[]): Trip[] {
+  const trips: Trip[] = [];
+  seconds.forEach((s, i) => {
+    const minutes = s === null ? 0 : Math.round(s / 60);
+    if (minutes === 0) return; // not known, or next door
+    const from = i === 0 ? null : visits[i - 1];
+    const to = i === visits.length ? null : visits[i];
+    const known = { visit: (to ?? from)!.id, person: (to ?? from)!.person, minutes };
+    if (!to) {
+      const done = Math.max(...visits.map((v) => v.end)); // where visits overlap, the last to start may not be the last to end
+      trips.push({ id: `${from!.id}-home`, ...known, start: new Date(done), end: new Date(done + minutes * MINUTE), allowed: null, fits: true });
+      return;
+    }
+    const allowed = from ? Math.max(0, Math.round((to.start - from.end) / MINUTE)) : null;
+    const fits = allowed === null || minutes <= allowed;
+    const drawn = fits ? minutes : Math.max(allowed!, LEAST_MINUTES);
+    trips.push({ id: `${to.id}-drive`, ...known, start: new Date(to.start - drawn * MINUTE), end: new Date(to.start), allowed, fits });
+  });
+  return trips;
+}
 
 export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
   // Asked once in a request, however often its scripts ask. Nothing is kept
@@ -66,6 +137,31 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
     return given.filter((a) => near.has(a.trim()));
   }
 
+  async function trips(value: unknown): Promise<Trip[]> {
+    if (!Array.isArray(value)) throw new Error(`${TRIPS}: the visits must be a list`);
+    const routes = new Map<string, Visit[]>();
+    for (const visit of value.map(visitOf)) routes.set(visit.route, [...(routes.get(visit.route) ?? []), visit]);
+    if (routes.size === 0) return [];
+    if (!deps.routeDrives) {
+      console.error('[travel] no drives: FLUXUS_GOOGLE_ROUTES_API_KEY is not set');
+      return [];
+    }
+    const ask = deps.routeDrives;
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
+    // Each on its own: a route that fails loses its own drives.
+    const found = await Promise.all([...routes.values()].map(async (visits) => {
+      visits.sort((a, b) => a.start - b.start);
+      const { home } = visits[0];
+      try {
+        return tripsOf(visits, await ask([home, ...visits.map((v) => v.address), home], signal));
+      } catch (err) {
+        console.error(`[travel] no drives: ${signal.aborted ? `no answer in ${TIMEOUT_MS / 1000} seconds` : err instanceof Error ? err.message : String(err)}`);
+        return [];
+      }
+    }));
+    return found.flat();
+  }
+
   return {
     name: 'travel',
     description: 'Driving times between addresses.',
@@ -76,6 +172,14 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
           "Those of the addresses within so many minutes' drive of the first, without traffic. One that is blank or cannot be found is left out; null when the first cannot be found. On the server only: a form asks through a GET.",
         kind: 'read',
         fn: within,
+      },
+      trips: {
+        params: ['visits'],
+        description:
+          "The drives between visits, and from and to home, ready to draw. Each visit: { id, route, person, address, start, hours, home }; those with the same route are driven in the order they start. Each drive: { id, visit, person, start, end, minutes, allowed, fits }. One to or from an address that cannot be found is left out, and all of them when no answer comes. On the server only.",
+        kind: 'read',
+        rowKeys: ['id', 'visit', 'person', 'start', 'end', 'minutes', 'allowed', 'fits'],
+        fn: trips,
       },
     },
   };

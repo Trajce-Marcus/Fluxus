@@ -50,7 +50,7 @@ import { buildFilesModule } from './services/files';
 import { withSafeFailures } from './db/errors';
 import { buildUsersModule } from './services/users';
 import { docRaptorConverter, type PdfConverter } from './services/docraptor';
-import { googleDriveTimes, type DriveTimes } from './services/googleRoutes';
+import { googleDriveTimes, googleRouteDrives, type DriveTimes, type RouteDrives } from './services/googleRoutes';
 import { buildTravelModule } from './services/travel';
 import type { BlobStore } from './services/blob';
 
@@ -202,6 +202,7 @@ export async function loadOperationHost(
     emailSender?: EmailSender | null;
     smsSender?: SmsSender | null;
     driveTimes?: DriveTimes | null;
+    routeDrives?: RouteDrives | null;
     waitUntil?: (promise: Promise<unknown>) => void;
     runtimeUrl?: string | null;
   } = {},
@@ -243,7 +244,10 @@ export async function loadOperationHost(
     }));
     // services.users (PUBLIC_ACCESS §11): written on the activity's transaction.
     const people = buildUsersModule({ operationId, orgId: op.orgId, model: config, connection: () => store.connection, runtimeUrl: extras.runtimeUrl });
-    const travel = buildTravelModule({ driveTimes: extras.driveTimes !== undefined ? extras.driveTimes : googleDriveTimes() });
+    const travel = buildTravelModule({
+      driveTimes: extras.driveTimes !== undefined ? extras.driveTimes : googleDriveTimes(),
+      routeDrives: extras.routeDrives !== undefined ? extras.routeDrives : googleRouteDrives(),
+    });
     const services = withSafeFailures([notify, buildGeoModule(store), buildTimeModule(timeZone), buildMathModule(), pdf, files, people, travel]);
     // context.user for gates/hooks; entries record user.id as author.
     const host: OperationHost = {

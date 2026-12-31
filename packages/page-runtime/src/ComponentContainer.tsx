@@ -431,6 +431,9 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   // For a component that asks the server for more once it is drawn
   // (RecordActivities), which is empty again until the answer comes. 0 on a desktop.
   resolvedProps.heldHeight = heldHeight;
+  // Which app and slot this is, for a component that keeps the reader's place
+  // while the page loads it again (Calendar).
+  resolvedProps.place = [runtime.client.appId ?? pageCtx.app.pageId, slotId].join('/');
 
   return (
     <>

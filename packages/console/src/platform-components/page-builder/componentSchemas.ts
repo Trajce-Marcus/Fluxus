@@ -4,6 +4,7 @@
 // floated cleanup, not agreed).
 import {
   AppHeader,
+  Calendar,
   Contributions,
   Files,
   InventorList,
@@ -23,6 +24,7 @@ import {
 
 export const componentSchemas: Record<string, PropSchema[]> = {
   AppHeader: AppHeader.schema ?? [],
+  Calendar: Calendar.schema ?? [],
   Contributions: Contributions.schema ?? [],
   Files: Files.schema ?? [],
   InventorList: InventorList.schema ?? [],

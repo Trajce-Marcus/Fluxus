@@ -92,6 +92,15 @@ describe('validator — schema errors', () => {
     ]);
   });
 
+  it('the rows of a select are filtered and reshaped by their own columns', () => {
+    expect(errors("records.resources.select(id, label: name).where(label = 'x').orderBy(label).select(Label, twice: label + label)")).toEqual([]);
+    expect(errors('records.resources.select(id, name).where(rate > 1)')).toEqual([
+      "Unknown name 'rate' — bare field names are only available inside query methods",
+    ]);
+    // The columns are in reach inside the method only.
+    expect(errors('records.resources.select(label: name).select(label).count + label')).toHaveLength(1);
+  });
+
   it('bare identifiers outside chains', () => {
     expect(errors('rest_type')).toEqual([
       "Unknown name 'rest_type' — bare field names are only available inside query methods",
@@ -165,6 +174,16 @@ describe('validator — service registry (schema.services)', () => {
     expect(msgs('services.geo.suburbsOf()')).toEqual([
       'error: services.geo.suburbsOf(city) takes 1 argument, got 0',
     ]);
+  });
+
+  it("the rows a service returns are checked by the fields it declares", () => {
+    const geo = (rowKeys?: string[]): DslSchema => ({ ...schema, services: { geo: { functions: { list: { params: [], kind: 'read', ...(rowKeys ? { rowKeys } : {}) } } } } });
+    const said = (source: string, rowKeys?: string[]) => validateExpression(source, geo(rowKeys)).map((d) => d.message);
+    expect(said("services.geo.list().where(minutes > 5).select(id, title: minutes + ' min')", ['id', 'minutes'])).toEqual([]);
+    expect(said('services.geo.list().select(id, minuts)', ['id', 'minutes'])).toEqual([
+      "Unknown name 'minuts' — bare field names are only available inside query methods",
+    ]);
+    expect(said('services.geo.list().first.nope', ['id'])).toEqual(["This row has no column 'nope' (columns: id)"]);
   });
 
   it('effect calls are errors in expressions', () => {

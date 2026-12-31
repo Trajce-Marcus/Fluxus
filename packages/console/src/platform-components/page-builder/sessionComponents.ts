@@ -8,6 +8,7 @@ export const SESSION_COMPONENTS = [
   { name: 'WorkOrderList', version: '1.0.0' },
   { name: 'RecordActivities', version: '1.0.0' },
   { name: 'RecordList', version: '1.0.0' },
+  { name: 'Calendar', version: '1.0.0' },
   { name: 'Contributions', version: '1.0.0' },
   { name: 'Photos', version: '1.0.0' },
   { name: 'Files', version: '1.0.0' },

@@ -259,6 +259,11 @@ export interface ServiceFunctionDef {
    */
   mapKeys?: { required: string[]; optional: string[] };
   /**
+   * The fields of each row, when it returns a list of rows: `where`, `select`
+   * and the rest are then checked over them at save, as over a `select`'s.
+   */
+  rowKeys?: string[];
+  /**
    * Is handed, after the script's arguments, the host's handle for the
    * activity in progress (`EvalHost.runHandle`) — scripts never see it
    * (EMAIL_SERVICE 1.3). Implies never queued: a queued call has no handle.

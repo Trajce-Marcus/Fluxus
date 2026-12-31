@@ -9,6 +9,7 @@
 
 import { OpenApp, RunActivity } from './components/actionComponents';
 import { AppHeader } from './components/AppHeader';
+import { Calendar } from './components/Calendar';
 import { Contributions } from './components/Contributions';
 import { Files } from './components/Files';
 import { InventorList } from './components/InventorList';
@@ -27,6 +28,7 @@ type AnyComponent = ComponentManifest['component'];
 
 export const componentManifests: Record<string, ComponentManifest> = {
   AppHeader:       { name: 'AppHeader',       version: '1.0.0', component: AppHeader       as unknown as AnyComponent, schema: AppHeader.schema,       css: AppHeader.css },
+  Calendar:        { name: 'Calendar',        version: '1.0.0', component: Calendar        as unknown as AnyComponent, schema: Calendar.schema,        css: Calendar.css },
   Contributions:   { name: 'Contributions',   version: '1.0.0', component: Contributions   as unknown as AnyComponent, schema: Contributions.schema, css: Contributions.css },
   Files:           { name: 'Files',           version: '1.0.0', component: Files           as unknown as AnyComponent, schema: Files.schema,         css: Files.css },
   InventorList:    { name: 'InventorList',    version: '1.0.0', component: InventorList    as unknown as AnyComponent, schema: InventorList.schema,    css: InventorList.css },

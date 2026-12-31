@@ -126,6 +126,14 @@ export function ArrayPropertyEditor({ title, prop, value, onSave, onClose }: Arr
                     {field.type === 'boolean' ? (
                       <input type="checkbox" checked={item[field.name] === true}
                         onChange={(e) => setField(index, field.name, e.target.checked)} />
+                    ) : field.choices ? (
+                      // Chosen, as a single property with choices is. A value that is
+                      // not on the list stays visible until it is changed.
+                      <select className="ape-input" title={field.description} value={String(item[field.name] ?? '')}
+                        onChange={(e) => setField(index, field.name, e.target.value)}>
+                        <option value="">—</option>
+                        {[...new Set([...field.choices, ...(item[field.name] ? [String(item[field.name])] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
                     ) : (
                       <input
                         className="ape-input"
