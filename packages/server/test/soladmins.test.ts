@@ -98,9 +98,9 @@ describe('sol-admin enforcement', () => {
   it('creating a solution appoints its creator, or nobody could build it', async () => {
     // The bootstrap that strictness forces. Creating a solution and appointing
     // its first admin are one act — the rule the org tier already follows.
-    await as(boss).solutions.create({ id: 'test/fresh', name: 'Fresh' });
-    await expect(as(boss).model.putAttribute({ solutionId: 'test/fresh', def: config.attributes[0] })).resolves.toEqual({ ok: true });
-    await expect(as(outsider).model.putAttribute({ solutionId: 'test/fresh', def: config.attributes[0] })).rejects.toThrow(denied);
+    const { id: solutionId } = await as(boss).solutions.create({ name: 'Fresh' });
+    await expect(as(boss).model.putAttribute({ solutionId, def: config.attributes[0] })).resolves.toEqual({ ok: true });
+    await expect(as(outsider).model.putAttribute({ solutionId, def: config.attributes[0] })).rejects.toThrow(denied);
   });
 
   it('bootstrapOrgAdmin opens solutions that already have nobody', async () => {

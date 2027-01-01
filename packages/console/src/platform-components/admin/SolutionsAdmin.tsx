@@ -13,11 +13,6 @@ import { useEffect, useState } from 'react';
 import { consoleClient } from '../../sdm-runtime/engine';
 import { openSolutionScoped } from '../shell/router';
 
-/** Kebab an id from a display name (org-scoped id is the user's to refine). */
-function slug(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
 export function SolutionsAdmin() {
   const [solutions, setSolutions] = useState<{ id: string; name: string; origin: string }[] | null>(null);
   const [operations, setOperations] = useState<{ id: string; name: string; solutionId: string }[]>([]);
@@ -26,8 +21,6 @@ export function SolutionsAdmin() {
   // Create dialog — creating is a modal over the list, never an inline form.
   const [dialog, setDialog] = useState(false);
   const [name, setName] = useState('');
-  const [id, setId] = useState('');
-  const [idEdited, setIdEdited] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function reload() {
@@ -43,15 +36,19 @@ export function SolutionsAdmin() {
 
   useEffect(() => { void reload(); }, []);
 
+  function showDialog(open: boolean) {
+    setError(null);
+    setDialog(open);
+  }
+
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const solId = idEdited ? id.trim() : slug(name);
-    if (!name.trim() || !solId) return;
+    if (!name.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await consoleClient.createSolution({ id: solId, name: name.trim() });
-      setName(''); setId(''); setIdEdited(false);
+      await consoleClient.createSolution({ name: name.trim() });
+      setName('');
       setDialog(false);
       await reload();
     } catch (err) {
@@ -86,10 +83,10 @@ export function SolutionsAdmin() {
             <h2 className="admin-title">Solutions</h2>
             <p className="admin-sub">Design artifacts — the model, pages and roles. <strong>Open</strong> one to design it and to manage the operations running it.</p>
           </div>
-          <button className="admin-btn" onClick={() => setDialog(true)}>New solution</button>
+          <button className="admin-btn" onClick={() => showDialog(true)}>New solution</button>
         </div>
 
-        {error && <div className="admin-error">{error}</div>}
+        {error && !dialog && <div className="admin-error">{error}</div>}
 
         <div className="admin-section">
           {solutions === null ? (
@@ -128,31 +125,21 @@ export function SolutionsAdmin() {
       </div>
 
       {dialog && (
-        <div className="admin-overlay" onClick={() => setDialog(false)}>
+        <div className="admin-overlay" onClick={() => showDialog(false)}>
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
             <h3 className="admin-modal-title">New solution</h3>
             <p className="admin-sub">A design artifact: model, pages and role defs. Link an operation to it later to run it with data and people.</p>
+            {error && <div className="admin-error">{error}</div>}
             <form className="admin-modal-form" onSubmit={create}>
               <label className="admin-field">
                 <span>Name</span>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Field Services" autoFocus />
               </label>
-              <label className="admin-field">
-                <span>Id</span>
-                {/* Permanent once created: config, pages, operations and
-                    sol users are all keyed on it. */}
-                <input
-                  value={idEdited ? id : slug(name)}
-                  onChange={(e) => { setIdEdited(true); setId(e.target.value); }}
-                  placeholder="field-services"
-                  className="admin-mono"
-                />
-              </label>
               <div className="admin-row admin-modal-actions">
                 <button type="submit" className="admin-btn" disabled={busy || !name.trim()}>
                   {busy ? 'Creating…' : 'Create solution'}
                 </button>
-                <button type="button" className="admin-link" onClick={() => setDialog(false)}>Cancel</button>
+                <button type="button" className="admin-link" onClick={() => showDialog(false)}>Cancel</button>
               </div>
             </form>
           </div>

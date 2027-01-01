@@ -5,8 +5,9 @@
 //
 //   - a field reads by its declared type; a blank (`''`) or a value that does
 //     not fit the type reads as null;
-//   - text compares and sorts by its lower-cased form; `like` is ILIKE with no
-//     escape character; dates and date-times are instants, read in the
+//   - text compares and sorts by its lower-cased form, except that a record's id
+//     equals only the very same id, so that its index can be used; `like` is
+//     ILIKE with no escape character; dates and date-times are instants, read in the
 //     operation's time zone (`query.timeZone`, OPERATION_TIME_ZONE §2.3);
 //   - comparisons are wrapped so SQL's three-valued logic never shows: `=`,
 //     `in`, `like` and ordering never match null, `!=` is IS DISTINCT FROM;
@@ -28,7 +29,7 @@ import { INSTANT_TEXT, NUMBER_TEXT, queryPartType as partType, type QueryExpr, t
 export function recordQuerySql(query: RecordQuery, operationId: string): SQL {
   const compiler = new Compiler(operationId, query.timeZone);
   const where = [sql`r.operation_id = ${operationId}`, sql`r.type_ref = ${query.type}`];
-  for (const condition of query.where) where.push(sql`COALESCE(${compiler.part(condition)}, false)`);
+  for (const condition of query.where) where.push(compiler.condition(condition));
   const order = query.orderBy.map(({ key, desc }) => {
     const value = compiler.part(key);
     const sortable = partType(key) === 'text' ? sql`lower(${value})` : value;
@@ -74,6 +75,20 @@ class Compiler {
   private aliases = new Map<string, string>();
 
   constructor(private operationId: string, private timeZone: string) {}
+
+  /**
+   * A condition each row must meet. `WHERE` leaves a row out on null as it does
+   * on false, so an id is compared bare here: wrapped as the rest are, every
+   * record of the type would be read instead of the one the primary key finds.
+   */
+  condition(p: QueryExpr): SQL {
+    if (p.kind === 'binary' && p.op === 'and') return sql`${this.condition(p.left)} AND ${this.condition(p.right)}`;
+    if (p.kind === 'binary' && p.op === '=' && (isId(p.left) || isId(p.right))) return sql`${this.part(p.left)} = ${this.part(p.right)}`;
+    if (p.kind === 'in' && !p.negated && isId(p.target) && p.values.length > 0 && p.items.length === 0) {
+      return sql`${this.part(p.target)} = ANY(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(p.values)}::jsonb)))`;
+    }
+    return sql`COALESCE(${this.part(p)}, false)`;
+  }
 
   part(p: QueryExpr): SQL {
     switch (p.kind) {
@@ -140,7 +155,8 @@ class Compiler {
       return sql`(COALESCE(${this.part(p.left)}, false)${joiner}COALESCE(${this.part(p.right)}, false))`;
     }
     if (op === '=' || op === '!=' || op === '<' || op === '<=' || op === '>' || op === '>=') {
-      const text = (partType(p.left) ?? partType(p.right)) === 'text';
+      const sameId = (op === '=' || op === '!=') && (isId(p.left) || isId(p.right));
+      const text = !sameId && (partType(p.left) ?? partType(p.right)) === 'text';
       const l = this.comparable(p.left, text);
       const r = this.comparable(p.right, text);
       if (op === '!=') return sql`(${l} IS DISTINCT FROM ${r})`;
@@ -158,7 +174,7 @@ class Compiler {
   }
 
   private in(p: QueryExpr & { kind: 'in' }): SQL {
-    const text = partType(p.target) === 'text';
+    const text = partType(p.target) === 'text' && !isId(p.target);
     const target = this.comparable(p.target, text);
     const tests: SQL[] = [];
     if (p.values.length > 0) {
@@ -210,6 +226,9 @@ class Compiler {
     }
   }
 }
+
+/** A record's own id: the row's, or that of a record it points at. */
+const isId = (p: QueryExpr): boolean => p.kind === 'field' && p.path[p.path.length - 1].key === 'id';
 
 /** A worked-out value as a parameter of its type. */
 function value(v: unknown, as: QueryValueType | null): SQL {

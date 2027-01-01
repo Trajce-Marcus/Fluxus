@@ -432,9 +432,11 @@ function allParts() {
 ```
 function topUpSlots() {
   let last = dayFromNow(bookingSettings().days_ahead)
+
   for each who in shortOfSlots() {
     let claimed = records.inspectors.where(id = who.id and (open_until is null or open_until < last))
       .update({ open_until: last, open_weekdays: who.work_days })
+
     if claimed > 0 and who.work_days is not null {
       makeDays(who.id, dayFromNow(1), last, who.work_days, allParts(), null)
     }
@@ -485,12 +487,15 @@ topUpSlots()
 ```
 function dropDays(who) {
   let gone = ''
+
   for each s in records.booking_slots.where(inspector = who.id and day > now() and job is null and closed is null) {
     let weekday = services.time.format(s.day, 'EEEE')
+
     if weekday in who.open_weekdays and (who.work_days is null or weekday not in who.work_days) {
       gone = gone + s.id + ' '
     }
   }
+
   records.booking_slots.where(gone like '%' + id + '%' and job is null).delete()
 }
 ```
@@ -501,9 +506,11 @@ function dropDays(who) {
 function makeDays(who, first, last, weekdays, parts, leave) {
   let usual = bookingSettings().usual_slots
   let there = records.booking_slots.where(inspector = who and day >= first and day <= last).values(work_day + part_of_day)
+
   for each week in [0, 1, 2, 3] {
     for each n in [0, 1, 2, 3, 4, 5, 6] {
       let on_day = first.addDays(week * 7 + n)
+
       if on_day <= last and services.time.format(on_day, 'EEEE') in weekdays {
         for each slot in usual {
           if slot.part in parts {
@@ -555,12 +562,15 @@ function timesFor(booking, additional_days) {
   let staff = records.inspectors.where(finish_date is null or finish_date > now())
   let homes = services.travel.within(booking.address, staff.values(home), rules.minutes_from_home)
   let unknown = close is null or homes is null
+
   if jobs.count = 0 and staff.where(home is not null).count = 0 {
     unknown = services.travel.within(booking.address, [booking.address], 1) is null
   }
+
   if unknown {
     fail('We could not find your address on the map. Please contact us to arrange a time.')
   }
+
   let able = whoDoes(staff, booking.job_type)
   let far_jobs = jobs.where(address not in close).values(id)
   let far_days = booked.where(job in far_jobs).values(work_day)
@@ -574,12 +584,15 @@ function timesFor(booking, additional_days) {
   let fits = free.where(inspector.home is null or inspector.home in homes
     or (work_day in near_days and isBetween(work_day, starts_at, near)))
   let times = fits.where(work_day in near_days)
+
   if times.count = 0 or additional_days.count > 0 {
     times = fits
   }
+
   if times.count = 0 {
     fail('We have no times to offer online just now. Please contact us to arrange one.')
   }
+
   let shown = eachOnce(times.where(work_day in near_days), times.where(work_day not in near_days))
   return times.where(shown like '%' + id + '%').select(id, name: slotName(day, part_of_day))
 }
@@ -591,11 +604,13 @@ holds several values, so this is asked of each inspector in turn:
 ```
 function whoDoes(staff, job_type) {
   let ids = ''
+
   for each who in staff {
     if job_type in who.job_types {
       ids = ids + who.id + ' '
     }
   }
+
   return ids
 }
 ```
@@ -606,10 +621,13 @@ Whether a slot sits between two jobs, so that the drive from home does not matte
 function isBetween(on_work_day, start, near) {
   let before = false
   let after = false
+
   for each b in near {
     if b.work_day = on_work_day and b.starts_at < start { before = true }
+
     if b.work_day = on_work_day and b.starts_at > start { after = true }
   }
+
   return before and after
 }
 ```
@@ -621,15 +639,18 @@ nearby if there is one. They are gathered in a text, since a script cannot add t
 function eachOnce(nearby, others) {
   let said = ''
   let ids = ''
+
   for each times in [nearby, others] {
     for each t in times {
       let name = slotName(t.day, t.part_of_day)
+
       if not (said like '%' + name + '%') {
         said = said + name + '; '
         ids = ids + t.id + ' '
       }
     }
   }
+
   return ids
 }
 ```
@@ -643,8 +664,11 @@ function slotName(on_day, code) {
 ```
 function inWords(code) {
   if code = 'AM1' { return 'early morning' }
+
   if code = 'PM1' { return 'early afternoon' }
+
   if code in ['AM2', 'AM3'] { return 'late morning' }
+
   return 'late afternoon'
 }
 ```
@@ -655,9 +679,11 @@ function inWords(code) {
 function takeSlot(booking, slot_id) {
   records.booking_slots.where(job = booking.id).update({ job: null })
   let taken = records.booking_slots.where(id = slot_id and job is null and closed is null).update({ job: booking.id })
+
   if taken = 0 {
     fail('That time has just gone. Please choose another.')
   }
+
   let slot = records.booking_slots.where(id = slot_id).first
   booking.update({ status: 'Scheduled', inspector: slot.inspector.id, scheduled_at: slot.starts_at, part_of_day: slot.part_of_day })
 }
@@ -667,9 +693,11 @@ function takeSlot(booking, slot_id) {
 function takeSecondSlot(booking, slot_id, second_id) {
   let next = nextSlot(records.booking_slots.where(id = slot_id).first)
   let taken = 0
+
   if next.id = second_id {
     taken = records.booking_slots.where(id = second_id and job is null and closed is null).update({ job: booking.id })
   }
+
   if taken = 0 {
     fail('The second time must be the next one after the first, that day and with the same inspector, and it must be free.')
   }
@@ -690,9 +718,11 @@ function appointment(at, code) {
   if at is null {
     return null
   }
+
   if code is null {
     return services.time.format(at, 'EEEE d MMMM, h:mm a')
   }
+
   return slotName(at, code)
 }
 ```
@@ -715,7 +745,8 @@ Your customer portal: ' + services.users.signInLink()
     body: 'Job ' + booking.job_no + ', ' + booking.address + ', is booked with you for '
       + services.time.format(booking.scheduled_at, 'EEEE d MMMM, h:mm a') + '.'
   })
-  if before is not null and lower(before) != lower(booking.inspector.email) {
+
+  if before is not null and before != booking.inspector.email {
     services.notify.email({
       to: before,
       subject: 'No longer yours: ' + booking.address,
@@ -766,14 +797,18 @@ function tellAdminsDaysOff(who, first, last, parts, leave) {
   let last_day = services.time.format(last, 'EEEE d MMMM')
   let days = iif(first = last, 'on ' + first_day, 'from ' + first_day + ' to ' + last_day)
   let only = ''
+
   if parts.count < allParts().count {
     for each part in parts { only = only + ' ' + part }
+
     only = ',' + only + ' only'
   }
+
   let jobs = iif(booked = 0, 'No jobs are booked then.',
     'Jobs booked then: ' + booked + '. They are under Bookings to sort out, on the Jobs page.')
+
   for each address in services.users.withRole('role_admin') {
-    if lower(address) != lower(who.email) {
+    if address != who.email {
       services.notify.email({
         to: address,
         subject: 'Days off: ' + who.name,
@@ -786,7 +821,7 @@ function tellAdminsDaysOff(who, first, last, parts, leave) {
 
 ```
 function ownJob(job) {
-  return lower(job.customer.email) = lower(context.user.email) and job.customer.status = 'Active'
+  return job.customer.email = context.user.email and job.customer.status = 'Active'
 }
 ```
 
@@ -799,9 +834,11 @@ function customerBooking(job) {
   if job.duration_hours is not null and job.duration_hours > bookingSettings().hours_online {
     return null
   }
+
   if job.status = 'Accepted' {
     return 'Book'
   }
+
   if job.status = 'Scheduled' and job.scheduled_at >= now().addDays(bookingSettings().days_to_change) {
     return 'Change Booking'
   }
@@ -813,15 +850,19 @@ The line on their job page, which their email also carries:
 ```
 function bookingNote(job) {
   let choice = customerBooking(job)
+
   if choice = 'Book' {
     return 'Please choose a time for your inspection.'
   }
+
   if choice = 'Change Booking' {
     return 'You can change your booking until ' + bookingSettings().days_to_change + ' days before.'
   }
+
   if job.status = 'Accepted' {
     return 'We will contact you to arrange a time.'
   }
+
   if job.status = 'Scheduled' {
     return 'To change your booking, please contact us.'
   }
@@ -859,9 +900,11 @@ tellBooked(context.record, before)
 ```
 let before = context.record.inspector.email
 takeSlot(context.record, attributes.booking_slot)
+
 if attributes.second_booking_slot is not null {
   takeSecondSlot(context.record, attributes.booking_slot, attributes.second_booking_slot)
 }
+
 tellBooked(context.record, before)
 ```
 
@@ -879,6 +922,7 @@ if context.record.status = 'Scheduled' {
 if context.record.scheduled_at is not null {
   tellCancelled(context.record)
 }
+
 context.record.update({ status: 'Cancelled' })
 records.booking_slots.where(job = context.record.id).update({ job: null })
 ```
@@ -892,7 +936,7 @@ checkHome(attributes.home)
 `act_set_working_days_inspectors`, `act_open_days_inspectors`, `act_add_days_off_inspectors` and `act_add_slot_inspectors`, offered when:
 
 ```
-'role_admin' in context.user.roles or lower(context.record.email) = lower(context.user.email)
+'role_admin' in context.user.roles or context.record.email = context.user.email
 ```
 
 `act_open_days_inspectors`, before:
@@ -929,10 +973,12 @@ let closed_now = records.booking_slots
   .where(inspector = context.record.id and day >= attributes.first_day and day <= attributes.last_day
     and part_of_day in parts)
   .update({ closed: attributes.leave_type })
+
 if closed_now = 0 {
   fail('There are no slots then, so there is nothing to take off.')
 }
-if lower(context.record.email) = lower(context.user.email) {
+
+if context.record.email = context.user.email {
   tellAdminsDaysOff(context.record, attributes.first_day, attributes.last_day, parts, attributes.leave_type)
 }
 ```
@@ -943,6 +989,7 @@ if lower(context.record.email) = lower(context.user.email) {
 let thirds = ['AM3', 'PM3']
 let other_third = records.booking_slots.where(work_day = workDay(context.record.id, attributes.slot_day)
   and part_of_day in thirds and part_of_day != attributes.part_of_day)
+
 if attributes.part_of_day in thirds and other_third.count > 0 {
   fail('A day has five slots at most: AM3 or PM3, not both.')
 }
@@ -952,11 +999,13 @@ if attributes.part_of_day in thirds and other_third.count > 0 {
 
 ```
 let that_day = workDay(context.record.id, attributes.slot_day)
+
 if records.booking_slots.where(work_day = that_day and part_of_day = attributes.part_of_day).count = 0 {
   makeSlot(context.record.id, attributes.slot_day, attributes.part_of_day, attributes.start_time, null, [])
 } else {
   let moved = records.booking_slots.where(work_day = that_day and part_of_day = attributes.part_of_day and job is null)
     .update({ starts_at: services.time.at(attributes.slot_day, attributes.start_time), closed: null })
+
   if moved = 0 {
     fail(attributes.part_of_day + ' is already booked that day.')
   }
@@ -1018,7 +1067,7 @@ calendarBlocks(records.inspectors.values(id), true)
 `act_list_own_booking_slots`, returns (the signed-in inspector's):
 
 ```
-calendarBlocks(records.inspectors.where(lower(email) = lower(context.user.email)).values(id), false)
+calendarBlocks(records.inspectors.where(email = context.user.email).values(id), false)
 ```
 
 `act_list_trips`, offered when:
@@ -1036,7 +1085,7 @@ calendarTrips(records.inspectors.values(id), true)
 `act_list_own_trips`, returns (the signed-in inspector's):
 
 ```
-calendarTrips(records.inspectors.where(lower(email) = lower(context.user.email)).values(id), false)
+calendarTrips(records.inspectors.where(email = context.user.email).values(id), false)
 ```
 
 `act_list_inspector_booking_slots` and `act_list_inspector_trips`, offered when:
@@ -1117,6 +1166,7 @@ function leaveOf(job_id, first_off) {
       return s.closed
     }
   }
+
   return null
 }
 ```
@@ -1150,10 +1200,13 @@ activity starts it:
 if records.booking_slots.where(id = context.record.id and job is null and closed is null).count = 0 {
   fail('That time has just gone. Please choose another.')
 }
+
 let held = records.jobs.where(id = attributes.waiting_job and status = 'Accepted').update({ status: 'Scheduled' })
+
 if held = 0 {
   fail('That job is no longer waiting for a time.')
 }
+
 records.jobs.where(id = attributes.waiting_job).first.addActivity('act_schedule_jobs',
   { booking_slot: context.record.id, second_booking_slot: attributes.next_booking_slot })
 ```
@@ -1181,7 +1234,7 @@ records.booking_slots.where(id = nextSlot(context.record).id and job is null and
 `act_get_own_inspector`, returns (so that My Jobs can show the buttons for their own record; for someone who is no inspector, nothing):
 
 ```
-{ id: records.inspectors.where(lower(email) = lower(context.user.email)).first.id }
+{ id: records.inspectors.where(email = context.user.email).first.id }
 ```
 
 `act_list_bookings_to_sort_out`, returns:

@@ -5,6 +5,9 @@ export const css = `
   .wv button { font-family: inherit; }
   .wv-group { padding: 10px 9px 3px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-muted); }
 
+  /* Every name, unseen, so that filtering the list does not change its width. */
+  .wv-sizer { height: 0; overflow: hidden; visibility: hidden; padding: 0 10px; font-size: 0.82rem; white-space: nowrap; }
+
   .wv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
   .wv-top { flex-shrink: 0; max-height: 45%; overflow-y: auto; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
   .wv-preview { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 16px; background: rgba(201,146,47,0.18); font-size: 0.8rem; }
@@ -42,7 +45,7 @@ export const css = `
   .wv-hook:hover { text-decoration: underline; }
   .wv-hooks { white-space: nowrap; }
   .wv-hook + .wv-hook { margin-left: 8px; }
-  .wv-hook.refuses, .wv-flag { color: #c9922f; }
+  .wv-flag { color: #c9922f; }
   .wv-hook.never { text-decoration: line-through; color: var(--color-text-muted); }
   .wv-sub, .wv-hint { font-size: 0.73rem; color: var(--color-text-muted); }
 
@@ -50,17 +53,24 @@ export const css = `
   .wv-follows > .wv-hint { padding: 0 16px; }
   .wv-follows > section { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 16px; font-size: 0.79rem; }
   .wv-follows > section + section { border-left: 1px solid var(--color-border); }
-  .wv-follows h3, .wv-details h3 { margin: 0 0 4px; font-size: 0.79rem; font-weight: 600; }
+  .wv-follows h3 { margin: 0 0 4px; font-size: 0.79rem; font-weight: 600; }
+  .wv-details h3 { margin: 0; }
   .wv-follows h4 { margin: 8px 0 2px; font-size: 0.73rem; font-weight: 400; color: var(--color-text-muted); }
   .wv-follower { display: block; width: 100%; background: none; border: none; border-radius: 3px; color: inherit; cursor: pointer; font-size: inherit; text-align: left; padding: 2px 6px; }
   .wv-follower:hover { background: rgba(255,255,255,0.05); }
   .wv-follower.shown { background: rgba(255,255,255,0.1); }
 
-  .wv-details { flex: 0 0 360px; min-width: 0; overflow-y: auto; padding: 12px 16px 24px; background: var(--color-sidebar); border-left: 1px solid var(--color-border); font-size: 0.79rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .wv .side-splitter { background: var(--color-border); }
+  .wv .side-splitter:hover { background: var(--color-accent); }
+  .wv-details { flex: 1; min-width: 0; overflow-y: auto; padding-bottom: 24px; background: var(--color-sidebar); font-size: 0.79rem; line-height: 1.45; overflow-wrap: anywhere; }
   .wv-details h2 { margin: 0; font-size: 0.95rem; font-weight: 600; }
   .wv-details p { margin: 6px 0 0; }
   .wv-details p, .wv-text { white-space: pre-wrap; }
-  .wv-details section { margin-top: 16px; }
+  .wv-head { padding: 12px 16px; }
+  .wv-section-title { display: flex; align-items: center; gap: 5px; width: 100%; padding: 4px 10px; background: rgba(255,255,255,0.05); border: none; border-top: 1px solid var(--color-border); color: var(--color-text); cursor: pointer; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; }
+  .wv-section-title:hover { background: rgba(255,255,255,0.09); }
+  .wv-section-title > span { flex: 0 0 11px; color: var(--color-text-muted); }
+  .wv-section-body { padding: 7px 16px 13px 26px; }
   .wv-go { float: right; margin-left: 8px; background: var(--color-accent); border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 0.75rem; padding: 3px 10px; }
   .wv-app { margin-bottom: 4px; }
   .wv-role { padding-left: 12px; }

@@ -160,10 +160,12 @@ describe('org admin owns identity', () => {
   });
 
   it('only an org admin creates solutions and operations', async () => {
-    await expect(as(solBoss).solutions.create({ id: 'test/nope', name: 'Nope' })).rejects.toThrow(forbidden);
-    await expect(as(opBoss).operations.create({ id: 'test/nope', solutionId: SOL, name: 'Nope', timeZone: 'Australia/Melbourne' })).rejects.toThrow(forbidden);
-    await expect(as(boss).solutions.create({ id: 'test/new', name: 'New' })).resolves.toEqual({ ok: true });
-    await expect(as(boss).operations.create({ id: 'test/new-op', solutionId: SOL, name: 'New Op', timeZone: 'Australia/Melbourne' })).resolves.toEqual({ ok: true });
+    await expect(as(solBoss).solutions.create({ name: 'Nope' })).rejects.toThrow(forbidden);
+    await expect(as(opBoss).operations.create({ solutionId: SOL, name: 'Nope', timeZone: 'Australia/Melbourne' })).rejects.toThrow(forbidden);
+    // The server makes each id.
+    const madeId = { id: expect.stringMatching(/^[0-9a-f-]{36}$/) };
+    await expect(as(boss).solutions.create({ name: 'New' })).resolves.toEqual(madeId);
+    await expect(as(boss).operations.create({ solutionId: SOL, name: 'New Op', timeZone: 'Australia/Melbourne' })).resolves.toEqual(madeId);
   });
 
   it('only an org admin appoints sol admins', async () => {

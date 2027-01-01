@@ -45,7 +45,7 @@ in `WHERE`, `ORDER BY` the sort keys `NULLS LAST` then `r.id`, and `LIMIT`
 GRAMMAR §4.5: each field read by its declared type (a guarded cast, so a blank
 or unfit value is null — `pg_input_is_valid` checks dates), text compared and
 sorted `lower()`, `ILIKE … ESCAPE ''`, each comparison wrapped
-(`COALESCE(…, false)`, `IS DISTINCT FROM`), dates and date arithmetic
+(`COALESCE(…, false)`, `IS DISTINCT FROM`), except an id (below), dates and date arithmetic
 `AT TIME ZONE` the operation's zone (`query.timeZone`, as a parameter),
 `%` as `mod(numeric, numeric)`. Inside a run's transaction a statement that
 divides runs under its own savepoint, so a division by zero is the DSL's
@@ -54,6 +54,13 @@ error is a fault as before. Rows already held come back as the held objects.
 No field indexes (ruling 6): `records_operation_type` narrows every query to one
 type. Neon and PGlite both use C collation, so text orders by code point, as it
 does in memory.
+
+**A record found by its `id` uses the primary key (2027-01-02).** `where(id = …)` and
+`where(id in […])` compare the id as it is: inside `lower()` or `COALESCE`, as other
+comparisons are, the index cannot be used and every record of the type is read. At
+200,000 records of a type, one record by its id went from 173 ms to 0.5 ms (PGlite). It
+holds for an id alone or joined to other conditions with `and`, not inside an `or` or a
+`not`. So an id matches only the very same id, capitals included (GRAMMAR §4.5).
 
 **Held for the request.** Every record read is kept by id; the same object is
 handed back for the same id and changed in place by every write — the router's
@@ -268,7 +275,13 @@ takes `operationId?` (both default `demo/sdm`):
   deliberately **no `orgs.create`** (signup needs user → org resolution) and
   `plan`/`status` are not writable: they are ours to set, not the org's.
 - **`solutions.list`** → `{ id, name, origin }[]` / **`solutions.create`**
-  `{ id, name }` (ungated — nothing exists to grant a level on yet) /
+  `{ orgId?, name }` → `{ id }` (**org admin** of that org). **The server makes the id**, a random UUID
+  (the user, 2027-01-02). Until then the Console sent one made from the name, which clashed
+  with another organisation's solution of the same name and kept the old words after a
+  rename; ids from before then stay as they are. **One solution of a name in an
+  organisation**, capitals and spaces around it aside: a second is refused on create and on
+  rename (`NameTakenError` → `CONFLICT`). Checked before saving, not by a database
+  constraint, so two at the very same moment could both get in /
   **`solutions.update`** `{ solutionId, name }` (**org admin** since 2026-08-02) —
   **name only**: the id is permanent, since config, pages, versions, sol users
   and every operation are keyed on it. Called `update`, not `rename`,
@@ -289,7 +302,8 @@ takes `operationId?` (both default `demo/sdm`):
   names ride along for the Runtime header's identity line — solution M10, org
   M13; both fall back to their id so a missing row can't break boot)
   / **`operations.create`**
-  `{ id, solutionId, name, timeZone }` (**org admin**; `timeZone` since
+  `{ solutionId, name, timeZone }` → `{ id }`, the id made here and the name refused when
+  taken, as for a solution; an operation's name is taken whichever solution it runs (**org admin**; `timeZone` since
   2026-12-31, required, a name both the runtime and Postgres know, refused
   otherwise; `list` and `get` answer it) / **`operations.putMenu`**
   `{ operationId?, config }` (**op admin** since 2026-08-02) — the operation's

@@ -686,7 +686,7 @@ built 2026-10-11). Start Inspection, Inspection Details, Assessment, Finish
 Inspection and the three finding actions run only for the inspector the job is
 assigned to — matched on the email they sign in with, ignoring case — or a
 holder of `role_admin`:
-`'role_admin' in context.user.roles or lower(<job>.inspector.email) = lower(context.user.email)`.
+`'role_admin' in context.user.roles or <job>.inspector.email = context.user.email`.
 It is part of each action's availability condition, so the server neither
 offers nor runs it for anyone else
 ([ACTIONS_OFFERED_BY_SERVER](../../../docs/archive/ACTIONS_OFFERED_BY_SERVER.md)). Two
@@ -856,7 +856,9 @@ Schedule or Cancel Job. The office's Jobs and Job pages are Admin only.
    and status), a
    **summary line of counts** ("Major defects: 3 · Minor defects: 5 · Safety
    hazards: 1"), the job's activities, and a **tab strip** that shows one
-   section at a time (2026-10-11):
+   section at a time (2026-10-11; the page is set to this, `tabMode: 'switch'`, since
+   2027-01-01, having shown them all one under another until then. The inspector's Job
+   page still does, left for now by the user):
    - **Job** — customer, email, address, details, notes, schedule,
      inspector, instructions, cancel reason.
    - **Quote** — the enquiry's quoted amount and notes, to read only.
@@ -994,6 +996,10 @@ and quotes were deleted with it (the user). Not yet tried in a browser.
 
 ## Open
 
+- **Where findings go is not obvious** (2027-01-02). The user looked for Add Finding among
+  the job's activities; it is a button on an area inspection, since a finding belongs to
+  one. Suggested, not decided: a line of hint text on the Job page, or an Add finding button
+  there.
 - **Expiry takes effect mid-morning, not at midnight** (found 2026-10-11).
   Scripts compare dates in UTC, so a record with an expiry date of 11 October
   stops being offered at 11:00 on 11 October in Melbourne (10:00 outside

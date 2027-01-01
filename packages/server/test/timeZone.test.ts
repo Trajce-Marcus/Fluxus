@@ -9,8 +9,8 @@ import { ensureOperation, ensureSolution, loadOperationHost, putModel } from '..
 import { appRouter } from '../src/router';
 
 const SOL = 'test/zones';
-const MELBOURNE = 'test/zones-melbourne';
-const PERTH = 'test/zones-perth';
+let MELBOURNE: string;
+let PERTH: string;
 const PUBLIC = 'sys_role_public';
 
 const model = {
@@ -47,8 +47,8 @@ beforeAll(async () => {
   db = await createDb();
   await ensureSolution(db, SOL, 'Zones');
   await putModel(db, SOL, model);
-  await caller().operations.create({ id: MELBOURNE, solutionId: SOL, name: 'Melbourne', timeZone: 'Australia/Melbourne' });
-  await caller().operations.create({ id: PERTH, solutionId: SOL, name: 'Perth', timeZone: 'Australia/Perth' });
+  MELBOURNE = (await caller().operations.create({ solutionId: SOL, name: 'Melbourne', timeZone: 'Australia/Melbourne' })).id;
+  PERTH = (await caller().operations.create({ solutionId: SOL, name: 'Perth', timeZone: 'Australia/Perth' })).id;
 });
 
 afterEach(() => void vi.useRealTimers());
@@ -60,11 +60,11 @@ describe('creating an operation', () => {
   });
 
   it('refuses a missing zone, and a name nobody knows', async () => {
-    const create = (timeZone?: string) => caller().operations.create({ id: 'test/none', solutionId: SOL, name: 'None', timeZone } as never);
+    const create = (timeZone?: string) => caller().operations.create({ solutionId: SOL, name: 'None', timeZone } as never);
     await expect(create()).rejects.toThrow(/timeZone/);
     for (const name of ['', 'Melbourne', 'Australia/Nowhere', '+10:00']) await expect(create(name)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(create('Australia/Nowhere')).rejects.toThrow("No time zone 'Australia/Nowhere'");
-    await expect(caller().operations.get({ operationId: 'test/none' })).rejects.toThrow(/No operation/);
+    expect((await caller().operations.list()).map((op) => op.name)).not.toContain('None');
   });
 });
 

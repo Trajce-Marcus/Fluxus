@@ -2,8 +2,9 @@
 
 **Built 2026-12-29.** Written that day from the design talk with the user, and
 cold-reviewed the same day (20 findings, folded in). Cold-tested 2026-12-30: 12
-findings and two mistakes in the spec, all fixed. Cross-package: the
-engine works a workflow out, the Console shows it. No server change.
+findings and two mistakes in the spec, all fixed. The details panel was reworked
+2027-01-02, after the user had used it (§3.5). Cross-package: the engine works a
+workflow out, the Console shows it. No server change.
 
 ## 1. Why
 
@@ -30,23 +31,25 @@ Model* group: one entry in `shell/sections.tsx` (`SDM_GROUP`), id
 
 ## 3. The screen
 
-Three panels, each the full height of the window.
+Three panels, each the full height of the window. The workflows list is as wide as its
+names need. The middle and the details share the rest equally, until the details are made
+wider or narrower by dragging their left edge.
 
 ```
 ┌ Workflows ──┬ Loans ──────────────────────────────────────────────────────────┬ Return ───────────────┐
 │ [filter   ] │ From request to return.                                         │ Updates a loan        │
 │             │ Operation [City Library ▾]                                      │ The item is back on   │
 │ RECORD TYPES│ Status  [No record yet] [Cancelled] [On loan]                   │ the shelf.            │
-│  Items      │         [Requested] [Returned]                                  │                       │
-│ ▌Loans      │ Role    [Librarian 2] [Member 3] [Public user 0]  Clear         │ Listed in             │
-│  Members    ├─────────────────────────────────────────────────────────────────┤   Loans, desk         │
-│             │  Activity               Hooks          Predecessors  Successors │ Who can do it         │
+│  Items      │         [Requested] [Returned]                                  │ ▾ Listed in workflows │
+│ ▌Loans      │ Role    [Librarian 2] [Member 3] [Public user 0]  Clear         │   Record types / Loans│
+│  Members    ├─────────────────────────────────────────────────────────────────┤   Pages / desk        │
+│             │  Activity               Hooks          Predecessors  Successors │ ▾ Roles with access   │
 │ PAGES       │  Request                                          0           2 │   Desk: Librarian     │
-│  desk       │  Lend                   Before After              1           2 │ Conditions            │
+│  desk       │  Lend                   Before After              1           2 │ ▾ Conditions          │
 │  my-loans   │  Renew                  After                     2           2 │   context.record.st…  │
-│             │ ▌Return                 After                     2           1 │ Form                  │
+│             │ ▌Return                 After                     2           1 │ ▾ Attributes          │
 │             │  Cancel                 After                     1           0 │   Notes · text        │
-│             │  ▸ Reads (2)                                                    │ After hook            │
+│             │  ▸ Reads (2)                                                    │ ▾ After hook          │
 │             ├ Predecessors ──────────────────┬ Successors ────────────────────┤   context.record.up…  │
 │             │ Makes this possible            │ Made possible by it            │                       │
 │             │   Lend → On loan               │   Withdraw (Items)             │                       │
@@ -87,7 +90,7 @@ One row per activity, in the workflow's order.
 | Column | Shows |
 |---|---|
 | Activity | its name, and beneath it what it does: creates, updates, deletes or logs |
-| Hooks | **Before** and **After**, each opening its script on the right, and yellow when it can refuse (§4.5) |
+| Hooks | **Before** and **After**, each opening its script on the right |
 | Predecessors, Successors | how many (§4.6) |
 
 Conditions and the status an activity sets are not columns. They are on the
@@ -113,20 +116,33 @@ through step by step. Opening another workflow turns the buttons off, and so doe
 
 ### 3.5 Right: the details
 
-For an activity:
+In sections that open and close, as in the VS Code Explorer: a heading bar with a
+triangle (the user, 2027-01-02, as it was hard to see where one ended and the next
+began). All start open. One that is closed stays closed from one activity to the next,
+until the Console is loaded again. Clicking **Before** or **After** in the grid opens that
+hook's.
 
-1. Name, what it does, description.
-2. The workflows that list it, and any activity whose hook starts it.
-3. Who can do it: each app in the operation that offers it, and each of the
+For an activity, beneath its name, what kind it is and its description:
+
+1. **Listed in workflows:** each with its kind before it, *Pages / desk*.
+2. **Started by:** the activities whose hooks start it, if any.
+3. **Roles with access:** each app in the operation that offers it, and each of the
    app's roles. A role that still cannot do it is listed with the reason: *cannot
    read Loans*, or *its condition rules it out* (the user, 2026-12-29).
-4. Its own condition, and this workflow's.
-5. What it does (§4.5): the status it leaves, the records it creates, changes or
-   deletes, and the activities it starts.
-6. Its form: each attribute with its type, whether it is required, its
-   condition, its validation, and where its value comes from if it is not asked.
-7. The before hook, the after hook, and what a GET returns.
-8. The functions those scripts call, each opening to its text.
+4. **Conditions:** *On the activity*, and *On this workflow*.
+5. **Attributes:** each with its type, whether it is required, its
+   condition, its validation, and where its value comes from if it is not asked. A
+   reference says what it points at: *reference to Items*. It says attributes, not
+   form, because that is what they are (the user).
+6. **Before hook** and **After hook**, and for a GET, **Returns**.
+7. **Functions it calls**, each opening to its text.
+
+There is no summary of what the activity does, and nothing marks a hook that can refuse
+(both dropped by the user, 2027-01-02). The description, attributes and hooks say it, and a
+summary by status misleads: a create said "Sets no status".
+
+Scripts are shown as they are saved, never spaced out for reading, so they look the same
+here as in an editor ([conventions](conventions.md), *FluxScript*).
 
 With no activity selected, the workflow itself:
 
@@ -250,7 +266,8 @@ With no role on, a condition that names a role depends on something else.
 
 ### 4.5 What an activity does
 
-Read from the form and the after hook of creates, updates and activities that
+Used for the status buttons and for what comes before and after; the details no longer
+list it (§3.5). Read from the form and the after hook of creates, updates and activities that
 only log. A delete ends before its after hook (`engine.ts:736`), so the details
 mark that hook *never runs*.
 
@@ -275,14 +292,15 @@ guessed: an object or a form value the script changes after setting it, for one.
 
 *Not known:* a status worked out any other way, or that a function sets, is
 *worked out in the script*. One chosen in a form whose choices cannot be read is
-*chosen in the form*.
+*chosen in an attribute*.
 
 *Which record:* `context.record`, a record reached from it by reference, one
 from `records.<type>`, or a variable or loop holding one of these. A change to
 anything else is shown as *changes a record that cannot be worked out*.
 
 A hook **can refuse** when it, or a function it calls, contains `fail(…)`. In an
-after hook that undoes the whole activity, so both hooks can carry the mark.
+after hook that undoes the whole activity. The engine still answers this
+(`canRefuse`); nothing shows it since 2027-01-02.
 
 ### 4.6 Predecessors and successors
 
@@ -312,7 +330,7 @@ history entry, which names the entry whose hook started it.)
   and roles are ignored: the next step is often someone else's.
 - When an activity deletes its own record, nothing on that record follows.
 - **A create is never a successor.** It starts a new record, and what has to
-  come first, if anything, is in its hooks and form, not in a status of its own.
+  come first, if anything, is in its hooks and attributes, not in a status of its own.
   Its Predecessors panel says so rather than showing an empty list.
 - When a status is not known (§4.5), the panel says that what follows cannot be
   listed in full.
@@ -366,8 +384,9 @@ takes judgement. That is the assistant's job (§7).
   dropped. The assistant reads and sets the same store.
 - **Scripts** are shown as coloured text, not in Monaco, using the word lists in
   `page-builder/fluxscriptLanguage.ts`.
-- **Width:** the details panel is 360px and the grid takes the rest, so it fits
-  a 1440px screen. The panels cannot be dragged.
+- **Width:** the grid and the details start equal. The handle between them is the
+  DSL Editor's, shared (`shell/SideSplitter.tsx`), and leaves the grid at least 300px. The
+  width, like the closed sections, is kept in the store, for another solution too.
 
 ## 6. Not in this version
 
@@ -438,7 +457,8 @@ earlier that day). Trying a change before proposing it is added once that exists
   statuses of two record types combine; Blank as a status; the check for a role
   that does not exist; **Go to it**.
 - **Dropped after the user first used it (2026-12-29):** the Condition column, a
-  summary of statuses and roles, and the Sets column.
+  summary of statuses and roles, and the Sets column. Then, 2027-01-02, *What it does*
+  and the mark for a hook that can refuse.
 - **From the cold review:** the right to read a record's type counts towards what
   a role can do; several roles on mean one person holding them all; every way in
   counts on a record type's workflow; another record counts only when the hook

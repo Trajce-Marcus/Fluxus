@@ -38,3 +38,11 @@ If a package genuinely needs side effects (e.g. it registers a global, injects C
 ```
 
 Document the reason in a comment in that file.
+
+## FluxScript
+
+In a script saved in a model (a hook, a function), leave a **blank line before and after each `if` and `for each`**, comments above it included, so its parts can be told apart. Not needed straight after an opening `{` or before a closing `}`. Keep a run of short lines, such as several `let`s, together.
+
+The blank lines are saved in the script. Nothing that shows a script adds or removes any: it reads the same in the Workflow viewer as in an editor.
+
+Compare text as it is: `a.email = b.email`, not `lower(a.email) = lower(b.email)`. `=`, `<>`, `in` and `like` already ignore capitals, and `exact(a, b)` is for when they matter. `lower()` is for a value being saved.

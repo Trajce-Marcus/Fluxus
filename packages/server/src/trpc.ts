@@ -23,7 +23,7 @@ import {
   ModelValidationError,
   NotImplementedError,
   OperationNotFoundError,
-  OrgExistsError,
+  NameTakenError, OrgExistsError,
   OrgNotFoundError,
   RecordDeletedMeanwhileError,
   SolutionNotFoundError,
@@ -256,6 +256,7 @@ export function rethrow(err: unknown): never {
   if (err instanceof NotImplementedError) throw new TRPCError({ code: 'NOT_IMPLEMENTED', message: err.message });
   if (err instanceof OperationNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
   if (err instanceof OrgNotFoundError) throw new TRPCError({ code: 'NOT_FOUND', message: err.message });
+  if (err instanceof NameTakenError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof OrgExistsError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof RecordDeletedMeanwhileError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof ModelChangedMeanwhileError) throw new TRPCError({ code: 'CONFLICT', message: err.message });

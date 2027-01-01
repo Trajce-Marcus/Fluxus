@@ -34,7 +34,8 @@ four. This spec covers the Workflow viewer only.
 **What the trial settled** ([results](drafts/assistant-trial-results.md)): the
 guide, the review instructions and the change instructions work. All three are now
 in the server package (`src/assistant/`), and a test puts the guide's examples
-through the real save check.
+through the real save check. The guide follows [conventions](conventions.md),
+*FluxScript*: a blank line before and after each `if` and `for each` (2027-01-02).
 
 ## 2. The panel
 

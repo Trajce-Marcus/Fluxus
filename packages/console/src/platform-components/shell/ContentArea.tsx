@@ -8,6 +8,7 @@ import { css as workbenchCss } from '../workbench/WorkbenchView';
 import { css as overviewCss } from './OverviewSection';
 import { css as solutionSettingsCss } from './SolutionSettingsSection';
 import { css as dslEditorCss } from '../dsl-editor/DslEditorView';
+import { css as sideSplitterCss } from './SideSplitter';
 import { css as workflowViewerCss } from '../workflow-viewer/css';
 
 function ContentAreaComponent() {
@@ -31,6 +32,7 @@ export const css = `
   ${workbenchCss}
   ${overviewCss}
   ${solutionSettingsCss}
+  ${sideSplitterCss}
   ${dslEditorCss}
   ${workflowViewerCss}
 

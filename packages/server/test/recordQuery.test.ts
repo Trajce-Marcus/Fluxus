@@ -7,13 +7,14 @@
 // text, dates with and without offsets, booleans both ways.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, TransactionRollbackError, type SQL } from 'drizzle-orm';
 import { evaluateExpression, evaluateExpressionAsync, executeScriptAsync, type DslRecord } from '@fluxus/dsl';
 import { buildEvalHost, buildTimeModule, createEngine, MemoryAdapter, type RecordInstance, type SolutionModel } from '@fluxus/engine';
 import { createDb, type Db } from '../src/db/client';
 import { DatabaseStore, ensureOperation, ensureSolution, loadOperationHost, putModel } from '../src/host';
 import { appRouter } from '../src/router';
 import { records } from '../src/db/schema';
+import { recordQuerySql } from '../src/recordQuery';
 
 const SOL = 'test/record-query';
 const OP = 'test/record-query';
@@ -136,7 +137,6 @@ describe('what a query means (§5.3), against PGlite', () => {
     // date against date(), against text; a datetime with an offset, without one (UTC), date-only
     ["records.jobs.where(due < date('2026-09-02'))", ['j01', 'j02']],
     ["records.jobs.where(due = '2026-09-01')", ['j01']],
-    ["records.jobs.where(due < now())", ['j01', 'j02']],
     ["records.jobs.where(starts = date('2026-09-01T00:00:00Z'))", ['j01', 'j03']],
     ["records.jobs.where(starts > '2026-09-01T00:15:00Z' and starts < '2026-09-02')", ['j02']],
     ["records.jobs.where(starts >= date('2026-12-31T23:59:00+00:00'))", ['j06']],
@@ -172,6 +172,18 @@ describe('what a query means (§5.3), against PGlite', () => {
     ["records.jobs.where(code in ['A', 'B'])", ['j01', 'j02']],
     ["records.jobs.where(id in records.items.where(label = 'x').values(job))", ['j01', 'j06']],
     ["records.jobs.where(name in [code, 'beta'])", ['j03']],
+    // a record's id: alone, with other conditions, in a list, inside an or, left out, blank
+    ["records.jobs.where(id = 'j02')", ['j02']],
+    ["records.jobs.where('j02' = id and name = 'ALPHA')", ['j02']],
+    ["records.jobs.where(id = 'j02' and name = 'beta')", []],
+    ["records.jobs.where(id in ['j03', 'j01', 'nope'])", ['j01', 'j03']],
+    ["records.jobs.where(id in [])", []],
+    ["records.jobs.where(id = 'j02' or code = 'C')", ['j02', 'j03']],
+    ["records.jobs.where(id != 'j02' and name = 'alpha')", ['j01']],
+    ["records.jobs.where(id not in ['j02'] and name = 'alpha')", ['j01']],
+    ["records.jobs.where(not (id = 'j02') and name = 'alpha')", ['j01']],
+    ["records.jobs.where(id = null)", []],
+    ["records.jobs.where(id = 'j02').count", 1],
     // between, iif, arithmetic, unary minus, the built-ins and date methods
     ["records.jobs.where(price between 1 and 2.25)", ['j01', 'j02']],
     ["records.jobs.where(iif(active, qty, 0) > 6)", ['j01', 'j02']],
@@ -201,6 +213,15 @@ describe('what a query means (§5.3), against PGlite', () => {
       expect(await inDb(expr)).toEqual(expected);
     });
   }
+
+  it('records.jobs.where(due < now()), on a day between the dates', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T00:00:00Z') });
+    try {
+      expect(await inDb('records.jobs.where(due < now())')).toEqual(['j01', 'j02']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('a record lacking a declared key reads it as null, though an outer variable has that name (ruling 13)', async () => {
     const host = await loadOperationHost(db, OP);
@@ -405,5 +426,41 @@ describe('the stored rows are what the tests say', () => {
   it('seeded once, read back', async () => {
     const [row] = await db.select().from(records).where(and(eq(records.operationId, OP), eq(records.id, 'j02')));
     expect((row.customFields as Record<string, unknown>).qty).toBe('7');
+  });
+});
+
+describe('finding a record by its id', () => {
+  /**
+   * The index condition Postgres would use. This table is too small to need an
+   * index, so the other ways to read it are taken away for the question: a full
+   * read, and the index by type, which fits it just as well.
+   */
+  async function indexUsed(expr: string): Promise<string> {
+    const statements: SQL[] = [];
+    const host = await loadOperationHost(db, OP);
+    const query = host.store.queryRecords.bind(host.store);
+    vi.spyOn(host.store, 'queryRecords').mockImplementation(async (q) => { statements.push(recordQuerySql(q, OP)); return query(q); });
+    await host.engine.evaluateAsync(expr, {});
+    let found = '';
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+      await tx.execute(sql`DROP INDEX records_operation_type`);
+      const plan = await tx.execute(sql`EXPLAIN (COSTS OFF) ${statements[statements.length - 1]}`);
+      found = (plan.rows as Record<string, string>[]).map((row) => row['QUERY PLAN']).filter((line) => line.includes('Index Cond')).join('\n');
+      tx.rollback();
+    }).catch((err: unknown) => { if (!(err instanceof TransactionRollbackError)) throw err; });
+    return found;
+  }
+
+  it.each([
+    "records.jobs.where(id = 'j02')",
+    "records.jobs.where(id = 'j02' and name = 'alpha').count",
+    "records.jobs.where(id in ['j01', 'j02'])",
+  ])('%s looks it up in the index', async (expr) => {
+    expect(await indexUsed(expr)).toMatch(/\bid = /);
+  });
+
+  it('matches only the very same id', async () => {
+    expect(await inDb("records.jobs.where(id = 'J02')")).toEqual([]);
   });
 });

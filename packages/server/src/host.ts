@@ -86,6 +86,9 @@ export function appScope(app: { pageId: string; label: string; definition: strin
   return { pageId: app.pageId, label: app.label, definition };
 }
 
+/** A solution or operation of that name is already in the organisation. */
+export class NameTakenError extends Error {}
+
 export class SolutionNotFoundError extends Error {
   constructor(solutionId: string) {
     super(`No model stored for solution '${solutionId}' — author one in the Console`);
@@ -695,7 +698,9 @@ export async function getSolutionName(db: Db, solutionId: string): Promise<strin
  *  same rule the org tier follows. `createdBy` absent (tests, demo posture)
  *  ⇒ no row, and nothing to be locked out of. */
 export async function createSolution(db: Db, input: { id: string; name: string; orgId?: string; createdBy?: string | null }): Promise<void> {
-  await db.insert(solutions).values({ id: input.id, name: input.name, orgId: input.orgId ?? 'default' });
+  const orgId = input.orgId ?? 'default';
+  await refuseTakenSolutionName(db, orgId, input.name);
+  await db.insert(solutions).values({ id: input.id, name: input.name, orgId });
   if (input.createdBy) {
     await db
       .insert(solAdmins)
@@ -704,13 +709,24 @@ export async function createSolution(db: Db, input: { id: string; name: string; 
   }
 }
 
+/** The name without capitals or spaces around it, as two names are compared. */
+const sameName = (column: typeof solutions.name | typeof operations.name, name: string) => sql`lower(btrim(${column})) = lower(btrim(${name}::text))`;
+
+/** One solution of a name in an organisation (the user, 2027-01-02): since ids
+ *  are generated, nothing else tells two apart. `except` is the one renamed. */
+async function refuseTakenSolutionName(db: Db, orgId: string, name: string, except?: string): Promise<void> {
+  const taken = await db.select({ id: solutions.id }).from(solutions).where(and(eq(solutions.orgId, orgId), sameName(solutions.name, name)));
+  if (taken.some((s) => s.id !== except)) throw new NameTakenError(`There is already a solution called '${name.trim()}' in this organisation. Choose another name.`);
+}
+
 /** Edit a solution's profile. **Name only** — the id is permanent: the config,
  *  page drafts and versions, sol admins and every operation are keyed
  *  on it, so a rename would orphan all of them (the `operations.solution_id`
  *  reasoning, §1a). `origin`/`origin_ref` are provenance, not user data. */
 export async function updateSolution(db: Db, input: { solutionId: string; name: string }): Promise<void> {
-  const rows = await db.select({ id: solutions.id }).from(solutions).where(eq(solutions.id, input.solutionId));
+  const rows = await db.select({ orgId: solutions.orgId }).from(solutions).where(eq(solutions.id, input.solutionId));
   if (rows.length === 0) throw new SolutionNotFoundError(input.solutionId);
+  await refuseTakenSolutionName(db, rows[0].orgId, input.name, input.solutionId);
   await db.update(solutions).set({ name: input.name }).where(eq(solutions.id, input.solutionId));
 }
 
@@ -771,6 +787,13 @@ export async function createOperation(db: Db, input: { id: string; solutionId: s
   // and one source of truth means no call site can disagree about whose
   // operation this is. Until now nothing passed an org at all and every
   // operation landed in 'default' — invisible while 'default' was the only org.
+  //
+  // One operation of a name in an organisation, whichever solution it runs: the
+  // message says which, as the Console lists one solution's operations at a time.
+  const taken = await db.select({ solution: solutions.name }).from(operations)
+    .innerJoin(solutions, eq(solutions.id, operations.solutionId))
+    .where(and(eq(operations.orgId, sol[0].orgId), sameName(operations.name, input.name)));
+  if (taken.length > 0) throw new NameTakenError(`There is already an operation called '${input.name.trim()}' in this organisation, running '${taken[0].solution}'. Choose another name.`);
   await db.insert(operations).values({ id: input.id, solutionId: input.solutionId, name: input.name, timeZone: input.timeZone, orgId: sol[0].orgId });
 }
 

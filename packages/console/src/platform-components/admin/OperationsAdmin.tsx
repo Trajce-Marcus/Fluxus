@@ -21,11 +21,6 @@ import { InnerPanel, PanelItem } from '../shell/InnerPanel';
 /** The Runtime app's address; `?operation=<id>` selects what it runs. */
 const RUNTIME_URL = import.meta.env.VITE_FLUXUS_RUNTIME_URL ?? 'http://localhost:5173';
 
-/** Kebab an id from a display name (org-scoped id is the user's to refine). */
-function slug(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
 /** The person's own zone, which a new operation starts with. */
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Every zone the runtime lists, with the two it may leave out: UTC and the
@@ -45,8 +40,6 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
 
   // Create form.
   const [name, setName] = useState('');
-  const [id, setId] = useState('');
-  const [idEdited, setIdEdited] = useState(false);
   const [timeZone, setTimeZone] = useState(BROWSER_ZONE);
   const [busy, setBusy] = useState(false);
 
@@ -67,16 +60,15 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const opId = idEdited ? id.trim() : slug(name);
-    if (!name.trim() || !opId) return;
+    if (!name.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await consoleClient.createOperation({ id: opId, solutionId: scopeSolutionId, name: name.trim(), timeZone });
-      setName(''); setId(''); setIdEdited(false); setTimeZone(BROWSER_ZONE);
+      const { id } = await consoleClient.createOperation({ solutionId: scopeSolutionId, name: name.trim(), timeZone });
+      setName(''); setTimeZone(BROWSER_ZONE);
       await reload();
       setCreating(false);
-      setSelectedId(opId);
+      setSelectedId(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -125,15 +117,6 @@ export function OperationsAdmin({ solutionId: scopeSolutionId }: { solutionId: s
             <label className="admin-field">
               <span>Name</span>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="North depot" autoFocus />
-            </label>
-            <label className="admin-field">
-              <span>Id</span>
-              <input
-                value={idEdited ? id : slug(name)}
-                onChange={(e) => { setIdEdited(true); setId(e.target.value); }}
-                placeholder="north-depot"
-                className="admin-mono"
-              />
             </label>
             <label className="admin-field">
               <span>Time zone</span>

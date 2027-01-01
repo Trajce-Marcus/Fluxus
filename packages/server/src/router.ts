@@ -5,6 +5,7 @@
 // as validation (validateSubmission), and the availability gate + hooks are
 // enforced inside runActivity exactly as for the browser hosts.
 
+import { randomUUID } from 'node:crypto';
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -544,7 +545,10 @@ export const appRouter = t.router({
         return listSolutions(ctx.db, input.orgId);
       }),
     create: t.procedure
-      .input(z.object({ id: z.string().min(1), name: z.string().min(1), orgId: orgInput }))
+      // The id is made here, never chosen: it must be unique across every org,
+      // and one made from the name clashed with other organisations' and kept
+      // the old words after a rename (the user, 2027-01-02).
+      .input(z.object({ name: z.string().min(1), orgId: orgInput }))
       .mutation(async ({ ctx, input }) => {
         try {
           // Org admin OF THE TARGET ORG (2026-08-03) — the gate has to name the
@@ -555,8 +559,9 @@ export const appRouter = t.router({
           // The creator is enrolled as a `write` user of it — the design plane
           // is strict, so a solution with an empty user list is one nobody can
           // build, including whoever just made it.
-          await createSolution(ctx.db, { ...input, createdBy: (ctx.user ?? DEMO_USER).email });
-          return { ok: true as const };
+          const id = randomUUID();
+          await createSolution(ctx.db, { ...input, id, createdBy: (ctx.user ?? DEMO_USER).email });
+          return { id };
         } catch (err) {
           rethrow(err);
         }
@@ -616,7 +621,8 @@ export const appRouter = t.router({
         }
       }),
     create: t.procedure
-      .input(z.object({ id: z.string().min(1), solutionId: z.string().min(1), name: z.string().min(1), timeZone: z.string().min(1) }))
+      // The id is made here, as a solution's is.
+      .input(z.object({ solutionId: z.string().min(1), name: z.string().min(1), timeZone: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
         try {
           // Org admin: "create operations and assign each a solution" is
@@ -626,8 +632,9 @@ export const appRouter = t.router({
           // The operation inherits the solution's org, so the gate asks about
           // that org — not the default one (2026-08-03).
           await requireOrgAdmin(ctx, await getSolutionOrg(ctx.db, input.solutionId));
-          await createOperation(ctx.db, input);
-          return { ok: true as const };
+          const id = randomUUID();
+          await createOperation(ctx.db, { ...input, id });
+          return { id };
         } catch (err) {
           rethrow(err);
         }

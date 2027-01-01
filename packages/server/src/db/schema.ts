@@ -44,6 +44,7 @@ export const solutions = pgTable('solutions', {
   // package, and package registries (npm, crates, …) all key on a global name.
   // That is why `org_id` below is scoping only and the PK stays this column:
   // no foreign key or composite key anywhere has to know about the org.
+  // A random UUID the server makes (2027-01-02); older ones were typed in.
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   // Which org's workspace this row lives in (added 2026-08-02) — the last table

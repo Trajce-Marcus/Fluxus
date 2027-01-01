@@ -46,16 +46,15 @@ export function ActivityGrid({ workflowId, activities, listed, reading, changed,
 
 function Row({ workflowId, activity, reading, changed, selected }: { workflowId: string; activity: ActivityRawDef; reading: WorkflowReading; changed: boolean; selected: boolean }) {
   const isRead = activity.record_map === 'GET';
-  const refuses = reading.canRefuse(activity.id);
   /** Select it and open one part of its details. */
   const open = (section: DetailSection) => (e: React.MouseEvent) => { e.stopPropagation(); viewer.select(activity.id, section); };
   const follows = (f: { list: unknown[]; incomplete: boolean }) => <span title={f.incomplete ? 'Not all of them can be worked out' : undefined}>{f.list.length}{f.incomplete ? '+' : ''}</span>;
-  const hook = (section: 'before' | 'after', source: unknown, canRefuse: boolean) => {
+  const hook = (section: 'before' | 'after', source: unknown) => {
     if (readHook(source).kind === 'none') return null;
     const never = section === 'after' && activity.record_map === 'DELETE';
     return (
-      <button type="button" className={`wv-hook${canRefuse ? ' refuses' : ''}${never ? ' never' : ''}`} onClick={open(section)}
-        title={never ? 'Never runs: a delete ends before it' : canRefuse ? 'Can refuse the activity' : undefined}>
+      <button type="button" className={`wv-hook${never ? ' never' : ''}`} onClick={open(section)}
+        title={never ? 'Never runs: a delete ends before it' : undefined}>
         {section === 'before' ? 'Before' : 'After'}
       </button>
     );
@@ -67,7 +66,7 @@ function Row({ workflowId, activity, reading, changed, selected }: { workflowId:
         {changed && <span className="wv-changed">changed</span>}
         <div className="wv-sub">{does(activity)}</div>
       </td>
-      <td className="wv-hooks">{hook('before', activity.before_hook, refuses.before)}{hook('after', activity.after_hook, refuses.after)}</td>
+      <td className="wv-hooks">{hook('before', activity.before_hook)}{hook('after', activity.after_hook)}</td>
       <td className="wv-num">{!isRead && follows(reading.predecessors(workflowId, activity.id))}</td>
       <td className="wv-num">{!isRead && follows(reading.successors(workflowId, activity.id))}</td>
     </tr>

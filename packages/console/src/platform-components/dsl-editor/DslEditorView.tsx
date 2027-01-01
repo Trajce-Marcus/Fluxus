@@ -18,6 +18,7 @@ import type { ScriptQueryResult } from '@fluxus/client';
 import { ActivityFormModal } from '@fluxus/page-runtime';
 import { FLUXSCRIPT, registerFluxscript } from '../page-builder/fluxscriptLanguage';
 import { openSolution, pageRuntime, sdmClient } from '../../sdm-runtime/engine';
+import { SideSplitter } from '../shell/SideSplitter';
 import { shellStore } from '../shell/store';
 import { useShellState } from '../shell/useShellState';
 
@@ -530,38 +531,6 @@ function Splitter({ onDrag }: { onDrag: (pct: number) => void }) {
   return <div ref={ref} className="dsl-splitter" onPointerDown={start} />;
 }
 
-/** Width drag for the inspector. Measured from the right edge of the view, so
- *  it tracks the pointer whichever way the window is sized; clamped so the
- *  panel cannot be dragged shut or over the grid. */
-function SideSplitter({ width, onDrag }: { width: number; onDrag: (px: number) => void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  function start(e: ReactPointerEvent<HTMLDivElement>) {
-    const parent = ref.current?.parentElement;
-    if (!parent) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const box = parent.getBoundingClientRect();
-    const move = (ev: PointerEvent) => {
-      onDrag(Math.min(box.width - 260, Math.max(220, box.right - ev.clientX)));
-    };
-    const stop = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop);
-  }
-
-  return (
-    <div
-      ref={ref}
-      className="dsl-side-splitter"
-      onPointerDown={start}
-      title={`${Math.round(width)}px`}
-    />
-  );
-}
-
 function OperationSelect({
   value, operations, onChange,
 }: {
@@ -894,20 +863,19 @@ export const css = `
   /* The splitters read as ordinary 1px borders. A 1px grab target is unusable,
      so each carries an invisible overlay a few pixels either side — the hit
      area is 7px, the thing you see is a border. */
-  .dsl-splitter, .dsl-side-splitter {
+  .dsl-splitter {
     position: relative;
     flex-shrink: 0;
     background: #e2e8f0;
     z-index: 1;
   }
   .dsl-splitter { height: 1px; cursor: row-resize; }
-  .dsl-side-splitter { width: 1px; cursor: col-resize; }
-  .dsl-splitter::after, .dsl-side-splitter::after {
+  .dsl-splitter::after {
     content: '';
     position: absolute;
     inset: -3px;
   }
-  .dsl-splitter:hover, .dsl-side-splitter:hover { background: #94a3b8; }
+  .dsl-splitter:hover { background: #94a3b8; }
 
   .dsl-diagnostics { max-height: 96px; overflow-y: auto; border-top: 1px solid #e2e8f0; background: #fffbfa; padding: 4px 12px; }
   .dsl-diagnostics-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 2px; }

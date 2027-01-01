@@ -26,7 +26,7 @@ export function Follows({ activity, ...context }: Context & { activity: Activity
     <div className="wv-follows">
       <Panel title="Predecessors" made="Makes this possible" also="Can also come before" followers={reading.predecessors(workflowId, activity.id)}
         incomplete="What comes before cannot be listed in full: a status is not known." context={context}
-        instead={activity.record_map === 'CREATE' ? 'It starts a new record. Anything that has to come first is in its hooks and form.' : undefined} />
+        instead={activity.record_map === 'CREATE' ? 'It starts a new record. Anything that has to come first is in its hooks and attributes.' : undefined} />
       <Panel title="Successors" made="Made possible by it" also="Also possible after it" followers={reading.successors(workflowId, activity.id)}
         incomplete="What follows cannot be listed in full: a status is not known." context={context} />
     </div>

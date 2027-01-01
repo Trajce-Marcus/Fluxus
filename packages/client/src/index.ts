@@ -397,7 +397,8 @@ export class ConsoleClient {
   listSolutions(): Promise<{ id: string; name: string; origin: string }[]> {
     return this.trpc.solutions.list.query(this.scoped());
   }
-  createSolution(input: { id: string; name: string }): Promise<{ ok: true }> {
+  /** The server makes its id and answers it. */
+  createSolution(input: { name: string }): Promise<{ id: string }> {
     return this.trpc.solutions.create.mutate({ ...input, ...this.scoped() });
   }
   /** Edit a solution's profile — name only; the id is permanent. */
@@ -415,7 +416,8 @@ export class ConsoleClient {
   getOperation(operationId: string): Promise<OperationRow> {
     return this.trpc.operations.get.query({ operationId }) as Promise<OperationRow>;
   }
-  createOperation(input: { id: string; solutionId: string; name: string; timeZone: string }): Promise<{ ok: true }> {
+  /** The server makes its id and answers it. */
+  createOperation(input: { solutionId: string; name: string; timeZone: string }): Promise<{ id: string }> {
     return this.trpc.operations.create.mutate(input);
   }
   putOperationMenu(operationId: string, menu: MenuItem[]): Promise<{ ok: true }> {

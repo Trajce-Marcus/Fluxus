@@ -270,7 +270,7 @@ function quoteEmail(enquiry, opening) {
 **Accept Quote** and **Decline Quote** — allowed when:
 
 ```
-context.record.status = 'Quoted' and ('role_admin' in context.user.roles or 'sys_role_public' in context.user.roles or ('role_customer' in context.user.roles and lower(context.record.customer.email) = lower(context.user.email)))
+context.record.status = 'Quoted' and ('role_admin' in context.user.roles or 'sys_role_public' in context.user.roles or ('role_customer' in context.user.roles and context.record.customer.email = context.user.email))
 ```
 
 **Accept Quote** — after hook. Two additions to what is live: the
@@ -278,6 +278,7 @@ context.record.status = 'Quoted' and ('role_admin' in context.user.roles or 'sys
 
 ```
 let customer = customerFor(context.record.customer_email)
+
 if customer is null {
   customer = records.customers.create({
     name: context.record.customer_name,
@@ -285,6 +286,7 @@ if customer is null {
     status: 'Active'
   })
 }
+
 services.users.add({ email: customer.email, name: customer.name, roleIds: ['role_customer'] })
 let job = records.jobs.create({
   status: 'Accepted',
@@ -299,7 +301,7 @@ let seq = '' + records.jobs.count
 let padded = iif(len(seq) = 1, '000' + seq, iif(len(seq) = 2, '00' + seq, iif(len(seq) = 3, '0' + seq, seq)))
 job.update({ job_no: 'J-' + padded })
 context.record.update({ status: 'Accepted', job: job.id })
-records.enquiries.where(lower(customer_email) = lower(context.record.customer_email)).update({ customer: customer.id })
+records.enquiries.where(customer_email = context.record.customer_email).update({ customer: customer.id })
 let opening = iif('role_admin' in context.user.roles,
   'Your quote has been accepted, and a job has been created for your inspection.',
   'You have successfully accepted your quote, and a job has been created for your inspection.')
@@ -328,6 +330,7 @@ Before hook:
 
 ```
 let customer = customerFor(context.user.email)
+
 if customer is null or customer.status = 'Inactive' {
   fail('We cannot take this from you online. Please contact us.')
 }
@@ -349,13 +352,13 @@ context.record.update({
 **List Customer Enquiries** — `act_list_customer_enquiries`
 
 ```
-records.enquiries.where(lower(customer.email) = lower(context.user.email) and customer.status = 'Active').orderBy(id desc).select(id, address, service, status, price: price(quoted_amount))
+records.enquiries.where(customer.email = context.user.email and customer.status = 'Active').orderBy(id desc).select(id, address, service, status, price: price(quoted_amount))
 ```
 
 **List Customer Jobs** — `act_list_customer_jobs`
 
 ```
-records.jobs.where(lower(customer.email) = lower(context.user.email) and customer.status = 'Active').orderBy(id desc).select(id, job_no, address, status, scheduled_at)
+records.jobs.where(customer.email = context.user.email and customer.status = 'Active').orderBy(id desc).select(id, job_no, address, status, scheduled_at)
 ```
 
 Since 2026-12-31 it gives the day and part of the day in place of `scheduled_at` ([BOOKING](BOOKING.md) §12).
@@ -363,7 +366,7 @@ Since 2026-12-31 it gives the day and part of the day in place of `scheduled_at`
 **Get Customer Enquiry Page** and **Get Customer Job Page** — allowed when:
 
 ```
-lower(context.record.customer.email) = lower(context.user.email) and context.record.customer.status = 'Active'
+context.record.customer.email = context.user.email and context.record.customer.status = 'Active'
 ```
 
 Get Customer Enquiry Page returns:

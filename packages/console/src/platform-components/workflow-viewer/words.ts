@@ -1,6 +1,6 @@
 // How the viewer words the engine's answers.
 
-import type { ActivityEffects, ActivityRawDef, Status, StatusOutcomes, UnknownStatus } from '@fluxus/engine';
+import type { ActivityRawDef, Status, StatusOutcomes, UnknownStatus } from '@fluxus/engine';
 
 export const statusName = (status: Status): string => status ?? 'Blank';
 
@@ -8,7 +8,7 @@ const DOES = { CREATE: 'Creates', UPDATE: 'Updates', DELETE: 'Deletes', GET: 'Re
 export const does = (activity: ActivityRawDef): string => (activity.record_map ? DOES[activity.record_map] : 'Logs');
 
 const UNKNOWN: Record<UnknownStatus, string> = {
-  script: 'worked out in the script', form: 'chosen in the form', unreadable: 'cannot be read',
+  script: 'worked out in the script', form: 'chosen in an attribute', unreadable: 'cannot be read',
 };
 
 export const orList = (items: string[]): string =>
@@ -17,25 +17,3 @@ export const orList = (items: string[]): string =>
 /** The statuses it may leave, in words. */
 export const outcomeNames = (o: StatusOutcomes): string[] =>
   [...[...o.values.values()].map(statusName), ...[...o.unknown].map((u) => UNKNOWN[u])];
-
-const may = (certain: boolean, does_: string, mayDo: string) => (certain ? does_ : `May ${mayDo}`);
-
-/** What an activity does, a line each. Those it starts are listed apart. */
-export function effectLines(activity: ActivityRawDef, effects: ActivityEffects, sets: StatusOutcomes | null, typeName: (id: string) => string): string[] {
-  const lines: string[] = [];
-  if (sets) {
-    const names = outcomeNames(sets);
-    const create = activity.record_map === 'CREATE';
-    lines.push(`${names.length > 1 || sets.unchanged ? 'May leave' : 'Leaves'} its record at ${orList(names)}${sets.unchanged && !create ? ', or as it was' : ''}`);
-  }
-  if (effects.ownDeleted !== 'no') lines.push(may(effects.ownDeleted === 'yes', 'Deletes its record', 'delete its record'));
-  for (const r of effects.created) {
-    const names = outcomeNames(r.outcomes);
-    lines.push(`${may(r.certain, 'Creates', 'create')} a record in ${typeName(r.typeId)}${names.length > 0 ? `, at ${orList(names)}` : ''}`);
-  }
-  for (const r of effects.changed) lines.push(`${may(r.certain && !r.outcomes.unchanged, 'Sets', 'set')} a record in ${typeName(r.typeId)} to ${orList(outcomeNames(r.outcomes))}`);
-  for (const r of effects.deleted) lines.push(`${may(r.certain, 'Deletes', 'delete')} a record in ${typeName(r.typeId)}`);
-  if (effects.unidentified !== 'no') lines.push('Changes a record that cannot be worked out');
-  if (lines.length === 0 && effects.started.length === 0) lines.push('Sets no status');
-  return lines;
-}

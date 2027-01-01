@@ -111,6 +111,7 @@ Inside \`where\`, a bare name is a field of the type queried. End with \`.count\
 
 \`\`\`
 let others = records.requests.where(status = 'Approved' and start_date = context.record.start_date)
+
 if others.count >= 3 {
   fail('Three people are already away that day')
 } else {
@@ -166,4 +167,5 @@ context.record.delete()
 - Names say what they mean: \`act_approve_requests\`, "Approve request". Statuses are plain words, spelt the same everywhere.
 - Every activity has a description of what it is for and why, in business words.
 - Hooks stay short: two or three clear steps. A sum or a check can go in a named function, but a status is set in the hook itself, where people can see it in the Workflow viewer.
+- Leave a blank line before and after each \`if\` and \`for each\`. Keep a run of short lines, such as several \`let\`s, together.
 - \`fail\` messages tell the person what to do next.`;

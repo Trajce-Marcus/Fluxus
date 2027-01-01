@@ -27,7 +27,7 @@ export function InnerPanelSlot() {
 }
 
 /** Fill the column from inside a section. */
-export function InnerPanel({ title, actions, head, flush, children }: {
+export function InnerPanel({ title, actions, head, flush, fit, children }: {
   title: string;
   /** Header-right control — typically the section's "New …" button. */
   actions?: ReactNode;
@@ -38,6 +38,8 @@ export function InnerPanel({ title, actions, head, flush, children }: {
   /** Drop the body's padding and scrolling — the child manages its own (the
    *  page tree, which has its own tab strip and scroller). */
   flush?: boolean;
+  /** As wide as its names need, rather than the usual width. */
+  fit?: boolean;
   children: ReactNode;
 }) {
   return createPortal(
@@ -48,7 +50,7 @@ export function InnerPanel({ title, actions, head, flush, children }: {
           {actions}
         </div>
       )}
-      <div className={`inner-panel-body${flush ? ' flush' : ''}`}>{children}</div>
+      <div className={`inner-panel-body${flush ? ' flush' : ''}${fit ? ' fit' : ''}`}>{children}</div>
     </>,
     host,
   );
@@ -81,6 +83,8 @@ export const css = `
   /* No section list ⇒ no column: before the host lands, and while it is empty. */
   .inner-panel:empty,
   .inner-panel:has(> .inner-panel-host:empty) { display: none; }
+  .inner-panel:has(.inner-panel-body.fit) { width: auto; max-width: 360px; }
+  .inner-panel-body.fit { scrollbar-gutter: stable; }
   .inner-panel-host {
     display: flex;
     flex-direction: column;

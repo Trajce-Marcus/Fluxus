@@ -167,29 +167,47 @@ describe('the org key as a boundary', () => {
 
   it("an admin of 'default' cannot create solutions in another org", async () => {
     await expect(
-      as(dflt).solutions.create({ id: 'acme/thing', name: 'Thing', orgId: 'acme' }),
+      as(dflt).solutions.create({ name: 'Thing', orgId: 'acme' }),
     ).rejects.toThrow(/Requires organisation admin/);
-    await expect(as(owner).solutions.create({ id: 'acme/thing', name: 'Thing', orgId: 'acme' })).resolves.toBeDefined();
+    await expect(as(owner).solutions.create({ name: 'Thing', orgId: 'acme' })).resolves.toBeDefined();
   });
 
   it("an admin of 'default' cannot rename, delete or staff another org's solution", async () => {
-    await as(owner).solutions.create({ id: 'acme/thing', name: 'Thing', orgId: 'acme' });
-    await expect(as(dflt).solutions.update({ solutionId: 'acme/thing', name: 'Mine now' })).rejects.toThrow(/organisation admin/);
-    await expect(as(dflt).solAdmins.list({ solutionId: 'acme/thing' })).rejects.toThrow(/organisation admin/);
+    const { id: solutionId } = await as(owner).solutions.create({ name: 'Thing', orgId: 'acme' });
+    await expect(as(dflt).solutions.update({ solutionId, name: 'Mine now' })).rejects.toThrow(/organisation admin/);
+    await expect(as(dflt).solAdmins.list({ solutionId })).rejects.toThrow(/organisation admin/);
     await expect(
-      as(dflt).solAdmins.appoint({ solutionId: 'acme/thing', email: 'boss@default.com' }),
+      as(dflt).solAdmins.appoint({ solutionId, email: 'boss@default.com' }),
     ).rejects.toThrow(/organisation admin/);
   });
 
+  it('one solution and one operation of a name in an organisation, and another organisation may use it too', async () => {
+    await as(vendor).platform.registerOrg({ id: 'beta', name: 'Beta', ownerEmail: 'b@beta.com' });
+    const beta: ContextUser = { ...owner, id: 'u_beta', email: 'b@beta.com' };
+    const timeZone = 'Australia/Melbourne';
+    const { id: thing } = await as(owner).solutions.create({ name: 'Thing', orgId: 'acme' });
+    const { id: other } = await as(owner).solutions.create({ name: 'Other', orgId: 'acme' });
+    const { id: theirs } = await as(beta).solutions.create({ name: 'Thing', orgId: 'beta' });
+
+    await expect(as(owner).solutions.create({ name: ' thing ', orgId: 'acme' })).rejects.toThrow("There is already a solution called 'thing' in this organisation");
+    await expect(as(owner).solutions.update({ solutionId: other, name: 'THING' })).rejects.toThrow(/already a solution called/);
+    // Its own name, in other capitals, is not taken.
+    await expect(as(owner).solutions.update({ solutionId: thing, name: 'THING' })).resolves.toEqual({ ok: true });
+
+    await as(owner).operations.create({ solutionId: thing, name: 'Main office', timeZone });
+    await expect(as(owner).operations.create({ solutionId: other, name: 'Main Office', timeZone })).rejects.toThrow(/already an operation called 'Main Office' in this organisation, running 'THING'/);
+    await expect(as(beta).operations.create({ solutionId: theirs, name: 'Main office', timeZone })).resolves.toBeDefined();
+  });
+
   it('an operation inherits its solution\'s org rather than landing in "default"', async () => {
-    await as(owner).solutions.create({ id: 'acme/thing', name: 'Thing', orgId: 'acme' });
-    await as(owner).operations.create({ id: 'acme/live', solutionId: 'acme/thing', name: 'Live', timeZone: 'Australia/Melbourne' });
+    const { id: solutionId } = await as(owner).solutions.create({ name: 'Thing', orgId: 'acme' });
+    const { id } = await as(owner).operations.create({ solutionId, name: 'Live', timeZone: 'Australia/Melbourne' });
 
     const { getOperation } = await import('../src/host');
-    expect((await getOperation(db, 'acme/live')).orgId).toBe('acme');
+    expect((await getOperation(db, id)).orgId).toBe('acme');
     // ...and creating it was the acme admin's call, not the default admin's.
     await expect(
-      as(dflt).operations.create({ id: 'acme/other', solutionId: 'acme/thing', name: 'Other', timeZone: 'Australia/Melbourne' }),
+      as(dflt).operations.create({ solutionId, name: 'Other', timeZone: 'Australia/Melbourne' }),
     ).rejects.toThrow(/organisation admin/);
   });
 });

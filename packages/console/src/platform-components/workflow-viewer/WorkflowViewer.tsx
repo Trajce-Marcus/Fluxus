@@ -9,6 +9,7 @@ import { administeredOperations, sdmClient } from '../../sdm-runtime/engine';
 import { assistant, useAssistant, usePreview } from '../assistant/store';
 import type { Preview } from '../assistant/store';
 import { InnerPanel, PanelItem } from '../shell/InnerPanel';
+import { SideSplitter } from '../shell/SideSplitter';
 import { ActivityGrid } from './ActivityGrid';
 import { Buttons } from './Buttons';
 import { Details } from './Details';
@@ -47,7 +48,8 @@ export function WorkflowViewer() {
 
   return (
     <div className="wv">
-      <InnerPanel title="Workflows">
+      <InnerPanel title="Workflows" fit>
+        <div className="wv-sizer" aria-hidden>{entries.map((e) => <div key={e.workflow.id}>{e.name}</div>)}</div>
         <input className="panel-filter" placeholder="Filter workflows" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {shownGroups.map((g) => (
           <div key={g.title}>
@@ -62,13 +64,14 @@ export function WorkflowViewer() {
       {!open && <div className="wv-main"><div className="wv-none"><AssistantButton /></div></div>}
       {open && (
         <Open key={open.workflow.id} preview={preview} name={open.name} workflow={open.workflow} model={model} reading={reading}
-          operationId={operationId} appsKnown={appsKnown} loading={loading} error={error} names={new Map(entries.map((e) => [e.workflow.id, e.name]))} />
+          operationId={operationId} appsKnown={appsKnown} loading={loading} error={error} names={new Map(entries.map((e) => [e.workflow.id, e.name]))}
+          fullNames={new Map(groups.flatMap((g) => g.entries.map((e) => [e.workflow.id, `${g.title} / ${e.name}`])))} />
       )}
     </div>
   );
 }
 
-function Open({ preview, name, workflow, model, reading, operationId, appsKnown, loading, error, names }: {
+function Open({ preview, name, workflow, model, reading, operationId, appsKnown, loading, error, names, fullNames }: {
   preview: Preview | null;
   name: string;
   workflow: WorkflowRawDef;
@@ -79,6 +82,8 @@ function Open({ preview, name, workflow, model, reading, operationId, appsKnown,
   loading: boolean;
   error: string | null;
   names: Map<string, string>;
+  /** Each with its kind before it: "Pages / job". */
+  fullNames: Map<string, string>;
 }) {
   const state = useViewer();
   const activityById = useMemo(() => new Map(model.activities.map((a) => [a.id, a])), [model]);
@@ -139,8 +144,9 @@ function Open({ preview, name, workflow, model, reading, operationId, appsKnown,
         <ActivityGrid workflowId={workflow.id} activities={activities} listed={listed} reading={reading} changed={preview?.changed ?? null} selectedId={selected?.id ?? null} readsOpen={state.readsOpen} />
         <Follows workflowId={workflow.id} activity={selected} shownId={state.shownActivityId} reading={reading} activityById={activityById} homeOf={homeOf} names={names} />
       </div>
+      <SideSplitter width={state.detailsWidth} onDrag={viewer.setDetailsWidth} keep={300} />
       <Details workflow={workflow} workflowName={name} activity={shown} selected={shown === selected} model={model} reading={reading}
-        readIn={shown ? homeOf(shown.id) : workflow.id} appsKnown={appsKnown} names={names} goTo={goTo} asked={state.goTo} />
+        appsKnown={appsKnown} names={names} fullNames={fullNames} goTo={goTo} asked={state.goTo} closed={state.closed} width={state.detailsWidth} />
     </>
   );
 }

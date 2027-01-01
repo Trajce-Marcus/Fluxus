@@ -262,7 +262,7 @@ checked**: the new pages, declining as a visitor, and anything in a browser.
 **customerFor** — `fn_customer_for`, a function
 
 ```
-function customerFor(enteredEmail) { return records.customers.where(lower(email) = lower(enteredEmail)).first }
+function customerFor(enteredEmail) { return records.customers.where(email = enteredEmail).first }
 ```
 
 **price** — `fn_price`, a function
@@ -272,9 +272,11 @@ function price(amount) {
   if amount is null {
     return null
   }
+
   if amount = round(amount) {
     return '$' + round(amount)
   }
+
   return '$' + iif(amount = round(amount, 1), round(amount, 1) + '0', '' + round(amount, 2))
 }
 ```
@@ -410,6 +412,7 @@ After hook:
 
 ```
 let customer = customerFor(context.record.customer_email)
+
 if customer is null {
   customer = records.customers.create({
     name: context.record.customer_name,
@@ -417,6 +420,7 @@ if customer is null {
     status: 'Active'
   })
 }
+
 let job = records.jobs.create({
   status: 'Accepted',
   job_type: 'Pre-Purchase Inspection',
@@ -430,7 +434,7 @@ let seq = '' + records.jobs.count
 let padded = iif(len(seq) = 1, '000' + seq, iif(len(seq) = 2, '00' + seq, iif(len(seq) = 3, '0' + seq, seq)))
 job.update({ job_no: 'J-' + padded })
 context.record.update({ status: 'Accepted', job: job.id })
-records.enquiries.where(lower(customer_email) = lower(context.record.customer_email)).update({ customer: customer.id })
+records.enquiries.where(customer_email = context.record.customer_email).update({ customer: customer.id })
 ```
 
 **Decline Quote** — `act_decline_enquiries`
@@ -565,7 +569,7 @@ records.jobs.orderBy(scheduled_at desc).select(id, job_no, address, customer_nam
 Returns:
 
 ```
-records.jobs.where(lower(inspector.email) = lower(context.user.email)).orderBy(scheduled_at desc).select(id, job_no, address, customer_name: customer.name, status, scheduled_at)
+records.jobs.where(inspector.email = context.user.email).orderBy(scheduled_at desc).select(id, job_no, address, customer_name: customer.name, status, scheduled_at)
 ```
 
 **Get Inspector Job Page** — `act_get_inspector_job_page`
@@ -573,7 +577,7 @@ records.jobs.where(lower(inspector.email) = lower(context.user.email)).orderBy(s
 Allowed when:
 
 ```
-lower(context.record.inspector.email) = lower(context.user.email)
+context.record.inspector.email = context.user.email
 ```
 
 Returns:
