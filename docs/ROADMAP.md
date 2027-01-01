@@ -33,6 +33,13 @@ in git history.*
   nothing: `records` is indexed only by operation and type, so every filter on
   a field — query filters and read conditions alike — reads every record of
   that type in the operation. Fine at thousands, slow at hundreds of thousands.
+  The index alone is not enough: the SQL written for a filter wraps each comparison
+  (`COALESCE`) and sends field names as parameters, and neither can use one, so
+  `recordQuery.ts` changes with it. Finding a record by its `id` was the same and
+  was fixed 2027-01-02.
+- **Fetching related records together** — [RELATED_RECORDS](RELATED_RECORDS.md): spec
+  written 2027-01-02, not built. A list showing names from other records sends one
+  statement for each of them; it would send one for each kind.
 - Activity history on a page — [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md): built and cold-tested
   2027-01-01, first used on the inspections Job page. Hiding single attributes is
   for later, if it is needed.
