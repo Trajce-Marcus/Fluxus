@@ -910,6 +910,53 @@ a last resort. Philosophy only.
 - Every decision and outcome is recorded, so the checks can improve.
 - Cost is measured too, a person's against the AI's for the same work.
 
+## A chat in place of most screens — *Idea* (the user, 2027-01-01)
+
+The screens are only surface. What lasts is underneath: the data, record types,
+workflows and activities. If those are described well enough, most screens need not be
+designed: an activity is done by fixed rules or by AI with no screen, and where a person
+is still needed, they work through a chat built from the workflow.
+
+- **A task** is a result to reach, the activities allowed to reach it, and a check that
+  it is done. Who does it is separate. A task may be split, each step going to fixed
+  rules, AI or a person (*AI before humans*); the activities, their checks and the
+  activity history are the same whoever does them.
+- **A session** is one person's part of a piece of work, with a start and an end: an
+  inspector's inspection, from the job landing on their schedule to finishing it. A job
+  is then several sessions, each handing over to the next. Each person sees their own.
+- **The chat does two things**: asks (a GET) and does (an activity). The AI has only the
+  app's activity list and acts as the person, so it can show and do nothing they could
+  not. The inspector talks and takes photos, and the area inspections and findings are
+  recorded as they go. The records are what is kept; the conversation is how they came about.
+- **Entering and reviewing are the same chat.** When entering, the person gives
+  information and the AI records it. When reviewing, the AI presents what was done and
+  what looks doubtful, and the person asks, looks and decides. So there is one common
+  way to do each, rather than a screen per kind of entry or review.
+- **One activity holds one conversation**, and the chat is an attribute of it, as a photo
+  or a pick list is (the user). Review Claim has a chat and, beside it, the decision as
+  ordinary attributes. The chat's settings say what it is about and what it may use,
+  which narrows the person's own access and never widens it. Activities done from within
+  the chat are entries of their own.
+- **The assistant on the Workflow viewer is already this pattern** (the user): the AI
+  reviews and proposes, the person asks and approves. Claude Code works the same way.
+
+Suggested by Claude, not agreed: answers may show page components (a map, a list, photos)
+inside the chat; a few facts always stay in view; the ordinary forms stay within reach; a
+decision is a definite press of a button, never the AI's reading of "okay"; the AI that
+reviews is not the one that prepared the work; people are shown the doubtful cases and a
+few at random, so that approving does not become a habit.
+
+Missing today: an activity list says what may be done, not what the task is for, how to
+go about it, or when to hand over to a person. AI running activities for a user, voice,
+and working without signal are not built.
+
+To discuss: what happens when something is added after a session is closed; keeping an
+unfinished activity, since a chat can last hours and a form closed today is lost (Claude's
+suggestion: the conversation is saved as it goes and the activity holds its id, as with
+a photo); which work still
+needs a designed screen (lists, overviews, seeing a whole week at once); what it costs
+against the person's time saved.
+
 ## A status on every record type — *Idea* (the user, 2026-12-29)
 
 Every record type declares its statuses in its configuration, as a solution
