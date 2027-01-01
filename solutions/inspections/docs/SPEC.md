@@ -466,6 +466,7 @@ One time at which one inspector can take a job: [BOOKING](BOOKING.md) §3.
 | `name` | text | from the enquiry |
 | `email` | text | from the enquiry, in small letters; their identity |
 | `status` | text | Active or Inactive |
+| `phone`, `notes` | text | (2027-01-01) the office's, set by Update Customer, both optional. More details will follow (the user) |
 
 **Read by Admin only.** Made by Accept Quote, never directly.
 
@@ -643,6 +644,7 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 
 | Activity | Display name | Kind | Allowed when | Status after |
 | --- | --- | --- | --- | --- |
+| `act_update_customers` | Update Customer | UPDATE: name (required), phone, notes. Never the email, which is their identity (the user, 2027-01-01) | an Admin | unchanged |
 | `act_deactivate_customers` | Deactivate Customer | UPDATE | Active; an Admin | Inactive |
 | `act_reactivate_customers` | Reactivate Customer | UPDATE | Inactive; an Admin | Active |
 | `act_list_customers` | — | GET | — | — |
@@ -830,11 +832,12 @@ Quote while it is quoted — no button for another enquiry (the user, 2026-12-29
 Customer page, where Deactivate and Reactivate are; they were on each row until
 2027-01-01 (the user).
 
-**Customer** (2026-12-29, Admin) — the customer and their actions, then their
-enquiries and their jobs, newest first; each opens its own page. An enquiry shows
+**Customer** (2026-12-29, Admin) — the customer and their actions, their details
+(email, phone, notes; 2027-01-01, the user), then their enquiries and their jobs, newest first; each opens its own page. An enquiry shows
 here once it is linked to the customer (*The enquiry*, 3).
 
-**Calendar** (2026-12-31, Admin) — every booking slot from today. The other pages'
+**Schedule** (2026-12-31, Admin; called Calendar until 2027-01-01, the user; still
+`pages/calendar`) — every booking slot from today. The other pages'
 booking parts — *Bookings to sort out* on Jobs, the inspector's own calendar on My
 Jobs — are in [BOOKING](BOOKING.md) §6.
 

@@ -72,7 +72,7 @@ Raised by the review, and agreed as Claude recommended, 2026-12-31:
 - **Notice:** customers are offered times from the day after tomorrow, so that nobody books at 11 at
   night for 7:30 the next morning. The office can still book tomorrow. It is a number in the settings.
 - **Only customers have Book and Change Booking.** The office uses Schedule, which can pick any free
-  slot. It does not show which days have jobs nearby; the Calendar has their addresses.
+  slot. It does not show which days have jobs nearby; the Schedule page has their addresses.
 - **Edit Job emails the inspector** when the job is booked.
 
 ## 3. Records
@@ -121,7 +121,7 @@ the slots are made once a day at most.
 | When | How it is called |
 | --- | --- |
 | a customer opens their job | the page starts it as it opens, and waits for it (§6), so they always see the full two weeks |
-| the office opens the Calendar or a job, or an inspector My Jobs | the same |
+| the office opens the Schedule page or a job, or an inspector My Jobs | the same |
 | an inspector is added, or their usual days change | in the hooks of Create Inspector and Set Working Days |
 
 - **It catches up.** After days when nobody came, the next call makes all that is missing.
@@ -175,7 +175,7 @@ refused and the customer picks another.
 | Add Days Off `act_add_days_off_inspectors` | the same | first and last day, up to four weeks at a time, and the type of leave; for part of a day, or a single slot, which of AM1 to PM3. The Admins are emailed when an inspector enters their own (§7) |
 | Add Slot `act_add_slot_inspectors` | the same | day, AM1 to PM3, start time. A slot that is already there and free takes the new start time, and opens again if it was closed. Refused if it is booked, or if the day would have both AM3 and PM3 |
 | **On a slot** | | |
-| Book a Job `act_book_booking_slots` | Admin; the slot has not started, and the inspector works then | from a free slot on the Calendar: picks a job that is waiting for a time (Accepted), and for a longer one the next slot after this. It then starts Schedule on that job, so the checks and emails are the same |
+| Book a Job `act_book_booking_slots` | Admin; the slot has not started, and the inspector works then | from a free slot on the Schedule page: picks a job that is waiting for a time (Accepted), and for a longer one the next slot after this. It then starts Schedule on that job, so the checks and emails are the same |
 | **On an app itself** | | |
 | Check Booking Slots `act_check_booking_slots` | whoever may use the app, when slots are missing | calls `topUpSlots()`. The page starts it, and nobody presses it. Its entry goes on the app, not on a job |
 
@@ -188,17 +188,17 @@ needs the activity in that record type's workflow. In the wrong place it is refu
 | Edit Job | UPDATE | Jobs | Job |
 | Set Working Days | UPDATE, so that the present days come ticked | Inspectors | Inspector, My Jobs |
 | Open Days, Add Days Off, Add Slot | none | Inspectors | Inspector, My Jobs |
-| Check Booking Slots | none | no record type, so that it is the app's own | the customer's Job, Calendar, Job, My Jobs |
+| Check Booking Slots | none | no record type, so that it is the app's own | the customer's Job, Schedule, Job, My Jobs |
 | `act_list_times`, `act_list_free_booking_slots` | GET | Jobs | none needed: the forms of Book, Change Booking and Schedule ask them |
 | `act_list_bookings_to_sort_out` | GET | Jobs | Jobs |
-| Book a Job | none | Booking Slots | Calendar, Inspector |
-| `act_list_booking_slots`, `act_list_trips` | GET | Booking Slots | Calendar |
+| Book a Job | none | Booking Slots | Schedule, Inspector |
+| `act_list_booking_slots`, `act_list_trips` | GET | Booking Slots | Schedule |
 | `act_list_own_booking_slots`, `act_list_own_trips` | GET | Booking Slots | My Jobs |
 | `act_list_waiting_jobs`, `act_list_second_slots` | GET | Booking Slots | none needed: the form of Book a Job asks them |
 | `act_get_own_inspector` | GET | Inspectors | My Jobs |
 | `act_get_inspector_page`, `act_list_inspector_booking_slots`, `act_list_inspector_trips` | GET | Inspectors | Inspector |
 
-Booking Slots and the Calendar page each need a new workflow, `wf_booking_slots` and
+Booking Slots and the Schedule page each need a new workflow, `wf_booking_slots` and
 `wf_app_pages_calendar`.
 
 **Why the office picks a slot too:** every booked job is then in a slot, so a customer can never be
@@ -224,14 +224,14 @@ sets their usual days. Whoever is to hear about days off needs the Admin role in
 | --- | --- |
 | Customer's job | the day and part of the day; Book or Change Booking, which appears by itself, as the buttons on their enquiry do (`RecordActivities`); beside it a line saying what they can do, `{{ context.record.note }}` |
 | Customer Portal | the Jobs list's Appointment column shows the day and part of the day |
-| Calendar (new, office) | a drawn calendar ([CALENDAR](../../../docs/CALENDAR.md) §4): booked jobs and time off from four weeks back, free slots and drives from today. A booked job opens the job; a free slot starts Book a Job. Its app names the app that opens a job, `jobLinkId` |
+| Schedule (new, office; called Calendar until 2027-01-01, still `pages/calendar`) | a drawn calendar ([CALENDAR](../../../docs/CALENDAR.md) §4): booked jobs and time off from four weeks back, free slots and drives from today. A booked job opens the job; a free slot starts Book a Job. Its app names the app that opens a job, `jobLinkId` |
 | Jobs (office) | *Bookings to sort out*, above the list: jobs booked on a day since taken off, or after their inspector's finish date. One leaves it when it is moved. AM1 to PM3, beside the time |
 | Job (office) | AM1 to PM3, beside the time. The buttons appear by themselves |
 | Inspectors (office) | each one's types of job and usual working days, and Open. The buttons moved to the Inspector page (the user, 2027-01-01) |
 | Inspector (new 2027-01-01, office) | one inspector: Update Inspector, Set Working Days, Open Days, Add Days Off and Add Slot; their details, home address among them; and their own drawn calendar, where a free slot starts Book a Job |
 | My Jobs (inspector) | their own drawn calendar, above the list of their jobs; the same buttons, for their own record (`RecordActivities`, `record`: `invoke('act_get_own_inspector', {}).id`); AM1 to PM3, beside the time |
 
-**The check:** the customer's Job, the office's Calendar and Job, and My Jobs have *Start as it opens*
+**The check:** the customer's Job, the office's Schedule and Job, and My Jobs have *Start as it opens*
 (§8.6) set to `act_check_booking_slots`.
 
 ## 7. Emails and words
@@ -1009,7 +1009,7 @@ records.booking_slots
     + services.time.format(starts_at, 'h:mm a') + ', ' + inspector.name)
 ```
 
-`act_list_booking_slots`, returns (the office's Calendar):
+`act_list_booking_slots`, returns (the office's Schedule page):
 
 ```
 calendarBlocks(records.inspectors.values(id), true)

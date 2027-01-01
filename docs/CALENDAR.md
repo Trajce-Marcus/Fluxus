@@ -12,7 +12,8 @@ A standard page component, `Calendar`, beside `RecordList`. **It is given blocks
 how to show days, times, colours and text, and it tells the page what was clicked. It does not know what a
 booking slot, a job or a drive is, and it never works out who is free.
 
-The inspections solution is its first user (§4). Its Calendar page and My Jobs show their slots as lists today.
+The inspections solution is its first user (§4). Its office page, called Schedule since 2027-01-01
+(Calendar before; the component keeps its name), and My Jobs showed their slots as lists before this.
 
 ## 2. What the component does
 
@@ -112,9 +113,9 @@ loaded separately, since a page loads the code of every component today. It also
 - **They also go back four weeks**, booked jobs and time off only. Today they start from today, so on a
   Thursday the week would show Monday to Wednesday empty.
 - **Time off now covers every day of the leave**, weekends included (BOOKING §3, 2026-12-31).
-- **The Calendar app has to be told which app opens a job** (`jobLinkId` in its definition, empty today).
+- **The Schedule app has to be told which app opens a job** (`jobLinkId` in its definition, empty today).
 
-**Book a Job** (`act_book_booking_slots`), a new activity on Booking Slots, on the Calendar page's list:
+**Book a Job** (`act_book_booking_slots`), a new activity on Booking Slots, on the Schedule page's list:
 
 - Offered to an Admin, on a slot that has not started.
 - It asks for the job, from those waiting for a time (Accepted), and a second time for a longer one, from the same

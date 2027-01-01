@@ -16,7 +16,8 @@ and the code actually say.
 2. `docs/BLUEPRINT.md` — what the platform is and the direction already
    settled. Half of it is *Direction*: decisions taken that a fresh reader will
    otherwise re-litigate.
-3. The spec under review.
+3. The spec under review. Read every spec together with its `<spec-name>.pending.md`, if there
+   is one beside it: where they differ, the pending file holds.
 4. The `docs/SPEC.md` of every package the spec touches, plus `docs/GLOSSARY.md`
    for any term you are unsure of.
 
@@ -42,7 +43,8 @@ Judge the spec on, in order of importance:
 - **Convention breaches** — naming (`rt_*`/`wf_*` plural, `act_<verb>_<plural>`,
   singular activity display names), new terms that do not name new
   functionality, new tables/columns/prefixes, direct record writes outside
-  activities, a behaviour change without its SPEC update.
+  activities, a behaviour change in neither its SPEC nor
+  the SPEC's pending file (`<spec-name>.pending.md`; CLAUDE.md, *Docs while iterating*).
 
 ## What not to do
 

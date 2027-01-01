@@ -39,8 +39,9 @@ Hunt hardest for:
 - **Silent divergence** — it behaves, but not as specified: different
   defaults, different edge-case handling, dropped attributes, a mapping that
   is not exact-key.
-- **Docs-with-code breaches.** A behaviour change without its `docs/SPEC.md`
-  updated in the same commit is a finding.
+- **Docs-with-code breaches.** A behaviour change that is in neither
+  the spec nor its pending file (`<spec-name>.pending.md`, beside it; CLAUDE.md, *Docs while
+  iterating*) is a finding. Read the two together: where they differ, the pending file holds.
 - **Error and empty paths**, which are where built-from-spec work usually
   thins out.
 

@@ -25,16 +25,36 @@ and half of it is *Direction*: decisions already taken that a fresh session will
 otherwise re-litigate or silently contradict. Check the proposal against it,
 and say plainly when the two disagree.
 
+**The blueprint holds platform decisions only** (ruled 2027-01-01). How a solution
+works, and where it is going, is never written there: it lives in that solution's own
+docs, `solutions/<name>/docs/` (its SPEC.md is its blueprint), and a design discussion
+about a solution starts there. A solution may be named in the blueprint in a line, as
+an example or as the reason for a platform feature. Read the blueprint as well when
+the solution's design asks something of the platform.
+
 When a discussion settles something that changes the platform's direction, the
 blueprint is updated in the same session — including reversals, which are
 recorded as reversals (what was dropped, and why) rather than quietly deleted.
 
 ## Docs-with-code rule (binding)
 
-- Any change that alters a package's behaviour or design updates that package's `docs/SPEC.md` **in the same commit**. The SPEC is the living truth — a new session must be able to read it and know the current design.
+- A package's `docs/SPEC.md` is the living truth, **together with its pending file if it has one** (next section) — a new session must be able to read them and know the current design.
 - Completing a build phase produces a summary in the package's `docs/phases/`. Phase summaries are point-in-time snapshots: **append-only, never edited** after the phase closes.
-- Cross-package changes update the relevant root doc (ARCHITECTURE / ROADMAP / GLOSSARY). New recurring terms get a GLOSSARY entry.
+- Cross-package changes update the relevant root doc (ARCHITECTURE / ROADMAP / GLOSSARY), and new recurring terms get a GLOSSARY entry, when the docs are finalized.
 - Docs about one package live in that package; docs spanning packages live in root `docs/`. Never both.
+
+## Docs while iterating (binding)
+
+Agreed 2027-01-01; replaces updating the SPEC in the same commit. A new build still starts from a spec. When changing something already built, don't update specs or docs until the user says "finalize the docs".
+
+- **At the start of a session**, look for `*.pending.md` files in the repo. If any relate to the work, raise them in the first reply, before starting: name each one, say in a line what is waiting, and ask whether to finalize now or carry on with it pending. The last session may have been closed by accident, so check the log against the actual code and say what is unfinished or not logged.
+- Log each change and its reason in `<spec-name>.pending.md` beside the spec (no spec: name it after the doc or feature), **as the change is made**, not at the end. Commit it with the code.
+- It shows where things stand now: amend or remove reversed entries, keeping "not X, because Y" where it matters.
+- Whoever reads a spec reads its pending file too, cold reviewers and testers included.
+- If a change alters another spec's behaviour, ask first. Log it in both, each naming the other. A name or wording only: log it and say so.
+- Tell the user at once if a change affects platform tables, the API, the scope or CLAUDE.md, to decide whether that doc is updated immediately. Blueprint decisions are still recorded in the same session.
+- "Finalize the docs": list the specs if there are several and confirm which, update them from the log and the actual code, then delete the log.
+- Remind once, in one line, when a piece of work looks finished. When the user ends the session, list what is pending and ask. If it stays pending, complete the log first, with open questions and unfinished work.
 
 ## Package skeleton (every package follows this)
 
