@@ -39,6 +39,8 @@ It also changes [SPEC.md](SPEC.md) (jobs, inspectors, pages) and [docs/CALENDAR.
   morning. 30 minutes when a drive is not known. The first afternoon job stays at 12:30, or later when the morning runs over. Not travel stored on the job
   (the user's first choice): Google's terms, read 2027-01-01, allow only map coordinates to be stored. Not a Milestones record type either (the user's idea):
   the day's record already exists. **Kilometres go from the calendar.** CALENDAR §5 changes with the build.
+- **A switch for real drives** (the user, 2027-01-02): `real_drives` in the booking settings, on to begin with. Off, every drive in the schedule is 30 minutes and laying out a day asks Google nothing. Finding days with
+  jobs nearby always asks Google, as it is the crucial part. Not one switch for both, as a customer could then be offered a day of jobs far away.
 - **No fixed start** (the user, 2027-01-02): a tick box to keep a job at its time was agreed, then left out as not needed for now. A start the office enters only decides the job's place in the order.
 - **Once customers have been told their times, a cancelled job does not move the next one.**
 - **The afternoon stack stays at the start of the afternoon**, however short the morning is.

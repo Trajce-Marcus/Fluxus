@@ -106,6 +106,13 @@ calendar asks Google nothing.
 **The start the office enters only decides the job's place in the order**: 9:00, when the first job ends at 9:20, makes it the second. There is no way to make a job stay at a time: a Fixed start tick box was agreed, then left
 out as not needed for now (the user, 2027-01-02).
 
+**Real drives can be turned off** (the user, 2027-01-02), in case Google costs too much: `real_drives` in `bookingSettings()`, on to begin with.
+
+- **Off, every drive in the schedule is 30 minutes**, the drives from and to home included, and laying out a day asks Google nothing. The first job then starts at 7:30.
+- **Finding days with jobs nearby always asks Google**, and so does the hour from home (§3). That is the crucial part, and customers book as before.
+- **New:** days already laid out keep their times until something on them changes.
+- **New:** it saves little by itself, as nearly all of the lookups in §3 are for finding nearby days.
+
 **When Google does not answer, it is done by hand** (the user). Nothing is stacked:
 
 - **The office can still book and change jobs.** It goes at the time they entered. A newly booked one goes in the free time, or after the last job in that half, with 30 minutes for the drive. No other job moves.
@@ -177,7 +184,7 @@ It still holds when an inspector's usual days change.
 | `time_off` | text | the type of indirect time over it, when there is some |
 | `window_sent` | datetime | the start its customer was last emailed a window for. Cleared when the office changes its start, day or person |
 
-**The settings** stay in one function, `bookingSettings()`: 5 and 5 hours, from 7:00 and 12:00, the first afternoon job at 12:30, 30 minutes for a drive that is not known, a window of
+**The settings** stay in one function, `bookingSettings()`: 5 and 5 hours, from 7:00 and 12:00, the first afternoon job at 12:30, real drives on (§4), 30 minutes for a drive that is not known, a window of
 60 minutes, and today's two weeks, 2 days' notice, 30 and 60 minutes, and 3 days. The same hours apply to everyone for now;
 hours per inspector, or for winter, come later if needed. After changing the hours, run Set Working Days for each inspector, which counts their days again.
 
@@ -392,6 +399,7 @@ Claude said these would go in unless the user said otherwise: jobs close up afte
 - **Stacking:** a job made longer, moved, cancelled, moved to another day, and changed after the day was finalised; training; leave over a job.
 - **The cold review's cases**, run again on these scripts after the fixes and without Fixed start: each now comes out right, or as §4 says.
 - **Google not answering:** the office booking over, moving a job, and making one longer; a customer refused; the day stacked again once it answers.
+- **Real drives off:** three jobs booked by customers, 30 minutes apart, with nothing asked of Google to lay out the day; a customer too far away still refused; 600 random changes, no faults.
 - **1,200 random changes** to two days. No job overlapped another or training, none moved earlier than its customer was told, none left home before 7:00, and
   no afternoon job started before 12:30. A customer's booking moved another job seven times, by 5 minutes.
 
@@ -422,6 +430,7 @@ function bookingSettings() {
     minutes_between_jobs: 30,
     minutes_from_home: 60,
     days_to_change: 3,
+    real_drives: true,
     drive_not_known: 30,
     morning_from: '07:00',
     morning_hours: 5,
@@ -463,6 +472,13 @@ function driveMinutes(drives, id) {
     if d.id = id { return d.minutes + (5 - d.minutes % 5) % 5 }
   }
   return bookingSettings().drive_not_known
+}
+```
+
+```
+function drivesFrom(address, rows) {
+  if not bookingSettings().real_drives { return [] }
+  return services.travel.minutes(address, rows)
 }
 ```
 
@@ -523,10 +539,14 @@ function stackDay(day_id) {
   let at = records.working_days.where(id = day_id).first
   let others = partIndirect(at)
   let jobs = records.jobs.where(working_day = day_id).orderBy(scheduled_at, id)
-  let trips = services.travel.trips(jobs.select(id, route: day_id, address, start: scheduled_at,
-    hours: iif(duration_hours > 0, duration_hours, 2), home: inspector.home))
+  let real = bookingSettings().real_drives
+  let trips = []
+  if real {
+    trips = services.travel.trips(jobs.select(id, route: day_id, address, start: scheduled_at,
+      hours: iif(duration_hours > 0, duration_hours, 2), home: inspector.home))
+  }
   let drives = trips.where(not (id like '%-home')).select(id: visit, minutes)
-  let by_hand = trips.count = 0 and (jobs.count > 1 or (jobs.count = 1 and at.inspector.home is not null))
+  let by_hand = real and trips.count = 0 and (jobs.count > 1 or (jobs.count = 1 and at.inspector.home is not null))
   let after = minuteOf(bookingSettings().morning_from)
   for each job in jobs.select(id, status, duration_hours, part_of_day, window_sent, scheduled_at, scheduled_end) {
     let ends = minuteOf(services.time.format(job.scheduled_end, 'HH:mm'))
@@ -550,6 +570,7 @@ function stackDay(day_id) {
     }
   }
   let home_at = null
+  if not real and jobs.count > 0 and at.inspector.home is not null { home_at = atMinute(at.day, after + bookingSettings().drive_not_known) }
   for each t in trips.where(id like '%-home').select(id: 'home', minutes) {
     home_at = atMinute(at.day, after + driveMinutes([t], 'home'))
   }
@@ -646,8 +667,8 @@ function bookOn(job, day_id, choice, over) {
   holdDay(day_id)
   let on = records.working_days.where(id = day_id).first
   let minutes = jobMinutes(job)
-  let drives = services.travel.minutes(job.address, records.jobs.where(working_day = day_id).select(id, address))
-  let homes = services.travel.minutes(job.address, records.inspectors.where(id = on.inspector.id and home is not null).select(id, address: home))
+  let drives = drivesFrom(job.address, records.jobs.where(working_day = day_id).select(id, address))
+  let homes = drivesFrom(job.address, records.inspectors.where(id = on.inspector.id and home is not null).select(id, address: home))
   let to_morning = driveAfter(on.morning_after, on.inspector, drives, homes)
   let to_afternoon = driveAfter(on.afternoon_after, on.inspector, drives, homes)
   let fits_morning = fitsIn('Morning', on.morning_at, on.morning_left, minutes, to_morning)
@@ -750,8 +771,8 @@ function openDays(booking, additional_days, wanted) {
   let near_days = near.values(working_day)
   let mornings = near.where(part_of_day = 'Morning').values(working_day)
   let both_halves = near.where(part_of_day = 'Afternoon' and working_day in mornings).values(working_day)
-  let drives = services.travel.minutes(booking.address, near.select(id, address))
-  let from_home = services.travel.minutes(booking.address, free_staff.where(home in homes).select(id, address: home))
+  let drives = drivesFrom(booking.address, near.select(id, address))
+  let from_home = drivesFrom(booking.address, free_staff.where(home in homes).select(id, address: home))
   let days = room.where(id not in far_days).orderBy(day, inspector.name)
     .select(id, on_day: services.time.format(day, 'yyyy-MM-dd'), near: id in near_days,
       home_ok: inspector.home is null or inspector.home in homes, in_middle: id in both_halves and morning_after is not null,
