@@ -113,6 +113,8 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    **`isRecordFetched(recordId)`** says whether a record is held by id, in
    full, as opposed to only as a list row or a reference — what the workbench
    waits on before it opens a form.
+   **`authorNames(recordId)`** (2027-01-01) — the names of the people in its activity history, by the id each
+   entry holds; kept beside the record, never on it, and let go with it.
 1c′. **`activityValues({ activityId, recordId })`** — what an activity needs to
    start on a record (`activities.activityValues`, PAGE_RECORD_DATA §4, built
    2026-12-28): `{ id, typeRef, values, labels }`, never the whole record.
@@ -173,6 +175,10 @@ One class, `FluxusClient`, owning the movements every remote host makes:
    as a missing one does. The browser draws what comes back: the client's
    model no longer carries actions' availability conditions. Its callers are
    the page runtime's `listActivities` and the workbench.
+4d. **`pageActivityHistory(request)`** (2027-01-01, [ACTIVITY_HISTORY](../../../docs/ACTIVITY_HISTORY.md)) —
+   `page.activityHistory`: a part of a record's activity history, for an `ActivityHistory` component. With an app open it
+   names the component's slot; with none (the page editor's preview) it sends the expression. It **travels in a request of
+   its own**, with the ordinary headers: a batch shares one address line, which the expression could fill.
 5. **`savePage(path, def)` / `deletePage(path)`** (backend stage 3) — mutate
    the local `pages` map first, then round-trip `pages.put`/`pages.delete`, so
    host reads of the page set stay synchronous. Defs are opaque `unknown`

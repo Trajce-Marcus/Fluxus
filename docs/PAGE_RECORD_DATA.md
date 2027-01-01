@@ -21,8 +21,10 @@ No page component and nothing in the Runtime reads activity history today
 
 ## 2. The rule
 
-**A page gets only what a GET returns, or what an activity needs to start.**
-No whole record, no activity history, no referenced records.
+**A page gets only what a GET returns, or what an activity needs to start** —
+**or, since 2027-01-01, what a placed `ActivityHistory` was set to show**
+([ACTIVITY_HISTORY](ACTIVITY_HISTORY.md)).
+No whole record, no activity history beyond that, no referenced records.
 
 - The server **refuses `records.get` when it names an app.** Without the
   refusal a changed browser could still ask for the whole record.
@@ -165,11 +167,11 @@ is still checked (§3).
 
 ## 6. Later — not in this build
 
-- **A GET reading activity history.** When a page needs to show it (e.g. a
-  customer's progress), a GET must be able to read a record's activity history.
-  Today a script cannot: the server store loads records with an empty activity
-  history (`databaseStore.ts:547`) and scripts see fields only. Built when a
-  page needs it; its name then.
+- ~~A GET reading activity history.~~ **Not a GET** (2027-01-01): a page shows
+  activity history through a component with a call of its own, `page.activityHistory`
+  ([ACTIVITY_HISTORY](ACTIVITY_HISTORY.md) §5). Each GET would leave an entry in the
+  list being read, and every author would write the names, search and loading by
+  hand. Scripts still cannot read activity history.
 - **An activity naming a GET for what it needs to start**, for a form whose
   expressions need more of the record than its own fields. Today only a
   dropdown's options may call a GET (`invoke` in a datasource, page-runtime

@@ -197,6 +197,7 @@ src/router.ts          — the tRPC router: orgs.get/putProfile,
                          model.get/getForOperation/put
                          + the per-entity model writes (putAttribute…
                          deleteRole), apps.*, pages.*, page.activities,
+                         page.activityHistory,
                          records.*, activities.run, files.*, perf.*
                          (routers/perf.ts), assistant.* (routers/assistant.ts);
                          DEFAULT_ORG/DEFAULT_SOLUTION/DEFAULT_OPERATION
@@ -385,7 +386,9 @@ takes `operationId?` (both default `demo/sdm`):
   history, `rpt_activities` and the publish trails are append-only and carry no
   foreign keys — but it deleted the only row that could say who they *were*:
   `author` is an auth id, and `users.auth_user_id` is the only bridge from that
-  id to a name. Expiry **replaced** removal rather than joining it. `bindAuthUser`
+  id to a name (`authorNames`, `users/names.ts`).
+  **`bindAuthUser` writes a first sign-in on the person's row in every organisation that
+  has the email** (2027-01-01; only `default` before), turning *invited* into *active* there. Expiry **replaced** removal rather than joining it. `bindAuthUser`
   will not resurrect an expired row, a first sign-in makes only an `invited` person
   active (someone suspended before it stays suspended), and `setUserStatus` refuses `expired` —
   dropping grants is not something a status write may do silently. Expiry drops
@@ -539,6 +542,18 @@ takes `operationId?` (both default `demo/sdm`):
   a GET or an app's own activity is refused — none starts on a record. With
   no app, an operation admin (the Console's page preview). A query: nothing
   is logged.
+- **`page.activityHistory`** `{ operationId?, appId?, recordId, slotId?, expression?, off?, search?, before? }`
+  → `{ entries, more, activities }` (2027-01-01, [ACTIVITY_HISTORY](../../../docs/ACTIVITY_HISTORY.md); `src/activityHistory.ts`) — a part of a
+  record's activity history for an `ActivityHistory` component: the newest 20, or the 20 after the entry `before`.
+  **Which activities show is the component's own expression**, read from `slotId` of the app's latest published
+  page and worked out here, for this caller and the stored record; a slot holding anything else is CONFLICT, "This
+  page has changed. Please reload it." An expression sent with an app is refused; with no app (operation admins, the
+  Console's preview) it comes with the call. One that fails, or answers anything but a list of texts, is an error:
+  through an app without the reason, which can quote the expression and goes to the log. Entries are cut down before
+  they are searched: no `system_*` keys or accepted warnings, people and referenced records by name only, files with
+  their details. **Any object with an `id` a hook left in an attribute is taken for a record**, so its fields are never
+  sent. A record the caller may not read, and an app's own, are "Record access denied". A query: it leaves no entry.
+  Tests: `test/activityHistory.test.ts`.
 - **`page.activities`** `{ operationId?, appId?, items: ({ recordId } | { typeId } | {})[] }`
   → `ActivityOption[][]` (`{ id, name }`, one list per item, in the order
   asked) — which actions each item offers the caller (built 2026-10-11,
@@ -648,6 +663,7 @@ takes `operationId?` (both default `demo/sdm`):
   no-app rule only an operation's app is withheld, as admins read every type.
   Tests:
   `test/recordReferences.test.ts`.
+  **And `people`** (2027-01-01): a name for each author id in its activity history, a visitor by their email.
   **RBAC stage 1**: all three apply the record-type read filter (below) — a
   deny answers "Record access denied" on `get` (FORBIDDEN, since 2026-10-12;
   not-found before, reversed by the user — BLUEPRINT *Access*), a missing record
@@ -742,6 +758,9 @@ takes `operationId?` (both default `demo/sdm`):
   the solution still declares (or `[]`); a path never published is not found.
   **Publish refuses an example that is not JSON** (`PageExampleError`); blank
   is none. Rollback carries neither forward — only the list.
+  **`withoutAuthoring`** (`apps.ts`) is what a published page goes through on its way to a browser: it takes out the
+  example definition, the default roles and, since 2027-01-01, every slot's `serverProps`, whose expressions name roles
+  and conditions.
   **Page access (M4) — reversed 2026-10-18**: published `pages.list` used to
   filter to versions the caller could open (`def.access.open`, `pageOpenable`).
   Who may run an app is now set on it in the operation's apps list (§2.2), and
@@ -1004,7 +1023,7 @@ rev 6 §0). What the server implements:
   procedure is in **`VISITOR_CALLS`** — the one list of visitor-callable
   procedures: `publicAccess.open` / `.sendCode` / `.openPage`, `signIn.sendCode`,
   `activities.run`, `activities.query`, `activities.activityValues`,
-  `page.activities`, `files.presignGet`, `files.presignUpload`. Such a
+  `page.activities`, `page.activityHistory`, `files.presignGet`, `files.presignUpload`. Such a
   call never becomes the demo user (`resolveUser` refuses it).
 - **An account whose email is not proven is refused** (2026-12-29,
   docs/CODE_SIGN_IN.md §4): `authenticate` reads the token's `emailVerified`;
@@ -1057,6 +1076,7 @@ rev 6 §0). What the server implements:
   session's record; `page.activities` — empty with no record, the session's
   record's actions (its list's, no CREATE), a record item with no session is
   "Your session has ended — confirm your email again" (UNAUTHORIZED);
+  `page.activityHistory` — the session's record;
   `files.presignGet` — any file of the operation by key, no session.
   **`activities.run`** (Part 3) needs the session: a CREATE only while the
   session has no record yet, with `access_email` on the form;

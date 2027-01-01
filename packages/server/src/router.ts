@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, isNull, or, sql } from 'drizzle-orm';
 import { FkPointer, PdfValue, clockAt, wholeDayOf } from '@fluxus/dsl';
-import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, workflowConditions, type ActivityDef, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type RecordInstance, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
+import { ACCESS_EMAIL, APPS_RECORD_TYPE, DEMO_USER, attributeFieldRef, flattenCaptured, isBlank, isUploadType, validateSubmission, workflowConditions, type ActivityDef, type ActivityHistoryAnswer, type ActivityValues, type ActivityOption, type ContextUser, type SolutionModel, type QueryActivityResult, type RecordInstance, type ReferenceLabel, type RunActivityResult } from '@fluxus/engine';
 import type { Db } from './db/client';
 import { attachments, messages, publicAccess, records } from './db/schema';
 import { fillStoredFiles, fillSubmittedFiles, matchesAccept, refuseMisplacedFiles } from './files';
@@ -71,9 +71,10 @@ import { newMagicLinkKey, publicAccessRouter, requireRuntimeUrl, sendMagicLinkEm
 import { checkVisitorFiles, requireSession, requireSessionRecord, resolveVisitor, type Visitor } from './visitors';
 import { publicListFindings } from './publicAccess';
 import { normaliseEmail } from './users/types';
-import { isOpUser } from './users';
+import { authorNames, isOpUser } from './users';
 import { computeReadable, projectModel } from './projection';
 import { appDefaults, appFromRow, expireApp, appListOf, appsForUser, PageNotPublishedError, getAppRecord, isAppRecord, listApps, listWorkflowOf, loadAppForCall, mayRunApp, menuSchema, putApp, readMenu, validateAppMenu, type App } from './apps';
+import { PageChangedError, activityHistoryOf, listedActivities, publishedExpression, referencedRows } from './activityHistory';
 import { perfRouter } from './routers/perf';
 import { setScope, withSpan } from './perf';
 import {
@@ -1009,6 +1010,65 @@ export const appRouter = t.router({
           rethrow(err);
         }
       }),
+
+    /**
+     * A part of a record's activity history, for an `ActivityHistory` component
+     * (docs/ACTIVITY_HISTORY.md §5). Which activities it may show is the
+     * component's own expression, read here from the app's published page and
+     * worked out with the real user and the stored record: the browser is never
+     * sent it, and never says what is allowed. Leaves no entry on the record.
+     *
+     * With no app — the Console's preview, operation admins only — the page may
+     * not be published, so the expression comes with the call.
+     */
+    activityHistory: t.procedure
+      .input(z.object({
+        operationId: operationInput,
+        appId: appIdInput,
+        recordId: z.string().min(1),
+        /** Where the component sits on the app's page. Required with an app. */
+        slotId: z.string().min(1).optional(),
+        /** The preview's, and refused with an app. In the URL, hence its limit. */
+        expression: z.string().max(4_000).optional(),
+        /** Activities the person turned off. */
+        off: z.array(z.string().min(1)).max(200).default([]),
+        search: z.string().max(200).optional(),
+        /** The last entry already shown. */
+        before: z.string().min(1).optional(),
+      }))
+      .query(async ({ ctx, input }): Promise<ActivityHistoryAnswer> => {
+        try {
+          const { user, visitor } = await callerOf(ctx, input.operationId, input.appId);
+          // A visitor: the session's record only (PUBLIC_ACCESS §7.3).
+          if (visitor) requireSessionRecord(visitor, input.recordId);
+          const host = await loadOperationHost(ctx.db, input.operationId, ctx.sink ?? consoleNotifySink, user, hostExtras(ctx));
+          const { readable, app } = visitor
+            ? { readable: null, app: visitor.app }
+            : await callAccess(ctx, { id: input.operationId, orgId: host.orgId, solutionId: host.solutionId }, input.appId, user, host.model);
+          if (app && (input.expression !== undefined || input.slotId === undefined)) {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: 'Through an app, the published page says which activities show — name its slot and send no expression' });
+          }
+          if (app) host.useApp(app);
+          const record = await host.store.getRecord(input.recordId);
+          if (isAppRecord(record) || (readable !== null && !readable.has(record.typeRef))) throw accessDenied();
+
+          const source = app ? await publishedExpression(ctx.db, host.solutionId, app.pageId, input.slotId!) : input.expression ?? '';
+          let listed: string[];
+          try {
+            listed = await listedActivities(host, source, record);
+          } catch (err) {
+            // The author sees why in the preview. Anyone else is told only that it
+            // failed: the reason can quote the expression, which is not sent.
+            if (!app) throw err;
+            console.warn(`[activityHistory] ${app.pageId} slot ${input.slotId}: ${err instanceof Error ? err.message : String(err)}`);
+            throw new TRPCError({ code: 'BAD_REQUEST', message: 'The activity history could not be shown — its list of activities failed' });
+          }
+          return await activityHistoryOf(ctx.db, host, record, listed, input);
+        } catch (err) {
+          if (err instanceof PageChangedError) throw new TRPCError({ code: 'CONFLICT', message: err.message });
+          rethrow(err);
+        }
+      }),
   }),
 
   // Page definitions on the config pipeline: defs are opaque jsonb (PageDef +
@@ -1342,6 +1402,9 @@ export const appRouter = t.router({
             // may not read (see referencedRecords).
             references: found.map((x, i) => ({ id: x.id, typeRef: x.typeRef, customFields: refs[i].customFields, activityHistory: refs[i].activityHistory })),
             withheld,
+            // Who its entries' authors are (docs/ACTIVITY_HISTORY.md §7), by id.
+            // A visitor by their email: an operation admin can read it anyway.
+            people: Object.fromEntries(await authorNames(ctx.db, op.orgId, r.activityHistory.map((e) => e.author), 'email')),
           };
         } catch (err) {
           rethrow(err);
@@ -1800,9 +1863,7 @@ export const appRouter = t.router({
           const labels: ReferenceLabel[] = [];
           const allIds = [...new Set(wanted.flatMap((w) => w.ids))];
           if (allIds.length > 0) {
-            const targets = await ctx.db.select().from(records)
-              .where(and(eq(records.operationId, input.operationId), inArray(records.id, allIds)));
-            const byId = new Map(targets.filter((r) => !isAppRecord(r)).map((r) => [r.id, r]));
+            const byId = new Map([...await referencedRows(ctx.db, input.operationId, allIds)].filter(([, r]) => !isAppRecord(r)));
             const seen = new Set<string>();
             for (const w of wanted) {
               for (const id of w.ids) {

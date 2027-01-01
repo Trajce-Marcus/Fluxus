@@ -1,10 +1,9 @@
-import { FileChips, PhotoThumbs, isDescriptorValue } from '@fluxus/page-runtime';
 import { listText } from '@fluxus/engine';
-import type { UploadService } from '@fluxus/client';
+import { FileChips, PhotoThumbs, isDescriptorValue } from './attributeWidgets';
 
 /** Render one value: file/photo descriptors as thumbs/chips, else plain text,
  *  several values with commas between them. */
-export function ValueCell({ value, uploads }: { value: unknown; uploads: UploadService }) {
+export function ValueCell({ value, uploads }: { value: unknown; uploads: { resolveUrl(storageKey: string): Promise<string> } }) {
   if (isDescriptorValue(value)) {
     const first = (Array.isArray(value) ? value[0] : value) as Record<string, unknown>;
     return typeof first.thumb_key === 'string' || String(first.mime ?? '').startsWith('image/')

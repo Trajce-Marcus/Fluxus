@@ -39,6 +39,13 @@ export interface SlotConfig {
    * producer is named *in* the expression, not beside it.
    */
   dynamicProps: Record<string, string>;
+  /**
+   * propName → FluxScript expression source for a property the **server** works
+   * out (`server-data`, docs/ACTIVITY_HISTORY.md §2). Only the page editor ever
+   * has it: the server takes it out of every page it sends (`withoutAuthoring`),
+   * since it can name roles and conditions.
+   */
+  serverProps?: Record<string, string>;
   /** callbackName → FluxScript script source. */
   callbacks: Record<string, string>;
   /**

@@ -43,7 +43,7 @@ function harness() {
           const r = server.get(recordId);
           if (!r) throw new TRPCClientError(`Record not found: ${recordId}`, { result: { error: { message: 'not found', code: -32004, data: { code: 'NOT_FOUND' } } } } as never);
           const area = r.customFields.area ? server.get(r.customFields.area as string) : undefined;
-          return { ...r, references: area ? [area] : [], withheld: [] };
+          return { ...r, references: area ? [area] : [], withheld: [], people: { 'auth-1': `Reader of ${recordId}` } };
         },
       },
       list: {
@@ -173,5 +173,17 @@ describe('what the client holds', () => {
     await Promise.all([refreshing, fetching]);
     expect(adapter.allRecords().map((r) => r.id).sort()).toEqual(['F1', 'F2', 'K1']);
     expect(client.isRecordFetched('F1')).toBe(true);
+  });
+});
+
+describe('names of a held record\'s people (docs/ACTIVITY_HISTORY.md §7)', () => {
+  it('are kept beside the record while it is held, and never on it', async () => {
+    const { client, adapter } = harness();
+    expect(client.authorNames('F1')).toEqual({});
+    const record = await client.fetchRecord('F1');
+    expect(client.authorNames('F1')).toEqual({ 'auth-1': 'Reader of F1' });
+    for (const r of [record, adapter.getRecord('F1')]) expect(r).not.toHaveProperty('people');
+    client.releaseRecord('F1');
+    expect(client.authorNames('F1')).toEqual({});
   });
 });

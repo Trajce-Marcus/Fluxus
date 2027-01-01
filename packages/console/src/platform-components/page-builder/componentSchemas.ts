@@ -3,6 +3,7 @@
 // standing decision (deriving the three registries from the manifest is a
 // floated cleanup, not agreed).
 import {
+  ActivityHistory,
   AppHeader,
   Calendar,
   Contributions,
@@ -23,6 +24,7 @@ import {
 } from '@fluxus/page-runtime';
 
 export const componentSchemas: Record<string, PropSchema[]> = {
+  ActivityHistory: ActivityHistory.schema ?? [],
   AppHeader: AppHeader.schema ?? [],
   Calendar: Calendar.schema ?? [],
   Contributions: Contributions.schema ?? [],

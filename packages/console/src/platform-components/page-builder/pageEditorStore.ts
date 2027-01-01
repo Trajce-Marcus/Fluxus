@@ -228,6 +228,19 @@ export function setDynamicProp(pagePath: string, slotId: string, propName: strin
   });
 }
 
+/** Set (or clear, with blank) the expression of a property the server works out. */
+export function setServerProp(pagePath: string, slotId: string, propName: string, source: string): void {
+  getStore(pagePath).set((prev) => {
+    const slot = prev.slotConfigs[slotId];
+    if (!slot) return prev;
+    const { [propName]: _old, ...others } = slot.serverProps ?? {};
+    const serverProps = source.trim() === '' ? others : { ...others, [propName]: source };
+    const slotConfigs = { ...prev.slotConfigs, [slotId]: { ...slot, serverProps } };
+    saveSlotConfigs(pagePath, slotConfigs);
+    return { ...prev, slotConfigs };
+  });
+}
+
 /** Set (or clear, with null/blank) a callback's FluxScript script. */
 export function setCallback(pagePath: string, slotId: string, callbackName: string, source: string | null): void {
   getStore(pagePath).set((prev) => {

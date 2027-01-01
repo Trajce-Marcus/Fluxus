@@ -81,6 +81,8 @@ interface WorkbenchContextValue {
   releaseRecord: (recordId: string) => void;
   /** Held by id, in full — what the record view waits on before it opens a form. */
   isRecordFetched: (recordId: string) => boolean;
+  /** Names of the people in a held record's activity history, by author id. */
+  authorNames: (recordId: string) => Record<string, string>;
   /**
    * What the standard capture form (@fluxus/page-runtime) runs against here:
    * this workbench's engine for expressions, this client for GET-backed
@@ -225,6 +227,8 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
   const releaseRecord = useCallback((recordId: string) => client.releaseRecord(recordId), [client]);
   const isRecordFetched = useCallback((recordId: string) => client.isRecordFetched(recordId), [client]);
 
+  const authorNames = useCallback((recordId: string) => client.authorNames(recordId), [client]);
+
   // client.uploads mints a fresh object per access; hold one stable instance so
   // widget effects keyed on it don't re-run every render.
   const uploads = useMemo(() => client.uploads, [client]);
@@ -318,6 +322,7 @@ export function WorkbenchProvider({ client, user, operationId = null, operations
       fetchMessages,
       releaseRecord,
       isRecordFetched,
+      authorNames,
       captureHost,
       uploads,
     }}>

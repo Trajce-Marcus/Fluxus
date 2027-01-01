@@ -84,9 +84,9 @@ export function createApp(options: AppOptions): Hono {
         const accessToken = c.req.header('x-fluxus-access') ?? null;
         // First sign-in binds the caller to their invited pool row (email is
         // the invite key; the auth id only exists once they authenticate) and
-        // flips `invited` → `active`. Idempotent and self-disarming: the
-        // statement matches only rows with a null auth id, so after the first
-        // request it is an indexed no-op. An email that was never invited
+        // flips `invited` → `active`, in every organisation that has the email.
+        // Idempotent and self-disarming: the statement matches only rows with a
+        // null auth id, so after the first request it writes nothing. An email that was never invited
         // matches nothing — showing up authenticated does not make you a
         // an org user, which is what keeps this invite-only.
         if (auth.configured && user?.email) {

@@ -136,16 +136,21 @@ export async function unexpireUser(db: Db, input: { email: string; orgId?: strin
  * signed in stays suspended. Keyed on email because that is all an invite knows;
  * a no-op when the email was never invited, which is what keeps this
  * invite-only — an authenticated stranger does not become a user by showing up.
+ *
+ * **In every organisation that has the email** (2027-01-01; only `default`
+ * before): one sign-in is the same person wherever they were added, and the id
+ * on the row is what turns an entry's author into a name there. `orgId` keeps
+ * it to one.
  */
 export async function bindAuthUser(db: Db, input: { email: string; authUserId: string; orgId?: string }): Promise<void> {
   await db
     .update(users)
     .set({ authUserId: input.authUserId, status: sql`case when ${users.status} = 'invited' then 'active' else ${users.status} end` })
     .where(and(
-      eq(users.orgId, input.orgId ?? DEFAULT_ORG_ID),
+      input.orgId === undefined ? undefined : eq(users.orgId, input.orgId),
       eq(users.email, normaliseEmail(input.email)),
       // Self-disarming: once bound this matches nothing, so calling it on every
-      // authenticated request costs an indexed no-op rather than a write.
+      // authenticated request writes nothing.
       isNull(users.authUserId),
       // An expired person who still holds a valid session must not be
       // resurrected by signing in — that would flip them back to `active` and

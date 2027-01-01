@@ -459,6 +459,9 @@ cached between requests. No browser is sent a whole operation: a page gets
 what its GETs return — its record from its record GET — and an activity's
 values ([PAGE_RECORD_DATA](PAGE_RECORD_DATA.md), 2026-12-28), and the Console's
 workbench fetches what each screen shows ([CONSOLE_RECORD_FETCHING](archive/CONSOLE_RECORD_FETCHING.md)).
+*Built* (2027-01-01, [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md)): a page may also get a
+record's activity history, through a component whose expression, worked out on the
+server, says which activities show.
 
 **Direction — the wider picture** (the user's, 2026-09-25): all DSL runs on the
 server, which knows what each request is for and asks each store — Postgres,

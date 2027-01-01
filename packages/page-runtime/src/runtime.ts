@@ -17,6 +17,7 @@ import {
   validatePageExpression,
   validatePageExpressionWithoutRecords,
   validatePageCallback,
+  validateServerExpression,
   type CallbackPayload,
   type PageContext,
   type PageQueryFn,
@@ -90,6 +91,10 @@ export interface PageRuntime {
    *  reads records directly rather than naming a GET. */
   validateExpressionWithoutRecords(source: string): Diagnostic[];
   validateCallback(source: string): Diagnostic[];
+  /** An expression the server works out (`server-data`). */
+  validateServerExpression(source: string): Diagnostic[];
+  /** Whether the model has this activity, in use or not. */
+  hasActivity(activityId: string): boolean;
   validatePage(def: PageDef): PageFinding[];
   /** validatePage + console reporting, the save-time voice. */
   reportPageFindings(pagePath: string, def: PageDef): PageFinding[];
@@ -184,6 +189,8 @@ export function createPageRuntime(
     validateExpression: (source) => validatePageExpression(config, source),
     validateExpressionWithoutRecords: (source) => validatePageExpressionWithoutRecords(config, source),
     validateCallback: (source) => validatePageCallback(config, source),
+    validateServerExpression: (source) => validateServerExpression(config, source),
+    hasActivity: (activityId) => store.listActivities().some((a) => a.id === activityId),
     validatePage: (def) => validatePage(runtime, def),
     reportPageFindings: (pagePath, def) => reportPageFindings(runtime, pagePath, def),
   };

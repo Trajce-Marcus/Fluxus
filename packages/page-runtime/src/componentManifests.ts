@@ -8,6 +8,7 @@
 // from this manifest is a floated cleanup, not agreed.
 
 import { OpenApp, RunActivity } from './components/actionComponents';
+import { ActivityHistory } from './components/ActivityHistory';
 import { AppHeader } from './components/AppHeader';
 import { Calendar } from './components/Calendar';
 import { Contributions } from './components/Contributions';
@@ -27,6 +28,7 @@ import type { ComponentManifest } from './manifest';
 type AnyComponent = ComponentManifest['component'];
 
 export const componentManifests: Record<string, ComponentManifest> = {
+  ActivityHistory: { name: 'ActivityHistory', version: '1.0.0', component: ActivityHistory as unknown as AnyComponent, schema: ActivityHistory.schema, css: ActivityHistory.css },
   AppHeader:       { name: 'AppHeader',       version: '1.0.0', component: AppHeader       as unknown as AnyComponent, schema: AppHeader.schema,       css: AppHeader.css },
   Calendar:        { name: 'Calendar',        version: '1.0.0', component: Calendar        as unknown as AnyComponent, schema: Calendar.schema,        css: Calendar.css },
   Contributions:   { name: 'Contributions',   version: '1.0.0', component: Contributions   as unknown as AnyComponent, schema: Contributions.schema, css: Contributions.css },

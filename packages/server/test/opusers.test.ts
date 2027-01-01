@@ -284,6 +284,31 @@ describe('first sign-in binds the auth id', () => {
   });
 });
 
+describe('a first sign-in in several organisations (docs/ACTIVITY_HISTORY.md §4)', () => {
+  it('is written in every organisation that has the email, and only there', async () => {
+    await ensureOrg(db, 'org-two', 'Two');
+    await ensureOrg(db, 'org-three', 'Three');
+    await inviteUser(db, { email: 'user@example.com' });
+    await inviteUser(db, { email: 'user@example.com', orgId: 'org-two' });
+    await inviteUser(db, { email: 'other@example.com', orgId: 'org-three' });
+    await bindAuthUser(db, { email: 'user@example.com', authUserId: 'auth-1' });
+    for (const org of ['default', 'org-two']) expect((await listUsers(db, org))[0]).toMatchObject({ authUserId: 'auth-1', status: 'active' });
+    expect((await listUsers(db, 'org-three'))[0]).toMatchObject({ authUserId: null, status: 'invited' });
+  });
+
+  it('reaches an organisation joined later, and leaves one they have left', async () => {
+    await ensureOrg(db, 'org-two', 'Two');
+    await inviteUser(db, { email: 'user@example.com' });
+    await bindAuthUser(db, { email: 'user@example.com', authUserId: 'auth-1' });
+    await inviteUser(db, { email: 'user@example.com', orgId: 'org-two' });
+    await bindAuthUser(db, { email: 'user@example.com', authUserId: 'auth-1' });
+    expect((await listUsers(db, 'org-two'))[0]).toMatchObject({ authUserId: 'auth-1', status: 'active' });
+    await expireUser(db, { email: 'user@example.com', orgId: 'org-two' });
+    await bindAuthUser(db, { email: 'user@example.com', authUserId: 'auth-1' });
+    expect((await listUsers(db, 'org-two'))[0].status).toBe('expired');
+  });
+});
+
 describe('bootstrap: the first org admin', () => {
   // The chain cannot start itself — no signup, and the strict gate means a
   // freshly migrated operation admits nobody, including the Console, which

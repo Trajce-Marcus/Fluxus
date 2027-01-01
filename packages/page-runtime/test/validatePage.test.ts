@@ -48,6 +48,8 @@ const HOST: PageValidationHost = {
       ? [{ severity: 'error' as const, message: "'records' is not available here", line: 1, col: 1 }]
       : [],
   validateCallback: () => [],
+  validateServerExpression: () => [],
+  hasActivity: (id) => id in ACTIVITIES,
   findActivity: (id) => (ACTIVITIES[id] ? { activity: ACTIVITIES[id], typeDef: OWN.has(id) ? null : { id: 'rt_work_orders' } } : null),
   findRecordType: (id) => RECORD_TYPES[id] ?? null,
 };
@@ -160,5 +162,30 @@ describe('what a page starts as it opens', () => {
     expect(said('act_ghost')).toMatch(/not an activity in this model/);
     expect(said('act_dispatch_work_orders')).toMatch(/activity of rt_work_orders/);
     expect(said('act_count_slots')).toMatch(/is a GET/);
+  });
+});
+
+describe('validatePage — a property the server works out (docs/ACTIVITY_HISTORY.md §2)', () => {
+  const history = (slot: Partial<import('../src/pageDef').SlotConfig>): PageDef => ({
+    record: BOARD,
+    slotConfigs: { main: { componentName: 'ActivityHistory', staticConfig: {}, dynamicProps: { record: 'context.record.id' }, callbacks: {}, ...slot } },
+  });
+  const found = (def: PageDef) => validatePage(HOST, def).map((f) => [f.diagnostic.severity, f.diagnostic.message]);
+
+  it('is accepted under its own key, reading records directly included', () => {
+    expect(found(history({ serverProps: { activities: "iif(records.jobs.count > 1, ['act_dispatch_work_orders'], [])" } }))).toEqual([]);
+  });
+
+  it('only warns about an activity the model does not have', () => {
+    expect(found(history({ serverProps: { activities: "['act_gone']" } }))).toEqual([['warning', "'act_gone' is not an activity in this model"]]);
+  });
+
+  it('is an error under another key, and another property is one under this', () => {
+    expect(found(history({ dynamicProps: { record: 'context.record.id', activities: '[]' } })).map(([, m]) => m)).toContain("'activities' is server-data, not dynamic-data");
+    expect(found(history({ serverProps: { activities: '[]', record: "'x'" } }))).toEqual([['error', "'record' is dynamic-data, not server-data"]]);
+  });
+
+  it('left unset is a warning', () => {
+    expect(found(history({}))).toEqual([['warning', "required prop 'activities' has no expression"]]);
   });
 });

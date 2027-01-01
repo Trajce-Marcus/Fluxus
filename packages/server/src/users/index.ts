@@ -11,6 +11,7 @@
 
 export * from './types';
 export * from './pool';
+export * from './names';
 export * from './org-admins';
 export * from './sol-admins';
 export * from './op-admins';

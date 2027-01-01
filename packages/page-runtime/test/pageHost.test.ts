@@ -236,7 +236,7 @@ function pageServicesStubHandlers(): PageServiceHandlers {
   void pageServicesStub;
   return {
     setContext: () => {}, hideComponent: () => {}, runActivity: () => {}, openApp: () => {}, openAppByKey: () => {},
-    listActivities: async () => [], resolveUrl: async () => '', goBack: () => {}, canGoBack: () => false,
+    listActivities: async () => [], activityHistory: async () => null, resolveUrl: async () => '', goBack: () => {}, canGoBack: () => false,
     tabs: [], activeTab: null, selectTab: () => {}, watchTabs: () => () => {},
   };
 }

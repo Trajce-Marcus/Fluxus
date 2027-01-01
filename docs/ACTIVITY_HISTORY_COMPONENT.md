@@ -1,7 +1,9 @@
 # Activity history on a page — requirements
 
-**Status: requirements only, 2027-01-01. No spec, nothing built.** Agreed with the user in
-discussion. A new session writes the spec from this, then a cold review, then the build.
+**Status: requirements, agreed with the user in discussion 2027-01-01. Built the same day.** The
+spec is [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md), and it holds where the two differ. Changed since, by
+the user: an expression says which activities show (1), and every attribute of them shows, with hiding
+left for later (2).
 
 ## What it is for
 

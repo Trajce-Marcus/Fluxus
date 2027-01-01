@@ -232,6 +232,7 @@ export const VISITOR_CALLS: ReadonlySet<string> = new Set([
   'activities.query',
   'activities.activityValues',
   'page.activities',
+  'page.activityHistory',
   'files.presignUpload',
   'files.presignGet',
 ]);

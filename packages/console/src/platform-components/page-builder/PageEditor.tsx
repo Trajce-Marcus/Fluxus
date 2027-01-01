@@ -21,6 +21,7 @@ import {
   togglePageRole,
   setStaticConfig,
   setDynamicProp,
+  setServerProp,
   setCallback,
   setTabName,
   usePageEditorStore,
@@ -568,7 +569,7 @@ function PageRolesSection({ pageRoles, pagePath }: { pageRoles: string[]; pagePa
 // button opens the Monaco expression dialog.
 
 interface EditingBinding {
-  kind: 'expression' | 'callback';
+  kind: 'expression' | 'server' | 'callback';
   name: string;
   hint?: string;
 }
@@ -599,22 +600,24 @@ function DynamicDataSection({ slotId, config, pagePath }: { slotId: string; conf
   const [editing, setEditing] = useState<EditingBinding | null>(null);
   const manifest = componentManifests[config.componentName];
   if (!manifest) return null;
-  const dynamicProps = manifest.schema.filter((p) => p.kind === 'dynamic-data');
-  if (dynamicProps.length === 0) return null;
+  // Those the server works out sit among the others, kept under their own key.
+  const dataProps = manifest.schema.filter((p) => p.kind === 'dynamic-data' || p.kind === 'server-data');
+  if (dataProps.length === 0) return null;
+  const sourceOf = (name: string, kind: string) => (kind === 'server' || kind === 'server-data' ? config.serverProps : config.dynamicProps)?.[name];
 
   return (
     <div className="pe-config-section pe-config-divider">
       <p className="pe-config-label">Data</p>
       <ul className="pe-bindings-list">
-        {dynamicProps.map((prop) => (
+        {dataProps.map((prop) => (
           <BindingRow
             key={prop.name}
             name={prop.name}
             typeLabel={prop.type}
             typeClass={prop.type}
             required={prop.required}
-            source={config.dynamicProps[prop.name]}
-            onEdit={() => setEditing({ kind: 'expression', name: prop.name, hint: prop.description })}
+            source={sourceOf(prop.name, prop.kind)}
+            onEdit={() => setEditing({ kind: prop.kind === 'server-data' ? 'server' : 'expression', name: prop.name, hint: prop.description })}
           />
         ))}
       </ul>
@@ -622,9 +625,9 @@ function DynamicDataSection({ slotId, config, pagePath }: { slotId: string; conf
         <ExpressionDialog
           title={`${config.componentName}.${editing.name} — expression`}
           hint={editing.hint}
-          kind="expression"
-          initialSource={config.dynamicProps[editing.name] ?? ''}
-          onSave={(source) => { setDynamicProp(pagePath, slotId, editing.name, source); setEditing(null); }}
+          kind={editing.kind}
+          initialSource={sourceOf(editing.name, editing.kind) ?? ''}
+          onSave={(source) => { (editing.kind === 'server' ? setServerProp : setDynamicProp)(pagePath, slotId, editing.name, source); setEditing(null); }}
           onClose={() => setEditing(null)}
         />
       )}

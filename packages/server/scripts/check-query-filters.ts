@@ -57,6 +57,7 @@ type SlotConfig = {
   componentName?: string;
   staticConfig?: Record<string, unknown>;
   dynamicProps?: Record<string, string>;
+  serverProps?: Record<string, string>;
   callbacks?: Record<string, string>;
 };
 
@@ -72,7 +73,7 @@ function checkPage(solutionId: string, label: string, def: { slotConfigs?: Recor
   for (const [slot, sc] of Object.entries(def.slotConfigs ?? {})) {
     if (!sc) continue;
     const at = (part: string, d: Diagnostic) => found.push(`${slot} (${sc.componentName}) ${part} [${d.line}:${d.col}] ${d.message}`);
-    for (const [prop, source] of Object.entries(sc.dynamicProps ?? {})) {
+    for (const [prop, source] of Object.entries({ ...sc.dynamicProps, ...sc.serverProps })) {
       for (const d of validateExpression(source, schema, { bannedRoots: ['attributes'], functions })) if (isRefusal(d)) at(`prop '${prop}'`, d);
     }
     for (const [key, value] of Object.entries(sc.staticConfig ?? {})) {

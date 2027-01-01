@@ -27,7 +27,7 @@ let named = 0;
 for (const row of rows) {
   const def = row.def as {
     record?: unknown;
-    slotConfigs?: Record<string, { componentName?: string; dynamicProps?: Record<string, string> }>;
+    slotConfigs?: Record<string, { componentName?: string; dynamicProps?: Record<string, string>; serverProps?: Record<string, string> }>;
   };
   console.log(`── ${row.solutionId} · ${row.path}${def.record ? '  (record: ' + JSON.stringify(def.record) + ')' : ''}`);
   for (const [slot, config] of Object.entries(def.slotConfigs ?? {})) {
@@ -38,6 +38,10 @@ for (const row of rows) {
       if (readsRecords && !usesGet) inline++;
       const mark = usesGet ? 'GET   ' : readsRecords ? 'INLINE' : '      ';
       console.log(`   ${mark} ${slot}.${prop} (${config?.componentName ?? '?'}): ${source}`);
+    }
+    // Worked out on the server, where reading records directly is ordinary.
+    for (const [prop, source] of Object.entries(config?.serverProps ?? {})) {
+      console.log(`   SERVER ${slot}.${prop} (${config?.componentName ?? '?'}): ${source}`);
     }
   }
 }

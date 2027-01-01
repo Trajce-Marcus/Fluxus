@@ -74,6 +74,8 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   const [filledText, setFilledText] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [heldHeight, setHeldHeight] = useState(0);
+  // How many times this component's data has been worked out.
+  const [loads, setLoads] = useState(0);
   const [hidden, setHidden] = useState(false);
   // The section's content follows a reference to a record this person may not
   // read (2026-10-12). It says so in its own place, rather than drawing a blank
@@ -271,6 +273,21 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime, refreshTick]);
 
+  // Its record's activity history, asked by a component, never by a script
+  // (pageHost, `activityHistory`). Which activities show is this slot's own
+  // expression, which only the page editor's preview has: the server reads the
+  // published page for everyone else. The same function throughout: `loads`
+  // below says when to ask again, so that one activity is one question.
+  const expression = config.serverProps?.activities;
+  const activityHistory = useCallback<PageServiceHandlers['activityHistory']>(async (recordId, asked) => {
+    try {
+      return await runtime.client.pageActivityHistory({ recordId, slotId, expression, ...asked });
+    } catch (err) {
+      onError(err instanceof Error ? err : new Error(String(err)), manifest.name);
+      return null;
+    }
+  }, [runtime, slotId, expression, onError, manifest.name]);
+
   // Handlers behind services.page (UI-local effects) and services.activities
   // (host-neutral activity runs) for this component instance.
   const serviceHandlers = useMemo<PageServiceHandlers>(() => ({
@@ -280,6 +297,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     openApp,
     openAppByKey,
     listActivities,
+    activityHistory,
     // A stored key → a presigned address, so a component can draw a photo
     // (COMPONENT_PHOTOS §2). Like `listActivities` it is on the handler set but
     // in no service module, so a component may call it and a script may not.
@@ -293,7 +311,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     activeTab: tabs.active,
     selectTab: tabs.select,
     watchTabs: tabs.watch,
-  }), [onContextChange, launchActivity, openApp, openAppByKey, listActivities, runtime, tabs]);
+  }), [onContextChange, launchActivity, openApp, openAppByKey, listActivities, activityHistory, runtime, tabs]);
 
   activityDone.current = (activityId) => {
     const source = config.callbacks.onDone;
@@ -354,7 +372,7 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
         }
         onError(err instanceof Error ? err : new Error(String(err)), manifest.name);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setLoads((n) => n + 1); setLoading(false); }
       }
     })();
     return () => { cancelled = true; };
@@ -431,6 +449,9 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
   // For a component that asks the server for more once it is drawn
   // (RecordActivities), which is empty again until the answer comes. 0 on a desktop.
   resolvedProps.heldHeight = heldHeight;
+  // Goes up each time the page has loaded it again, for one that then asks the
+  // server itself (ActivityHistory).
+  resolvedProps.loads = loads;
   // Which app and slot this is, for a component that keeps the reader's place
   // while the page loads it again (Calendar).
   resolvedProps.place = [runtime.client.appId ?? pageCtx.app.pageId, slotId].join('/');

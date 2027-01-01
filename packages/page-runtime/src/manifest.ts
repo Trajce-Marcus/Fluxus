@@ -13,7 +13,10 @@ import type { ComponentType } from 'react';
 // A component's prop schema: the declarative contract the page wiring layer
 // binds against — static config, dynamic-data expressions, named callbacks.
 
-export type PropKind = 'static-config' | 'dynamic-data' | 'callback';
+// `server-data` is an expression **the server** works out (docs/ACTIVITY_HISTORY.md
+// §2): kept in the slot's `serverProps`, which no page sent to a browser holds.
+
+export type PropKind = 'static-config' | 'dynamic-data' | 'server-data' | 'callback';
 
 export type PropType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'function';
 

@@ -124,11 +124,12 @@ Every place the server hands records to a caller directly:
 | `activities.run` with a record | access denied if unreadable, checked before the availability gate | also access denied if the record is not let through |
 | `activities.query` (a GET) with a record | the same | the same |
 | `page.activities` with a record (added 2026-10-11, [ACTIONS_OFFERED_BY_SERVER](archive/ACTIONS_OFFERED_BY_SERVER.md)) | an empty list if the type is unreadable | also an empty list if the record is not let through |
+| `page.activityHistory` (added 2027-01-01, [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md)) | access denied if the type is unreadable | also access denied if the record is not let through; the `records` queries in the page's expression are filtered as a GET's are (§4a) |
 
-One function answers for all six, beside `computeReadable`
+One function answers for all seven, beside `computeReadable`
 (`server/src/projection.ts`): for the caller's roles and each record type,
 **every record**, **none**, or **these conditions, any one of which lets a
-record through**. The six places ask it instead of the readable-types set.
+record through**. The seven places ask it instead of the readable-types set.
 
 `records.*` today reads the database directly, without the engine. When a
 condition applies, they build the same per-request engine the activities use
@@ -254,7 +255,7 @@ needs a small addition.
    Correct the comment beside it that still says a solution with no roles reads
    open (strict since 2026-10-11).
 2. **Validator:** the three save checks in §7, and refusing `invoke`.
-3. **Server:** the one read check of §4, used by all six places. Refusals keep
+3. **Server:** the one read check of §4, used by all seven places. Refusals keep
    their present shape and wording ("Record access denied" since 2026-10-12).
 4. **Console:** the condition box, and keeping `access` whole when the read list
    is edited; the "reads all records" mark on a GET.

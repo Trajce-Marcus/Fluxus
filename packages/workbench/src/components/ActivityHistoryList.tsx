@@ -1,4 +1,5 @@
 import { ActivityCard } from './ActivityCard';
+import { useWorkbench } from '../WorkbenchContext';
 import type { RecordInstance } from '@fluxus/engine';
 import type { MessageRow } from '@fluxus/client';
 
@@ -10,6 +11,7 @@ interface Props {
 
 export function ActivityHistoryList({ record, messages }: Props) {
   const history = record.activityHistory;
+  const names = useWorkbench().authorNames(record.id);
 
   return (
     <div style={{ marginBottom: 20, position: 'relative' }}>
@@ -21,7 +23,7 @@ export function ActivityHistoryList({ record, messages }: Props) {
       ) : (
         <div>
           {history.map((entry, i) => (
-            <ActivityCard key={`${entry.activityId}-${i}`} entry={entry} messages={messages} />
+            <ActivityCard key={`${entry.activityId}-${i}`} entry={entry} person={entry.author ? names[entry.author] : undefined} messages={messages} />
           ))}
         </div>
       )}

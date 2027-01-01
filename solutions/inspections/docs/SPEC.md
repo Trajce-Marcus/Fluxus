@@ -870,7 +870,16 @@ Schedule or Cancel Job. The office's Jobs and Job pages are Admin only.
      **They show in the order entered**; clicking the No. heading sorts them by
      area. The tab keeps the name Findings (the user's call, 2026-10-12).
 
-   Part 2's report and payment details will most likely be a fourth tab.
+   - **Activity history** (2027-01-01, the last tab) — who did what to the job and
+     when, newest first, with a search: the platform's `ActivityHistory`
+     ([ACTIVITY_HISTORY](../../../docs/ACTIVITY_HISTORY.md)). It lists every activity
+     of `wf_jobs` that changes the job, by id, so **one added to `wf_jobs` later has to
+     be added here too**. Not the GETs: each visit to the page leaves several. What was
+     done to the enquiry, an area inspection or a finding is on those records. *Open:*
+     Schedule and Book show the chosen slot as a long id, which is what the list
+     saves; left until booking is reworked, which replaces the slots.
+
+   Part 2's report and payment details will most likely be a tab of their own.
 3. **Area Inspection** (2026-10-12) — the area, location, outcome,
    restriction, comments and photos, its actions, then an Add finding button and its findings as a `RecordList` (defect, category, safety
    hazard, photos) with Update, Remove and Open on each row.

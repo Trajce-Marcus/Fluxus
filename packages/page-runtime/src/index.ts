@@ -38,6 +38,10 @@ export {
 } from './capture/attributeWidgets';
 export { componentManifests } from './componentManifests';
 export { OpenApp, RunActivity } from './components/actionComponents';
+export { ActivityHistory } from './components/ActivityHistory';
+// How an activity history entry and a value in it are drawn — the workbench's too.
+export { HistoryEntry } from './components/HistoryEntry';
+export { ValueCell } from './capture/ValueCell';
 export { AppHeader } from './components/AppHeader';
 export { Calendar } from './components/Calendar';
 export { Contributions } from './components/Contributions';

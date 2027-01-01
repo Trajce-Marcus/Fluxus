@@ -9,7 +9,7 @@ import type { MessageRow } from '@fluxus/client';
 import type { ActivityHistoryEntry } from '@fluxus/engine';
 import { useWorkbench } from '../WorkbenchContext';
 import { Modal } from './Modal';
-import { ValueCell } from './ValueCell';
+import { ValueCell } from '@fluxus/page-runtime';
 
 /** The record's messages, newest first; empty until read, and on a failed read. */
 export function useRecordMessages(recordId: string): MessageRow[] {

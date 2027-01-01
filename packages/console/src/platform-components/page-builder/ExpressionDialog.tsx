@@ -13,7 +13,8 @@ export interface ExpressionDialogProps {
   title: string;
   /** Rendered under the title — the binding's contract, e.g. the callback payload. */
   hint?: string;
-  kind: 'expression' | 'callback';
+  /** `server`: an expression the server works out, which may not read what only a page has. */
+  kind: 'expression' | 'server' | 'callback';
   initialSource: string;
   onSave: (source: string) => void;
   onClose: () => void;
@@ -24,7 +25,9 @@ export function ExpressionDialog({ title, hint, kind, initialSource, onSave, onC
 
   const diagnostics = useMemo<Diagnostic[]>(() => {
     if (source.trim() === '') return [];
-    return kind === 'expression' ? pageRuntime.validateExpression(source) : pageRuntime.validateCallback(source);
+    return kind === 'expression' ? pageRuntime.validateExpression(source)
+      : kind === 'server' ? pageRuntime.validateServerExpression(source)
+      : pageRuntime.validateCallback(source);
   }, [source, kind]);
 
   const errors = diagnostics.filter((d) => d.severity === 'error');
@@ -39,7 +42,7 @@ export function ExpressionDialog({ title, hint, kind, initialSource, onSave, onC
         {hint && <p className="xd-hint">{hint}</p>}
         <div className="xd-editor">
           <Editor
-            height={kind === 'expression' ? '80px' : '180px'}
+            height={kind === 'callback' ? '180px' : '80px'}
             language={FLUXSCRIPT}
             theme="vs-dark"
             value={source}
@@ -47,7 +50,7 @@ export function ExpressionDialog({ title, hint, kind, initialSource, onSave, onC
             onChange={(v) => setSource(v ?? '')}
             options={{
               minimap: { enabled: false },
-              lineNumbers: kind === 'expression' ? 'off' : 'on',
+              lineNumbers: kind === 'callback' ? 'on' : 'off',
               folding: false,
               scrollBeyondLastLine: false,
               fontSize: 13,

@@ -375,11 +375,19 @@ export async function appDefaults(db: DbOrTx, solutionId: string, path: string, 
 }
 
 /** A published page as the Runtime gets it: without what only authoring reads
- *  — its example definition (§3.1) and default roles (§3.3). */
+ *  — its example definition (§3.1) and default roles (§3.3) — and without what
+ *  only the server works out: each slot's `serverProps`, whose expressions name
+ *  roles and conditions (docs/ACTIVITY_HISTORY.md §2). */
 export function withoutAuthoring(def: unknown): unknown {
   if (!def || typeof def !== 'object') return def;
   const { exampleDefinition: _example, roleIds: _roles, ...rest } = def as Record<string, unknown>;
-  return rest;
+  if (!rest.slotConfigs || typeof rest.slotConfigs !== 'object') return rest;
+  const slotConfigs = Object.fromEntries(Object.entries(rest.slotConfigs).map(([slotId, slot]) => {
+    if (!slot || typeof slot !== 'object') return [slotId, slot];
+    const { serverProps: _server, ...sent } = slot as Record<string, unknown>;
+    return [slotId, sent];
+  }));
+  return { ...rest, slotConfigs };
 }
 
 export async function appsForUser(

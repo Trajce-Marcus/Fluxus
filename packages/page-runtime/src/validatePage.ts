@@ -9,6 +9,7 @@ import { parseExpression, parseScript, type Call, type Diagnostic, type Stmt } f
 import type { PageDef } from './pageDef';
 import { componentManifests } from './componentManifests';
 import { hasHoles, holes } from './interpolate';
+import { activityIdsIn } from './pageHost';
 
 export interface PageFinding {
   where: string;
@@ -27,6 +28,9 @@ export interface PageValidationHost {
    */
   validateExpressionWithoutRecords(source: string): Diagnostic[];
   validateCallback(source: string): Diagnostic[];
+  validateServerExpression(source: string): Diagnostic[];
+  /** Whether the model has this activity, in use or not. */
+  hasActivity(activityId: string): boolean;
   findActivity(activityId: string): { activity: { record_map?: string }; typeDef?: { id: string } | null } | null;
   /** The record type a page declares itself about, with the workflow that
    *  says how one is created. Null when the model has no such type. */
@@ -106,8 +110,25 @@ export function validatePage(host: PageValidationHost, def: PageDef): PageFindin
       }
     }
 
-    // Required dynamic-data props left unbound render empty — worth a warning.
+    // Properties the server works out (docs/ACTIVITY_HISTORY.md §2): reading
+    // records directly is ordinary there, so no warning about it.
+    for (const [propName, source] of Object.entries(config.serverProps ?? {})) {
+      const w = where(`prop '${propName}'`);
+      const prop = schemaByName.get(propName);
+      if (!prop) note(findings, w, `'${manifest.name}' has no prop '${propName}'`);
+      else if (prop.kind !== 'server-data') note(findings, w, `'${propName}' is ${prop.kind}, not server-data`);
+      for (const diagnostic of host.validateServerExpression(source)) findings.push({ where: w, diagnostic });
+      // A warning only: a deleted activity's entries are still worth showing.
+      for (const { id, line, col } of activityIdsIn(source)) {
+        if (!host.hasActivity(id)) findings.push({ where: w, diagnostic: { severity: 'warning', message: `'${id}' is not an activity in this model`, line, col } });
+      }
+    }
+
+    // Required data props left unbound render empty — worth a warning.
     for (const prop of manifest.schema) {
+      if (prop.kind === 'server-data' && prop.required && !(prop.name in (config.serverProps ?? {}))) {
+        note(findings, where(`prop '${prop.name}'`), `required prop '${prop.name}' has no expression`, 'warning');
+      }
       if (prop.kind === 'dynamic-data' && prop.required && !(prop.name in config.dynamicProps)) {
         note(findings, where(`prop '${prop.name}'`), `required prop '${prop.name}' has no expression`, 'warning');
       }

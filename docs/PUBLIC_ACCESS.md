@@ -216,7 +216,8 @@ session's record and in that record's type's workflow. Signed-in users unchanged
 app needs: its list's activities with their attributes, those workflows
 trimmed to the list, the record types they run on with only the fields used,
 the functions those reach, the GETs its forms call, and the page record's
-type. No hooks, no access rules. The app's definition comes with the app.
+type. No hooks, no access rules. The app's definition comes with the app. The page
+comes without what the server works out (each slot's `serverProps`, 2027-01-01).
 **The user extends this to every app** — a signed-in user's Runtime would
 then load each app's model when it opens, not one model at sign-in. That is
 its own short spec, after this build.
@@ -311,6 +312,7 @@ One row per visitor access, from the moment a code is asked for.
 | `activities.run` | yes | through a public app |
 | `activities.activityValues` | yes | the session's record |
 | `page.activities` | no record: answers empty; a record: yes | |
+| `page.activityHistory` (2027-01-01, [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md)) | yes | the session's record, and only the activities the page's expression answers; who did something is a name, never an email |
 | `files.presignUpload` | yes | §8.4 |
 | `files.presignGet` | no | a file of this operation by its key (§2) |
 

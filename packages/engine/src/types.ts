@@ -427,6 +427,43 @@ export interface ActivityValues {
   labels: { id: string; typeRef: string; field: string; label: string }[];
 }
 
+/**
+ * One line of an activity history entry, ready to draw (docs/ACTIVITY_HISTORY.md):
+ * an attribute, or one cell of a composite. A reference arrives as the other
+ * record's name, never its id.
+ */
+export interface ActivityHistoryLine {
+  /** The attribute's key; a composite's cell is `attr.sub`. */
+  key: string;
+  label: string;
+  /** The attribute's type; null when the model has none for it. */
+  type: string | null;
+  /** Null when the person could not provide it — `waived` says why. */
+  value: unknown;
+  waived?: string;
+}
+
+/** An activity history entry as the `ActivityHistory` component gets it. */
+export interface ActivityHistoryView {
+  id: string;
+  activityId: string;
+  /** The activity's name when the entry was saved. */
+  name: string;
+  /** Who did it, by name; null when the entry names nobody. Never an id. */
+  person: string | null;
+  timestamp: string;
+  lines: ActivityHistoryLine[];
+}
+
+/** What `page.activityHistory` answers. */
+export interface ActivityHistoryAnswer {
+  entries: ActivityHistoryView[];
+  /** Whether there are older ones. */
+  more: boolean;
+  /** The activities shown here that this record has entries of — its buttons. */
+  activities: ActivityOption[];
+}
+
 export interface RunActivityResult {
   status: 'done' | 'needs-confirmation';
   warnings: string[];

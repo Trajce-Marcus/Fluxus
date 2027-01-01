@@ -1,14 +1,15 @@
-import { Fragment, useState } from 'react';
-import { AUTOMATION_AUTHOR, compositeSubs } from '@fluxus/engine';
+import { useState } from 'react';
+import { compositeSubs } from '@fluxus/engine';
 import type { ActivityDef, ActivityHistoryEntry } from '@fluxus/engine';
 import { useWorkbench } from '../WorkbenchContext';
-import { isDescriptorValue } from '@fluxus/page-runtime';
+import { HistoryEntry, ValueCell, isDescriptorValue } from '@fluxus/page-runtime';
 import type { MessageRow } from '@fluxus/client';
-import { ValueCell } from './ValueCell';
 import { MessagesDialog } from './MessagesList';
 
 interface Props {
   entry: ActivityHistoryEntry;
+  /** Who did it, as shown; none when the entry names nobody. */
+  person?: string;
   /** The record's messages (EMAIL_SERVICE Part 3), for the entry's "N messages". */
   messages?: MessageRow[];
 }
@@ -70,7 +71,7 @@ function displayRows(entry: ActivityHistoryEntry, activity: ActivityDef | undefi
   return rows;
 }
 
-export function ActivityCard({ entry, messages = [] }: Props) {
+export function ActivityCard({ entry, person, messages = [] }: Props) {
   const { selectedRecordType, uploads } = useWorkbench();
   const [showMessages, setShowMessages] = useState(false);
   // The messages the activity sent, by the ids its entry holds, in order.
@@ -83,34 +84,9 @@ export function ActivityCard({ entry, messages = [] }: Props) {
   const attrs = displayRows(entry, activity);
 
   return (
-    <div style={{
-      padding: '12px 14px',
-      border: '1px solid #e2e8f0',
-      borderRadius: 6,
-      background: '#fff',
-      marginBottom: 8,
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-        <span style={{ fontWeight: 600, fontSize: 13, color: '#0f172a' }}>
-          {entry.activityName}
-        </span>
-        <span style={{ fontSize: 11, color: '#94a3b8' }} title={entry.author}>
-          {/* author = user id (RBAC_COMPACT); display-name resolution arrives
-              with a user directory — until then the id, shortened. A run a
-              hook started reads "Automation" (FILES_AND_AUTOMATION_ENTRIES 4.2). */}
-          {entry.author === AUTOMATION_AUTHOR ? 'Automation · ' : entry.author ? `${entry.author.slice(0, 8)} · ` : ''}{ts}
-        </span>
-      </div>
-      {attrs.length > 0 ? (
-        <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 12px' }}>
-          {attrs.map(([k, v]) => (
-            <Fragment key={k}>
-              <dt style={{ fontSize: 12, color: '#64748b', fontWeight: 500 }}>{k}</dt>
-              <dd style={{ margin: 0, fontSize: 12, color: '#0f172a' }}><ValueCell value={v} uploads={uploads} /></dd>
-            </Fragment>
-          ))}
-        </dl>
-      ) : (
+    <HistoryEntry name={entry.activityName} person={person} time={ts} hint={entry.author}
+      lines={attrs.map(([k, v]) => ({ key: k, label: k, value: <ValueCell value={v} uploads={uploads} /> }))}>
+      {attrs.length === 0 && (
         <span style={{ fontSize: 12, color: '#94a3b8' }}>No attributes captured.</span>
       )}
       {Object.keys(waived).length > 0 && (
@@ -149,6 +125,6 @@ export function ActivityCard({ entry, messages = [] }: Props) {
           ))}
         </div>
       )}
-    </div>
+    </HistoryEntry>
   );
 }

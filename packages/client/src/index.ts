@@ -20,6 +20,7 @@ import type {
   ItemChange,
   TemplateDef,
   QueryActivityResult,
+  ActivityHistoryAnswer,
   ActivityValues,
   RecordInstance,
   ReferenceLabel,
@@ -99,6 +100,23 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, access
     const token = await getToken?.();
     return token ? { authorization: `Bearer ${token}` } : {};
   };
+  // Bearer JWT on every call (RBAC_DESIGN §0.1) — resolved per request
+  // because session tokens are short-lived. No token → no header; the
+  // unconfigured server ignores it, the configured one rejects.
+  //
+  // The trace rides along (PERFORMANCE_LOGGING.md §5): one header per
+  // HTTP request, taken from the first call in the batch that carries
+  // one — a batch comes from one page, and the server's spans for every
+  // procedure in it hang under that call.
+  const headers = async ({ opList }: { opList: readonly { context?: Record<string, unknown> }[] }): Promise<Record<string, string>> => {
+    // A visitor's session token (PUBLIC_ACCESS §7.1), once it has one.
+    const trace = opList.map((o) => o.context?.fluxusTrace).find((t): t is string => typeof t === 'string');
+    return {
+      ...(await authorization()),
+      ...(access?.token ? { 'x-fluxus-access': access.token } : {}),
+      ...(trace ? { 'x-fluxus-trace': trace } : {}),
+    };
+  };
   const client = createTRPCClient<AppRouter>({
     links: [
       perfLink(perf),
@@ -109,25 +127,13 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, access
         condition: (op) => op.path.startsWith('assistant.'),
         // Streamed, to show the answer as it is written.
         true: httpBatchStreamLink({ url, headers: authorization, maxItems: 1 }),
-        false: httpBatchLink({
-        url,
-        // Bearer JWT on every call (RBAC_DESIGN §0.1) — resolved per request
-        // because session tokens are short-lived. No token → no header; the
-        // unconfigured server ignores it, the configured one rejects.
-        //
-        // The trace rides along (PERFORMANCE_LOGGING.md §5): one header per
-        // HTTP request, taken from the first call in the batch that carries
-        // one — a batch comes from one page, and the server's spans for every
-        // procedure in it hang under that call.
-        headers: async ({ opList }) => {
-          // A visitor's session token (PUBLIC_ACCESS §7.1), once it has one.
-          const trace = opList.map((o) => o.context?.fluxusTrace).find((t): t is string => typeof t === 'string');
-          return {
-            ...(await authorization()),
-            ...(access?.token ? { 'x-fluxus-access': access.token } : {}),
-            ...(trace ? { 'x-fluxus-trace': trace } : {}),
-          };
-        },
+        false: splitLink({
+          // A page's activity history goes alone as well (docs/ACTIVITY_HISTORY.md
+          // §5): a batch shares one address line, and the preview's expression
+          // could fill it.
+          condition: (op) => op.path === 'page.activityHistory',
+          true: httpBatchLink({ url, headers, maxItems: 1 }),
+          false: httpBatchLink({ url, headers }),
         }),
       }),
     ],
@@ -139,7 +145,29 @@ function createTrpc(url: string, getToken?: () => Promise<string | null>, access
 type Trpc = ReturnType<typeof createTrpc>;
 
 /** A record read by id: the record, what it points at, and what it points at that may not be read. */
-type RecordRead = RecordInstance & { references: RecordInstance[]; withheld: string[] };
+type RecordRead = RecordInstance & {
+  references: RecordInstance[];
+  withheld: string[];
+  /** Names of its entries' authors, by the id each entry holds (docs/ACTIVITY_HISTORY.md §7). */
+  people: Record<string, string>;
+};
+
+/** The record of a read by id, without what came beside it. */
+const recordOf = ({ references: _references, withheld: _withheld, people: _people, ...record }: RecordRead): RecordInstance => record;
+
+/** What a page's `ActivityHistory` component asks for (docs/ACTIVITY_HISTORY.md §5). */
+export interface ActivityHistoryRequest {
+  recordId: string;
+  /** Where the component sits on the page. */
+  slotId: string;
+  /** Its `activities` expression as the page editor holds it; the Runtime has none. */
+  expression?: string;
+  /** Activities the person turned off. */
+  off?: string[];
+  search?: string;
+  /** The last entry already shown. */
+  before?: string;
+}
 
 /** Narrows a list to the rows whose reference field `fieldKey` holds `value` (`records.list`). */
 export interface ListFilter { fieldKey: string; value: string }
@@ -1259,8 +1287,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
       entry.read = read;
       this.rebuild();
     }
-    const { references: _references, withheld: _withheld, ...record } = read;
-    return record;
+    return recordOf(read);
   }
 
   /** Let go of a record `fetchRecord` holds; it leaves the snapshot when its last holder does. */
@@ -1295,8 +1322,14 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     // Never through an app (PAGE_RECORD_DATA §2): a whole record is the
     // workbench's, which calls with none; the server refuses one naming an app.
     const read = (await this.trpc.records.get.query({ operationId: this.operationId, recordId })) as
-      RecordInstance & { references?: RecordInstance[]; withheld?: string[] };
-    return { ...read, references: read.references ?? [], withheld: read.withheld ?? [] };
+      RecordInstance & { references?: RecordInstance[]; withheld?: string[]; people?: Record<string, string> };
+    return { ...read, references: read.references ?? [], withheld: read.withheld ?? [], people: read.people ?? {} };
+  }
+
+  /** Names of the people in a held record's activity history, by the id each
+   *  entry holds as its author; empty until `fetchRecord` has read it. */
+  authorNames(recordId: string): Record<string, string> {
+    return this.heldRecords.get(recordId)?.read?.people ?? {};
   }
 
   /**
@@ -1360,8 +1393,7 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
     }
     for (const { read } of this.heldRecords.values()) {
       if (!read) continue;
-      const { references: _references, withheld: _withheld, ...record } = read;
-      records.set(record.id, record);
+      records.set(read.id, recordOf(read));
     }
     this.adapter.replaceRecords(records, withheld, labels);
   }
@@ -1498,6 +1530,21 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    */
   async pageActivities(items: ({ recordId: string } | { typeId: string } | Record<string, never>)[]): Promise<ActivityOption[][]> {
     return await this.trpc.page.activities.query({ operationId: this.operationId, ...this.viaApp, items });
+  }
+
+  /**
+   * A part of a record's activity history, for an `ActivityHistory` component
+   * (docs/ACTIVITY_HISTORY.md §5). Through an app the server reads which
+   * activities show from the published page, so only the slot is named; with no
+   * app — the page editor's preview — the expression goes with the call.
+   */
+  async pageActivityHistory({ slotId, expression, ...asked }: ActivityHistoryRequest): Promise<ActivityHistoryAnswer> {
+    return (await this.trpc.page.activityHistory.query({
+      operationId: this.operationId,
+      ...this.viaApp,
+      ...(this.appId ? { slotId } : { expression: expression ?? '' }),
+      ...asked,
+    })) as ActivityHistoryAnswer;
   }
 
   /**

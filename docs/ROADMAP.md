@@ -33,6 +33,9 @@ in git history.*
   nothing: `records` is indexed only by operation and type, so every filter on
   a field — query filters and read conditions alike — reads every record of
   that type in the operation. Fine at thousands, slow at hundreds of thousands.
+- Activity history on a page — [ACTIVITY_HISTORY](ACTIVITY_HISTORY.md): built and cold-tested
+  2027-01-01, first used on the inspections Job page. Hiding single attributes is
+  for later, if it is needed.
 - Workflow viewer — [WORKFLOW_VIEWER](WORKFLOW_VIEWER.md), built 2026-12-29,
   cold-tested 2026-12-30.
 - **Testing and deploying a solution** — [TEST_AND_DEPLOY](TEST_AND_DEPLOY.md),
@@ -76,12 +79,11 @@ script. After public access.
 
 ## Known defects
 
-- **Nobody can enter an operation outside the `default` org** (found
-  2026-12-29). `resolveUser` (`server/src/router.ts`) calls `requireOpUser`
-  without the operation's org, so it looks in `default`; `bindAuthUser`
-  (`app.ts`) binds a first sign-in there too. `userRoles.put`
-  (`routers/users.ts`) also saves roles under `default`, harmless while the
-  lookup ignores the org, but `expireUser` then misses them.
+- **Roles are saved under the `default` org whatever the operation's**
+  (found 2026-12-29). `userRoles.put` (`routers/users.ts`) passes no org:
+  harmless while the lookup ignores it, but `expireUser` then misses them. The
+  rest of this defect is fixed: entering an operation looks in its own org, and a
+  first sign-in is written in every org that has the email (2027-01-01).
 - **Uploads that never happen fill the storage limit** (found 2026-12-28,
   not fixed). Asking for upload permission records an attachment row with the
   size the browser declares (`insertPendingAttachment`), before any upload;

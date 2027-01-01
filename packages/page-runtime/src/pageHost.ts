@@ -15,9 +15,11 @@
 import {
   evaluateExpression,
   executeScript,
+  parseExpression,
   validateExpression,
   validateScript,
   type Diagnostic,
+  type Expr,
   type ServiceModuleDef,
 } from '@fluxus/dsl';
 import { buildDslSchema, buildEvalHost, evaluateWithGets, functionSignatures, toComponentValue } from '@fluxus/engine';
@@ -66,7 +68,7 @@ export interface AttributeSeed {
   records: string[];
 }
 
-import type { ActivityOption } from '@fluxus/engine';
+import type { ActivityHistoryAnswer, ActivityOption } from '@fluxus/engine';
 
 /** What the rendering host (ComponentContainer) supplies per component instance. */
 export interface PageServiceHandlers {
@@ -117,6 +119,15 @@ export interface PageServiceHandlers {
    * draws buttons.
    */
   listActivities(record: unknown): Promise<ActivityOption[]>;
+  /**
+   * A part of a record's activity history, the newest or those after the entry
+   * `before` (docs/ACTIVITY_HISTORY.md §5). Which activities it may hold is the
+   * component's own `activities` expression, which the server works out: the
+   * host fills in where the component sits. Null when it failed, which the host
+   * has said on the page. A **component** door, absent from `buildPageServices`
+   * like `listActivities`.
+   */
+  activityHistory(recordId: string, asked: { off?: string[]; search?: string; before?: string }): Promise<ActivityHistoryAnswer | null>;
   /**
    * A stored file key → an address a browser can load (2026-09-23,
    * COMPONENT_PHOTOS §2). The channel a photo reaches a component through: the
@@ -208,6 +219,7 @@ export const pageServicesStub = (): ServiceModuleDef[] =>
     // Not in any module below, so nothing can name them in a script — they are
     // here only because the handler set is one interface.
     listActivities: async () => [],
+    activityHistory: async () => null,
     resolveUrl: async () => '',
     goBack: () => {},
     canGoBack: () => false,
@@ -404,6 +416,50 @@ export function validatePageExpressionWithoutRecords(config: ClientSolutionModel
     bannedRoots: ['attributes', 'records'],
     functions: pageFunctions(config),
   }).filter((d) => d.message.toLowerCase().includes('records'));
+}
+
+/**
+ * Validate an expression the server works out (`server-data`,
+ * docs/ACTIVITY_HISTORY.md §2): an ordinary one, without what only the browser
+ * has. `context.page` would read as null there, and give the wrong answer
+ * without a word.
+ */
+export function validateServerExpression(config: ClientSolutionModel, source: string): Diagnostic[] {
+  const found = validateExpression(source, pageSchema(config), {
+    bannedRoots: ['attributes', 'services'],
+    functions: pageFunctions(config),
+  });
+  const refuse = (what: string, pos: { line: number; col: number }) =>
+    found.push({ severity: 'error', message: `${what} is not available here — the server works this out, and only a page has it`, line: pos.line, col: pos.col });
+  walkNodes(parsed(source), (node) => {
+    if (node.kind === 'call' && node.callee.kind === 'ident' && node.callee.name === 'invoke') refuse('invoke()', node.pos);
+    const of = node.kind === 'member' || node.kind === 'index' ? node.object : null;
+    const name = node.kind === 'member' ? node.name : node.kind === 'index' && node.index.kind === 'string' ? node.index.value.toLowerCase() : null;
+    if (of?.kind === 'ident' && of.name === 'context' && name === 'page') refuse('context.page', of.pos);
+  });
+  return found;
+}
+
+/** The expression's tree, or null when it does not parse — which validating it has said. */
+function parsed(source: string): Expr | null {
+  try { return parseExpression(source); } catch { return null; }
+}
+
+/** Every text in an expression that reads as an activity id. */
+export function activityIdsIn(source: string): { id: string; line: number; col: number }[] {
+  const ids: { id: string; line: number; col: number }[] = [];
+  walkNodes(parsed(source), (node) => {
+    if (node.kind === 'string' && node.value.startsWith('act_')) ids.push({ id: node.value, line: node.pos.line, col: node.pos.col });
+  });
+  return ids;
+}
+
+/** Visit every node of an expression. */
+function walkNodes(node: unknown, visit: (node: Expr) => void): void {
+  if (Array.isArray(node)) { for (const item of node) walkNodes(item, visit); return; }
+  if (node === null || typeof node !== 'object') return;
+  if ('kind' in node) visit(node as Expr);
+  for (const [key, value] of Object.entries(node)) if (key !== 'pos') walkNodes(value, visit);
 }
 
 /** Validate a callback script: effects allowed, record mutations rejected. */
