@@ -115,6 +115,7 @@ function clientUsage(usage: AttributeUsageDef): AttributeUsageDef {
   return {
     attribute_ref: usage.attribute_ref,
     ...(usage.source !== undefined ? { source: usage.source } : {}),
+    ...(usage.default_value !== undefined ? { default_value: usage.default_value } : {}),
     ...(usage.show_condition !== undefined ? { show_condition: usage.show_condition } : {}),
     ...(usage.required !== undefined ? { required: usage.required } : {}),
     ...(usage.validation !== undefined ? { validation: usage.validation } : {}),
@@ -185,6 +186,7 @@ function shippedExpressions(
   for (const act of activities) {
     for (const entry of act.attributes) {
       if (!('attribute_ref' in entry)) continue;
+      push(entry.default_value);
       push(entry.show_condition);
       push(entry.validation);
     }

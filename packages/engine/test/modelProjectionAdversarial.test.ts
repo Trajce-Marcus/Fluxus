@@ -583,7 +583,7 @@ describe('the spec\'s column lists', () => {
     sdm_workflow_activities: ['workflow_ref', 'activity_ref', 'position'],
     sdm_activity_attributes: [
       'activity_ref', 'position', 'kind', 'key', 'label', 'type', 'required',
-      'source', 'show_condition', 'validation', 'validation_message', 'can_waive',
+      'source', 'default_value', 'show_condition', 'validation', 'validation_message', 'can_waive',
     ],
     sdm_functions: ['name', 'description', 'body', 'params'],
     sdm_roles: ['name', 'description'],

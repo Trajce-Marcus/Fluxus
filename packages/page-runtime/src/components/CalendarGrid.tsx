@@ -11,7 +11,7 @@ import theme from '@fullcalendar/react/themes/classic';
 import skeletonCss from '@fullcalendar/react/skeleton.css?inline';
 import themeCss from '@fullcalendar/react/themes/classic/theme.css?inline';
 import paletteCss from '@fullcalendar/react/themes/classic/palette.css?inline';
-import { timesOf, type CalendarBlock, type CalendarView } from './calendarBlocks';
+import { blockTimes, type CalendarBlock, type CalendarView } from './calendarBlocks';
 
 // Its colours are set on `:root`, which matches nothing inside the Console's
 // shadow root. `:host` is that root's own element.
@@ -59,11 +59,20 @@ function Directions({ url }: { url: string }) {
 }
 
 function BlockText({ block, view, withPerson }: { block: CalendarBlock; view: CalendarView; withPerson: boolean }) {
-  const times = timesOf(block.start, block.end);
+  const times = blockTimes(block);
   const when = [block.timeLabel, times].filter(Boolean).join(', ');
   const hint = [block.title, ...block.lines, when, block.person].filter(Boolean).join('\n');
   if (view === 'month') {
-    return <div className="cal-chip" title={hint}>{times.split(' – ')[0].replace(':00', '')} {block.title}{withPerson && block.person ? ` · ${block.person}` : ''}</div>;
+    return <div className="cal-chip" title={hint}>{times && `${times.split(' – ')[0].replace(':00', '')} `}{block.title}{withPerson && block.person ? ` · ${block.person}` : ''}</div>;
+  }
+  if (block.wholeDay) {
+    // Every word, whatever its look: nothing else says it.
+    return (
+      <div className="cal-in cal-whole" title={hint}>
+        <b>{withPerson && block.person ? `${block.person}: ` : ''}{block.title}</b>
+        {block.lines.map((line, i) => <span key={i}>{line}</span>)}
+      </div>
+    );
   }
   return (
     <div className={block.directions ? 'cal-in cal-goes' : 'cal-in'} title={hint}>
@@ -102,7 +111,8 @@ export default function CalendarGrid({ blocks, view, day, hours, withPerson, pho
         locale="en-au"
         firstDay={1}
         height="auto"
-        allDaySlot={false}
+        allDaySlot={blocks.some((b) => b.wholeDay)}
+        allDayHeaderContent="" // the row says itself what it is
         dayHeaders={!(phone && view === 'day')}
         slotMinTime={time(hours.from)}
         slotMaxTime={time(hours.to)}
@@ -121,7 +131,7 @@ export default function CalendarGrid({ blocks, view, day, hours, withPerson, pho
         moreLinkText={(n: number) => `+${n} more`}
         // Drives and the like say nothing at a month's scale.
         events={blocks.filter((b) => view !== 'month' || b.state.look !== 'strip').map((block) => ({
-          id: block.id, title: block.title, start: block.start, end: block.end, display: 'block', interactive: block.state.clickable,
+          id: block.id, title: block.title, start: block.start, end: block.end, allDay: block.wholeDay, display: 'block', interactive: block.state.clickable,
           className: `cal-block cal-${block.colour} cal-${block.state.look}${block.state.clickable ? ' cal-opens' : ''}${shortness(block)}${block.id === found ? ' cal-found' : ''}`,
           extendedProps: { block },
         }))}

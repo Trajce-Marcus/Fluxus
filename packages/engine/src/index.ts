@@ -23,7 +23,7 @@ export type { EmailRequest, NotifySink, RunHandle, SmsRequest } from './services
 
 export { evaluateWithGets } from './evaluateWithGets';
 export type { GetQueryFn, RoundInvoke, EvaluateWithGetsOptions } from './evaluateWithGets';
-export { validateSubmission } from './validateSubmission';
+export { isNotAvailable, validateSubmission } from './validateSubmission';
 export type { SubmissionIssue } from './validateSubmission';
 
 export {
@@ -34,6 +34,7 @@ export {
   buildRecordsHost,
   coerceCaptured,
   coerceCapturedValue,
+  defaultFormValue,
   coerceValue,
   compositeSubs,
   fieldLabel,

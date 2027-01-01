@@ -258,6 +258,7 @@ describe('projectModel — every field is decided, none dropped by omission', ()
     const full: Required<AttributeUsageDef> = {
       attribute_ref: 'note',
       source: 'context.page.record.id',
+      default_value: 'now().addDays(1)',
       show_condition: 'true',
       required: true,
       validation: 'value != ""',

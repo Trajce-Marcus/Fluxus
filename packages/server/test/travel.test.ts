@@ -8,7 +8,7 @@ import { createDb, type Db } from '../src/db/client';
 import { records } from '../src/db/schema';
 import { ensureOperation, ensureSolution, putModel } from '../src/host';
 import { appRouter } from '../src/router';
-import { googleDriveTimes, type Drive, type DriveTimes } from '../src/services/googleRoutes';
+import { googleDriveTimes, type Drive, type DriveTimes, type RouteDrives } from '../src/services/googleRoutes';
 import { buildTravelModule } from '../src/services/travel';
 
 const NOT_AVAILABLE = 'Travel times are not available just now. Please try again later.';
@@ -78,6 +78,97 @@ describe('services.travel.within', () => {
     await expect(fn('home', 'near', 30)).rejects.toThrow(/must be a list of addresses/);
     await expect(fn('home', ['near'], null)).rejects.toThrow(/minutes must be a number/);
     await expect(fn(7, ['near'], 30)).rejects.toThrow(/must be an address/);
+  });
+});
+
+describe('services.travel.minutes', () => {
+  const both = (driveTimes: DriveTimes | null) => {
+    const { within: w, minutes: m } = buildTravelModule({ driveTimes }).functions;
+    return { within: w.fn as (a: unknown, b: unknown, n: unknown) => Promise<string[] | null>, minutes: m.fn as (a: unknown, rows: unknown) => Promise<{ id: string; minutes: number }[]> };
+  };
+  const row = (id: string, address: unknown) => ({ id, address });
+
+  it("gives the minutes to each row's address, by the row's id, to the nearest one", async () => {
+    const ask = vi.fn<DriveTimes>(async (_from, to) => to.map((t) => (t === 'near' ? 20 * 60 + 29 : 30)));
+    expect(await both(ask).minutes('home', [row('a', ' near '), row('b', 'far'), row('c', 'near')])).toEqual([{ id: 'a', minutes: 20 }, { id: 'b', minutes: 1 }, { id: 'c', minutes: 20 }]);
+    expect(ask.mock.calls.map((c) => c[1])).toEqual([['near', 'far']]);
+  });
+
+  it('leaves out a row whose address is blank, cannot be found, or has no road to it', async () => {
+    expect(await both(async (_f, to) => to.map((t): Drive => (t === 'island' ? 'no-route' : t === 'nowhere' ? 'not-found' : 600))).minutes('home', [row('a', null), row('b', ' '), row('c', 'nowhere'), row('d', 'island'), row('e', 'near')]))
+      .toEqual([{ id: 'e', minutes: 10 }]);
+  });
+
+  it('leaves them all out, and never fails, when the first is blank or not found, or no answer comes', async () => {
+    const rows = [row('a', 'near')];
+    expect(await both(provider()).minutes('nowhere', rows)).toEqual([]);
+    expect(await both(provider()).minutes(null, rows)).toEqual([]);
+    expect(await both(null).minutes('home', rows)).toEqual([]);
+    expect(await both(async () => { throw new Error('Google answered 429'); }).minutes('home', rows)).toEqual([]);
+  });
+
+  it("shares within's answers, so the two together cost what one does", async () => {
+    const ask = provider();
+    const { within: w, minutes: m } = both(ask);
+    await w('home', ['near', 'far'], 30);
+    expect(await m('home', [row('a', 'near'), row('b', 'far')])).toEqual([{ id: 'a', minutes: 20 }, { id: 'b', minutes: 45 }]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what is wrong with a script's own mistake", async () => {
+    const { minutes: m } = both(provider());
+    await expect(m('home', 'near')).rejects.toThrow(/must be a list of rows/);
+    await expect(m('home', ['near'])).rejects.toThrow(/each row must be an object/);
+    await expect(m('home', [{ address: 'near' }])).rejects.toThrow(/needs an id/);
+    await expect(m(7, [])).rejects.toThrow(/must be an address/);
+  });
+});
+
+describe('one wait in a request', () => {
+  const visits = [{ id: 'v', route: 'r', address: 'near', home: 'home', start: '2027-01-11T09:00:00Z', hours: 2 }];
+  const made = (driveTimes: DriveTimes, routeDrives: RouteDrives) => {
+    const { functions } = buildTravelModule({ driveTimes, routeDrives });
+    return (name: string, ...args: unknown[]) => (functions[name].fn as (...a: unknown[]) => Promise<unknown>)(...args);
+  };
+  const late = (signal: AbortSignal) => new Promise<never>((_, reject) => { if (signal.aborted) reject(signal.reason as Error); });
+  const aborted = () => vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort());
+
+  it('once there is no answer in time, nothing more is asked, whichever asks', async () => {
+    const matrix = vi.fn<DriveTimes>((_f, _t, signal) => late(signal));
+    const routes = vi.fn<RouteDrives>((_s, signal) => late(signal));
+    const timeout = aborted();
+    const call = made(matrix, routes);
+    expect(await call('trips', visits)).toEqual([]);
+    expect(await call('trips', visits)).toEqual([]);
+    expect(await call('minutes', 'home', [{ id: 'a', address: 'near' }])).toEqual([]);
+    await expect(call('within', 'home', ['near'], 30)).rejects.toThrow(NOT_AVAILABLE);
+    expect([routes.mock.calls.length, matrix.mock.calls.length]).toEqual([1, 0]);
+
+    const other = made(matrix, routes);
+    await expect(other('within', 'home', ['near'], 30)).rejects.toThrow(NOT_AVAILABLE);
+    expect(await other('trips', visits)).toEqual([]);
+    expect([routes.mock.calls.length, matrix.mock.calls.length]).toEqual([1, 1]);
+    timeout.mockRestore();
+  });
+
+  it('what was already answered still is', async () => {
+    const answers = provider();
+    const call = made((from, to, signal) => (signal.aborted ? late(signal) : answers(from, to, signal)), (_s, signal) => late(signal));
+    await call('within', 'home', ['near'], 30);
+    const timeout = aborted();
+    await call('trips', visits);
+    timeout.mockRestore();
+    expect(await call('minutes', 'home', [{ id: 'a', address: 'near' }])).toEqual([{ id: 'a', minutes: 20 }]);
+    expect(await call('within', 'home', ['near'], 30)).toEqual(['near']);
+    await expect(call('within', 'home', ['far'], 30)).rejects.toThrow(NOT_AVAILABLE);
+  });
+
+  it('a refusal is an answer: it took no time, so the next is asked', async () => {
+    const matrix = vi.fn<DriveTimes>(async () => { throw new Error('Google answered 429'); });
+    const call = made(matrix, async () => []);
+    await call('minutes', 'home', [{ id: 'a', address: 'near' }]);
+    await call('minutes', 'home', [{ id: 'a', address: 'near' }]);
+    expect(matrix).toHaveBeenCalledTimes(2);
   });
 });
 

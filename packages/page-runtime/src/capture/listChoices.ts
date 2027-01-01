@@ -1,11 +1,13 @@
 // What a list attribute's choices are, and which of the chosen ones are still
 // among them. Pure, apart from `askOnce`, so it is tested without a form.
 
-import type { GetQueryFn } from '@fluxus/engine';
+import { isNotAvailable, type GetQueryFn } from '@fluxus/engine';
 
 export interface ListOption {
   value: string;
   label: string;
+  /** Shown grey, and cannot be picked: the row said `not_available: true`. */
+  notAvailable?: boolean;
 }
 
 export function toOption(item: unknown, keyField: string, displayField: string): ListOption {
@@ -15,10 +17,13 @@ export function toOption(item: unknown, keyField: string, displayField: string):
     const bag = record.fields ?? (item as Record<string, unknown>);
     const value = keyField === 'id' && record.id !== undefined ? record.id : bag[keyField];
     const label = bag[displayField] ?? value;
-    return { value: String(value ?? ''), label: String(label ?? '') };
+    return { value: String(value ?? ''), label: String(label ?? ''), ...(isNotAvailable(item) ? { notAvailable: true } : {}) };
   }
   return { value: String(item ?? ''), label: String(item ?? '') };
 }
+
+/** What a choice says: its name, and that it is not available when it is not. */
+export const choiceText = (o: ListOption): string => (o.notAvailable ? `${o.label}, not available` : o.label);
 
 /** The values chosen, whatever shape the form holds them in. */
 export function chosenValues(value: unknown): string[] {
@@ -28,7 +33,7 @@ export function chosenValues(value: unknown): string[] {
 
 /** The chosen values that are still offered: one that goes takes only itself. */
 export function stillOffered(chosen: readonly string[], options: readonly ListOption[]): string[] {
-  const offered = new Set(options.map((o) => o.value));
+  const offered = new Set(options.filter((o) => !o.notAvailable).map((o) => o.value));
   return chosen.filter((v) => offered.has(v));
 }
 

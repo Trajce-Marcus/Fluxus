@@ -423,6 +423,14 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
       if (validation) {
         check(`${activity.id} → '${usage.attribute_ref}' validation`, validation, ['value']);
       }
+      if (usage.default_value) {
+        const where = `${activity.id} → '${usage.attribute_ref}' default_value`;
+        const refuse = activity.record_map === 'UPDATE' ? "an update's default values are the record's own, so none can be specified"
+          : attr?.type === 'composite' ? 'a composite has no default value' : null;
+        if (refuse) out.push({ where, diagnostic: { severity: 'error', message: refuse, line: 1, col: 1 } });
+        // Worked out as the form opens, before any attribute has a value.
+        else check(where, usage.default_value, undefined, ['attributes']);
+      }
       if (attr?.type_config?.datasource) {
         check(`${activity.id} → '${usage.attribute_ref}' datasource`, attr.type_config.datasource, DATASOURCE_ROOTS);
       }
@@ -434,7 +442,7 @@ export function validateModel(config: ClientSolutionModel, services: ServiceModu
     for (const phase of ['before', 'after'] as const) {
       const source = phase === 'before' ? hooks.before : hooks.after;
       if (!source) continue;
-      for (const diagnostic of validateScript(source, schema, { anchorType, mode: phase, functions })) {
+      for (const diagnostic of validateScript(source, schema, { anchorType, recordBefore: phase === 'after' && activity.record_map === 'UPDATE', mode: phase, functions })) {
         out.push({ where: `${activity.id} ${phase}_hook`, diagnostic });
       }
       checkInvokes(`${activity.id} ${phase}_hook`, source, out);

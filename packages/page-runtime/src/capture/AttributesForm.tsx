@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useCaptureHost, type CaptureScript } from './host';
-import { coerceCaptured, coerceCapturedValue, compositeSubs, evaluateWithGets, isBlank } from '@fluxus/engine';
+import { coerceCaptured, coerceCapturedValue, compositeSubs, defaultFormValue, evaluateWithGets, isBlank } from '@fluxus/engine';
 import type { ActivityDef, AttributeDef, RecordInstance, RunActivityResult } from '@fluxus/engine';
 import type { UploadService } from '@fluxus/client';
 import { DateTimeInput, FileInput, GeoPointInput, NumberInput, PhotoInput, TextAreaInput, TimeInput } from './attributeWidgets';
@@ -16,7 +16,7 @@ import { isSessionEnded } from './publicAccess';
 import type { RecordPickerCandidate, RecordPickerProps } from './host';
 import { ACCESS_EMAIL, attributeFieldRef } from '@fluxus/engine';
 import { contextFilledKeys, seedValue } from './seed';
-import { askOnce, chosenValues, stillOffered, toOption, withTick, type ListOption } from './listChoices';
+import { askOnce, choiceText, chosenValues, stillOffered, toOption, withTick, type ListOption } from './listChoices';
 import type { AttributeSeed } from '../pageHost';
 
 /** The capture widget for a non-reference/non-list attribute or composite cell. */
@@ -96,8 +96,8 @@ function emptyValue(attr: AttributeDef): unknown {
 export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pageRecord, onSubmit, onClose, onBusy }: Props) {
   const { evaluate, timeZone, uploads, resolveDisplayLabel, resolveAttributeDisplayField, resolveAttributeTarget, recordPicker, publicAccess } = useCaptureHost();
 
-  /** A `source` expression's answer, or undefined when it cannot be had. */
-  const sourceValue = (source: string): unknown => {
+  /** The answer of a `source` or a `default_value`, or undefined when it cannot be had. */
+  const sourceValue = (source: string, what = 'source'): unknown => {
     try {
       const value = evaluate(source, {
         attributes: {},
@@ -107,9 +107,16 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
       });
       return value === null || value === undefined ? undefined : value;
     } catch (err) {
-      console.warn(`source failed for '${source}':`, err);
+      console.warn(`${what} failed for '${source}':`, err);
       return undefined;
     }
+  };
+
+  /** The default value its activity specifies, or undefined. An update specifies none. */
+  const specifiedDefault = (a: AttributeDef): unknown => {
+    if (activity.record_map === 'UPDATE' || a.default_value === undefined) return undefined;
+    const value = defaultFormValue(a, sourceValue(a.default_value, 'default_value'), timeZone);
+    return isBlank(value) ? undefined : value;
   };
 
   // Form state is FLAT: composite attributes contribute one entry per cell
@@ -144,27 +151,27 @@ export function AttributesForm({ activity, anchorRecord, recordTypeId, seed, pag
           ? sourced
           : activity.record_map === 'UPDATE' && anchorRecord && anchorRecord.customFields[a.key] != null
             ? anchorRecord.customFields[a.key]
-            : emptyValue(a); // a blank field is stored as null (2026-09-26); the form starts it empty
+            : specifiedDefault(a) ?? emptyValue(a); // a blank field is stored as null (2026-09-26); the form starts it empty
     }
     return out;
   });
 
   // Display labels for reference fields — separate from the stored IDs
   const [displayLabels, setDisplayLabels] = useState<Record<string, string>>(() => {
-    if (activity.record_map !== 'UPDATE' || !anchorRecord) return {};
     return Object.fromEntries(
       activity.attributes
-        .filter(a => a.type === 'reference')
+        .filter(a => a.type === 'reference' && (activity.record_map === 'UPDATE' ? anchorRecord : specifiedDefault(a) !== undefined))
         .map(a => {
-          const rawId = String(anchorRecord.customFields[a.key] ?? '');
+          const rawId = String(values[a.key] ?? '');
           if (!rawId) return [a.key, ''];
           const ref = attributeFieldRef(a.type_config as Record<string, unknown> | undefined);
           const fkRecordType = (ref ? resolveAttributeTarget(ref.typeId, ref.fieldKey) : undefined)
             ?? a.type_config?.fk_record_type;
           if (!fkRecordType) return [a.key, rawId];
-          const fkDisplayField = ref
+          // One that is no field of a record has only its own `display_field`.
+          const fkDisplayField = (ref
             ? resolveAttributeDisplayField(ref.typeId, ref.fieldKey)
-            : resolveAttributeDisplayField(recordTypeId, a.key);
+            : resolveAttributeDisplayField(recordTypeId, a.key)) ?? a.type_config?.display_field;
           return [a.key, resolveDisplayLabel(fkRecordType, fkDisplayField, rawId)];
         })
     );
@@ -972,7 +979,7 @@ function ListField({ attr, value, allValues, anchorRecord, pageRecord, activity,
     >
       <option value="">— select —</option>
       {options.map(o => (
-        <option key={o.value} value={o.value}>{o.label}</option>
+        <option key={o.value} value={o.value} disabled={o.notAvailable} style={{ color: o.notAvailable ? '#94a3b8' : '#0f172a' }}>{choiceText(o)}</option>
       ))}
     </select>
   );
@@ -989,9 +996,9 @@ export function TickBoxes({ label, options, chosen, onChange }: {
   return (
     <div role="group" aria-label={label} className="afm-ticks" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {options.map(o => (
-        <label key={o.value} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#0f172a', cursor: 'pointer' }}>
-          <input type="checkbox" checked={chosen.includes(o.value)} onChange={e => onChange(withTick(chosen, options, o.value, e.target.checked))} />
-          {o.label}
+        <label key={o.value} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: o.notAvailable ? '#94a3b8' : '#0f172a', cursor: o.notAvailable ? 'default' : 'pointer' }}>
+          <input type="checkbox" checked={chosen.includes(o.value)} disabled={o.notAvailable} onChange={e => onChange(withTick(chosen, options, o.value, e.target.checked))} />
+          {choiceText(o)}
         </label>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, directionsUrl, findBlocks, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace, readStates, readView,
+  addDays, blockTimes, directionsUrl, findBlocks, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace, readStates, readView,
   shownBlocks, step, timesOf, writePlace,
 } from '../src/components/calendarBlocks';
 
@@ -62,6 +62,24 @@ describe('blocks', () => {
     expect(blocks[1].lines).toEqual(['x', 'y']);
     expect(blocks.map((b) => b.timeLabel)).toEqual(['', 'PM1']);
     expect(states.map((s) => s.name)).toEqual(['Booked', 'Free', 'Travel', 'Lunch']);
+  });
+});
+
+describe('a block about its whole day', () => {
+  const { blocks, skipped } = read([
+    { id: 'job', state: 'Booked', start: iso(0), hours: 2, title: 'J-1' },
+    { id: 'sam', day: '2027-01-11', title: 'Total time 9.1 h', person: 'Sam', start: iso(9), hours: 1 },
+    { id: 'alex', day: '2027-01-11', title: 'Total time 11 h', person: 'Alex', colour: 'red' },
+    { id: 'bad', day: 'someday' },
+  ]);
+  it('needs only its day, and comes before the day\'s others, by person', () => {
+    expect(skipped).toBe(1);
+    expect(blocks.map((b) => [b.id, b.wholeDay])).toEqual([['alex', true], ['sam', true], ['job', false]]);
+    expect([blocks[1].start, blocks[1].end]).toEqual([at(0), at(0, 0, 12)]);
+  });
+  it('has no times to say, and does not stretch the hours shown', () => {
+    expect(blocks.map(blockTimes)).toEqual(['', '', '12:00 – 2:00 am']);
+    expect(hoursShown(blocks.filter((b) => b.wholeDay), at(0), 7)).toEqual({ from: 7, to: 18 });
   });
 });
 

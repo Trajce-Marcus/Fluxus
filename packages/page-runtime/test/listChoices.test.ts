@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { evaluateWithGets, type GetQueryFn } from '@fluxus/engine';
 import { TickBoxes } from '../src/capture/AttributesForm';
-import { askOnce, chosenValues, stillOffered, toOption, withTick } from '../src/capture/listChoices';
+import { askOnce, choiceText, chosenValues, stillOffered, toOption, withTick } from '../src/capture/listChoices';
 
 const days = ['Monday', 'Tuesday', 'Wednesday'].map((d) => toOption(d, 'id', 'name'));
 
@@ -33,6 +33,26 @@ describe('several values', () => {
     ]);
     boxes[0][0].props.onChange({ target: { checked: true } });
     expect(changed).toHaveBeenCalledWith(['Monday', 'Tuesday']);
+  });
+});
+
+describe('a choice shown as not available', () => {
+  const halves = [{ id: 'Morning', name: 'Morning', not_available: true }, { id: 'Afternoon', name: 'Afternoon', not_available: false }].map((row) => toOption(row, 'id', 'name'));
+
+  it('says so, and only it does', () => {
+    expect(halves.map(choiceText)).toEqual(['Morning, not available', 'Afternoon']);
+    expect(halves.map((o) => o.notAvailable)).toEqual([true, undefined]);
+    expect(toOption({ id: 'a', type: 'halves', fields: { name: 'A', not_available: true } }, 'id', 'name').notAvailable).toBe(true);
+  });
+
+  it('is not kept once chosen', () => {
+    expect(stillOffered(['Morning', 'Afternoon'], halves)).toEqual(['Afternoon']);
+  });
+
+  it('is a tick box that cannot be ticked', () => {
+    const group = TickBoxes({ label: 'Halves', options: halves, chosen: [], onChange: () => undefined });
+    const boxes = (group.props.children as { props: { children: [{ props: { disabled?: boolean } }, string] } }[]).map((l) => l.props.children);
+    expect(boxes.map(([box, words]) => [box.props.disabled ?? false, words])).toEqual([[true, 'Morning, not available'], [false, 'Afternoon']]);
   });
 });
 

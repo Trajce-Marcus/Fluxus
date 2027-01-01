@@ -130,6 +130,16 @@ export interface ClientAttributeDef {
    * page it was not written for.
    */
   source?: string;
+  /**
+   * The attribute's default value, for the person to keep or change: a
+   * FluxScript expression, worked out as the form opens. Carried over from the
+   * usage, the only place it is set. Never in an UPDATE: there an attribute's
+   * default value is the current value of the record's field with its key, and
+   * nothing is specified. It reads what `source` can: on a page, the record's
+   * fields the form was not sent are blank. An activity started by a script or
+   * the API gets none.
+   */
+  default_value?: string;
   /** FluxScript expression; carried over from the usage wrapper during resolution. */
   show_condition?: string;
   /** Must be captured before the activity can submit; carried over from the usage wrapper. */
@@ -171,6 +181,8 @@ export interface AttributeUsageDef {
   attribute_ref: string;
   /** Where the value comes from instead of being asked for — see AttributeDef.source. */
   source?: string;
+  /** Its default value, in an activity that is not an UPDATE — see AttributeDef.default_value. */
+  default_value?: string;
   /** FluxScript expression deciding whether this attribute is presented. */
   show_condition?: string;
   /** Must be captured before the activity can submit. Hidden attributes are exempt. */

@@ -15,8 +15,8 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import type { PropSchema } from '../manifest';
 import { PHONE, usePhone } from '../phone';
 import {
-  COLOURS, LOOKS, VIEWS, addDays, findBlocks, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace,
-  readStates, readView, sameDay, shownBlocks, startOfDay, step, timesOf, weekOf, writePlace,
+  COLOURS, LOOKS, VIEWS, addDays, blockTimes, findBlocks, hiddenAtFirst, hoursShown, monday, peopleOf, rangeTitle, readBlocks, readPlace,
+  readStates, readView, sameDay, shownBlocks, startOfDay, step, weekOf, writePlace,
   type CalendarBlock, type CalendarPlace, type CalendarView,
 } from './calendarBlocks';
 
@@ -59,7 +59,7 @@ function CalendarComponent({ title = '', blocks: given, states: declared, view: 
   const phone = usePhone();
   const { blocks, states, skipped } = useMemo(() => {
     const read = readBlocks(given, readStates(declared));
-    if (read.skipped > 0) console.warn(`[page] Calendar: ${read.skipped} block(s) left out — each needs two of start, end and hours`);
+    if (read.skipped > 0) console.warn(`[page] Calendar: ${read.skipped} block(s) left out — each needs a day, or two of start, end and hours`);
     return read;
   }, [given, declared]);
   const people = useMemo(() => peopleOf(blocks), [blocks]);
@@ -110,7 +110,7 @@ function CalendarComponent({ title = '', blocks: given, states: declared, view: 
               <div className="cal-hits">
                 {hits.slice(0, HITS).map((b) => (
                   <button key={b.id} onClick={() => show(b)}>
-                    <b>{b.title}</b> {rangeTitle('day', b.start)}, {timesOf(b.start, b.end)}
+                    <b>{b.title}</b> {[rangeTitle('day', b.start), blockTimes(b)].filter(Boolean).join(', ')}
                     <span>{[...b.lines, b.person].filter(Boolean).join(', ')}</span>
                   </button>
                 ))}
@@ -224,8 +224,9 @@ const css = `
   .cal-map svg { width: 13px; height: 13px; }
   .cal-map:hover { filter: brightness(0.8); }
   .cal-map:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-  .cal-strip .cal-in { padding: 0 4px; font-size: 0.65rem; flex-direction: row; align-items: center; }
-  .cal-strip .cal-in b { flex: 1; min-width: 0; }
+  .cal-strip .cal-in:not(.cal-whole) { padding: 0 4px; font-size: 0.65rem; flex-direction: row; align-items: center; }
+  .cal-strip .cal-in:not(.cal-whole) b { flex: 1; min-width: 0; }
+  .cal-whole b, .cal-whole span { white-space: normal; }
   .cal-strip .cal-map { height: 100%; }
   .cal-strip .cal-map svg { width: 11px; height: 11px; }
   /* Its words are all there is, so they wrap rather than lose their end. */
@@ -271,7 +272,7 @@ const stateItems: PropSchema[] = [
 
 const schema: PropSchema[] = [
   { name: 'title', kind: 'static-config', type: 'string', required: false, description: 'Heading above the calendar' },
-  { name: 'blocks', kind: 'dynamic-data', type: 'array', required: true, description: 'What to draw: id, state, two of start, end and hours, title, text, person, colour, time_label (said before the time), directions_to and directions_from (addresses: a map icon opens the drive in Google Maps; with no from, from where the person is). A list, or a list of lists' },
+  { name: 'blocks', kind: 'dynamic-data', type: 'array', required: true, description: 'What to draw: id, state, two of start, end and hours (or day alone, for a block about its whole day, drawn above the hours), title, text, person, colour, time_label (said before the time), directions_to and directions_from (addresses: a map icon opens the drive in Google Maps; with no from, from where the person is). A list, or a list of lists' },
   { name: 'states', kind: 'static-config', type: 'array', required: false, description: 'How each state looks, in the order the key shows them', items: stateItems },
   { name: 'view', kind: 'static-config', type: 'string', required: false, description: 'What it first opens at — blank for a week', choices: VIEWS },
   { name: 'search', kind: 'static-config', type: 'boolean', required: false, description: 'A box that finds a block by its words and goes to its day' },

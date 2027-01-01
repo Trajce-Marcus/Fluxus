@@ -43,6 +43,14 @@ function optionValue(item: unknown, keyField: string): string {
   return String(item ?? '');
 }
 
+/** A choice shown but not offered: a row with `not_available: true`
+ *  (BOOKING_HOURS §9). The form draws it grey; sent anyway, it is refused. */
+export function isNotAvailable(item: unknown): boolean {
+  if (item === null || typeof item !== 'object') return false;
+  const bag = (item as { fields?: Record<string, unknown> }).fields ?? (item as Record<string, unknown>);
+  return bag.not_available === true;
+}
+
 /**
  * Waiting (SERVER_DATA_LOADING §4.2): the datasources, show conditions and
  * validation rules it evaluates may read the store, and on the server the
@@ -135,7 +143,7 @@ export async function validateSubmission(
       }
       // Said once, however many went, and in words for whoever is filling in
       // the form: what was sent may be a record's id.
-      const allowed = new Set(result.map(item => optionValue(item, keyField)));
+      const allowed = new Set(result.filter(item => !isNotAvailable(item)).map(item => optionValue(item, keyField)));
       if (submitted.some(value => !allowed.has(value))) {
         issues.push({ attribute: key, message: submitted.length > 1
           ? `${label}: one of these is no longer available. Please choose again.`

@@ -258,7 +258,7 @@ describe('§5: the collections declare exactly the columns the spec lists', () =
   });
   it('activity_attributes', () => {
     expect(declared('activity_attributes')).toEqual(
-      ['activity_ref', 'position', 'kind', 'key', 'label', 'type', 'required', 'source', 'show_condition', 'validation', 'validation_message', 'can_waive'].sort(),
+      ['activity_ref', 'position', 'kind', 'key', 'label', 'type', 'required', 'source', 'default_value', 'show_condition', 'validation', 'validation_message', 'can_waive'].sort(),
     );
   });
   it('functions', () => {

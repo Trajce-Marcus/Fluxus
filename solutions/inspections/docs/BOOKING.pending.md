@@ -1,16 +1,74 @@
 # BOOKING: changes not yet in the spec
 
 Where things stand, 2027-01-01. [BOOKING.md](BOOKING.md) describes what is built and running on dev: booking slots. **The next
-version, below, replaces the slots. Nothing of it is built.** See CLAUDE.md, *Docs while iterating*.
+version, below, replaces the slots. It is built and played through on a copy of dev (*The build*); nothing of it is on dev.** See CLAUDE.md, *Docs while iterating*.
 
 **The spec for it is written** (2027-01-01): [BOOKING_HOURS.md](BOOKING_HOURS.md), with the user's answers in its §11. It answers
-*For the spec to work out*, below. It has everything below. A cold review is done and its fixes are in the spec. **Next: the build. No more cold reviews (the user).**
+*For the spec to work out*, below. It has everything below. A cold review is done and its fixes are in the spec. **The build has started. No more cold reviews (the user).**
 It also changes [SPEC.md](SPEC.md) (jobs, inspectors, pages) and [docs/CALENDAR.md](../../../docs/CALENDAR.md).
 
 ## Done, on dev, not in the specs
 
 - **Open Days is called Add Working Days**, because the old name did not say what it does. Name, description and message only;
   the id is still `act_open_days_inspectors`. SPEC.md names it too.
+
+## The build (from 2027-01-02)
+
+In the order of BOOKING_HOURS §10. Nothing is written to dev until the user has been told and says so.
+
+**Step 1, the platform's parts (§9): built and tested, not seen in a browser.** They also change the server's, engine's and page-runtime's SPECs and
+[CALENDAR](../../../docs/CALENDAR.md) §2, which are not updated yet.
+
+- **A choice shown as not available**: a row with `not_available: true` reads "Morning, not available", grey, and cannot be picked; one already chosen is let go. Tick boxes
+  too. The server refuses it with today's words, "that is no longer available. Please choose another." For lists, not for the record picker.
+- **A default value for an attribute, `default_value`** (the user's rule, 2027-01-02). BOOKING_HOURS §9 calls it a starting value.
+  - **In an update none can be specified**: each attribute that is a field of the record has the field's current value, as before, and blank stays blank. Saving one that is specified is refused.
+  - **In any other activity** it is an expression set on the activity's attribute, for the person to keep or change. Without one the attribute starts blank. The form works it out, as it does `source`, so the API is as it was.
+  - It is checked at save and may not read `attributes`, as none has a value yet. A composite may not have one. One that fails leaves the attribute blank. An activity started by a script gets none.
+  - Finalise Schedule's day is the only one: `now().addDays(1)`. Not one on Update Booking worked out by the server (built first): that duplicated the job's own fields.
+- **The record as it was before the update, `context.record_before`** (the user agreed to it; the name is Claude's, not put to the user). Only in an update's after hook, where `context.record` already has the new
+  values; anywhere else it is refused at save. The script's own changes do not alter it. Not the before hook noting the old value in `attributes`: that works, but shows as a line in the activity history.
+- **Blocks for a whole day**: a block with `day`, in place of a start, end and hours, is drawn above the hours with every word, whatever its look. A strip is left out of Month,
+  as other strips are. With Everyone chosen its person's name comes first. It has no map icon.
+- **`services.travel.minutes(address, rows)`**, as the spec says. Each row is `{ id, address }` and each answer `{ id, minutes }`. An address with no road to it is left out too.
+- **One wait for Google in a request**: after no answer in 5 seconds, `within`, `minutes` and `trips` ask nothing more, and use what was already answered. A refusal from Google
+  (a limit reached, say) does not count, as it takes no time.
+
+**Step 2, two bookings at once: done, and the scripts hold.** §12's own scripts on a real Postgres, with made-up drives, 60 rounds of each:
+
+- two customers for the last hours of a morning: one booked and one "That time has just gone", every time;
+- a customer booking against Update Booking on the same day, made longer and moved to the afternoon;
+- two jobs swapping days: nearly half the time one of them is told "Please try again", as §8 says;
+- a booking against Cancel Job.
+
+After each round no job overlapped, and stacking the day again changed nothing. Without the day's jobs held in `holdDay()`, a third of the rounds of one case saved the day wrong, so that line is
+needed, and it is enough. The trial is not kept in the repo.
+
+**Step 3, the solution: built and played through on an in-memory copy of dev. Not written to dev.** The model saves with no faults, and the page check finds nothing new on the seven pages that change. Played as the customer, the office and
+an inspector through the real server, with made-up drives and no real emails: §2 to §7, Google not answering, and who is refused. On a real Postgres, 20 rounds each: three people opening a page, two customers for one place, Book a Job against
+Schedule for one job, dropping a weekday against Update Booking, and Finalise Schedule pressed twice. Nothing wrong. **Not tried:** a browser, and Google itself.
+
+The model is not in the repo. The scripts that build it, move the records and play it through are in `/private/tmp/claude-501/s/702052345973/scratchpad/` (`build.ts`, `move.ts`, `play.ts`, `play2.ts`, `together.ts`; `to-dev.ts` writes it, and has not
+been run). A restart of the computer can clear that folder.
+
+- **Open: the office is not told when driving times are not available** (§4). The scripts say "Driving times are not available just now…", but what a script says after saving is shown nowhere: a known gap in the platform (DSL_SPEC, `warn`).
+  Until it is filled, the only sign is "Driving not known" in the day's totals.
+- **dev needs the platform's parts first.** The deployed dev runs the code as last pushed, which has no `services.travel.minutes`, so booking would fail there until this code is pushed.
+- **Names Claude gave.** Activities: List Days, List Parts of a Day, List Open Working Days, List Working Days (and Own, and Inspector). `act_add_days_off_inspectors` is now `act_add_indirect_time_inspectors`.
+  Attributes: `booking_day`, `booking_part`, `wanted_day`, `schedule_day`, `schedule_part`, `finalise_day`, `indirect_type`, `hours_each`.
+- **Different from §12's scripts:** `bookOn()` refuses a day that is gone (its weekday was just dropped). `updateBooking()` keeps "any time" when a job goes to another inspector on the same date, so that the customer's page does not change.
+- **The customer's page shows the time window while the start is still the one they were told**, not only while the day is finalised. So a change that leaves their job alone does not take their time away.
+- **Update Booking and Update Inspector use the record's own fields** (the user, 2027-01-02): `inspector`, `scheduled_at` (labelled Start), `duration_hours` and `home`. Not `new_inspector`, `new_start`, `new_hours` and `new_home`
+  as in §6. `context.record_before` tells them what changed, so `updateBooking(job, was)` takes the job as it was. Only a new home address stacks the days and makes them planned again. J-0002 on dev has no hours, so Update Booking asks for them.
+- **Edit Job always stacks the day**, so it has to be finalised again even when only the instructions changed. The inspector's list has the instructions in it.
+- **Leave for all of a half replaces leave already there**, so entering it twice does not count twice. Training already there stays, and both are counted in the day's total.
+- **Finalise Schedule asks first**: how many customers and inspectors it will email, and how many jobs that day are still under *Bookings to sort out*. It refuses a day with no jobs, and one where nothing has changed.
+- **Update Booking asks about a long day only when it adds hours.** "About 10 hours" can be said of a day a little over 10, as it is to the nearest hour (§6).
+- **Totals are shown only for a day with something on it.** An inspector with no home address always has "Driving not known", as the drive home is never known.
+- **Free time shows from now on**, and not on a day marked `no_longer_worked`. Drives show from today; the rest from four weeks back, as today.
+- **Size:** with three jobs on every day for six weeks, the Schedule page works for 8 inspectors and is past a script's limit at 12. Customers' days work for 12 and not 20.
+- **Moving dev:** 84 slots become 21 working days; the day of leave becomes two pieces of indirect time; J-0001 and J-0002 are stacked in the morning, and J-0005, already started, stays where it is. All in one transaction, which
+  stops and saves nothing if dev has changed in a way it does not expect, or Google does not answer. No one is emailed.
 
 ## The next version
 
@@ -68,8 +126,7 @@ It also changes [SPEC.md](SPEC.md) (jobs, inspectors, pages) and [docs/CALENDAR.
 - **A morning job that starts after 12:00 stays a morning job** (the user), unless the office changes its start.
 - **The schedule does not change once customers are told, the day before** (the user). If it does, only a change of start, day or person lets a job go earlier than the time told.
 - **The office's warning is a simple sum**, "about 11 hours". The user said to fix the rest and did not speak to this one.
-- Worked out by Claude while fixing: a dropped weekday with a job on it is marked `no_longer_worked` and not offered; a corrected address, or a new home address, stacks the day again; Update Booking's questions have
-  their own names and starting values; the platform stops asking Google in a request once it has not answered; two people at once can mean "Please
+- Worked out by Claude while fixing: a dropped weekday with a job on it is marked `no_longer_worked` and not offered; a corrected address, or a new home address, stacks the day again; the platform stops asking Google in a request once it has not answered; two people at once can mean "Please
   try again" instead of a wait; and how dev is moved from the slots.
 
 ### Suggested by Claude, and agreed by the user in one go (2027-01-01)

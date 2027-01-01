@@ -32,6 +32,8 @@ export interface CalendarBlock {
   id: string;
   start: Date;
   end: Date;
+  /** It is about its whole day, not a time in it: drawn above the hours. */
+  wholeDay: boolean;
   title: string;
   lines: string[];
   /** Said before the time, on the same line. */
@@ -84,8 +86,10 @@ export function directionsUrl(from: unknown, to: unknown): string | null {
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', ...(origin && { origin }), destination, travelmode: 'driving' })}`;
 }
 
-/** When a block is, from any two of its start, end and hours. */
-function when(row: Record<string, unknown>): { start: Date; end: Date } | null {
+/** When a block is: its whole `day`, or from any two of its start, end and hours. */
+function when(row: Record<string, unknown>): { start: Date; end: Date; wholeDay: boolean } | null {
+  const day = moment(row.day);
+  if (day) return { start: startOfDay(day), end: addDays(startOfDay(day), 1), wholeDay: true };
   const start = moment(row.start);
   const end = moment(row.end);
   const hours = row.hours === null || row.hours === undefined || row.hours === '' ? NaN : Number(row.hours);
@@ -93,7 +97,7 @@ function when(row: Record<string, unknown>): { start: Date; end: Date } | null {
     : start && hours > 0 ? { start, end: new Date(start.getTime() + hours * HOUR) }
       : end && hours > 0 ? { start: new Date(end.getTime() - hours * HOUR), end }
         : null;
-  return span && span.end > span.start ? span : null;
+  return span && span.end > span.start ? { ...span, wholeDay: false } : null;
 }
 
 /**
@@ -124,7 +128,9 @@ export function readBlocks(value: unknown, declared: readonly CalendarState[]): 
       person: text(row.person) || null, state, colour: oneOf(COLOURS, row.colour, state.colour), given: row,
     });
   });
-  blocks.sort((a, b) => a.start.getTime() - b.start.getTime());
+  // A whole day's first, then by when they start; two of one day by whose they are.
+  blocks.sort((a, b) => a.start.getTime() - b.start.getTime() || Number(b.wholeDay) - Number(a.wholeDay)
+    || (a.wholeDay ? (a.person ?? '').localeCompare(b.person ?? '') : 0));
   return { blocks, states: [...states.values()], skipped: rows.length - blocks.length };
 }
 
@@ -172,6 +178,9 @@ export const sameDay = (a: Date, b: Date): boolean => startOfDay(a).getTime() ==
 export const step = (view: CalendarView, d: Date, n: 1 | -1): Date =>
   view === 'day' ? addDays(d, n) : view === 'week' ? addDays(d, 7 * n) : new Date(d.getFullYear(), d.getMonth() + n, 1);
 
+/** When a block is, in words: nothing more than its day for a whole one. */
+export const blockTimes = (b: CalendarBlock): string => (b.wholeDay ? '' : timesOf(b.start, b.end));
+
 const say = (d: Date, options: Intl.DateTimeFormatOptions): string => d.toLocaleDateString('en-AU', options);
 
 /** What the days shown are called: "11 – 17 January 2027". */
@@ -206,7 +215,7 @@ export function hoursShown(blocks: readonly CalendarBlock[], first: Date, days: 
   let to = DAY_ENDS;
   const past = addDays(first, days);
   for (const b of blocks) {
-    if (b.end <= first || b.start >= past) continue;
+    if (b.wholeDay || b.end <= first || b.start >= past) continue;
     if (!sameDay(b.start, new Date(b.end.getTime() - 1))) return { from: 0, to: 24 };
     from = Math.min(from, b.start.getHours());
     to = Math.max(to, sameDay(b.start, b.end) ? b.end.getHours() + (b.end.getMinutes() > 0 ? 1 : 0) : 24);

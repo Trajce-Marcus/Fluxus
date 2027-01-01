@@ -1027,9 +1027,11 @@ class Evaluator {
       const key = lookupKey(object, name);
       const value = key === null ? null : (object[key] ?? null); // context/attributes content is host-defined — missing keys are null
       // Records handed out by host roots (context.record, …) are snapshotted so
-      // scripts never alias live store objects, and read staged patches.
+      // scripts never alias live store objects, and read staged patches —
+      // except `context.record_before`, which stays as it was.
       if (isRecord(value)) {
         const copy = this.copyRecord(value);
+        if (object === this.host.context && name === 'record_before') return copy;
         const patch = this.stagedPatches.get(copy.type)?.get(copy.id);
         if (patch) Object.assign(copy.fields, patch);
         return copy;

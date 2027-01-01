@@ -63,6 +63,8 @@ export interface DslSchema {
 export interface ValidateOptions {
   /** Record type of context.record (the activity's anchor), when known. */
   anchorType?: string;
+  /** Whether `context.record_before` can be read: the after hook of an update. */
+  recordBefore?: boolean;
   /**
    * Extra roots available at this embedding point (e.g. ['value'] for attribute
    * validation rules, ['event'] for page-builder callbacks). Treated as dynamic.
@@ -711,6 +713,13 @@ class Validator {
         // context.record is typable when the host declares the anchor type
         if (this.options.anchorType && this.isCtxRecord(expr)) {
           return { kind: 'record', type: this.options.anchorType };
+        }
+        if (name === 'record_before' && expr.object.kind === 'ident' && expr.object.name === 'context') {
+          if (!this.options.recordBefore) {
+            this.error(expr, 'context.record_before can only be read in the after hook of an update');
+          } else if (this.options.anchorType) {
+            return { kind: 'record', type: this.options.anchorType };
+          }
         }
         return UNKNOWN;
       }

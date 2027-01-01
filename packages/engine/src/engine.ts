@@ -681,6 +681,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
       const gateWarnings = [...warnings];
 
       let targetRecordId: string;
+      let recordBefore: RecordInstance | undefined;
 
       if (activity.record_map === 'CREATE') {
         const typeId = createTypeByActivity.get(activity.id);
@@ -712,6 +713,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
           // someone captured earlier
           if (cfKeys.has(field) && !(k in waived)) mappedFields[field] = v;
         }
+        recordBefore = { ...anchorRecord!, customFields: { ...anchorRecord!.customFields } };
         await store.updateRecord(anchorRecord!.id, mappedFields);
         targetRecordId = anchorRecord!.id;
       } else if (activity.record_map === 'DELETE') {
@@ -772,7 +774,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
         try {
           const result = await executeScriptAsync(
             activity.after_hook,
-            evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId), runHandle }),
+            evalHost({ ...scriptContext, anchorRecord: await store.getRecord(targetRecordId), recordBefore, runHandle }),
             { mode: 'mutate' },
           );
           warnings.push(...result.warnings);

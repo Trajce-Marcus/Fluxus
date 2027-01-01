@@ -52,11 +52,12 @@ An attribute fills the field with **exactly the same key**. An attribute with no
 | \`show_condition\` | whether it is asked. It can read earlier answers |
 | \`validation\`, \`validation_message\` | must be true; the answer is \`value\` |
 | \`source\` | filled by a script and not shown |
+| \`default_value\` | a script for its default value, which the person can change. Never in an UPDATE: there an attribute starts with the value of the field it matches |
 | \`can_waive\` | the person may say "can't provide" with a reason |
 
 If an activity's entry sets any of these, \`required\` must be set there too: it is not taken from the pool.
 
-Attribute types: \`text\`, \`int\`, \`decimal\`, \`date\`, \`datetime\`, \`time\`, \`bool\`, \`list\` (choices from \`type_config.datasource\`), \`reference\` (another record; \`datasource\` gives the choices), \`photo\`, \`file\`, \`geopoint\`, \`composite\` (a row of sub-questions). \`type_config.multi: true\` allows several values.
+Attribute types: \`text\`, \`int\`, \`decimal\`, \`date\`, \`datetime\`, \`time\`, \`bool\`, \`list\` (choices from \`type_config.datasource\`; a choice with \`not_available: true\` is shown grey and cannot be picked), \`reference\` (another record; \`datasource\` gives the choices), \`photo\`, \`file\`, \`geopoint\`, \`composite\` (a row of sub-questions). \`type_config.multi: true\` allows several values.
 
 ### Fields
 
@@ -75,6 +76,7 @@ One language for conditions, choices and hooks. Reading it aloud should say what
 | Name | What it holds |
 |---|---|
 | \`context.record\` | the record the activity is on. Null for a CREATE until its after hook, where it is the new record |
+| \`context.record_before\` | the record as it was before the update. Only in an UPDATE's after hook, where \`context.record\` already has the new values |
 | \`context.user\` | the person: \`id\`, \`name\`, \`email\`, \`roles\` |
 | \`attributes\` | the answers on the form. Not available in an activity's own \`show_condition\` |
 | \`records\` | every record: \`records.requests\` (the id without \`rt_\`) |
@@ -158,6 +160,7 @@ context.record.delete()
 | \`services.users.withRole('role_…')\` | The email addresses of the people who hold a role, for an after hook to write to |
 | \`services.time.format(value, 'EEEE d MMMM, h:mm a')\`, \`services.time.at(day, '07:30')\` | A date or time in words; the moment of a clock time on a day |
 | \`services.travel.within(address, addresses, 30)\` | Those of the addresses within so many minutes' drive of the first; null when it cannot be found. Server only: a form asks through a GET |
+| \`services.travel.minutes(address, rows)\` | The minutes' drive from an address to each row's \`address\`, as \`{ id, minutes }\`. One that is not known is left out. Server only |
 | \`services.travel.trips(visits)\` | The drives between visits, and from and to home, to draw on a calendar. Each visit \`{ id, route, person, address, start, hours, home }\`; each drive \`{ id, visit, person, start, end, minutes, km, from, to, allowed, fits }\`. Server only |
 | \`services.time.hoursBetween('08:00', '16:30')\`, \`services.math.distribute(weights, total, places)\` | Sums |
 | \`services.logger.note('…')\` | A line on the activity history entry |

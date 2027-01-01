@@ -417,6 +417,9 @@ export interface ScriptContext {
    */
   liveAttributes?: Record<string, unknown>;
   anchorRecord?: RecordInstance | null;
+  /** The record as it was before the update, in an update's after hook only:
+   *  `context.record_before`. */
+  recordBefore?: RecordInstance;
   activity?: { id: string; name: string };
   /**
    * The id of the activity history entry this run will write, made at the
@@ -680,6 +683,14 @@ function toFormValue(type: string | undefined, value: unknown, timeZone: string)
   return value; // text, or a file's object
 }
 
+/** What a `default_value` came to, as the form holds it: '' (or an empty list)
+ *  for nothing, and one value for an attribute that takes several is a list of it. */
+export function defaultFormValue(def: AttributeDef, value: unknown, timeZone: string): unknown {
+  const held = toFormValue(def.type, value, timeZone);
+  if (!def.type_config?.multi) return held;
+  return Array.isArray(held) ? held : held === '' ? [] : [held];
+}
+
 export function buildEvalHost(
   adapter: WaitingStore,
   config: ClientSolutionModel,
@@ -712,6 +723,7 @@ export function buildEvalHost(
     context: {
       user: script.user ?? DEMO_USER,
       record: script.anchorRecord ? toDslRecord(script.anchorRecord) : null,
+      ...(script.recordBefore ? { record_before: toDslRecord(script.recordBefore) } : {}),
       activity: script.activity ?? null,
       workflow: script.workflow ?? null,
       ...script.contextExtras,

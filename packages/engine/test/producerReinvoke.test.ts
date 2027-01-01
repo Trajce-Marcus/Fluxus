@@ -112,6 +112,13 @@ describe('a producer that names a GET is re-run at submission (step 4)', () => {
     expect(messages(issues)).toEqual(['Crew: that is no longer available. Please choose another.']);
   });
 
+  it('rejects a choice the GET answered with as not available (BOOKING_HOURS §9)', async () => {
+    const { engine, dispatch } = setup({ returns: "[{ id: 'early', name: 'Early', not_available: true }, { id: 'late', name: 'Late', not_available: false }]" });
+    expect(await validateSubmission(engine, dispatch, { region: 'north', crew: 'late' }, null)).toEqual([]);
+    expect(messages(await validateSubmission(engine, dispatch, { region: 'north', crew: 'early' }, null)))
+      .toEqual(['Crew: that is no longer available. Please choose another.']);
+  });
+
   it('sends the GET the parameters the submission carries', async () => {
     // 'south' is only ever in the answer when region=south was passed through,
     // so accepting it here is the proof the parameter arrived.

@@ -182,6 +182,7 @@ function Attribute({ usage, model }: { usage: AttributeUsageDef; model: Solution
     <div className="wv-attribute">
       <div>{def?.label || usage.attribute_ref} <span className="wv-sub">{marks.join(' · ')}</span></div>
       <Source label="Not asked: comes from" text={used.source} />
+      <Source label="Default value" text={used.default_value} />
       <Source label="Asked when" text={used.show_condition} />
       <Source label="Must be" text={used.validation} />
     </div>

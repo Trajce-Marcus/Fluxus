@@ -27,10 +27,11 @@ export interface ReferenceLabel { id: string; typeRef: string; field: string; la
  *  `required` does not fall back to the pool's once a usage sets anything
  *  (SPEC, "Defect: `resolveUsage` drops the pool's `required`"). */
 export function mergeUsage(def: AttributeDef, usage: AttributeUsageDef): AttributeDef {
-  if (!(usage.show_condition || usage.required || usage.validation || usage.can_waive || usage.source)) return def;
+  if (!(usage.show_condition || usage.required || usage.validation || usage.can_waive || usage.source || usage.default_value)) return def;
   return {
     ...def,
     source: usage.source ?? def.source,
+    default_value: usage.default_value,
     show_condition: usage.show_condition ?? def.show_condition,
     required: usage.required,
     validation: usage.validation ?? def.validation,
