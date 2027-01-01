@@ -138,17 +138,22 @@ describe('one wait in a request', () => {
     const routes = vi.fn<RouteDrives>((_s, signal) => late(signal));
     const timeout = aborted();
     const call = made(matrix, routes);
-    expect(await call('trips', visits)).toEqual([]);
-    expect(await call('trips', visits)).toEqual([]);
+    expect(await call('trips', visits)).toBeNull();
+    expect(await call('trips', visits)).toBeNull();
     expect(await call('minutes', 'home', [{ id: 'a', address: 'near' }])).toEqual([]);
     await expect(call('within', 'home', ['near'], 30)).rejects.toThrow(NOT_AVAILABLE);
     expect([routes.mock.calls.length, matrix.mock.calls.length]).toEqual([1, 0]);
 
     const other = made(matrix, routes);
     await expect(other('within', 'home', ['near'], 30)).rejects.toThrow(NOT_AVAILABLE);
-    expect(await other('trips', visits)).toEqual([]);
+    expect(await other('trips', visits)).toBeNull();
     expect([routes.mock.calls.length, matrix.mock.calls.length]).toEqual([1, 1]);
     timeout.mockRestore();
+  });
+
+  it('trips: an answer with no known drive is an empty list, no answer is null', async () => {
+    expect(await made(provider(), async (stops) => stops.slice(1).map(() => null))('trips', visits)).toEqual([]);
+    expect(await made(provider(), async () => { throw new Error('Google answered 429'); })('trips', visits)).toBeNull();
   });
 
   it('what was already answered still is', async () => {

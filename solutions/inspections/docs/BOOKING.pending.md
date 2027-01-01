@@ -1,7 +1,7 @@
 # BOOKING: changes not yet in the spec
 
-Where things stand, 2027-01-01. [BOOKING.md](BOOKING.md) describes what is built and running on dev: booking slots. **The next
-version, below, replaces the slots. It is built and played through on a copy of dev (*The build*); nothing of it is on dev.** See CLAUDE.md, *Docs while iterating*.
+Where things stand, 2027-01-01. [BOOKING.md](BOOKING.md) describes the booking slots, which are gone. **The next
+version, below, replaced them on dev on 2027-01-02 (*The build*). Cold-tested the same day; the fixes are not on dev yet (*Found by the cold test*). Not tried in a browser.** See CLAUDE.md, *Docs while iterating*.
 
 **The spec for it is written** (2027-01-01): [BOOKING_HOURS.md](BOOKING_HOURS.md), with the user's answers in its §11. It answers
 *For the spec to work out*, below. It has everything below. A cold review is done and its fixes are in the spec. **The build has started. No more cold reviews (the user).**
@@ -14,7 +14,7 @@ It also changes [SPEC.md](SPEC.md) (jobs, inspectors, pages) and [docs/CALENDAR.
 
 ## The build (from 2027-01-02)
 
-In the order of BOOKING_HOURS §10. Nothing is written to dev until the user has been told and says so.
+In the order of BOOKING_HOURS §10. Written to dev on 2027-01-02, with the user's yes (model version 7). Read back: everything is as built.
 
 **Step 1, the platform's parts (§9): built and tested, not seen in a browser.** They also change the server's, engine's and page-runtime's SPECs and
 [CALENDAR](../../../docs/CALENDAR.md) §2, which are not updated yet.
@@ -44,16 +44,15 @@ In the order of BOOKING_HOURS §10. Nothing is written to dev until the user has
 After each round no job overlapped, and stacking the day again changed nothing. Without the day's jobs held in `holdDay()`, a third of the rounds of one case saved the day wrong, so that line is
 needed, and it is enough. The trial is not kept in the repo.
 
-**Step 3, the solution: built and played through on an in-memory copy of dev. Not written to dev.** The model saves with no faults, and the page check finds nothing new on the seven pages that change. Played as the customer, the office and
+**Step 3, the solution: built, played through on an in-memory copy of dev, and written to dev.** The model saves with no faults, and the page check finds nothing new on the seven pages that change. Played as the customer, the office and
 an inspector through the real server, with made-up drives and no real emails: §2 to §7, Google not answering, and who is refused. On a real Postgres, 20 rounds each: three people opening a page, two customers for one place, Book a Job against
 Schedule for one job, dropping a weekday against Update Booking, and Finalise Schedule pressed twice. Nothing wrong. **Not tried:** a browser, and Google itself.
 
-The model is not in the repo. The scripts that build it, move the records and play it through are in `/private/tmp/claude-501/s/702052345973/scratchpad/` (`build.ts`, `move.ts`, `play.ts`, `play2.ts`, `together.ts`; `to-dev.ts` writes it, and has not
-been run). A restart of the computer can clear that folder.
+The model is not in the repo. The scripts that build it, move the records and play it through are in `/private/tmp/claude-501/s/702052345973/scratchpad/` (`build.ts`, `move.ts`, `play.ts`, `play2.ts`, `together.ts`; `to-dev.ts` wrote it, and is not to be run again; `dev-backup-before-hours.json` is dev just before). A restart of the computer can clear that folder.
 
 - **Open: the office is not told when driving times are not available** (§4). The scripts say "Driving times are not available just now…", but what a script says after saving is shown nowhere: a known gap in the platform (DSL_SPEC, `warn`).
   Until it is filled, the only sign is "Driving not known" in the day's totals.
-- **dev needs the platform's parts first.** The deployed dev runs the code as last pushed, which has no `services.travel.minutes`, so booking would fail there until this code is pushed.
+- **The platform's parts are pushed** (074930a), which updates the deployed dev. That it did was not checked.
 - **Names Claude gave.** Activities: List Days, List Parts of a Day, List Open Working Days, List Working Days (and Own, and Inspector). `act_add_days_off_inspectors` is now `act_add_indirect_time_inspectors`.
   Attributes: `booking_day`, `booking_part`, `wanted_day`, `schedule_day`, `schedule_part`, `finalise_day`, `indirect_type`, `hours_each`.
 - **Different from §12's scripts:** `bookOn()` refuses a day that is gone (its weekday was just dropped). `updateBooking()` keeps "any time" when a job goes to another inspector on the same date, so that the customer's page does not change.
@@ -69,6 +68,24 @@ been run). A restart of the computer can clear that folder.
 - **Size:** with three jobs on every day for six weeks, the Schedule page works for 8 inspectors and is past a script's limit at 12. Customers' days work for 12 and not 20.
 - **Moving dev:** 84 slots become 21 working days; the day of leave becomes two pieces of indirect time; J-0001 and J-0002 are stacked in the morning, and J-0005, already started, stays where it is. All in one transaction, which
   stops and saves nothing if dev has changed in a way it does not expect, or Google does not answer. No one is emailed.
+
+### Found by the cold test (2027-01-02), and fixed
+
+Fixed and tried on a copy of dev. **The solution's part is not on dev yet:** the code has to be pushed first, as `stackDay()` now relies on `trips` answering null.
+
+1. **No drive was drawn on any calendar.** `calendarBlocks()` answers the drives in lists within lists, deeper than the calendar read. It now reads them however deep (CALENDAR §2).
+2. **Two jobs could overlap** for an inspector with no home address when a job's address is not found: no drive is known, and `stackDay()` took that for Google not answering. **`services.travel.trips` now answers null when no answer
+   comes**, and an empty list when no drive is known (CALENDAR §5 and the server's SPEC say an empty list for both). Only `stackDay()` uses it.
+3. **Update Booking is in the Job page's activity history.**
+4. **Leave replaces only leave**, for all or part of that half, and other types only their own. Before, leave removed training and Add Working Days then opened the day.
+5. **Update Booking refuses** to move a job to a dropped weekday, to a day the inspector does not work here, or to a day that is past. A job already on such a day can still be changed there.
+6. **Today, only the time still left is offered**, by Schedule and on the calendar, and a half that is over is refused. A job booked today starts from now, and one whose set off time has passed keeps its time when the day is laid out
+   again. New functions: `fromNow`, `nextFive`, `hoursFromNow`, `halfIsOver`, `openWorkingDays`.
+7. **Add Indirect Time's email says which jobs moved**, and to when (`movedJobs`).
+8. **Edit Job refuses 0 or fewer hours**, and asks about a long day when it adds hours. §6 does not list it among those that ask.
+
+Left as they are, small: Update Inspector is refused while Google does not answer, even for a new name only. A call made by hand without `additional_days` is offered every day, not only those nearby. On a day the office has filled until
+nearly midnight, a customer can be offered a gap and then refused, as the last job would pass midnight.
 
 ## The next version
 

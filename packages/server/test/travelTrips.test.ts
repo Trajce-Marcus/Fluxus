@@ -73,8 +73,8 @@ describe('services.travel.trips', () => {
     ]);
   });
 
-  it('gives an empty list when no answer comes, and loses only the route that failed', async () => {
-    expect(await trips(null)([visit('a', 7, 'a10')])).toEqual([]);
+  it('gives null when no answer comes, and loses only the route that failed', async () => {
+    expect(await trips(null)([visit('a', 7, 'a10')])).toBeNull();
     const some: RouteDrives = async (stops, signal) => { if (stops[1] === 'a10') throw new Error('Google answered 429'); return line()(stops, signal); };
     expect((await trips(some)([visit('a', 7, 'a10'), visit('b', 7, 'a20', { route: 'x' })])).map((t) => t.id)).toEqual(['b-drive', 'b-home']);
     expect(logged.mock.calls.flat().join()).not.toContain('a10');

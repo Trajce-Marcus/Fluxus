@@ -14,9 +14,9 @@ const iso = (h: number, m = 0, d = 11) => at(h, m, d).toISOString();
 const read = (v: unknown) => readBlocks(v, STATES);
 
 describe('states', () => {
-  it('takes lists within lists: two reads, one of which answers in several', () => {
+  it('takes lists within lists, however deep', () => {
     const at = (id: string) => ({ id, state: 'A', start: '2027-01-04T09:00:00', hours: 1 });
-    expect(readBlocks([[[at('1')], [], [at('2')]], [at('3')]], []).blocks.map((b) => b.id).sort()).toEqual(['1', '2', '3']);
+    expect(readBlocks([[[at('1')], [], [[[at('2')], []], [[at('4')]]]], [at('3')]], []).blocks.map((b) => b.id).sort()).toEqual(['1', '2', '3', '4']);
   });
 
   it('fall back to plain grey, never clickable, for anything unknown or blank', () => {

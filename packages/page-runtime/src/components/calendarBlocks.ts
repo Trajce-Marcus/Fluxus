@@ -102,15 +102,15 @@ function when(row: Record<string, unknown>): { start: Date; end: Date; wholeDay:
 
 /**
  * The blocks to draw, in order, and how many could not be: a block that does not
- * say when it is has no place on a calendar. `value` is a list of blocks, or a
- * list of such lists, or of lists of those: a page puts two reads together,
- * and a read may itself answer in several lists. A state the
+ * say when it is has no place on a calendar. `value` is a list of blocks, or
+ * lists within lists however deep: a page puts two reads together, and a read
+ * may itself answer in several lists, one of them a list for each day. A state the
  * page did not describe is drawn plain and joins the key, so nothing goes
  * missing for want of a setting.
  */
 export function readBlocks(value: unknown, declared: readonly CalendarState[]): { blocks: CalendarBlock[]; states: CalendarState[]; skipped: number } {
   const states = new Map(declared.map((s) => [s.name, s]));
-  const rows = (Array.isArray(value) ? value.flat(2) : []).filter(isRow);
+  const rows = (Array.isArray(value) ? value.flat(Infinity) : []).filter(isRow);
   const blocks: CalendarBlock[] = [];
   rows.forEach((row, i) => {
     const span = when(row);

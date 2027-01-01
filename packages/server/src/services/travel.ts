@@ -11,7 +11,8 @@
 // `services.travel.trips(visits)`: the drives between a day's visits, and from
 // and to home, each with its own start and end (docs/CALENDAR.md §5). An
 // indication to look at, not something to decide by, so it does the opposite
-// when the provider cannot answer: an empty list, and the page still opens.
+// when the provider cannot answer: null rather than a failure. An empty list
+// says it did answer, and no drive is known.
 //
 // `services.travel.minutes(address, rows)`: the minutes from an address to each
 // row's (BOOKING_HOURS §9). It shares `within`'s answers, and like `trips` it
@@ -192,16 +193,16 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
     });
   }
 
-  async function trips(value: unknown): Promise<Trip[]> {
+  async function trips(value: unknown): Promise<Trip[] | null> {
     if (!Array.isArray(value)) throw new Error(`${TRIPS}: the visits must be a list`);
     const routes = new Map<string, Visit[]>();
     for (const visit of value.map(visitOf)) routes.set(visit.route, [...(routes.get(visit.route) ?? []), visit]);
     if (routes.size === 0) return [];
     if (!deps.routeDrives) {
       console.error('[travel] no drives: FLUXUS_GOOGLE_ROUTES_API_KEY is not set');
-      return [];
+      return null;
     }
-    if (silent) return [];
+    if (silent) return null;
     const ask = deps.routeDrives;
     const signal = AbortSignal.timeout(TIMEOUT_MS);
     // Each on its own: a route that fails loses its own drives.
@@ -213,10 +214,10 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
         return tripsOf(visits, stops, await ask(stops, signal));
       } catch (err) {
         console.error(`[travel] no drives: ${noAnswer(err, signal)}`);
-        return [];
+        return null;
       }
     }));
-    return found.flat();
+    return found.every((drives) => drives === null) ? null : found.flatMap((drives) => drives ?? []);
   }
 
   return {
@@ -241,7 +242,7 @@ export function buildTravelModule(deps: TravelServiceDeps): ServiceModuleDef {
       trips: {
         params: ['visits'],
         description:
-          "The drives between visits, and from and to home, ready to draw. Each visit: { id, route, person, address, start, hours, home }; those with the same route are driven in the order they start. Each drive: { id, visit, person, start, end, minutes, km, from, to, allowed, fits }, from and to being its two addresses. One to or from an address that cannot be found is left out, and all of them when no answer comes. On the server only.",
+          "The drives between visits, and from and to home, ready to draw. Each visit: { id, route, person, address, start, hours, home }; those with the same route are driven in the order they start. Each drive: { id, visit, person, start, end, minutes, km, from, to, allowed, fits }, from and to being its two addresses. One to or from an address that cannot be found is left out; null when no answer comes. On the server only.",
         kind: 'read',
         rowKeys: ['id', 'visit', 'person', 'start', 'end', 'minutes', 'km', 'from', 'to', 'allowed', 'fits'],
         fn: trips,
