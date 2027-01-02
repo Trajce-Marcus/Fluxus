@@ -3,7 +3,7 @@
 **Status: agreed with the user 2026-12-31, and reviewed by a separate agent the same day. Built 2026-12-31 (§8), not cold-tested.** Drafted
 2026-11-23 (BLUEPRINT *Operation time zone*) for inspections Part 2's report,
 and parked by the user 2026-12-13 until something needed it. **Customer booking
-does** ([BOOKING](../solutions/inspections/docs/BOOKING.md)), so it is that
+does** ([BOOKING](../solutions/inspections/docs/BOOKING.md) §8), so it is that
 work's first step: its scripts compare days, and until 11 each morning in
 Melbourne (10 in winter) the server is still on the day before. §1 was checked
 against the code again 2026-12-31.

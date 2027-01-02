@@ -361,6 +361,13 @@ An app-triggered run and a workbench run are then the same run.
   the evaluator un-copied, and the engine diffs it after the after hook. If
   the after hook fails, the run fails and nothing of it is kept (all or
   nothing, 2026-12-21).
+- **The record as it was: `context.record_before`** (2027-01-02, BOOKING §8.10) —
+  in an UPDATE's after hook only, where `context.record` already has the new
+  values. `runActivity` copies the anchor record's fields before the record map is
+  applied and hands them on as `ScriptContext.recordBefore`. The hook's own changes
+  do not alter it. Anywhere else the save check refuses it (`recordBefore` in the
+  validator's options). Why not the before hook noting the old value in
+  `attributes`: that works, but shows as a line in the activity history.
 - **Entry ids** (FILES_AND_AUTOMATION_ENTRIES Part 1, 2026-12-21) — every
   `ActivityHistoryEntry` carries `id`, a UUIDv7 from `newEntryId()` (beside
   `newRecordId()`), made when the entry is made and never changed. An activity
@@ -674,6 +681,11 @@ another." (several at once: "one of these is no longer available. Please choose
 again."), and a datasource that fails says why in its own words after the
 label, so a GET's `fail(…)` reaches them as it was written.
 
+**A choice may be shown and not offered** (2027-01-02, BOOKING §8.8): a row of the
+datasource with `not_available: true` (`isNotAvailable`). The form draws it grey, and
+sent anyway it is refused here with the same words as one that has gone. For a `list`,
+not for a `reference`.
+
 **A datasource may name a GET (DATA_THROUGH_ACTIVITIES step 4, 2026-08-16).**
 `invoke` is supplied in the script context here, so a producer written as
 `invoke('act_get_crews', { region: attributes.region })` resolves during the
@@ -950,6 +962,24 @@ Why: attributes are a shared pool, so with the key doing both jobs one `parent_i
 ## An attribute may be sourced rather than asked for (2026-09-15)
 
 `AttributeUsageDef.source` — a FluxScript expression evaluated when the capture form opens, filling the value instead of putting a question to someone. The case it exists for: a CREATE has no anchor, so `context.record` is null and the record a new one is created **under** could not reach it. `act_create_wbs_nodes` sources the project with `context.page.record.id` — see the page-runtime SPEC for that root, and for the rule that an attribute arriving filled (sourced or seeded) is not shown.
+
+## An attribute's default value (2027-01-02)
+
+The user's rule, and the same for every solution:
+
+- **In an UPDATE none is specified.** Each attribute that is a field of the record has
+  that field's current value as its default value, and a blank field is blank.
+- **In any other activity** the activity's use of the attribute may specify one:
+  `AttributeUsageDef.default_value`, a FluxScript expression, such as
+  `now().addDays(1)`. The person keeps or changes it. Without one the attribute is blank.
+
+It is only ever set on the activity's use of an attribute, not on the attribute in the pool. The form
+works it out as it opens, as it does `source`, so the API is as it was, and an activity started by a script
+or the API gets none. `defaultFormValue` turns the answer into what the form holds. One that fails
+leaves the attribute blank. `validateModel` refuses one on an UPDATE or on a composite, and one that reads `attributes`,
+as none has a value yet.
+
+The difference from `source`: a sourced attribute is not shown, and one with a default value is.
 
 ## Per-call quotas (2026-09-21)
 

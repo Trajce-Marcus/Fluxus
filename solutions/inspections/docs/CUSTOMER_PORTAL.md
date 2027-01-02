@@ -34,7 +34,7 @@ the portal: a separate session with its own spec, next after this step and
 components as they are. **The phone view was built 2026-12-30**, with no change to
 these pages: [PHONE_VIEW](../../../docs/PHONE_VIEW.md).
 
-**Booking was built 2026-12-31**: [BOOKING](BOOKING.md). What it changed here is marked where it stands.
+**Booking was built 2026-12-31**, and again by hours 2027-01-02: [BOOKING](BOOKING.md). What it changed here is marked where it stands.
 
 Not in this step: the phone view, booking, emails to the office, a
 customer changing their name or email, the report and payment.
@@ -161,7 +161,8 @@ cancelled, and "Not quoted yet." until there is a price.
 
 Each page's activity list: the portal has the new CREATE and the two lists; the
 enquiry has Accept Quote, Decline Quote and its GET; the job has its GET only
-(since 2026-12-31 also Book, Change Booking and Check Booking Slots).
+(since 2026-12-31 also Book, Change Booking and the check that makes missing days,
+Check Working Days).
 The two enquiry GETs and the CREATE join `wf_enquiries`; the two job GETs join
 `wf_jobs`. Default roles: Customer.
 
@@ -361,7 +362,8 @@ records.enquiries.where(customer.email = context.user.email and customer.status 
 records.jobs.where(customer.email = context.user.email and customer.status = 'Active').orderBy(id desc).select(id, job_no, address, status, scheduled_at)
 ```
 
-Since 2026-12-31 it gives the day and part of the day in place of `scheduled_at` ([BOOKING](BOOKING.md) §12).
+Since 2026-12-31 it gives the appointment in words in place of `scheduled_at`: the day and morning, afternoon or any time that day,
+or the time window once the day is finalised ([BOOKING](BOOKING.md) §12).
 
 **Get Customer Enquiry Page** and **Get Customer Job Page** — allowed when:
 

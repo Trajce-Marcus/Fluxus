@@ -44,7 +44,7 @@ function optionValue(item: unknown, keyField: string): string {
 }
 
 /** A choice shown but not offered: a row with `not_available: true`
- *  (BOOKING_HOURS §9). The form draws it grey; sent anyway, it is refused. */
+ *  (BOOKING §8.8). The form draws it grey; sent anyway, it is refused. */
 export function isNotAvailable(item: unknown): boolean {
   if (item === null || typeof item !== 'object') return false;
   const bag = (item as { fields?: Record<string, unknown> }).fields ?? (item as Record<string, unknown>);

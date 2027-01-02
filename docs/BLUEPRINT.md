@@ -162,7 +162,7 @@ wherever it hands records out directly, and a record not let through answers
 "Record access denied". Since 2026-12-27 GETs are covered too: every query a
 GET runs reads only what the caller may read, filtered in the database so
 limits and counts come out right, unless the author marks the GET to read all
-(e.g. free booking slots). Hooks stay outside it. Who may open an app stays its roles alone (a condition on opening a
+(e.g. the days a customer can book). Hooks stay outside it. Who may open an app stays its roles alone (a condition on opening a
 page was dropped 2026-11-08 — not needed).
 
 **Public access** (agreed 2026-12-26/27, spec
@@ -747,7 +747,7 @@ the demand for combining.
 
 **The platform has no scheduling service.** A solution that takes bookings builds its own, and how it works is in
 that solution's docs. The platform supplies only what any solution can use: the operation's time zone, dates in words,
-driving times between addresses, keeping two people from taking the same thing at the same moment, tick boxes on a form, a
+driving times between addresses, keeping two people from taking the same thing at the same moment, tick boxes and choices shown as not available on a form, a
 page starting an activity as it opens, and who holds a role. A service is parked ([SCHEDULING](SCHEDULING.md)) until a
 second solution needs the same thing, or a team is too big for a script to work out the times.
 
@@ -795,8 +795,8 @@ The page's own control over its actions is to be specified separately.
 A standard component, `Calendar`: a page gives it blocks (when, what they say, whose,
 and their state) and it draws them by day, week or month; the page's script decides
 what a click means. **It knows nothing of bookings, jobs or drives**, so any solution
-may use it. The inspections solution is the first, with the drives between jobs from
-`services.travel.trips`. It draws with FullCalendar 7, behind one file of ours, so it
+may use it. The inspections solution is the first, with the drives between jobs and each
+day's totals. It draws with FullCalendar 7, behind one file of ours, so it
 can be replaced. Spec: [CALENDAR](CALENDAR.md). *Later, as pages need it:* clicking an
 empty time, dragging, a column per person (FullCalendar charges for that one).
 

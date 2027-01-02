@@ -22,5 +22,5 @@ Independent Stage Inspection. Pre-Purchase comes first.
 
 **Status:** Part 1 built 2026-10-10; enquiries, customers
 and the inspector's own job page built 2026-12-29; the customer's login and
-portal built 2026-12-30, with a phone view, tried by the user on a real phone; booking is not designed. Part 2
+portal built 2026-12-30, with a phone view, tried by the user on a real phone; booking built 2026-12-31, and by hours 2027-01-02. Part 2
 (the report, payment) is specced, not built.

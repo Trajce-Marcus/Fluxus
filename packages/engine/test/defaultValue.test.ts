@@ -1,4 +1,4 @@
-// An attribute's `default_value` (BOOKING_HOURS §9): how it is carried over and
+// An attribute's `default_value` (BOOKING §8.9): how it is carried over and
 // checked at save, and the shape it takes in a form.
 
 import { describe, expect, it } from 'vitest';

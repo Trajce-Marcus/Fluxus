@@ -2,7 +2,7 @@
 
 **Status: PARKED 2026-12-31 (the user), before any of it was built.** It is a general design
 drawn from one solution, and that solution needs much less. Nick's booking is done in his
-solution instead, with time slots kept as ordinary records:
+solution instead, with the hours left in each inspector's day kept as ordinary records:
 [BOOKING](../solutions/inspections/docs/BOOKING.md).
 
 **When to take it up again:** when a second solution needs the same thing, so that what is

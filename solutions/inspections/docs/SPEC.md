@@ -48,7 +48,7 @@ when they come, are separate records under the job.
 
 Settled with the user 2026-12-29. **Steps 1 to 3 of *Order of building* are
 built**: the login, the portal and the acceptance email came with step 3
-(2026-12-30). Step 4, booking, was built 2026-12-31: [BOOKING](BOOKING.md). This covers
+(2026-12-30). Step 4, booking, was built 2026-12-31, and again by hours 2027-01-02: [BOOKING](BOOKING.md). This covers
 an enquiry up to an accepted job;
 the inspection itself, from Start Inspection on, does not change.
 
@@ -230,7 +230,7 @@ changes and what that touches.
    [CUSTOMER_PORTAL](CUSTOMER_PORTAL.md). The public page's words after accepting
    stay: the customer goes straight to the code screen (the user, 2026-12-29,
    replacing "check your email").
-4. **Booking by the customer** — *built 2026-12-31*. Spec: [BOOKING](BOOKING.md).
+4. **Booking by the customer** — *built 2026-12-31; by hours, in place of slots, 2027-01-02*. Spec: [BOOKING](BOOKING.md).
 
 In step 1 **all test jobs, area inspections, findings, enquiries and quotes were
 deleted** (the user); new ones are made through the enquiry. The master data and
@@ -439,7 +439,7 @@ name, email, start date and finish date.
 - **One inspector per email** — Create and Update Inspector refuse an email
   another inspector has.
 - **Current** inspectors — started, and not yet at their finish date — are the
-  ones whose booking slots are offered. From the finish date they are no longer
+  ones whose working days are offered. From the finish date they are no longer
   offered, the same reading as an expiry date.
   Inspectors are never deleted.
 
@@ -455,9 +455,10 @@ name, email, start date and finish date.
 | `finish_date` | date | no longer offered from this date; blank: still working |
 | `home`, `job_types`, `work_days`, `open_until`, `open_weekdays` | | for booking (2026-12-31): [BOOKING](BOOKING.md) §3 |
 
-### `rt_booking_slots` (2026-12-31)
+### `rt_working_days` and `rt_indirect_time` (2027-01-02)
 
-One time at which one inspector can take a job: [BOOKING](BOOKING.md) §3.
+One inspector on one day, with the hours left for jobs; and time that is not a job (leave, training, office
+work): [BOOKING](BOOKING.md) §3. They replaced `rt_booking_slots` (2026-12-31).
 
 ### `rt_customers` (2026-12-29)
 
@@ -510,9 +511,10 @@ so that inspectors were not sent it; now they have their own job page.
 | `notes` | text, multiline | |
 | `cancel_reason` | text, multiline | |
 | `duration_hours` | decimal | (2026-12-31) from the enquiry |
-| `scheduled_at` | datetime | filled from the booking slot (2026-12-31) |
-| `part_of_day` | text | (2026-12-31) the slot's code, AM1 to PM3 |
-| `inspector` | ref → `rt_inspectors` | one per job; filled from the booking slot (picked from the current inspectors until 2026-12-31) |
+| `scheduled_at`, `scheduled_end` | datetime | its start and end, worked out as its day is laid out (2027-01-02): [BOOKING](BOOKING.md) §4 |
+| `part_of_day` | text | Morning or Afternoon (2027-01-02) |
+| `working_day`, `any_time`, `sets_off_at`, `time_off`, `window_sent` | | for booking (2027-01-02): [BOOKING](BOOKING.md) §3 |
+| `inspector` | ref → `rt_inspectors` | one per job; the working day's (picked from the current inspectors until 2026-12-31) |
 | `instructions` | text, multiline | |
 | `access` | text, multiline | captured at Start Inspection |
 | `weather` | text | captured at Start Inspection |
@@ -655,9 +657,10 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 | Activity | Display name | Kind | Captures | Allowed when | Status after |
 | --- | --- | --- | --- | --- | --- |
 | `act_cancel_jobs` | Cancel Job | UPDATE | reason (required) | an Admin; not Cancelled or Inspected | Cancelled |
-| `act_book_jobs` | Book | UPDATE | a time ([BOOKING](BOOKING.md) §4) | Accepted; the job's customer; 2 hours at most | Scheduled |
-| `act_change_booking_jobs` | Change Booking | UPDATE | the same | Scheduled, at least 3 days away; the job's customer; 2 hours at most | Scheduled |
-| `act_schedule_jobs` | Schedule | UPDATE | a free booking slot, and a second one for a longer job | an Admin; Accepted or Scheduled | Scheduled |
+| `act_book_jobs` | Book | UPDATE | a day and a part of it ([BOOKING](BOOKING.md) §4) | Accepted; the job's customer; 9.5 hours at most | Scheduled |
+| `act_change_booking_jobs` | Change Booking | UPDATE | the same | Scheduled, at least 3 days away; the job's customer; 9.5 hours at most | Scheduled |
+| `act_schedule_jobs` | Schedule | UPDATE | a working day and a part of it | an Admin; Accepted | Scheduled |
+| `act_update_booking_jobs` | Update Booking | UPDATE | inspector, start, hours (2027-01-02) | an Admin; Scheduled | unchanged |
 | `act_edit_jobs` | Edit Job | UPDATE | address, hours, instructions | an Admin; Accepted or Scheduled | unchanged |
 | `act_start_jobs` | Start Inspection | UPDATE | access, weather, checklist | Scheduled; the assigned inspector or an Admin | In Progress |
 | `act_update_jobs` | Inspection Details | UPDATE | the property facts; access, weather, checklist (optional) | In Progress; the assigned inspector or an Admin | unchanged |
@@ -671,9 +674,9 @@ Three functions serve these: `customerFor(email)`, `price(amount)` and
 Both job pages also use `act_summarise_findings`, a GET in `wf_findings`: one
 line of counts.
 
-Schedule is rerun to reschedule. **The customer books their own time, and the office
+Update Booking takes Schedule's place once a job is booked (2027-01-02; until then Schedule was rerun). **The customer books their own time, and the office
 can schedule any job** (2026-12-31, reversing "Only the office schedules" of
-2026-12-29). The inspector's page lists neither. Cancel Job frees the job's slots and
+2026-12-29). The inspector's page lists neither. Cancel Job closes up the job's day and
 tells the customer and the inspector. **No activity here creates a job** — Accept
 Quote on the enquiry does (Create Pre-Purchase Job and the job's own Accept
 Quote were deleted 2026-12-29).
@@ -761,9 +764,9 @@ its refusal names the areas still missing.
 | `act_create_inspectors` | Create Inspector | CREATE | name, email, start date, types of job (required); finish date, home address, usual working days |
 | `act_update_inspectors` | Update Inspector | UPDATE | the same, without the working days |
 | `act_list_inspectors` | — | GET | — (every inspector, finished included — the page) |
-| `act_search_inspectors` | — | GET | search term (current only; the Schedule picker until 2026-12-31, now unused) |
+| `act_search_inspectors` | — | GET | search term (current only; the inspector on Update Booking) |
 
-Set Working Days, Open Days, Add Days Off and Add Slot, for an Admin or the inspector
+Set Working Days, Add Working Days and Add Indirect Time, for an Admin or the inspector
 themselves, and the lists behind booking: [BOOKING](BOOKING.md) §5.
 
 ### Master data workflows
@@ -837,7 +840,7 @@ Customer page, where Deactivate and Reactivate are; they were on each row until
 here once it is linked to the customer (*The enquiry*, 3).
 
 **Schedule** (2026-12-31, Admin; called Calendar until 2027-01-01, the user; still
-`pages/calendar`) — every booking slot from today. The other pages'
+`pages/calendar`) — every inspector's days on a calendar, with Finalise Schedule and Optimise Day. The other pages'
 booking parts — *Bookings to sort out* on Jobs, the inspector's own calendar on My
 Jobs — are in [BOOKING](BOOKING.md) §6.
 
@@ -878,8 +881,8 @@ Schedule or Cancel Job. The office's Jobs and Job pages are Admin only.
      of `wf_jobs` that changes the job, by id, so **one added to `wf_jobs` later has to
      be added here too**. Not the GETs: each visit to the page leaves several. What was
      done to the enquiry, an area inspection or a finding is on those records. *Open:*
-     Schedule and Book show the chosen slot as a long id, which is what the list
-     saves; left until booking is reworked, which replaces the slots.
+     Schedule shows the chosen working day as a long id, which is what the list
+     saves. Book shows its date.
 
    Part 2's report and payment details will most likely be a tab of their own.
 3. **Area Inspection** (2026-10-12) — the area, location, outcome,
@@ -925,8 +928,8 @@ inspectors (an inspector's Job page shows the inspector's name).
 
 Claude's calls, approved by the user 2026-10-10:
 
-- Schedule is allowed from Accepted or Scheduled only; once started, a job is
-  not rescheduled.
+- Schedule is allowed from Accepted only, and Update Booking from Scheduled; once
+  started, a job is not moved.
 - Codes are unique; the display fields above.
 - (2026-10-11) The property-fact and assessment answer lists; storeys and year
   built as numbers; utilities as three true/false answers (a script cannot join

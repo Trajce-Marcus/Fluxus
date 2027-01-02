@@ -1,5 +1,5 @@
 // `context.record_before`: an update's after hook can read the record as it was
-// (BOOKING_HOURS §9). By then `context.record` already has the new values.
+// (BOOKING §8.10). By then `context.record` already has the new values.
 
 import { describe, expect, it } from 'vitest';
 import { createEngine } from '../src/engine';

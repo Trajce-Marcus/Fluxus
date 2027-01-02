@@ -1987,10 +1987,22 @@ browser has no such service, and a form asks through a GET.
   request beside the one asked from, `regionCode` `au`. Its key is
   `FLUXUS_GOOGLE_ROUTES_API_KEY` (DEPLOYMENT). `AppContext.driveTimes` replaces
   it, as tests do.
+- **One wait in a request** (2027-01-02). Once the provider has not answered in 5
+  seconds, `within`, `minutes` and `trips` do not ask it again in that request, and
+  use what was already answered: a script may ask several times while it holds a
+  record. A refusal does not count, as it takes no time.
 - **Tried with Google 2026-12-31** (`scripts/try-travel.ts`): nonsense answers code
   5, read as "cannot be found" (3 too). An address it can only partly read is
   placed as near as it can, at worst in the middle of the state, and nothing in
   its answer says so.
+
+**`services.travel.minutes(address, rows)`** (BOOKING §8.12, 2027-01-02): the
+minutes' drive from an address to each row's. **`read`**, server only. Each row is
+`{ id, address }` and each answer `{ id, minutes }`, to the nearest minute. It shares
+`within`'s answers, so a pair already asked about costs nothing more. **It never fails
+for want of an answer**: a row whose address is blank, cannot be found or has no road
+to it is left out, and all of them are when the first address is blank or cannot be
+found, or no answer comes. A row with no id fails.
 
 **`services.travel.trips(visits)`** (docs/CALENDAR.md §5, built 2026-12-31): the
 drives between visits, and from and to home, ready to draw. **`read`**, server
@@ -2015,7 +2027,9 @@ save check as `rowKeys`.
   missing home among them), one with no road.
 - **It does not fail for want of an answer**, unlike `within`: with no key, a
   refusal, or nothing in 5 seconds, that route's drives are left out and the
-  reason logged, without addresses. It is for looking at, not deciding by. A
+  reason logged, without addresses. **Null when no route had an answer**, and an
+  empty list when there was one and no drive is known (2027-01-02; an empty list for
+  both before, and a script deciding by it could not tell them apart). A
   script's own mistake (no id, route or start; hours not above 0) still fails.
 - **The provider**: Compute Routes, one request per route, all side by side, 12
   stops to a request. With one address not found Google answers no drives at all

@@ -2,7 +2,8 @@
 
 **Status: agreed with the user 2026-12-31 (§7).** Cold-reviewed the same
 day, findings folded in. Built and cold-tested 2026-12-31, its faults fixed; the
-inspections solution's part has been on dev since 2027-01-01.
+inspections solution's part has been on dev since 2027-01-01. Whole-day blocks added, and that part (§4, §5) remade
+for booking by hours, 2027-01-02.
 The drawing is [prototype/calendar.html](prototype/calendar.html) (open it in a browser): made-up people
 and jobs, with travel added 2026-12-31.
 
@@ -10,10 +11,10 @@ and jobs, with travel added 2026-12-31.
 
 A standard page component, `Calendar`, beside `RecordList`. **It is given blocks and draws them.** It knows
 how to show days, times, colours and text, and it tells the page what was clicked. It does not know what a
-booking slot, a job or a drive is, and it never works out who is free.
+booking, a job or a drive is, and it never works out who is free.
 
 The inspections solution is its first user (§4). Its office page, called Schedule since 2027-01-01
-(Calendar before; the component keeps its name), and My Jobs showed their slots as lists before this.
+(Calendar before; the component keeps its name), and My Jobs showed their bookings as lists before this.
 
 ## 2. What the component does
 
@@ -36,7 +37,7 @@ The inspections solution is its first user (§4). Its office page, called Schedu
 | Property | | |
 | --- | --- | --- |
 | `title` | text | |
-| `blocks` | data | a list of blocks, or a list of such lists, so a page can put two reads together |
+| `blocks` | data | a list of blocks, or lists within lists however deep, so a page can put two reads together and a read can answer in several lists |
 | `states` | setting | for each state: its name, colour, look, whether it can be clicked, whether it starts hidden for Everyone |
 | `view` | setting | the view it first opens in: day, week or month |
 | `search` | setting | a box that finds a block by its words, whatever is hidden, and goes to its day and marks it. It looks only through the blocks the page gave it |
@@ -47,6 +48,9 @@ The inspections solution is its first user (§4). Its office page, called Schedu
 its line; `person`; `colour`, when this one differs from its state's; and `directions_to`, with or without
 `directions_from`: addresses, which give the block a map icon (below). Anything else on
 it is left alone and handed back on a click.
+
+**A block for a whole day** (2027-01-02) has `day` in place of `start`, `end` and `hours`. It is drawn above the hours, with every word, whatever its look, and the row
+for it is there only when there is one. In Month it is among the day's blocks, unless it is a strip. With Everyone chosen its person's name comes first, and two of one day are in order of name. It has no map icon.
 
 **Colours** are chosen from a fixed set (blue, green, grey, yellow, red, purple), so that screens match.
 They and the looks are chosen, not typed: the Console's list editor learns `choices`, which single settings have.
@@ -67,7 +71,7 @@ not a click on the block. Google's map drawn in a window of ours was the other w
 | `onShow` | the dates or the person change | the first and last day shown, and the person |
 
 The page's script decides what each one means. **Only `onSelect` is built now.** The other two are named so
-that they fit later: `onSelectTime` for a solution without slots, `onShow` for one with too many records to
+that they fit later: `onSelectTime` for a solution without free blocks to click, `onShow` for one with too many records to
 load at once.
 
 ## 3. FullCalendar: it works for us
@@ -99,72 +103,44 @@ loaded separately, since a page loads the code of every component today. It also
 
 **Two inspectors with the same name are one person here**, since a block carries a name: give them different ones.
 
-**The lists do the translating.** `act_list_booking_slots` and `act_list_own_booking_slots` give blocks:
+**The lists do the translating.** `act_list_working_days` (Schedule), `act_list_own_working_days` (My Jobs) and `act_list_inspector_working_days` (the Inspector page) give
+all of a calendar's blocks in one read, by the function `calendarBlocks()`. What each says is in [BOOKING](../solutions/inspections/docs/BOOKING.md) §6.
 
 | State | Block | Look | A click |
 | --- | --- | --- | --- |
-| Booked | the job number, its type, any leave, the slot and time on one line, the address, and a map icon: directions there from where you are; the job's hours, or 2 when blank. A longer job in two slots is one block, from its own start; a job of 2 hours or less given two is drawn in each | blue | opens the job |
-| Free | AM1 to PM3; 2 hours; from now on, and not outside the inspector's start and finish dates | green, dashed; hidden for Everyone | the office: **Book a Job**. An inspector: nothing |
-| Time off | the type of leave; 2 hours | grey, striped | nothing |
+| Totals | the whole day: total time, driving, jobs and indirect time, planned or finalised | grey; red when over the day's hours | nothing |
+| Booked | the job number, its type, any indirect time over it, the address, and a map icon: directions there from where you are. From its start to its end | blue | opens the job |
+| Free | "2.5 hours left" in a morning or afternoon, from now on | green, dashed; hidden for Everyone | the office: **Book a Job**. An inspector: nothing |
+| Indirect time | its type, for its own hours | grey, striped | Remove Indirect Time, which asks first |
 | Travel | §5 | a thin yellow strip; hidden for Everyone | nothing |
 
-- **Booked comes first.** A day off closes booked slots too, and those are the jobs the office has to move, so
-  such a job stays blue and opens, with the type of leave in its text.
-- **They also go back four weeks**, booked jobs and time off only. Today they start from today, so on a
-  Thursday the week would show Monday to Wednesday empty.
-- **Time off now covers every day of the leave**, weekends included (BOOKING §3, 2026-12-31).
-- **The Schedule app has to be told which app opens a job** (`jobLinkId` in its definition, empty today).
-
-**Book a Job** (`act_book_booking_slots`), a new activity on Booking Slots, on the Schedule page's list:
-
-- Offered to an Admin, on a slot that has not started.
-- It asks for the job, from those waiting for a time (Accepted), and a second time for a longer one, from the same
-  inspector's free slots that day. Each list is a new GET: `act_list_waiting_jobs`, `act_list_second_slots`.
-- It then runs today's **Schedule** on that job, so the checks on the slot and the emails are the same.
-- **It holds the job first, if it is still Accepted**, because an activity started by another skips its own
-  conditions. Otherwise a job cancelled at that moment would be booked.
-- If the slot has just gone, they read "That time has just gone. Please choose another." So whether it is free is
-  checked as it runs, not in the condition, which would say only that the activity is not available.
-- The job's own activity history shows Schedule, by "automation"; the slot's shows who booked it.
+- **They go back four weeks**, except free time and drives, which start from today.
+- **The Schedule app has to be told which app opens a job** (`jobLinkId` in its definition).
+- Until 2027-01-02 the blocks were booking slots of 2 hours, with the drives in a read of their own.
 
 ## 5. Travel
 
-**A strip for each drive**, ending as the job starts, so its top is when to leave (a little before, for a short one). The first of the day is
-from the inspector's home, and one after the last job is the drive back. What is left white is spare time.
+**A strip for each drive**, from when they set off to the job's start. The first of the day is from the inspector's home, and one after the last job is the drive back. What is left white is spare time.
 
-- **"18 min, 8 km"** in yellow, and the same on the first and last of the day: everyone knows those
-  are from and to home (the user). When it is longer than the time between the two jobs, the strip
-  fills that time and turns red. (Until 2027-01-01 it said "40 min drive, 30 allowed": it is always a drive,
-  and the red is enough, the user.)
+- **"18 min"** in yellow, and the same on the first and last of the day: everyone knows those are from and to home (the user). Red when it does not fit. No kilometres since 2027-01-02 (the user): they would have
+  to be stored or asked for each time.
 - **A map icon** on each opens that drive in Google Maps.
-- **No strip is shorter than 15 minutes**, so its words can be read, and a drive of 0 is shown too: "0 min,
-  0 km" when the job is at the inspector's own address, or two jobs share one (the user, 2027-01-01).
-- **The jobs do not move.** Their times are what the inspector was told, and nothing in booking moves by
-  itself. Spacing them by the drive would show times nobody agreed to.
-- **An indication only**: driving time without traffic, going straight from one job to the next. A strip may
-  lie beside a free slot when the drive is longer than the gap before the job.
-- With no home address there are no drives from or to home. Past days have none.
+- **No strip is shorter than 15 minutes**, so its words can be read, and a drive of 0 is shown too: "0 min" when the job is at the inspector's own address, or two jobs share one (the user, 2027-01-01).
+- **They come from times already stored**: a job's set off time and its start, and the time the inspector reaches home (BOOKING §4). So opening a calendar asks Google nothing, and the jobs are spaced by
+  the drives. Until 2027-01-02 each load asked Google, and the jobs stayed where their slots were.
+- **An estimate**: driving time without traffic, going straight from one job to the next.
+- With no home address there are no drives back home, and the first is the usual 30 minutes. Past days have none.
+- **A home address goes to the browser only for its map icon**: on the first and last drives. The Schedule and Inspector pages are for Admins, who can already see it; an inspector's
+  own is matched on their email. **Clicking the icon gives the two addresses to Google.**
 
-**What the platform needs: `services.travel.trips(visits)`.** Today's `within` only says whether a drive is
-under so many minutes. This one is given each visit's id, day and person, address, start, hours and home,
-and gives back the drives, each ready to draw: its own id, person, start and end, the minutes, the kilometres, its two addresses, and the
-minutes allowed (never below 0; none on the first and last). It has to do this itself: a script cannot add
-to a list or to a time, and matching each drive to its visit reaches a script's limit at about 200 visits.
+**`services.travel.trips(visits)`** was built for these strips: ready-made drives from a list of visits, with no strip when there is no answer. The solution now uses it to lay out a day instead
+(`stackDay()`, BOOKING §12), one request to Google for each change to a day.
 
-- **One request to Google per inspector per day**, whatever the number of jobs, all asked side by side.
-- **When Google cannot answer, there are no strips** and the calendar still opens. It gives back an empty list,
-  where `within` stops the script: one failed read would take the whole calendar with it.
+- **Null when no answer comes, and an empty list when no drive is known** (2027-01-02). It was an empty list for both, and a script that decides by it has to tell them apart. A page that draws the drives has to allow for null.
 - **An address Google cannot find** loses only the drives to and from it. Tried 2026-12-31: with one address not
   found Google answers no drives at all but says which it was, so the rest are asked again without it. An
   address of which it finds only the state counts as not found.
-- **Cost:** the first 10,000 requests a month are free, then US$5 per 1,000, counted apart from
-  booking's own. Two inspectors with six booked days each make 12 requests every time the calendar loads:
-  about 800 loads a month free. Google's rules do not let us keep the answers, so each load asks again.
-- **A home address goes to the browser only for its map icon** (2027-01-01; it never did before): on the first and
-  last drives. `act_list_trips` and the Inspector page's are for Admins, who can already see it; an inspector's
-  own is matched on their email. **Clicking the icon gives the two addresses to Google**, as asking for the drive does.
-- Two reads fill the calendar, the slots and the drives (`act_list_trips`, and `act_list_own_trips` for My Jobs),
-  and it appears when both are in, at most 5 seconds later.
+- **Cost:** the first 10,000 requests a month are free, then US$5 per 1,000, counted apart from `within`'s. Google's rules do not let us keep the drives themselves.
 
 ## 6. Order of building
 
@@ -175,12 +151,13 @@ to a list or to a time, and matching each drive to its visit reaches a script's 
 
 With the build: page-runtime, console and server SPECs, BOOKING, BLUEPRINT.
 
-**Later:** dragging a job to another slot, a column per person, entering days off by clicking.
+**Later:** dragging a job to another time, a column per person, entering days off by clicking.
 
 ## 7. Decided
 
 By the user, 2026-12-31. Travel on the calendar, and a component that knows only data, colours, text and
-callbacks, were their own additions. They agreed to the rest as Claude recommended it:
+callbacks, were their own additions. They agreed to the rest as Claude recommended it. Booking by hours (2027-01-02) has since replaced 4 and 7, and in 2 the jobs are now
+spaced by the drives:
 
 1. **FullCalendar version 7.** It is young, but 6 is on its way out.
 2. **Travel as strips, the jobs left where they are**, red when the drive does not fit.

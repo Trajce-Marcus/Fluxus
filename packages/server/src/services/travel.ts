@@ -15,7 +15,7 @@
 // says it did answer, and no drive is known.
 //
 // `services.travel.minutes(address, rows)`: the minutes from an address to each
-// row's (BOOKING_HOURS §9). It shares `within`'s answers, and like `trips` it
+// row's (BOOKING §8.12). It shares `within`'s answers, and like `trips` it
 // leaves out what is not known rather than fail.
 //
 // Once the provider has not answered in time, the rest of the request does not

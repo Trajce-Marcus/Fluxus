@@ -201,13 +201,13 @@ Only SPEC.md's Part 2 changes:
 
 ## 11. What it needs from the platform
 
-Nothing new of its own. **It does need an attribute's default value**, `default_value` ([BOOKING.pending.md](BOOKING.pending.md), *The build*), for the location drop-down. That is built
-with the booking work but not committed or on dev as of 2027-01-02. Without it everything else works, and the drop-down is blank to begin with.
+Nothing new of its own. **It does need an attribute's default value**, `default_value` ([engine SPEC](../../../packages/engine/docs/SPEC.md), *An attribute's default value*), for the location drop-down. That was built
+with the booking work and is pushed (2027-01-02).
 
 ## 12. Moving dev
 
-Nothing is rebuilt whole; the model is changed by a one-off script, in one transaction, dry run first. It comes **after the booking build is on dev**, as both change the Job
-and Inspector Job pages.
+Nothing is rebuilt whole; the model is changed by a one-off script, in one transaction, dry run first. The booking build changed the Job
+and Inspector Job pages too, and has been on dev since 2027-01-02, so start from the model as it is there.
 
 **J-0005 is deleted** with its area inspections and findings; the user does not need it (2027-01-02). It is the only job started the old way, so nothing has to be converted. J-0001 and
 J-0002 are Scheduled and get their areas when they are started.
