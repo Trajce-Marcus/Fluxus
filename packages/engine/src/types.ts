@@ -478,6 +478,11 @@ export interface ActivityHistoryAnswer {
 
 export interface RunActivityResult {
   status: 'done' | 'needs-confirmation';
+  /**
+   * 'needs-confirmation': what the before hook asks. 'done': what the after
+   * hooks said, for the host to show — never the ones already confirmed, which
+   * are on the activity history entry.
+   */
   warnings: string[];
   /**
    * The record the activity acted on (created, updated, appended to, or

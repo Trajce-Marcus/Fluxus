@@ -1476,13 +1476,15 @@ export class FluxusClient<C extends ClientSolutionModel = ClientSolutionModel> {
    * Start the activity the open app's page names as `openingActivityId`
    * (BOOKING §8.6). The server decides: with its conditions not met nothing
    * runs, and this answers the same. Throws when it fails, and when it asks for
-   * a warning to be confirmed, since nobody is there to do it. No refresh: the
-   * page has read nothing yet.
+   * a warning to be confirmed, since nobody is there to do it. Answers what its
+   * after hook said, for the page to show. No refresh: the page has read
+   * nothing yet.
    */
-  async startOpening(activityId: string): Promise<void> {
+  async startOpening(activityId: string): Promise<string[]> {
     const result = await this.trpc.activities.run.mutate({ operationId: this.operationId, ...this.viaApp, activityId, opening: true });
     if (result.status === 'needs-confirmation') throw new Error(result.warnings.join(' · '));
     if (result.status === 'done' && result.becameUser) this.onBecameUser?.(result.becameUser);
+    return result.status === 'done' ? result.warnings : [];
   }
 
   /**

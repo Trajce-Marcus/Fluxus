@@ -22,6 +22,8 @@ interface Props {
   pageCtx: PageContext;
   onContextChange: (key: string, value: unknown) => void;
   onError: (error: Error, componentName: string) => void;
+  /** What an activity's after hook said once it had saved (`warn`). */
+  onWarnings: (warnings: string[], activityName: string) => void;
   /**
    * Bumped by the page whenever ANY component's activity run lands, so every
    * component's dynamic props re-evaluate — not only those of the one that
@@ -67,7 +69,7 @@ interface PendingForm {
   loading?: boolean;
 }
 
-export function ComponentContainer({ runtime, manifest, config, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs = NO_TABS, slotId = '', onLoadingChange, slotHeight }: Props) {
+export function ComponentContainer({ runtime, manifest, config, pageCtx, onContextChange, onError, onWarnings, refreshTick, onActivityRun, tabs = NO_TABS, slotId = '', onLoadingChange, slotHeight }: Props) {
   const [dynamicData, setDynamicData] = useState<Record<string, unknown>>({});
   // Typed-in text with `{{ }}` holes in it, filled. Kept apart from the static
   // config it came from so the author's own words are never overwritten.
@@ -121,11 +123,12 @@ export function ComponentContainer({ runtime, manifest, config, pageCtx, onConte
     // One that made the visitor a user ends the page here (CODE_SIGN_IN §5):
     // the host is taking them to sign in, and every read would be refused.
     if (result.status === 'done' && !result.becameUser) {
+      onWarnings(result.warnings, activity.name);
       onActivityRun();
       activityDone.current(activity.id);
     }
     return result;
-  }, [runtime, onActivityRun]);
+  }, [runtime, onActivityRun, onWarnings]);
 
   // An attribute-less activity has no form to carry the soft stop, so the
   // platform (not the component) asks here. A form activity's warnings go to

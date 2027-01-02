@@ -744,7 +744,7 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
         await store.deleteRecord(recordId);
         // **The result.** `deleted` is what tells a caller the record is gone
         // rather than merely changed — the id alone cannot say which.
-        return { status: 'done', warnings, recordId, deleted: true };
+        return { status: 'done', warnings: [], recordId, deleted: true };
       } else {
         // ordinary capture — append against the anchor record
         targetRecordId = anchorRecord!.id;
@@ -823,8 +823,11 @@ export function createEngine<S extends WaitingStore = Store>({ store, model: con
 
       // After-hook warnings are informational; surfacing them is the host's
       // job — the engine has no UI channel. A started run's join the person's.
-      if (started) current.warnings.push(...warnings.slice(gateWarnings.length));
-      return { status: 'done', warnings, recordId: targetRecordId };
+      // The gate's are left out: the person has answered them already, and a
+      // host showing these would ask the same thing twice.
+      const afterWarnings = warnings.slice(gateWarnings.length);
+      if (started) current.warnings.push(...afterWarnings);
+      return { status: 'done', warnings: afterWarnings, recordId: targetRecordId };
     } finally {
       runLog = outerLog;
     }

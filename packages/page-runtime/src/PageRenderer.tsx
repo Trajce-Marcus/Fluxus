@@ -88,6 +88,7 @@ interface PanelNodeProps {
   pageCtx: PageContext;
   onContextChange: (key: string, value: unknown) => void;
   onError: (error: Error, componentName: string) => void;
+  onWarnings: (warnings: string[], activityName: string) => void;
   /** Bumped when any component's activity run lands — see PageRenderer. */
   refreshTick: number;
   onActivityRun: () => void;
@@ -100,7 +101,7 @@ interface PanelNodeProps {
   registerPanel: (panelId: string, el: HTMLDivElement | null) => void;
 }
 
-function PanelNode({ phone, isRoot = false, runtime, panel, slotConfigs, pageCtx, onContextChange, onError, refreshTick, onActivityRun, tabs, hidden, onLoadingChange, registerPanel }: PanelNodeProps) {
+function PanelNode({ phone, isRoot = false, runtime, panel, slotConfigs, pageCtx, onContextChange, onError, onWarnings, refreshTick, onActivityRun, tabs, hidden, onLoadingChange, registerPanel }: PanelNodeProps) {
   const slot = useRef<HTMLDivElement | null>(null);
   const ref = useCallback((el: HTMLDivElement | null) => {
     slot.current = el;
@@ -122,6 +123,7 @@ function PanelNode({ phone, isRoot = false, runtime, panel, slotConfigs, pageCtx
             pageCtx={pageCtx}
             onContextChange={onContextChange}
             onError={onError}
+            onWarnings={onWarnings}
             refreshTick={refreshTick}
             onActivityRun={onActivityRun}
             tabs={tabs}
@@ -149,6 +151,7 @@ function PanelNode({ phone, isRoot = false, runtime, panel, slotConfigs, pageCtx
           pageCtx={pageCtx}
           onContextChange={onContextChange}
           onError={onError}
+          onWarnings={onWarnings}
           refreshTick={refreshTick}
           onActivityRun={onActivityRun}
           tabs={tabs}
@@ -213,6 +216,18 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
   const [resolved, setAnchor] = useState<{ pageKey: string; anchor: { status: 'ready'; record: RecordInstance | null } | { status: 'failed'; message: string } } | null>(null);
   const anchor = resolved && resolved.pageKey === pageKey ? resolved.anchor : { status: 'resolving' as const };
   const pageErrors = errors.filter((e) => e.pageKey === pageKey);
+  // What an activity said after saving (`warn` in an after hook): shown where
+  // the errors are, in amber, until closed.
+  const [warnings, setWarnings] = useState<{ pageKey: string; activityName: string; message: string }[]>([]);
+  const pageWarnings = warnings.filter((w) => w.pageKey === pageKey);
+  const handleWarnings = useCallback((messages: string[], activityName: string) => {
+    if (messages.length === 0) return;
+    setWarnings((prev) => [
+      // Said again, it moves to the end rather than being listed twice.
+      ...prev.filter((w) => !(w.pageKey === pageKey && w.activityName === activityName && messages.includes(w.message))),
+      ...[...new Set(messages)].map((message) => ({ pageKey, activityName, message })),
+    ]);
+  }, [pageKey]);
 
   // When the page is "ready" — its record resolved and every component on it
   // done loading — is what `page_open` times (PERFORMANCE_LOGGING.md §3).
@@ -297,6 +312,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
     setAnchor(null);
     stillLoading.current.clear();
     setErrors((prev) => prev.filter((e) => e.pageKey === pageKey));
+    setWarnings((prev) => prev.filter((w) => w.pageKey === pageKey));
     // The page is being asked for: from here until it is ready, the calls it
     // makes carry its trace. Null when browser logging is off.
     const ready = createPageReadiness(runtime.client.pageOpen(pagePath));
@@ -304,9 +320,10 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
     void (async () => {
       // What the page starts as it opens (BOOKING §8.6), before it reads
       // anything. The page opens whether or not it worked.
-      const failure = await startOpening(runtime, openingActivityId);
+      const { failure, warnings: said } = await startOpening(runtime, openingActivityId);
       if (cancelled) return;
       if (failure) setErrors((prev) => [...prev, { pageKey, componentName: 'As this page opened', message: failure }]);
+      handleWarnings(said, 'As this page opened');
       try {
         const record = await resolvePageAnchor(runtime, { record: declaredRecord }, recordId);
         if (!cancelled) setAnchor({ pageKey, anchor: { status: 'ready', record } });
@@ -475,6 +492,7 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
           pageCtx={pageCtx}
           onContextChange={handleContextChange}
           onError={handleError}
+          onWarnings={handleWarnings}
           refreshTick={refreshTick}
           onActivityRun={handleActivityRun}
           tabs={tabs}
@@ -490,6 +508,17 @@ export function PageRenderer({ runtime, pagePath, slotConfigs, contextSchema, re
             <div key={i} className="pr-error-item">
               <strong>{e.componentName}:</strong> {e.message}
               <button onClick={() => setErrors((prev) => prev.filter((x) => x !== e))}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pageWarnings.length > 0 && (
+        <div className="pr-errors pr-warnings" role="status">
+          {pageWarnings.map((w) => (
+            <div key={`${w.activityName}\u0000${w.message}`} className="pr-error-item">
+              <strong>{w.activityName}:</strong> {w.message}
+              <button aria-label="Close" onClick={() => setWarnings((prev) => prev.filter((x) => x !== w))}>✕</button>
             </div>
           ))}
         </div>
@@ -573,6 +602,9 @@ export const css = `
     padding: 0 2px;
     margin-left: auto;
   }
+  /* The colours of a before hook's question in the form. */
+  .pr-warnings { background: #fffbeb; border-top-color: #fde68a; }
+  .pr-warnings .pr-error-item, .pr-warnings .pr-error-item button { color: #92400e; }
   @media ${PHONE} {
     .pr-error-item { font-size: 0.95rem; }
     .pr-error-item button { flex: none; width: 44px; height: 44px; font-size: 1.1rem; }

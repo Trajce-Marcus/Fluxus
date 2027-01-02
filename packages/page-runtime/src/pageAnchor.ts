@@ -60,17 +60,17 @@ export async function resolvePageAnchor(
 
 /**
  * Start what the page names as `openingActivityId` (BOOKING §8.6), and answer
- * what went wrong, or null: a failure never keeps the page from opening. Only
+ * what went wrong, or null, and what its after hook said (`warn`), both for the
+ * page to show: a failure never keeps the page from opening. Only
  * with an app open, so never in the Console's preview, where opening a page
  * must not change anything.
  */
-export async function startOpening(runtime: PageRuntime, activityId: string | undefined): Promise<string | null> {
-  if (!activityId || !runtime.client.appId) return null;
+export async function startOpening(runtime: PageRuntime, activityId: string | undefined): Promise<{ failure: string | null; warnings: string[] }> {
+  if (!activityId || !runtime.client.appId) return { failure: null, warnings: [] };
   try {
-    await runtime.client.startOpening(activityId);
-    return null;
+    return { failure: null, warnings: await runtime.client.startOpening(activityId) };
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    return { failure: err instanceof Error ? err.message : String(err), warnings: [] };
   }
 }
 

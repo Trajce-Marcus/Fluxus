@@ -150,24 +150,29 @@ describe('resolvePageAnchor', () => {
 // What a page starts as it opens (BOOKING §8.6). Whether it runs is the
 // server's to decide; the browser only asks, once, and never without an app.
 describe('startOpening', () => {
-  const runtimeWith = (startOpening: () => Promise<void>, appId: string | null = 'app1') =>
+  const runtimeWith = (startOpening: () => Promise<string[]>, appId: string | null = 'app1') =>
     ({ client: { appId, startOpening } }) as unknown as PageRuntime;
 
   it('asks the server to start it', async () => {
-    const ask = vi.fn(async () => undefined);
-    expect(await startOpening(runtimeWith(ask), 'act_fill')).toBeNull();
+    const ask = vi.fn(async () => []);
+    expect(await startOpening(runtimeWith(ask), 'act_fill')).toEqual({ failure: null, warnings: [] });
     expect(ask).toHaveBeenCalledExactlyOnceWith('act_fill');
   });
 
   it("starts nothing when the page names nothing, or with no app open, as in the Console's preview", async () => {
-    const ask = vi.fn(async () => undefined);
-    expect(await startOpening(runtimeWith(ask), undefined)).toBeNull();
-    expect(await startOpening(runtimeWith(ask, null), 'act_fill')).toBeNull();
+    const ask = vi.fn(async () => []);
+    expect(await startOpening(runtimeWith(ask), undefined)).toEqual({ failure: null, warnings: [] });
+    expect(await startOpening(runtimeWith(ask, null), 'act_fill')).toEqual({ failure: null, warnings: [] });
     expect(ask).not.toHaveBeenCalled();
   });
 
   it('answers what went wrong instead of throwing, so the page still opens', async () => {
     expect(await startOpening(runtimeWith(async () => { throw new Error('The calendar could not be filled'); }), 'act_fill'))
-      .toBe('The calendar could not be filled');
+      .toEqual({ failure: 'The calendar could not be filled', warnings: [] });
+  });
+
+  it('answers what its after hook said', async () => {
+    expect(await startOpening(runtimeWith(async () => ['Only half the days were filled']), 'act_fill'))
+      .toEqual({ failure: null, warnings: ['Only half the days were filled'] });
   });
 });
